@@ -176,13 +176,18 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     db.exec(`INSERT INTO docs_fts(docs_fts) VALUES('rebuild')`)
     db.close()
     const old = SqlitePrefixStreetIndex.open(file)
+    const oldInWorker = new WorkerPrefixStreetIndex(file, 'old', 5000)
     try {
+      expect(old.boundedReads).toBe(false)
+      expect((await oldInWorker.health()).ok).toBe(true)
+      expect(oldInWorker.boundedReads).toBe(false)
       expect(ids((await old.search([{ text: 'pennsy' }]))[0]!).sort()).toEqual(['1', '2', '3'])
       expect((await old.search([{ text: 'pennsylvania', countries: ['DE'] }]))[0]).toEqual([])
       expect(ids((await old.search([{ text: 'paris', kinds: ['place'] }]))[0]!)).toEqual(['9'])
       expect(ids((await old.search([{ text: 'pennsylvania ave', proximity: { lat: 40.44, lng: -79.99 } }]))[0]!)[0]).toBe('2')
     }
     finally {
+      oldInWorker.close()
       old.close()
     }
   })
@@ -245,6 +250,9 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       expect((await inWorker.get([first])).map(d => d.id)).toEqual([first])
       expect((await inWorker.stats()).activeRelease).toBe('r1')
       expect((await inWorker.health()).ok).toBe(true)
+      // What lets it answer for an engine that is only busy (#262).
+      expect(index.boundedReads).toBe(true)
+      expect(inWorker.boundedReads).toBe(true)
     }
     finally {
       inWorker.close()

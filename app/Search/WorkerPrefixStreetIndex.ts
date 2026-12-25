@@ -19,7 +19,7 @@ import type {
   StreetHypothesis,
   StreetIndex,
 } from './StreetIndex'
-import type { PrefixWorkerReply, PrefixWorkerRequest } from './prefix-index.worker'
+import type { PrefixWorkerOpened, PrefixWorkerReply, PrefixWorkerRequest } from './prefix-index.worker'
 import { IndexTimeoutError, IndexUnavailableError } from './StreetIndex'
 
 type Call = PrefixWorkerRequest extends infer R ? R extends { req: number } ? Omit<R, 'req' | 'deadline'> : never : never
@@ -33,7 +33,7 @@ class Lane {
   private readonly worker: Worker
   private seq = 0
 
-  constructor(file: string, release: string) {
+  constructor(file: string, release: string, opened: (file: PrefixWorkerOpened) => void = () => {}) {
     this.worker = new Worker(new URL('./prefix-index.worker.ts', import.meta.url).href)
     this.worker.onmessage = (event: MessageEvent<PrefixWorkerReply>) => {
       const waiting = this.waiting.get(event.data.req)
@@ -47,7 +47,7 @@ class Lane {
     this.worker.addEventListener('close', () => this.fail('worker exited'))
     // Opening can take longer than a lookup: it gets no deadline, and the
     // calls after it wait their own.
-    void this.call({ type: 'open', file, release }, 0).catch(() => {})
+    void this.call<PrefixWorkerOpened>({ type: 'open', file, release }, 0).then(opened).catch(() => {})
   }
 
   private fail(detail: string): void {
@@ -87,12 +87,14 @@ class Lane {
 export class WorkerPrefixStreetIndex implements StreetIndex {
   readonly engine = 'sqlite-prefix'
   readonly streetsByDistance = true
+  /** False until the file is open and known to be one that keeps it. */
+  boundedReads = false
   private readonly lanes: Lane[]
   private closed = false
 
   /** `workers`: how many lookups may run at once. The first opens the file now, the others when every open one is busy. */
   constructor(private readonly file: string, private readonly release: string, private readonly timeoutMs: number, private readonly workers = 1) {
-    this.lanes = [new Lane(file, release)]
+    this.lanes = [new Lane(file, release, (opened) => { this.boundedReads = opened.boundedReads })]
   }
 
   private get failure(): string | null {

@@ -210,6 +210,13 @@ export interface StreetIndex {
    * (#221), so there the address store answers which street is near (#275).
    */
   readonly streetsByDistance: boolean
+  /**
+   * No search reads in proportion to what it matches, so any of them answers
+   * in time however common its words. Of the index on disk (ADR 0002): only a
+   * file in the layout that allows it may take searches the engine is too busy
+   * for (#262), as an older one can spend seconds on a single letter.
+   */
+  readonly boundedReads?: boolean
   /** Documents nearest `point`, closest first, each with `distanceMeters` (Typesense: geo sort on `location`). */
   nearest: (query: NearestQuery, options?: SearchOptions) => Promise<StreetHit[]>
   health: () => Promise<IndexHealth>

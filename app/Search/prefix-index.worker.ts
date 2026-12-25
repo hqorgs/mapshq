@@ -21,6 +21,9 @@ export type PrefixWorkerRequest = { deadline?: number } & (
   | { type: 'close', req: number }
 )
 
+/** What `open` answers. */
+export interface PrefixWorkerOpened { boundedReads: boolean }
+
 export type PrefixWorkerReply =
   | { type: 'ok', req: number, value: unknown }
   | { type: 'error', req: number, message: string, unavailable: boolean }
@@ -42,7 +45,7 @@ async function answer(msg: PrefixWorkerRequest): Promise<unknown> {
       openError = error instanceof Error ? error.message : String(error)
       throw error
     }
-    return (await index.stats()).activeRelease
+    return { boundedReads: index.boundedReads } satisfies PrefixWorkerOpened
   }
   if (msg.type === 'close') {
     index?.close()
