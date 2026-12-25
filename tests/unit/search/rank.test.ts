@@ -69,6 +69,19 @@ describe('ranking (#51)', () => {
     expect(order('none', 'exact')).toBe('damstraat')
   })
 
+  it('puts the typed one of a Place and a Plaza first, unless only the other has the number (#300)', () => {
+    const street = (type: string, importance: number, numberHit: Resolution['numberHit'], country = 'US'): RankCandidate =>
+      ({ hit: hit(type, 0.9, { name: 'franklin pl', name_alt: [`franklin ${type.toLowerCase()}`], country, locality: ['omaha'], display: { street: `Franklin ${type}`, locality: 'Omaha' }, importance }), resolution: res(numberHit, '12') })
+    const first = (typed: string, place: Resolution['numberHit'], plaza: Resolution['numberHit'], country?: string): string => rank(
+      [street('Plaza', 5000, plaza, country), street('Place', 20, place, country)],
+      { hasNumber: true, hasProximity: false, queryText: `12 franklin ${typed} omaha`, limit: 5 },
+    )[0]!.hit.document.id
+    expect([first('place', 'exact', 'exact'), first('pl', 'none', 'none'), first('plaza', 'exact', 'exact'), first('plz', 'exact', 'exact')]).toEqual(['Place', 'Place', 'Plaza', 'Plaza'])
+    expect([first('place', 'none', 'exact'), first('plaza', 'exact', 'none')]).toEqual(['Plaza', 'Place'])
+    // In Spanish they are one word.
+    expect(first('pl', 'exact', 'exact', 'ES')).toBe('Plaza')
+  })
+
   it('counts a street without any known house numbers as unknown, not as a miss (#266)', () => {
     const order = (london: Partial<RankCandidate>): string[] => rank([
       { hit: hit('missouri', 0.9, {}, 6_750_000), resolution: res('exact', '10') },

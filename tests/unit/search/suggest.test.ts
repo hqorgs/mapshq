@@ -49,6 +49,24 @@ describe('suggest pipeline (#53)', () => {
     expect(top.properties!.confidence).toBe('rooftop')
   })
 
+  it('puts the street of the typed word first where a town has a Place and a Plaza of one name (#300)', async () => {
+    const streets = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const street = (id: string, display: string, town: string, importance: number) => {
+      const { name, alt } = canonicalStreet(display, profileFor('US')!)
+      return { ...base, id, name, name_alt: alt, locality: [town.toLowerCase()], region: ['ne'], country: 'US', importance, display: { street: display, locality: town, region: 'NE' } }
+    }
+    await streets.createRelease('places')
+    await streets.import('places', [street('1', 'Franklin Plaza', 'Omaha', 0.6), street('2', 'Franklin Place', 'Omaha', 0.4), street('3', 'Elm Place', 'Omaha', 0.6), street('4', 'Elm Plaza', 'Omaha', 0.4), street('5', 'Tara Plaza', 'Omaha', 0.4)])
+    await streets.activate('places')
+    const answers = async (q: string): Promise<string[]> => (await suggest({ q, params: params() }, { index: streets, store: null, attribution }, CONFIG)).body.results.map(r => r.text.split(',')[0]!)
+    for (const [typed, first] of [['franklin place omaha', 'Franklin Place'], ['franklin pl omaha', 'Franklin Place'], ['franklin plaza omaha', 'Franklin Plaza'], ['elm plaza omaha', 'Elm Plaza'], ['elm plz omaha', 'Elm Plaza'], ['elm place omaha', 'Elm Place']] as const)
+      expect([typed, (await answers(typed))[0]]).toEqual([typed, first])
+    // Both stay in the answer, and a Plaza is found as a Place where there is no other.
+    expect((await answers('elm plaza omaha')).slice(0, 2).sort()).toEqual(['Elm Place', 'Elm Plaza'])
+    expect((await answers('tara place omaha'))[0]).toBe('Tara Plaza')
+  })
+
   it('manchester xing: finds Manchester Crossing, and a street registered as Xing (#301)', async () => {
     const streets = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street')!

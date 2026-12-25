@@ -430,6 +430,27 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
 }
 
 /**
+ * Words English has one street type for here, but which name different
+ * streets: Omaha has a Franklin Place and a Franklin Plaza (#300).
+ */
+const PLACE_OR_PLAZA: ReadonlyMap<string, string> = new Map([['place', 'place'], ['pl', 'place'], ['plaza', 'plaza'], ['plz', 'plaza']])
+
+/** What a Plaza loses when Place was typed, or the other way round: it stays in the answer, after the street typed. */
+const OTHER_TYPE_TYPED = 0.2
+
+/** Whether the query says Place and the street is a Plaza, or the other way round. */
+export function namesOtherType(words: readonly string[], doc: Pick<StreetHit['document'], 'kind' | 'country' | 'display'>): boolean {
+  if (doc.kind !== 'street' || !doc.display?.street || !profileFor(doc.country)?.languages.includes('en'))
+    return false
+  const types = (of: readonly string[]): Set<string> => new Set(of.map(word => PLACE_OR_PLAZA.get(word)).filter(type => type !== undefined))
+  const typed = types(words)
+  if (typed.size !== 1)
+    return false
+  const own = types(foldText(doc.display.street).split(' '))
+  return own.size === 1 && !own.has([...typed][0]!)
+}
+
+/**
  * How important a place must be to be what a person means by its bare name.
  * Uppsala, Cork and Eger are above it; every town called Street, Union,
  * Spring or Central is below, so "union" still offers streets.
@@ -522,8 +543,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const isPlace = doc.kind !== 'street'
     const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
     const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
-    const agreement = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
-    const number = hasNumber && !isPlace ? numberScore(c, agreement) : 0
+    const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
+    const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
+    const agreement = agrees > OTHER_TYPE_TYPED && namesOtherType(words, doc) ? agrees - OTHER_TYPE_TYPED : agrees
     const d = c.hit.distanceMeters
     const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
     const imp = doc.importance > 0 ? doc.importance : 0
