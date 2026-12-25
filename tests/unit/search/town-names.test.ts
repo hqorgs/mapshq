@@ -15,6 +15,18 @@ const street = (country: string, name: string, locality: string, districts: stri
 }
 
 describe('the town names people write (#246)', () => {
+  it('drops the municipality code after a Portuguese town, not a word of its name (#321)', () => {
+    const pt = profileFor('PT')!
+    const names = { 'MARMELEIRA RMR': 'MARMELEIRA', 'SÃO JOÃO OVR': 'SÃO JOÃO', 'LUZ LGS': 'LUZ', 'CAMPO VLG': 'CAMPO' }
+    for (const [registered, shown] of Object.entries(names))
+      expect(pt.townName(registered), registered).toBe(shown)
+    for (const name of ['CARREGAL DO SAL', 'PORTO DE MÓS', 'VILA DE ALA', 'MEIA VIA', 'FIGUEIRA DA FOZ', 'LUZ', 'ALA', 'Vila Rui', 'LISBOA'])
+      expect(pt.townName(name), name).toBe(name)
+    const beja = street('PT', 'RUA PAZ', 'TRINDADE BJA')
+    expect(beja.shown).toBe('Trindade')
+    expect(beja.found).toContain('trindade')
+  })
+
   it('names the Estonian city, not its district, and drops "linn"', () => {
     const tallinn = street('EE', 'Pikk tänav', 'Kesklinna linnaosa', ['Tallinn'])
     expect(tallinn.shown).toBe('Tallinn')

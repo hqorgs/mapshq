@@ -17,8 +17,8 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 8 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 43 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
-| Blocked | 12 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
+| Approved with conditions | 44 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
 Headline decisions:
@@ -42,7 +42,7 @@ Headline decisions:
    own "temporary use" terms may conflict with CC BY 4.0's ban on extra restrictions. That is
    question 3 for counsel.
 5. Blocked: Michigan county sources (Kent, Allegan, Muskegon), US local sources whose own
-   terms the owner has not accepted (S54 to S59), Yukon, Portugal (no licence found), Northern Ireland postcodes,
+   terms the owner has not accepted (S54 to S59), Yukon, Northern Ireland postcodes,
    Overture divisions and the other ODbL Overture themes for the search index.
 
 ## Status definitions and columns
@@ -105,7 +105,7 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S18 | Denmark (Styrelsen for Dataforsyning og Infrastruktur, now Klimadatastyrelsen) | Vilkår for brug af frie geografiske data (1 December 2022). Proposed `LicenseRef-DK-Frie-Geodata` | "Indeholder data fra Styrelsen for Dataforsyning og Infrastruktur", plus dataset name and download date or "data service", "in a reasonable place suited to the medium". The agency name must appear on the front page of the service **if other sources are named there**. A copy of (or link to) the terms must be made available to third parties. Response, docs, and the front-page rule | Yes: worldwide, free, commercial and non-commercial, copy, distribute, modify and combine | Yes, but the same terms bind anyone the data is passed to: customer terms must carry the credit and link the Danish terms | Approved with conditions |
 | S19 | Switzerland (swisstopo) | swisstopo terms for free geodata (OGD). Proposed `LicenseRef-swisstopo-OGD` | One of the prescribed credits, e.g. "Federal Office of Topography swisstopo" or "©swisstopo", on outputs and when passing data on. Response, docs | Yes, commercial use and redistribution expressly allowed | Yes, credit travels | Approved with conditions |
 | S20 | Poland (address data under the Geodesy and Cartography Law) | INSPIRE code "no conditions apply". No SPDX id; proposed `LicenseRef-PL-NoConditions` | None required. Courtesy credit (Overture's line) | Yes. **Interpretation:** the INSPIRE code is a metadata statement, not a licence; I am relying on Overture's reading that Polish law releases this data without conditions | Yes | Approved |
-| S21 | Portugal (Instituto Nacional de Estatística) | None stated by Overture; none found | Unknown | Unknown | Unknown | Blocked (no licence found; ask INE or find the dados.gov.pt record) |
+| S21 | Portugal (Instituto Nacional de Estatística, Base Nacional de Moradas) | `CC-BY-4.0`. Overture states none; the publisher does, in its record in the national geodata catalogue (`1b772914-e3e9-4663-8557-a6aef5aa596a`): "Licença de utilização - CC-BY-4.0", "Acesso público sem restrições", as harvested by [dados.gov.pt](https://dados.gov.pt/datasets/base-nacional-de-moradas) on 2026-12-24 (#321) | Credit INE, name and link the licence, and say it was modified. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S22 | Serbia (Republički geodetski zavod via data.gov.rs) | Serbian Open Data Portal data licence. Proposed `LicenseRef-RS-Open-Data` | Name of the publishing body, the download date, the address where the data can be obtained, and any changes clearly indicated. Response (body, date, URL), docs | Yes, commercial use, adaptation and merging allowed | Yes, credit travels | Approved with conditions |
 | S23 | Croatia (Državna geodetska uprava) | Croatian Open Licence (Otvorena dozvola). Proposed `LicenseRef-HR-Open-Licence` | The provider's attribution statement **and the date of its last update**, a link to the dataset URI, and any changes indicated. Default text if the provider gives none: "Contains public sector information licensed under the Open Data Licence" with a link. Response, docs | Yes: reproduce, distribute, combine, integrate into products | Yes, credit travels | Approved with conditions |
 | S24 | Iceland: addresses (Staðfangaskrá, HMS) and postal city names (Byggðastofnun) | Icelandic re-use guidelines under Information Act 140/2012 (modelled on UK OGL v3). Proposed `LicenseRef-IS-Reuse-Guidelines` | State the source, suggested form "Byggir á upplýsingum frá *rights holder*". Byggðastofnun's line: "Byggt á gögnum frá Byggðastofnun". Response, docs | Yes, use "including for profit", copy, distribute, adapt | Yes, credit travels | Approved with conditions (the Byggðastofnun record itself was not read) |
@@ -366,7 +366,7 @@ Risk, as of 2026-12-01:
   notice, and its licence terms can change (Denmark, INEGI and Statistics Canada all reserve the
   right to change terms).
 - Some licence links on Overture's attribution page are stale (the Danish link returned 404; the
-  current text is at the agency's new host) and Portugal has no licence listed.
+  current text is at the agency's new host) and it lists none for Portugal, whose publisher does (S21).
 
 Mitigations and fallback:
 
@@ -390,7 +390,7 @@ Mitigations and fallback:
 | Issue | Rows it may use | Notes |
 |---|---|---|
 | #23 United States | S01 to S05, S33, S34, S35 (approved US sources only), S60 to S65 | S06 and S54 to S59 blocked; NAD mailing-list rule into #87 |
-| #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row; S21 blocked |
+| #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row |
 | #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
 | #27 IE, SE, HU, RO, GR | S49 for Greece; S31 for the others, unless a national register is found under an approved licence | Check EU high-value address datasets first |

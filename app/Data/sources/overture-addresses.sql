@@ -30,7 +30,11 @@
 -- Estonia gives a small place in a village as one name, `Külitse alevik,Ülase väikekoht` (42,710 rows):
 -- the place is where another address has its street (#293).
 --
--- Portugal has `N 11` (número) in 4,526 rows for number 11 (#294).
+-- Portugal has `N 11` (número) in 4,526 rows for number 11 (#294). A mailbox stands for the house number of a
+-- rural address (`CCI 103`, `CP 1450`; about 9,900 rows), and `S N` is no number. Its register shortens the street's type and the titles
+-- in a name (`PCT NSA SRA DO CARMO`, `R D JOÃO V`), and they are written out (#321): an `S` before a woman's name is
+-- Santa and before a vowel Santo, a `D` is Dom or Dona only before a first name (`R LUÍS D OLIVEIRA`). A last word
+-- is left alone: `R D` and `R S` are streets named by a letter.
 --
 -- Mexico's register writes `OTRO` (other) or `SIN REFERENCIA` for a street type it has none for:
 -- `OTRO CARRETERA NACIONAL` is Carretera Nacional (#302).
@@ -165,6 +169,24 @@ WITH source AS (
       CASE WHEN country = 'CA' THEN MAP {'BAY': 'Bay', 'ROW': 'Row', 'RUN': 'Run', 'KEY': 'Key', 'END': 'End', 'PVT': 'Private', 'HTS': 'Heights', 'PK': 'Park', 'PT': 'Point', 'LANDNG': 'Landing', 'SIDERD': 'Sideroad', 'CRSSNG': 'Crossing', 'EXTEN': 'Extension', 'CIRCT': 'Circuit', 'VILLGE': 'Village', 'PTWAY': 'Pathway', 'DRVWAY': 'Driveway', 'LANEWY': 'Laneway', 'PSSGE': 'Passage', 'PASSGE': 'Passage', 'PROM': 'Promenade', 'PRMNDE': 'Promenade', 'RLE': 'Ruelle', 'CROIS': 'Croissant', 'TLINE': 'Townline', 'SUBDIV': 'Subdivision', 'GRNWAY': 'Greenway', 'CONC': 'Concession', 'DIVERS': 'Diversion', 'LKOUT': 'Lookout', 'HARBR': 'Harbour', 'HGHLDS': 'Highlands', 'CTR': 'Centre', 'CNNCTR': 'Connector', 'CRNRS': 'Corners', 'WLKWAY': 'Walkway', 'RDWAY': 'Roadway', 'ESPL': 'Esplanade', 'GTEWAY': 'Gateway', 'CRSSRD': 'Crossroad', 'TRNABT': 'Turnabout', 'TRNRND': 'Turnaround', 'TRNPKE': 'Turnpike', 'RTOFWY': 'Right of Way', 'FRRTE': 'Fire Route', 'GRNDS': 'Grounds', 'LMTS': 'Limits', 'CDS': 'Cul-de-sac', 'PLAT': 'Plateau', 'MTN': 'Mountain', 'RG': 'Range'}[tail.type] END,
       CASE WHEN length(tail.type) >= 4 AND NOT regexp_matches(tail.type, '^([IVXLC]+|ROUTE|HIGHWAY)$') THEN tail.type[1] || lower(tail.type[2:]) END) END AS last_word
   FROM ending
+), portuguese AS (
+  SELECT *, CASE WHEN country = 'PT' THEN str_split(regexp_replace(trim(street), '\s+', ' ', 'g'), ' ') END AS pt FROM written
+), once AS (
+  -- `AZ AZINHAGA FONTINHA`, `SIT SITIO DOS JOIOS`: the code repeats the word after it.
+  SELECT * REPLACE (CASE WHEN len(pt) > 2 AND (length(pt[1]) BETWEEN 2 AND 6) AND length(pt[2]) >= length(pt[1]) AND strip_accents(pt[2]) = strip_accents(MAP {'R': 'RUA', 'AV': 'AVENIDA', 'TV': 'TRAVESSA', 'PCT': 'PRACETA', 'ESTR': 'ESTRADA', 'LG': 'LARGO', 'URB': 'URBANIZAÇÃO', 'BR': 'BAIRRO', 'CAM': 'CAMINHO', 'SIT': 'SÍTIO', 'SITIO': 'SÍTIO', 'PC': 'PRAÇA', 'BC': 'BECO', 'QTA': 'QUINTA', 'CC': 'CALÇADA', 'MTE': 'MONTE', 'AL': 'ALAMEDA', 'CSL': 'CASAL', 'VR': 'VEREDA', 'CAN': 'CANADA', 'LOTEAM': 'LOTEAMENTO', 'AZ': 'AZINHAGA', 'IMP': 'IMPASSE', 'ALDT': 'ALDEAMENTO', 'VLA': 'VIELA', 'LAD': 'LADEIRA', 'PTO': 'PÁTIO', 'RAMP': 'RAMPA', 'CPO': 'CAMPO', 'VL': 'VILA', 'ESCNH': 'ESCADINHAS', 'ZN': 'ZONA', 'HRD': 'HERDADE', 'QLHA': 'QUELHA', 'ROT': 'ROTUNDA', 'ESC': 'ESCADAS', 'PQ': 'PARQUE', 'JRD': 'JARDIM', 'TERR': 'TERREIRO', 'LEV': 'LEVADA', 'PTE': 'PONTE', 'ENT': 'ENTRADA', 'CCNH': 'CALÇADINHA', 'ARRM': 'ARRUAMENTO', 'VAR': 'VARIANTE', 'RAM': 'RAMAL', 'CRC': 'CIRCULAR'}[pt[1]]) THEN pt[2:] ELSE pt END AS pt)
+  FROM portuguese
+), in_words AS (
+  SELECT *, CASE WHEN pt IS NOT NULL THEN array_to_string(list_transform(pt, lambda word, i: CASE
+      WHEN i = len(pt) THEN word
+      WHEN word = 'N' AND pt[i + 1] = 'S' AND i + 1 < len(pt) THEN 'NOSSA'
+      WHEN word = 'S' AND i > 1 AND pt[i - 1] = 'N' THEN 'SENHORA'
+      WHEN word = 'S' AND regexp_matches(pt[i + 1], '^\p{L}{3,}$')
+      THEN CASE WHEN regexp_matches(pt[i + 1], 'A$|^(ISABEL|IRENE|CRUZ)$') THEN 'SANTA' WHEN regexp_matches(pt[i + 1], '^[AEIOUÁÉÍÓÚÂÊÔH]') THEN 'SANTO' ELSE 'SÃO' END
+      WHEN word = 'D' AND list_contains(['JOÃO', 'JOAO', 'AFONSO', 'HENRIQUE', 'NUNO', 'PEDRO', 'MANUEL', 'DINIS', 'DINIZ', 'ANTÓNIO', 'ANTONIO', 'FRANCISCO', 'JOSÉ', 'JOSE', 'SANCHO', 'LUÍS', 'LUIS', 'CARLOS', 'FREI', 'FR', 'MIGUEL', 'FERNANDO', 'DUARTE', 'VASCO', 'VICENTE', 'AUGUSTO', 'JERÓNIMO', 'JERONIMO', 'RODRIGO', 'DOMINGOS', 'SEBASTIÃO', 'SEBASTIAO', 'DIOGO', 'JORGE', 'FUAS', 'MARTINHO', 'PAIO', 'ÁLVARO', 'ALVARO', 'GONÇALO', 'GONCALO', 'PAULO', 'BOSCO'], pt[i + 1]) THEN 'DOM'
+      WHEN word = 'D' AND list_contains(['MARIA', 'LEONOR', 'AMÉLIA', 'AMELIA', 'FILIPA', 'INÊS', 'INES', 'MAFALDA', 'ESTEFÂNIA', 'ESTEFANIA', 'CATARINA', 'TERESA', 'BRITES', 'ISABEL', 'LUÍSA', 'LUISA', 'ANA', 'GLÓRIA', 'GLORIA', 'JOANA', 'BEATRIZ', 'FRANCISCA', 'DELFINA', 'BRANCA', 'CONSTANÇA', 'CONSTANCA', 'URRACA'], pt[i + 1]) THEN 'DONA'
+      WHEN i = 1 THEN coalesce(MAP {'R': 'RUA', 'AV': 'AVENIDA', 'TV': 'TRAVESSA', 'PCT': 'PRACETA', 'ESTR': 'ESTRADA', 'LG': 'LARGO', 'URB': 'URBANIZAÇÃO', 'BR': 'BAIRRO', 'CAM': 'CAMINHO', 'SIT': 'SÍTIO', 'SITIO': 'SÍTIO', 'PC': 'PRAÇA', 'BC': 'BECO', 'QTA': 'QUINTA', 'CC': 'CALÇADA', 'MTE': 'MONTE', 'AL': 'ALAMEDA', 'CSL': 'CASAL', 'VR': 'VEREDA', 'CAN': 'CANADA', 'LOTEAM': 'LOTEAMENTO', 'AZ': 'AZINHAGA', 'IMP': 'IMPASSE', 'ALDT': 'ALDEAMENTO', 'VLA': 'VIELA', 'LAD': 'LADEIRA', 'PTO': 'PÁTIO', 'RAMP': 'RAMPA', 'CPO': 'CAMPO', 'VL': 'VILA', 'ESCNH': 'ESCADINHAS', 'ZN': 'ZONA', 'HRD': 'HERDADE', 'QLHA': 'QUELHA', 'ROT': 'ROTUNDA', 'ESC': 'ESCADAS', 'PQ': 'PARQUE', 'JRD': 'JARDIM', 'TERR': 'TERREIRO', 'LEV': 'LEVADA', 'PTE': 'PONTE', 'ENT': 'ENTRADA', 'CCNH': 'CALÇADINHA', 'ARRM': 'ARRUAMENTO', 'VAR': 'VARIANTE', 'RAM': 'RAMAL', 'CRC': 'CIRCULAR'}[word], word)
+      ELSE coalesce(MAP {'DR': 'DOUTOR', 'DRA': 'DOUTORA', 'PROF': 'PROFESSOR', 'ENG': 'ENGENHEIRO', 'GEN': 'GENERAL', 'INF': 'INFANTE', 'CAP': 'CAPITÃO', 'CMDT': 'COMANDANTE', 'ALM': 'ALMIRANTE', 'FR': 'FREI', 'COR': 'CORONEL', 'CONS': 'CONSELHEIRO', 'TEN': 'TENENTE', 'VISC': 'VISCONDE', 'MQ': 'MARQUÊS', 'DQ': 'DUQUE', 'ARQ': 'ARQUITETO', 'PE': 'PADRE', 'BRIG': 'BRIGADEIRO', 'SARG': 'SARGENTO', 'ALF': 'ALFERES', 'MAJ': 'MAJOR', 'MONS': 'MONSENHOR', 'EMB': 'EMBAIXADOR', 'STA': 'SANTA', 'STO': 'SANTO', 'NSA': 'NOSSA', 'SRA': 'SENHORA', 'SR': 'SENHOR', 'QTA': 'QUINTA', 'BR': 'BAIRRO', 'URB': 'URBANIZAÇÃO'}[word], word) END), ' ') END AS pt_street
+  FROM once
 )
 SELECT
   coalesce(
@@ -200,11 +222,11 @@ SELECT
     WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),
       '^((?:old|crowsnest|provincial trunk|\d{4,}) )?(\d+[a-z]?(?:\+\d+[a-z]?)?) (?:hwy|highway)( [nsew])?$', '\1Highway \2\3', 'i'),
       '^(\d+[a-z]?) (?:rte|route)( [nsew])?$', 'Route \1\2', 'i'), '')
-    ELSE nullif(trim(street), '') END AS street,
+    ELSE nullif(trim(coalesce(pt_street, street)), '') END AS street,
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit)
-    WHEN country = 'PT' THEN nullif(regexp_replace(trim(number), '^[Nn][ºo°.]* ?(\d)', '\1'), '')
+    WHEN country = 'PT' THEN CASE WHEN trim(number) NOT IN ('S N', 'SN', 'S/N') THEN nullif(regexp_replace(trim(number), '^([Nn][ºo°.]*|CCI|CP) ?(\d)', '\2'), '') END
     WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{8}$') THEN NULL
     WHEN country = 'US' THEN nullif(regexp_replace(trim(regexp_replace(coalesce(nullif(pair.house, ''), number), ' ?<null>', '', 'gi')), '^0+([1-9]|$)', '\1'), '')
     WHEN country = 'MX' AND regexp_matches(trim(number), '^\W*(SIN (VALOR|NUMERO|SN).*|SN ?VALOR|SN ?LOTE.*|\* ?SN|S N|LOTE BALDIO|EN CONSTRUCCION)$') THEN 'SN'
@@ -219,4 +241,4 @@ SELECT
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
   CASE WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
-FROM written
+FROM in_words

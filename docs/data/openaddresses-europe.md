@@ -31,8 +31,8 @@ The file names a municipality in the genitive (`ΔΗΜΟΣ ΚΟΜΟΤΗΝΗΣ`).
 | OpenAddresses source | Why not |
 |---|---|
 | `cy/countrywide` | CC BY 4.0 (data.gov.cy), but no house numbers and about 4% of the country |
-| `pt/countrywide` | Same publisher as the blocked Overture source (S21). OpenAddresses says CC BY 4.0; the publisher's page does not state it |
-| `pt` Cascais | CC BY at the publisher; one municipality of 308. Worth adding only if S21 stays blocked |
+| `pt/countrywide` | The same data as Overture's, which is used (S21, CC BY 4.0) |
+| `pt` Cascais | CC BY at the publisher; one municipality of 308, and S21 has it |
 | `se` Gothenburg | CC0 on data.europa.eu, but the download host's certificate does not verify, so the file cannot be trusted |
 | `se` Malmö | CC0 by OpenAddresses only; the publisher's page did not answer |
 | `se` Stockholm, Nacka | No licence stated |

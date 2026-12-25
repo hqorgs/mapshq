@@ -13,8 +13,8 @@
 
 MapsHQ launches in North America and Europe. Coverage is uneven: Overture addresses covers 29 of
 the launch countries (some source by source, some only partly), five EU members and the United
-Kingdom have no Overture source at all, and four Overture sources are blocked by the licence
-review, including the only one for Portugal. Customers will ask what MapsHQ can and cannot resolve in each country, and the seeder, the
+Kingdom have no Overture source at all, and some Overture sources are blocked by the licence
+review. Customers will ask what MapsHQ can and cannot resolve in each country, and the seeder, the
 attribution output and the coverage page all need one list of sources to agree on.
 
 ## Decision
@@ -28,7 +28,7 @@ attribution output and the coverage page all need one list of sources to agree o
    `approved`, approved with conditions → `conditional`, blocked → `blocked`, needs counsel →
    `pending`. The test reads the licence review and fails if a status drifts.
 3. **Overture is the primary address feed**, admitted source by source. Blocked Overture sources
-   (Michigan counties S06, US local sources S54 to S59, Yukon S10, Portugal S21)
+   (Michigan counties S06, US local sources S54 to S59, Yukon S10)
    stay in the matrix as `blockedSources` so staging can filter their rows out; they are never a
    tier source.
 4. **Germany is recorded per Land.** Overture has sources for 15 Länder and none for Bavaria, which
@@ -113,7 +113,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | Netherlands (NL) | `overture-nl` S17 | `overture-nl` S17 | `geonames-nl` S30 | `overture-nl` S17 | CC-BY-4.0, CC0-1.0 (S17, S30) | BAG (Basisregistratie Adressen en Gebouwen) from PDOK, sourced from Kadaster | `rooftop` | None known | #22, #29, #30 |
 | Norway (NO) | `overture-no` S12 | `overture-no` S12 | `geonames-no` S30 | `overture-no` S12 | CC-BY-4.0 (S12, S30) | Kartverket, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
 | Poland (PL) | `overture-pl` S20 | `overture-pl` S20 | `geonames-pl` S30 | `overture-pl` S20 | CC-BY-4.0, LicenseRef-PL-NoConditions (S20, S30) | Poland data from the Polish Law on Geodesy and Cartography | `rooftop` | 3.08M of 8.64M rows have no street (village addressing, B0); those resolve by locality and number. | #22, #29, #30 |
-| Portugal (PT) | Not available: The only source is blocked in the licence review. | Not available: The only source is blocked in the licence review. | `geonames-pt` S30 | Not available: The only source is blocked in the licence review. | CC-BY-4.0 (S30) | GeoNames only | `place` | Overture lists Portugal (5.6M rows) but no licence for its INE source, so it is blocked; places only until a licence is found (#24 or a dados.gov.pt record). | #22, #24, #29 |
+| Portugal (PT) | `overture-pt` S21 | `overture-pt` S21 | `geonames-pt` S30 | `overture-pt` S21 | CC-BY-4.0 (S21, S30) | Instituto Nacional de Estatística, Base Nacional de Moradas, licensed under CC BY 4.0, modified by MapsHQ | `rooftop` | None known | #22, #24, #29, #30, #321 |
 | Serbia (RS) | `overture-rs` S22 | `overture-rs` S22 | `geonames-rs` S30 | `overture-rs` S22 | CC-BY-4.0, LicenseRef-RS-Open-Data (S22, S30) | Republički geodetski zavod, data.gov.rs, downloaded {downloaded}, modified by MapsHQ | `rooftop` | None known | #22, #29, #30 |
 | Slovakia (SK) | `overture-sk` S17 | `overture-sk` S17 | `geonames-sk` S30 | `overture-sk` S17 | CC-BY-4.0, CC0-1.0 (S17, S30) | Ministry of Interior of the Slovak Republic | `rooftop` | 0.94M of 1.70M rows have no street (B0). | #22, #29, #30 |
 | Slovenia (SI) | `overture-si` S12 | `overture-si` S12 | `geonames-si` S30 | `overture-si` S12 | CC-BY-4.0 (S12, S30) | GURS, licensed under CC BY 4.0 | `rooftop` | None known | #22, #29, #30 |
@@ -221,7 +221,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `overture-dk` | S18 | overture | address | LicenseRef-DK-Frie-Geodata | conditional | Indeholder data fra Styrelsen for Dataforsyning og Infrastruktur, adressedata, {downloaded} |
 | `overture-ch` | S19 | overture | address | LicenseRef-swisstopo-OGD | conditional | ©swisstopo |
 | `overture-pl` | S20 | overture | address | LicenseRef-PL-NoConditions | approved | Poland data from the Polish Law on Geodesy and Cartography |
-| `overture-pt` | S21 | overture | address | None stated by Overture; none found | blocked | Instituto Nacional de Estatística |
+| `overture-pt` | S21 | overture | address | CC-BY-4.0 | conditional | Instituto Nacional de Estatística, Base Nacional de Moradas, licensed under CC BY 4.0, modified by MapsHQ |
 | `overture-rs` | S22 | overture | address | LicenseRef-RS-Open-Data | conditional | Republički geodetski zavod, data.gov.rs, downloaded {downloaded}, modified by MapsHQ |
 | `overture-hr` | S23 | overture | address | LicenseRef-HR-Open-Licence | conditional | Državna geodetska uprava, last updated {updated}, Open Licence (data.gov.hr/otvorena-dozvola), modified by MapsHQ |
 | `overture-is` | S24 | overture | address | LicenseRef-IS-Reuse-Guidelines | conditional | Byggir á upplýsingum frá Húsnæðis-, mannvirkja- og skipulagsstofnun (HMS) |

@@ -1592,9 +1592,7 @@
       ]
     },
     {
-      "blockedSources": [
-        "overture-pt"
-      ],
+      "blockedSources": [],
       "place": {
         "sources": [
           "geonames-pt"
@@ -1605,30 +1603,32 @@
       "group": "europe-overture",
       "inOverture": true,
       "address": {
-        "sources": [],
-        "notAvailable": "The only source is blocked in the licence review."
+        "sources": [
+          "overture-pt"
+        ]
       },
       "street": {
-        "sources": [],
-        "notAvailable": "The only source is blocked in the licence review."
+        "sources": [
+          "overture-pt"
+        ]
       },
       "postcode": {
-        "sources": [],
-        "notAvailable": "The only source is blocked in the licence review."
+        "sources": [
+          "overture-pt"
+        ]
       },
       "poi": {
         "sources": [
           "overture-places-pt"
         ]
       },
-      "expectedLevel": "place",
-      "knownGaps": [
-        "Overture lists Portugal (5.6M rows) but no licence for its INE source, so it is blocked; places only until a licence is found (#24 or a dados.gov.pt record)."
-      ],
+      "expectedLevel": "rooftop",
+      "knownGaps": [],
       "owners": [
         "M22",
         "M24",
         "M29",
+        "M30",
         "M145"
       ],
       "b0": {
@@ -1641,6 +1641,7 @@
         "CDLA-Permissive-2.0"
       ],
       "licenceRows": [
+        "S21",
         "S30",
         "S48"
       ]
@@ -3315,10 +3316,12 @@
       "provider": "overture",
       "tier": "address",
       "licenceRow": "S21",
-      "status": "blocked",
-      "licenseName": "None stated by Overture; none found",
-      "attributionText": "Instituto Nacional de Estatística",
-      "notes": "No licence found. Ask INE or find the dados.gov.pt record. Must be filtered out of Overture rows at staging."
+      "status": "conditional",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "attributionText": "Instituto Nacional de Estatística, Base Nacional de Moradas, licensed under CC BY 4.0, modified by MapsHQ",
+      "notes": "The licence is stated in the publisher's record in the national geodata catalogue, harvested by dados.gov.pt (base-nacional-de-moradas); Overture lists none.",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
     },
     {
       "shareAlike": false,

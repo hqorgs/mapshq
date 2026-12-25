@@ -391,11 +391,16 @@ export function canonicalText(text: string, profile: CountryProfile, options: Ca
   return canonicalWords(foldWords(text), profile, options).join(' ')
 }
 
-/** Folded words with their official short forms written out (`manchester xing`), or undefined where there are none. */
+/**
+ * Folded words with their official short forms written out (`manchester xing`), or undefined where there are none.
+ * One letter at the end is a flat or a side, not a word: `av s joao 12 s` (#321).
+ */
 export function withoutShortEndings(words: readonly string[], profile: CountryProfile): string[] | undefined {
-  if (!profile.shortEndings.size || !words.some((word, i) => i > 0 && profile.shortEndings.has(word)))
+  const written = (word: string, i: number): string | undefined =>
+    i > 0 && (word.length > 1 || i < words.length - 1) ? profile.shortEndings.get(word) : undefined
+  if (!profile.shortEndings.size || !words.some((word, i) => written(word, i) !== undefined))
     return undefined
-  return words.map((word, i) => i > 0 ? profile.shortEndings.get(word) ?? word : word)
+  return words.map((word, i) => written(word, i) ?? word)
 }
 
 export interface CanonicalStreet {

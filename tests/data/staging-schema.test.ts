@@ -124,7 +124,7 @@ describe('staging schema (#21)', () => {
       const [row] = await Array.fromAsync(duckdbRows<{ hit: boolean }>(`SELECT regexp_matches(upper(trim(${lit(street)})), ${lit(pattern)}) AS hit`))
       return row!.hit
     }
-    for (const [country, street] of [['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
+    for (const [country, street] of [['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
       ['US', 'Unnamed Segment'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY']] as const)
       expect([street, await said(country, street)]).toEqual([street, true])
     for (const [country, street] of [['FR', 'Rue Sans Nom'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'],
@@ -222,6 +222,32 @@ describe('staging schema (#21)', () => {
     await writeOverture(file, ['N 11', 'Nº 8', 'N 44A', '12', 'NORBERT', 'LOTE 15'].map((number, i) => [`p${i}`, 'PT', 'R Nogueiras', number, ['Braga', 'Braga'], 'pt/countrywide', -8.42, 41.55]))
     const rows = await Array.fromAsync(duckdbRows<{ number: string }>(`SELECT number FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'PT' })}) ORDER BY source_id`))
     expect(rows.map(row => row.number)).toEqual(['11', '8', '44A', '12', 'NORBERT', 'LOTE 15'])
+  })
+
+  it('writes out the types and titles of the Portuguese register (#321)', async () => {
+    const file = join(root, 'portugal-names.parquet')
+    const names: [string, string][] = [
+      ['R DR CARLOS MOREIRA', 'RUA DOUTOR CARLOS MOREIRA'],
+      ['PCT NSA SRA DO CARMO', 'PRACETA NOSSA SENHORA DO CARMO'],
+      ['ESTR N S FÁTIMA', 'ESTRADA NOSSA SENHORA FÁTIMA'],
+      ['TV S BENTO', 'TRAVESSA SÃO BENTO'],
+      ['BC S MARINHA', 'BECO SANTA MARINHA'],
+      ['LG S ANTÓNIO', 'LARGO SANTO ANTÓNIO'],
+      ['AV D JOÃO V', 'AVENIDA DOM JOÃO V'],
+      ['R D MARIA PIA', 'RUA DONA MARIA PIA'],
+      // `d'Almeida` is no Dom, and streets named by a letter keep it.
+      ['AV ANTÓNIO MARTINS D ALMEIDA', 'AVENIDA ANTÓNIO MARTINS D ALMEIDA'],
+      ['R D', 'RUA D'],
+      ['R S', 'RUA S'],
+      ['AZ AZINHAGA FONTINHA', 'AZINHAGA FONTINHA'],
+      ['SIT SITIO DO VALE', 'SÍTIO DO VALE'],
+      ['EN 125', 'EN 125'],
+      ['S BRÁS', 'SÃO BRÁS'],
+    ]
+    await writeOverture(file, names.map(([street], i) => [`p${String(i).padStart(2, '0')}`, 'PT', street, ['CCI 9', 'S N', 'CASA 9'][i] ?? '1', ['LISBOA'], 'pt/countrywide', -9.14, 38.71]))
+    const rows = await Array.fromAsync(duckdbRows<{ street: string, number: string | null }>(`SELECT street, number FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'PT' })}) ORDER BY source_id`))
+    expect(rows.map(row => row.street)).toEqual(names.map(([, written]) => written))
+    expect(rows.slice(0, 3).map(row => row.number)).toEqual(['9', null, 'CASA 9'])
   })
 
   it('takes an Estonian small place for the street of its village (#293)', async () => {
