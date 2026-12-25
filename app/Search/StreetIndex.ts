@@ -176,13 +176,24 @@ export class IndexUnavailableError extends Error {
 /**
  * Thrown by `search` when the engine is up but did not answer in time: it is
  * overloaded, not gone. The request is shed (503 with a short Retry-After)
- * rather than sent to degraded mode, whose index is slower still and would
- * only deepen the overload.
+ * rather than sent to degraded mode: its time is already used up.
  */
 export class IndexTimeoutError extends Error {
   constructor(message = 'The search engine did not answer in time') {
     super(message)
     this.name = 'IndexTimeoutError'
+  }
+}
+
+/**
+ * Thrown by `search` when the engine never started on it: every slot was taken
+ * for as long as a search may wait (#262). Most of the request's time is left,
+ * so an index on disk with `boundedReads` can still answer it.
+ */
+export class IndexBusyError extends IndexTimeoutError {
+  constructor(message = 'The search engine had no slot free') {
+    super(message)
+    this.name = 'IndexBusyError'
   }
 }
 

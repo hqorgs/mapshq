@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import type { StreetDocument, StreetHypothesis } from '../../app/Search/StreetIndex'
+import type { StreetDocument, StreetHypothesis, StreetIndex } from '../../app/Search/StreetIndex'
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -14,7 +14,7 @@ import {
   prefixIndexFileName,
   SqlitePrefixStreetIndex,
 } from '../../app/Search/SqlitePrefixStreetIndex'
-import { IndexTimeoutError, IndexUnavailableError } from '../../app/Search/StreetIndex'
+import { IndexBusyError, IndexTimeoutError, IndexUnavailableError } from '../../app/Search/StreetIndex'
 import { suggest } from '../../app/Search/suggest'
 import { WorkerPrefixStreetIndex } from '../../app/Search/WorkerPrefixStreetIndex'
 import { freshBillingState } from '../fixtures/billing'
@@ -289,8 +289,7 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
   })
 
   it('sheds a request whose engine is up but slow instead of degrading it (#41, #61)', async () => {
-    // Under load the engine times out; the degraded index is slower still and
-    // runs on the event loop, so falling back would turn overload into an outage.
+    // The search ran until the request's time was up: nothing is left for another.
     let degradedSearches = 0
     const degraded = { ...index, search: async (...args: Parameters<typeof index.search>) => { degradedSearches++; return index.search(...args) } }
     const slowPrimary = {
@@ -302,6 +301,21 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     const run = suggest({ q: 'rue de riv', params: { limit: 5 } }, { index: slowPrimary, degradedIndex: degraded, release: 'r1', attribution: () => 'Test attribution' })
     await expect(run).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
     expect(degradedSearches).toBe(0)
+  })
+
+  it('answers a search the engine had no slot for from a file that bounds its reads (#262)', async () => {
+    const busy = { ...index, engine: 'typesense', search: async () => { throw new IndexBusyError() } } as unknown as StreetIndex
+    const ask = (boundedReads: boolean, search = index.search.bind(index)) => suggest(
+      { q: 'rue de riv', params: { limit: 5 } },
+      { index: busy, degradedIndex: { ...index, boundedReads, search } as unknown as StreetIndex, release: 'r1', attribution: () => 'Test attribution' },
+    )
+    const answered = await ask(true)
+    expect(answered.body.results[0]!.text.toLowerCase()).toContain('rue de rivoli')
+    // Marked, so it is never cached.
+    expect(answered.degraded).toBe(true)
+    // An older file can take seconds for one letter, and a file that fails is no worse than none.
+    await expect(ask(false)).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+    await expect(ask(true, async () => { throw new IndexUnavailableError() })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
   })
 
   it('serves HTTP /v1/suggest and /v1/search with X-MapsHQ-Degraded: 1 during Tier 1 outage', async () => {

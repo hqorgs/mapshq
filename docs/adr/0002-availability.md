@@ -22,6 +22,10 @@ box is terminated. No user-visible downtime. Mechanism: stacksjs/ts-cloud#261 (C
 ready, `/v1/suggest` and `/v1/search` are answered from an on-disk street-prefix index built from
 the same release artifacts, and responses carry `X-MapsHQ-Degraded: 1`.
 
+Degraded mode also answers a search that a running Typesense had no slot free for within 300 ms (#262),
+provided the file on disk bounds its reads (`StreetIndex.boundedReads`, files built since `ca04373`). A
+search Typesense started and did not finish in time is still refused: its time is up.
+
 ## Amendment, 2026-12-08: in-place refresh on the shared host
 
 MapsHQ moved onto the shared HQ host on 2026-12-07 (`DEPLOY.md`), so there is no box of its own to

@@ -23,7 +23,7 @@ import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
 import { foldText } from './normalize'
-import { compareHits, haversineMeters, IndexTimeoutError, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
+import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
 const CELL_SCALE = 2
@@ -394,8 +394,9 @@ export class TypesenseStreetIndex implements StreetIndex {
    * because it is still loading its index after a start, becomes
    * `IndexUnavailableError` (degraded mode may answer); one that is up but
    * did not answer within `timeoutMs`, or had no slot free within
-   * `queueTimeoutMs`, becomes `IndexTimeoutError` (the request is shed). The
-   * two differ on purpose: a queue that long is overload, while a search
+   * `queueTimeoutMs` (`IndexBusyError`), becomes `IndexTimeoutError`: the
+   * request is shed, or answered from disk when it only waited (#262). The
+   * two limits differ on purpose: a queue that long is overload, while a search
    * already running is answered soon and costs the same if nobody waits. Five unreachable answers
    * running open the circuit for five seconds, failing fast. Timeouts never
    * open it: they come from a queue of costly queries, and opening it would
@@ -435,7 +436,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const unreachable = notReady || /ECONNREFUSED|ConnectionRefused|fetch failed|Unable to connect|ECONNRESET|socket hang up/i.test(message)
       const timedOut = !unreachable && ((error as Error)?.name === 'TimeoutError' || /timed? ?out/i.test(message))
       if (timedOut)
-        throw new IndexTimeoutError(queued ? `Typesense ${what} had no slot free within ${queueTimeoutMs} ms` : `Typesense ${what} did not answer within ${timeoutMs} ms`)
+        throw queued ? new IndexBusyError(`Typesense ${what} had no slot free within ${queueTimeoutMs} ms`) : new IndexTimeoutError(`Typesense ${what} did not answer within ${timeoutMs} ms`)
       if (unreachable) {
         this.consecutiveFailures++
         if (this.consecutiveFailures >= TypesenseStreetIndex.CIRCUIT_THRESHOLD)

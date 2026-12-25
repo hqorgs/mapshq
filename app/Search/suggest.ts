@@ -20,7 +20,7 @@ import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './
 import type { Resolution } from './resolveHouseNumber'
 import type { LatLng, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { unitAsWritten } from './CountryProfile'
-import { IndexTimeoutError, IndexUnavailableError, STREET_KINDS } from './StreetIndex'
+import { IndexBusyError, IndexTimeoutError, IndexUnavailableError, STREET_KINDS } from './StreetIndex'
 import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
@@ -154,16 +154,24 @@ async function searchTier1(
     return { hitLists, degraded: partial }
   }
   catch (error) {
-    // Degraded mode (ADR 0002) is for an engine that is down, never for one
-    // that is slow: its on-disk index is slower still, so sending a deadline
-    // miss there turns a busy minute into an outage.
-    if (deps.degradedIndex && error instanceof IndexUnavailableError && !options.signal.aborted) {
-      const hitLists = await deps.degradedIndex.search(searches, options.explain ? { explain: true } : {})
-      return { hitLists, degraded: true }
+    // The on-disk index (ADR 0002) answers for an engine that is down, and for
+    // one that had no slot free, when its file answers any search in bounded
+    // time (#262). Never for a search the engine was slow at: its time is up.
+    const { degradedIndex } = deps
+    const askDisk = error instanceof IndexUnavailableError || (error instanceof IndexBusyError && degradedIndex?.boundedReads === true)
+    let cause = error
+    if (degradedIndex && askDisk && !options.signal.aborted) {
+      try {
+        return { hitLists: await degradedIndex.search(searches, options.explain ? { explain: true } : {}), degraded: true }
+      }
+      catch (failure) {
+        // An engine that is down is reported by what the index on disk said, a busy one as busy.
+        if (error instanceof IndexUnavailableError) cause = failure
+      }
     }
-    if (isSlow(error, options.signal))
-      throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1, cause: error })
-    throw error
+    if (isSlow(cause, options.signal))
+      throw new ApiError('unavailable', 'Search did not answer in time', { retryAfter: 1, cause })
+    throw cause
   }
 }
 
@@ -229,13 +237,13 @@ function isInOneOf({ document }: StreetHit, towns: readonly StreetHit[], words: 
  * `andrassy ut 60 budapest` should still answer Budapest there. With `exact`,
  * only a town by exactly that name: the words before it did find something.
  */
-async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: SuggestDeps, remaining: number, exact: boolean): Promise<StreetHit[]> {
+async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: SuggestDeps, remaining: number, exact: boolean): Promise<{ towns: StreetHit[], degraded: boolean }> {
   const words = addressWords(reading, search)
   if (words.length < 2 || words[words.length - 1]!.length < MIN_TOWN_WORD || !/^[a-z]/.test(words[words.length - 1]!))
-    return []
+    return { towns: [], degraded: false }
   const tails = [...new Set([2, 1].filter(n => n < words.length).map(n => words.slice(-n).join(' ')))]
   const { proximity, countries, bbox, prefix, limit } = search
-  const { hitLists } = await searchTier1(deps, tails.map(text => ({
+  const { hitLists, degraded } = await searchTier1(deps, tails.map(text => ({
     text,
     kinds: ['place' as const],
     dropTokens: false,
@@ -250,7 +258,7 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
     hitLists.forEach((list, i) => { hitLists[i] = list.filter(hit => hit.document.name === tails[i] || !!hit.document.name_alt?.includes(tails[i]!)) })
   const at = hitLists.findIndex(list => list.length > 0)
   const missing = words.length - (at < 0 ? 0 : tails[at]!.split(' ').length)
-  return (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing }))
+  return { towns: (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing })), degraded }
 }
 
 /** Least letters of a town being typed to look for it: `mil` for Milano. */
@@ -484,7 +492,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const words = addressWords(hypotheses[0]!, searches[0]!)
     const hits = hitLists.flatMap((list, i) => found(list, i))
     if (words.length && !hits.some(hit => isWhereTyped(hit, words, searches[0]!.prefix !== false))) {
-      const towns = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing)
+      const { towns, degraded: fromDisk } = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing)
+      townsDegraded = fromDisk
       if (towns.length && !hits.some(hit => isInOneOf(hit, towns, words)))
         hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
     }
@@ -499,7 +508,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       try {
         const more = await searchTier1(deps, inTown.map(t => t.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
         inTown.forEach(({ i }, n) => { hitLists[i] = [...hitLists[i]!, ...more.hitLists[n]!] })
-        townsDegraded = more.degraded
+        townsDegraded ||= more.degraded
       }
       catch (error) {
         // The streets around the town are still an answer, only not one to keep.
