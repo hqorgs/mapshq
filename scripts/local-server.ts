@@ -6,6 +6,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
+import { makeSampleRelease } from '../tests/fixtures/release'
 
 export interface LocalServer {
   createAccount: () => Promise<{ email: string, password: string }>
@@ -30,11 +31,25 @@ async function ready(url: string): Promise<void> {
   throw new Error(`${url} did not answer within 90 seconds`)
 }
 
+/** The search index the server answers from: two German streets, made for this run. A developer's own release stays as it is. */
+async function sampleSearch(output: string, env: Record<string, string | undefined>): Promise<Record<string, string>> {
+  const release = 'app-check'
+  const dir = join(output, 'search', release)
+  const pointer = { MAPS_RELEASE_POINTER: join(output, 'search', 'current.json') }
+  await makeSampleRelease(dir, release)
+  const child = Bun.spawn(['./buddy', 'maps:load', '--release', release, '--dir', dir], { env: { ...env, ...pointer }, stdout: 'pipe', stderr: 'pipe' })
+  const said = (await Promise.all([child.stdout, child.stderr].map(stream => new Response(stream).text()))).join('')
+  if (await child.exited !== 0)
+    throw new Error(`buddy maps:load could not load the sample release: ${said}`)
+  return pointer
+}
+
 /** Starts the API and the site, logging to `output`, and waits until they answer. */
 export async function startLocalServer(base: URL, output: string): Promise<LocalServer> {
   mkdirSync(output, { recursive: true })
   const apiPort = String(Number(base.port) + 1)
-  const env = { ...process.env, APP_ENV: 'development', PORT: base.port, PORT_API: apiPort }
+  const own = { ...process.env, APP_ENV: 'development', PORT: base.port, PORT_API: apiPort }
+  const env = { ...own, ...await sampleSearch(output, own) }
 
   // Each server has its own process group, so stopping it stops what it started.
   const children = [

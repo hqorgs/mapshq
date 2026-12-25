@@ -179,15 +179,25 @@ async function systemEvents(script: string): Promise<void> {
     throw new Error(`osascript could not run ${script}: ${problem.trim()}`)
 }
 
-/** Cmd+Shift+Space while Finder is in front opens the popover ready to type in, and Escape closes it (#136). */
+/**
+ * Cmd+Shift+Space while Finder is in front opens the popover ready to type in,
+ * Enter picks a suggestion, and Escape closes it (#136).
+ */
 async function quickGeocode(studio: Studio): Promise<void> {
   await systemEvents('tell application "Finder" to activate')
   await Bun.sleep(1000)
   await systemEvents('tell application "System Events" to key code 49 using {command down, shift down}')
   await studio.until('Quick Geocode popover', () => studio.popover)
   await studio.see('qg-search', 30, QUICK_GEOCODE)
-  await systemEvents('tell application "System Events" to keystroke "rivoli"')
-  await studio.until('typed text in the popover', () => studio.node('qg-search', QUICK_GEOCODE)?.value === 'rivoli')
+  await systemEvents('tell application "System Events" to keystroke "hauptstr 12"')
+  await studio.until('typed text in the popover', () => studio.node('qg-search', QUICK_GEOCODE)?.value === 'hauptstr 12')
+  // The list is a window of its own, which the driver does not see: time for its answer.
+  await Bun.sleep(3000)
+  await systemEvents('tell application "System Events" to key code 125')
+  await systemEvents('tell application "System Events" to key code 36')
+  const { value } = await studio.see('qg-result-address', 15, QUICK_GEOCODE)
+  if (!String(value).startsWith('Hauptstraße 12'))
+    throw new Error(`Enter picked "${value}" for "hauptstr 12"`)
   await studio.picture('quick-geocode', QUICK_GEOCODE)
   await systemEvents('tell application "System Events" to key code 53')
   await studio.until('popover closed by Escape', () => !studio.popover)
