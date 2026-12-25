@@ -395,6 +395,14 @@ function nameAgreement(words: readonly string[], names: readonly string[], doc: 
     return 0.5
   return names.some(n => typeLeftOut(words, n, doc.country!) || firstNameLeftOut(words, n, doc.country!, doc.locality ?? [])) ? PART_LEFT_OUT : 0
 }
+/** A town's name without what says where it lies: `frankfurt` for `frankfurt am main` (#330). */
+function withoutSite(town: string, country: string | undefined): string {
+  const parts = town.split(' ')
+  const languages = (country ? profileFor(country)?.languages : undefined) ?? []
+  const at = parts.findIndex((part, i) => i > 0 && i < parts.length - 1 && saysWhereTownLies(part, languages))
+  return at > 0 ? parts.slice(0, at).join(' ') : town
+}
+
 /** What a street agrees with the query at least when the query names both it and its own town (`agreementOf`). */
 const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
 
@@ -409,6 +417,8 @@ const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
  * names only another locality it lists (a postal city, the municipality).
  * The word being typed is not the start of a town when it already ends the
  * street's name: the `st` of "10 downing st" is not Stockton (#266).
+ * What only says where the town lies may be left out: `berliner str frankfurt`
+ * is in Frankfurt am Main as much as in Frankfurt (Oder) (#330).
  * A region that is one city counts as the town of every street in it: Oxford
  * Street is filed under the City of Westminster, in London (#268).
  * A place is its own locality, by any of its names: "new york" names New York
@@ -442,7 +452,7 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]
-  if ((own && named(own)) || cityOfRegion(doc).some(named))
+  if ((own && (named(own) || (doc.kind !== 'place' && named(withoutSite(own, doc.country))))) || cityOfRegion(doc).some(named))
     score += 0.5
   else if (localities.some(l => l !== own && named(l)))
     score += 0.25
