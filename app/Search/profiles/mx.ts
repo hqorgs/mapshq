@@ -66,6 +66,7 @@ export default defineProfile({
     yuc: 'yucatan',
     zac: 'zacatecas',
   },
+  // The last six keep the municipality's name, which people use as well (`Apodaca`, `Ciudad Apodaca`).
   // The register gives the municipality, which these cities do not share a name with. Boxes: where the
   // municipality's addresses lie around the city (Overture 2026-11-18.0), its other towns left out.
   cityDistricts: [
@@ -94,6 +95,12 @@ export default defineProfile({
     { names: ['Ciudad Mendoza'], districts: ['Camerino Z. Mendoza'], box: [-97.195, 18.795, -97.167, 18.813], isTown: true },
     { names: ['Zumpango del Río'], districts: ['Eduardo Neri'], box: [-99.537, 17.636, -99.517, 17.667], isTown: true },
     { names: ['Ciudad Serdán'], districts: ['Chalchicomula de Sesma'], box: [-97.471, 18.959, -97.414, 19.004], isTown: true },
+    { names: ['Ciudad Apodaca'], districts: ['Apodaca'], box: [-100.271, 25.702, -100.129, 25.859] },
+    { names: ['Ciudad General Escobedo', 'Escobedo'], districts: ['General Escobedo'], box: [-100.425, 25.763, -100.261, 25.853] },
+    { names: ['Ciudad Benito Juárez'], districts: ['Juárez'], box: [-100.193, 25.54, -100.055, 25.69] },
+    { names: ['Ciudad Delicias'], districts: ['Delicias'], box: [-105.532, 28.106, -105.361, 28.246] },
+    { names: ['Ciudad Río Bravo'], districts: ['Río Bravo'], box: [-98.146, 25.471, -97.903, 26.062] },
+    { names: ['Ciudad López Mateos'], districts: ['Atizapán de Zaragoza'], box: [-99.336, 19.518, -99.212, 19.613] },
   ],
   townNames: {
     'Ciudad de México': ['Mexico City'],

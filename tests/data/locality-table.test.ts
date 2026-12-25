@@ -182,6 +182,12 @@ describe('a city its register gives by the municipality only (production: "aveni
     expect(toDocument(row('Benito Juárez', 20.989, -87.202)).d_locality).toBe('Benito Juárez')
   })
 
+  it('finds Apodaca as Ciudad Apodaca too, and still shows Apodaca', () => {
+    const doc = toDocument(row('Apodaca', 25.78, -100.19))
+    expect(doc.d_locality).toBe('Apodaca')
+    expect(doc.locality).toEqual(['apodaca', 'ciudad apodaca'])
+  })
+
   it('tells the two cities of Los Cabos apart', () => {
     expect(toDocument(row('Los Cabos', 22.89, -109.91)).d_locality).toBe('Cabo San Lucas')
     expect(toDocument(row('Los Cabos', 23.06, -109.7)).d_locality).toBe('San José del Cabo')
