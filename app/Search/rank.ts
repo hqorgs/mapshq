@@ -455,19 +455,19 @@ function isWholeName(words: readonly string[], names: readonly string[], doc: { 
 }
 
 /**
- * Whether a street's name and its own town are all the query says, its house
- * number aside. Only then has the engine nothing to add: in `main st
- * springfield il` its score tells the Springfields apart.
+ * Whether a street's name, its towns and its region are all the query says,
+ * its house number aside. Only then has the engine nothing to add: of `main st
+ * springfield il` the street in Massachusetts lacks a word.
  */
 function isAllTyped(words: readonly string[], doc: StreetHit['document'], hasNumber: boolean): boolean {
   const own = doc.display?.locality ? foldText(doc.display.locality) : doc.locality[0] ?? ''
-  const known = new Set([doc.name, ...(doc.name_alt ?? []), own].flatMap(name => name.split(' ')))
+  const known = new Set([doc.name, ...(doc.name_alt ?? []), own, ...doc.locality, ...(doc.region ?? [])].flatMap(name => name.split(' ')))
   const profile = profileFor(doc.country)
   const links = linkWordsOf(profile?.languages ?? [])
   const indexed = indexSpelling(words, doc.country)
   // A type the register does not give the street (`c/ manacor`) says nothing against it: with another type its name would not agree.
   const left = words.filter((word, i) => !known.has(word) && !links.has(word) && !profile?.streetTypes.has(word) && !(i === 0 && profile?.openingTypes.has(word)) && !(indexed.length === words.length && known.has(indexed[i]!))
-    && !(i === words.length - 1 && own.split(' ').some(part => part.startsWith(word))))
+    && !(i === words.length - 1 && [own, ...(doc.region ?? [])].some(name => name.split(' ').some(part => part.startsWith(word)))))
   return left.length === 0 || (hasNumber && left.length === 1 && /^\d/.test(left[0]!))
 }
 

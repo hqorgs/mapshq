@@ -242,6 +242,12 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
     expect(regency('regency ridge')).toBe('ridge')
     expect(regency('regency ridgec')).toBe('court')
     expect(regency('regency court ridgecrest')).toBe('court')
+    // Its region typed too: the one in Queens, not one whose own name has more of the words.
+    const queens = hit('queens', 0.7, { name: 'main st', locality: ['queens', 'new york'], region: ['ny', 'new york'], country: 'US', display: { street: 'Main St', locality: 'Queens', region: 'NY' } })
+    const creek = hit('creek', 1, { name: 'n main st', locality: ['san tan valley', 'queen creek'], region: ['az', 'arizona'], country: 'US', display: { street: 'N Main St', locality: 'San Tan Valley', region: 'AZ' } })
+    const main = (queryText: string) => rank([{ hit: creek }, { hit: queens }], { hasNumber: false, hasProximity: false, queryText, limit: 5 })[0]!.hit.document.id
+    expect(['main st queens ny', 'main st queens new y', 'main st queens'].map(main)).toEqual(['queens', 'queens', 'queens'])
+    expect(main('main st queens az')).toBe('creek')
     // Another word typed is the engine's to weigh.
     expect(first('rue de clichy paris 92110')).toBe('paris')
     // No query text: the same order as before agreement existed.
