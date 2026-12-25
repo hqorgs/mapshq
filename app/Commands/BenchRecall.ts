@@ -14,10 +14,25 @@ import { engineMs, judgeRecall, recallMarkdown, recallQuery, recallSampleSql } f
 import { LocalSwapStage } from '../Data/bench/swapStage'
 import { duckdbExec } from '../Data/duckdb'
 
-async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<{ results: RecallAnswer[], engineMs: number | null }> {
+/** Rows between two writes of the report, so a run cut short still says what it found. */
+const WRITE_EVERY = 500
+/** Waits before a search the API could not answer is asked again. */
+const AGAIN_AFTER_MS = [1_000, 5_000]
+
+async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<{ results: RecallAnswer[] | null, engineMs: number | null }> {
   const url = new URL('/v1/search', baseUrl)
   url.search = new URLSearchParams({ q: recallQuery(address), limit: '5', ...(withCountry ? { countries: address.country.toLowerCase() } : {}) }).toString()
-  const response = await fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
+  const get = (): Promise<Response> => fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
+  let response = await get()
+  for (const wait of AGAIN_AFTER_MS) {
+    if (response.status !== 503)
+      break
+    await Bun.sleep(wait)
+    response = await get()
+  }
+  // One search in ten thousand that runs into its time limit is a result, not the end of the run.
+  if (response.status === 503)
+    return { results: null, engineMs: null }
   if (!response.ok)
     throw new Error(`"${recallQuery(address)}" answered ${response.status}`)
   return { results: (await response.json() as { results: RecallAnswer[] }).results, engineMs: engineMs(response.headers.get('Server-Timing')) }
@@ -49,17 +64,24 @@ export default defineCommand((cli) => {
         await stage.open(options.release, 'load')
         log.info(`the API serves ${options.release}`)
         const rows: RecallRow[] = []
+        const write = (): string => {
+          const report = recallMarkdown(rows, options.release!)
+          if (options.out) {
+            writeFileSync(options.out, JSON.stringify(rows))
+            writeFileSync(options.out.replace(/(\.json)?$/, '.md'), report)
+          }
+          return report
+        }
         for (const address of sample) {
           const asked = await ask(stage.baseUrl, key, address, true)
           const worldwide = await ask(stage.baseUrl, key, address, false)
-          rows.push({ ...address, verdict: judgeRecall(address, asked.results), worldwide: judgeRecall(address, worldwide.results), got: asked.results[0]?.text ?? null, gotWorldwide: worldwide.results[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs })
+          rows.push({ ...address, verdict: asked.results ? judgeRecall(address, asked.results) : 'unanswered', worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs })
+          if (rows.length % WRITE_EVERY === 0) {
+            write()
+            log.info(`${rows.length} of ${sample.length} addresses asked`)
+          }
         }
-        const report = recallMarkdown(rows, options.release)
-        if (options.out) {
-          writeFileSync(options.out, JSON.stringify(rows))
-          writeFileSync(options.out.replace(/(\.json)?$/, '.md'), report)
-        }
-        console.log(report)
+        console.log(write())
         process.exitCode = ExitCode.Success
       }
       catch (error) {

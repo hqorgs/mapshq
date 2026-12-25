@@ -108,9 +108,9 @@ COPY (SELECT country, line, town, postcode, region, round(lat, 6) AS lat, round(
 }
 
 export interface RecallRow extends RecallAddress {
-  verdict: RecallVerdict
+  verdict: RecallVerdict | 'unanswered'
   /** The same address asked without saying which country it is in. */
-  worldwide: RecallVerdict
+  worldwide: RecallVerdict | 'unanswered'
   /** The first answer's text. */
   got: string | null
   gotWorldwide: string | null
@@ -172,6 +172,8 @@ Addresses businesses give of themselves (Overture places), asked of \`/v1/search
 | Country | Asked | House found | Street only | House found without the country | The open data has the house | Of those, found |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 ${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
+
+Searches the API could not answer in three tries: ${rows.flatMap(r => [r.verdict, r.worldwide]).filter(v => v === 'unanswered').length} of ${rows.length * 2}.
 
 Time in the street index, one search after another, in milliseconds:
 
