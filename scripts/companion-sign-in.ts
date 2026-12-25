@@ -10,26 +10,23 @@
  * The database must be migrated and empty: the development account's password
  * is only known to the run that creates it.
  */
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/ios-toolchain'
 import type { SimulatorStep } from 'craft-native/ios'
 import { initSimulatorDriver, serializeSimulatorSteps } from 'craft-native/ios'
+import { localBase, startLocalServer } from './local-server'
 
 const APP = 'org.mapshq.companion'
 const [device, outputArg] = process.argv.slice(2)
-const base = new URL(process.env.APP_URL || 'http://localhost:3977')
+const base = localBase()
 if (!device || !outputArg)
   throw new Error('Usage: bun scripts/companion-sign-in.ts <simulator udid> <output directory>')
-if (base.hostname !== 'localhost')
-  throw new Error(`APP_URL must be a localhost address, not ${base.origin}`)
 const output = resolve(outputArg)
-const apiPort = String(Number(base.port) + 1)
-const env = { ...process.env, APP_ENV: 'development', PORT: base.port, PORT_API: apiPort }
 
 async function run(args: string[], options: { cwd?: string, quiet?: boolean } = {}): Promise<string> {
-  const child = Bun.spawn(args, { cwd: options.cwd, env, stdout: 'pipe', stderr: 'inherit' })
+  const child = Bun.spawn(args, { cwd: options.cwd, stdout: 'pipe', stderr: 'inherit' })
   const text = await new Response(child.stdout).text()
   if (!options.quiet)
     process.stdout.write(text)
@@ -37,43 +34,6 @@ async function run(args: string[], options: { cwd?: string, quiet?: boolean } = 
   if (code !== 0)
     throw new Error(`${args.slice(0, 3).join(' ')} exited with ${code}`)
   return text
-}
-
-/** A server in its own process group, so stopping it stops what it started. */
-function serve(args: string[], log: string): () => void {
-  const file = Bun.file(join(output, log))
-  const child = Bun.spawn(args, { env, stdout: file, stderr: file, detached: true })
-  return () => {
-    try {
-      process.kill(-child.pid, 'SIGTERM')
-    }
-    catch {
-      // It has already stopped.
-    }
-  }
-}
-
-async function ready(url: string): Promise<void> {
-  for (let attempt = 0; attempt < 90; attempt++) {
-    const answer = await fetch(url).catch(() => undefined)
-    if (answer?.ok)
-      return
-    await Bun.sleep(1000)
-  }
-  throw new Error(`${url} did not answer within 90 seconds`)
-}
-
-/** The development account. The command logs its password to stderr, so neither stream is shown. */
-async function createAccount(): Promise<{ email: string, password: string }> {
-  const child = Bun.spawn(['./buddy', 'maps:dev-account'], { env, stdout: 'ignore', stderr: 'pipe' })
-  const text = await new Response(child.stderr).text()
-  const [, email, password] = /Created (\S+)\. Its password[^\n]*\n\s*(\S+)/.exec(text) ?? []
-  if (await child.exited !== 0 || !email || !password)
-    throw new Error('buddy maps:dev-account did not create a new account; start from an empty database')
-  // The typed steps can appear in Xcode's own output.
-  if (process.env.GITHUB_ACTIONS)
-    process.stdout.write(`::add-mask::${password}\n`)
-  return { email, password }
 }
 
 /** Drive one journey through the installed app and keep its screenshots. */
@@ -105,16 +65,10 @@ async function journey(name: string, steps: SimulatorStep[]): Promise<void> {
   rmSync(result, { recursive: true, force: true })
 }
 
-mkdirSync(output, { recursive: true })
 const xcodegen = await resolveXcodegen(process.cwd())
-const stops = [
-  serve(['./buddy', 'dev', '--api', '--port', apiPort], 'api.log'),
-  serve(['./buddy', 'serve', '--port', base.port], 'web.log'),
-]
+const server = await startLocalServer(base, output)
 try {
-  await ready(new URL('/api/csrf-token', base).href)
-
-  const { email, password } = await createAccount()
+  const { email, password } = await server.createAccount()
 
   await journey('sign-in', [
     { command: 'launch' },
@@ -158,7 +112,6 @@ try {
   }
 }
 finally {
-  for (const stop of stops)
-    stop()
+  server.stop()
   await run(['xcrun', 'simctl', 'ui', device, 'appearance', 'light'], { quiet: true }).catch(() => undefined)
 }

@@ -17,6 +17,8 @@ on:
       - package.json
       - bun.lock
       - scripts/follow-readme.ts
+      - scripts/local-server.ts
+      - scripts/studio-sign-in.ts
       - .github/workflows/desktop.yml
   workflow_dispatch:
 
@@ -31,7 +33,7 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -73,6 +75,30 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           plutil -lint "$app/Contents/Info.plist"
           test -s "$app/Contents/Resources/native-screen.js"
+
+      # The same app built for this checkout's own server with Craft's test
+      # driver in it, then driven through a real sign-in (#227). The build above
+      # stays the one people get, pointed at mapshq.org and without the driver.
+      - name: Sign in to Studio
+        if: matrix.root == '.'
+        env:
+          APP_URL: http://localhost:3977
+          DESKTOP_TEST_DRIVER: '1'
+        run: |
+          ./buddy key:generate
+          ./buddy migrate
+          ./buddy build:desktop
+          app=$(find storage/framework/desktop/macos -maxdepth 1 -name '*.app' | head -1)
+          bun scripts/studio-sign-in.ts "$app" "$RUNNER_TEMP/studio"
+
+      - name: Keep the pictures and logs of the sign-in
+        if: always() && matrix.root == '.'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-sign-in
+          path: ${{ runner.temp }}/studio/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Check that the sample opened and stays open
         if: matrix.root != '.'
