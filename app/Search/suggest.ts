@@ -40,7 +40,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { hasTellingWord, MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord } from './rank'
+import { hasTellingWord, MIN_REGION_PREFIX, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -288,7 +288,7 @@ function typedUnit(h: Hypothesis, country: string): string {
  * word of the name typed does not count: all of Tallinn is found for `harju
  * tänav tallinn`, because it lies in Harju maakond.
  */
-function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): { town: string, street: string } | undefined {
+function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): InTown | undefined {
   const words = addressWords(reading, search)
   const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
   for (const n of [3, 2, 1]) {
@@ -310,6 +310,38 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
     }
   }
   return undefined
+}
+
+/** A street to look for in one town only: the name without the town's words, and the town. */
+interface InTown { street: string, town: string }
+
+/** Most words of a town's name that are split off a query. */
+const MAX_TAIL_WORDS = 3
+
+/**
+ * The street a query names with another type than it has, and the town it ends
+ * in, when no street has all its words (#311): `lombard avenue san francisco`
+ * is Lombard Street, and Madrid's register has no Avenida Bravo Murillo. The
+ * engine left the town out then, so the name is looked for in the town without
+ * its type. Where the town was found, only there; else in each the last words
+ * may name.
+ */
+function otherTypeTyped(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): InTown[] {
+  const words = addressWords(reading, search)
+  if (hits.some(hit => hit.document.kind === 'street' && !hit.droppedTokens))
+    return []
+  const types = profileFor(reading.country)?.streetTypes
+  const splits: InTown[] = []
+  for (let n = 1; n <= MAX_TAIL_WORDS && n < words.length; n++) {
+    const before = words.slice(0, -n)
+    const town = words.slice(-n).join(' ')
+    const telling = tellingWords(before, reading.country)
+    // What is left out has to be a type, and what is left has to name something.
+    if (telling.length && town.length >= MIN_TOWN_PREFIX && before.some(word => types?.has(word)))
+      splits.push({ street: telling.join(' '), town })
+  }
+  const found = splits.filter(({ town }) => hits.some(({ document }) => document.kind === 'place' && (document.name === town || !!document.name_alt?.includes(town))))
+  return found.length ? found : splits
 }
 
 /** Most names of towns a street is looked for in, when the town is still being typed. */
@@ -644,12 +676,15 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     }
   }
   if (!tier1Result.degraded) {
+    const typedWords = addressWords(hypotheses[0]!, searches[0]!)
+    const streetInTown = hitLists.some(list => list.some(hit => hit.document.kind === 'street' && isWhereTyped(hit, typedWords, searches[0]!.prefix !== false)))
     const inTown = searches.flatMap((search, i) => {
       if (kinds && !kinds.includes('street')) return []
       const hits = hitLists[i] ?? []
       const missed = townMissed(hypotheses[i]!, search, hits)
-      const typed = missed ? { street: missed.street, towns: [missed.town] } : deps.towns && townBeingTyped(hypotheses[i]!, search, hits, deps.towns)
-      return (typed?.towns ?? []).map(town => ({ i, search: { ...search, text: typed!.street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false } }))
+      const begun = missed ? undefined : deps.towns && townBeingTyped(hypotheses[i]!, search, hits, deps.towns)
+      const typed: InTown[] = missed ? [missed] : begun ? begun.towns.map(town => ({ street: begun.street, town })) : streetInTown ? [] : otherTypeTyped(hypotheses[i]!, search, hits)
+      return typed.map(({ street, town }) => ({ i, search: { ...search, text: street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false } }))
     })
     if (inTown.length) {
       try {

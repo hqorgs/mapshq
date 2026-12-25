@@ -143,6 +143,14 @@ const checks: Check[] = [
   [310, 'haapsalu', 'ee', /^Haapsalu, L/, 2],
   [310, 'medicine hat', '', /^Medicine Hat, Alberta/],
   [310, 'traverse city', '', /^Traverse City, Michigan/],
+  [311, 'lombard avenue san francisco', 'us', /^Lombard St(reet)?, San Francisco/i],
+  [311, 'avenida bravo murillo madrid', 'es', /^Calle Bravo Murillo, .*Madrid/],
+  [311, 'avenue de rivoli paris', 'fr', /^Rue de Rivoli, .*Paris/],
+  [311, 'rue de clichy paris', 'fr', /^Rue de Clichy, .*Paris/],
+  [311, 'avinguda joan miró palma', 'es', /Joan Mir[oó], .*Palma/i],
+  [307, 'carrer de manacor palma', 'es', /Manacor, .*Palma/],
+  [307, 'calle miguel de unamuno zaragoza', 'es', /^Calle Miguel de Unamuno, .*Zaragoza/],
+  [307, 'highway 6 nakusp', 'ca', /^Highway 6, .*Nakusp/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

@@ -233,7 +233,7 @@ export function nameMatch(words: readonly string[], name: string): 'exact' | 'co
 }
 
 /** The words that say which street is meant: not `rue`, `de` or `st`, which thousands have. */
-function tellingWords(words: readonly string[], country: string): string[] {
+export function tellingWords(words: readonly string[], country: string): string[] {
   const profile = profileFor(country)
   const links = linkWordsOf(profile?.languages ?? [])
   return words.filter(word => word.length > 1 && !links.has(word) && !profile?.streetTypes.has(word))
@@ -444,6 +444,23 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
 }
 
 /**
+ * Whether a street's name and its own town are all the query says, its house
+ * number aside. Only then has the engine nothing to add: in `main st
+ * springfield il` its score tells the Springfields apart.
+ */
+function isAllTyped(words: readonly string[], doc: StreetHit['document'], hasNumber: boolean): boolean {
+  const own = doc.display?.locality ? foldText(doc.display.locality) : doc.locality[0] ?? ''
+  const known = new Set([doc.name, ...(doc.name_alt ?? []), own].flatMap(name => name.split(' ')))
+  const profile = profileFor(doc.country)
+  const links = linkWordsOf(profile?.languages ?? [])
+  const indexed = indexSpelling(words, doc.country)
+  // A type the register does not give the street (`c/ manacor`) says nothing against it: with another type its name would not agree.
+  const left = words.filter((word, i) => !known.has(word) && !links.has(word) && !profile?.streetTypes.has(word) && !(i === 0 && profile?.openingTypes.has(word)) && !(indexed.length === words.length && known.has(indexed[i]!))
+    && !(i === words.length - 1 && own.split(' ').some(part => part.startsWith(word))))
+  return left.length === 0 || (hasNumber && left.length === 1 && /^\d/.test(left[0]!))
+}
+
+/**
  * Words English has one street type for here, but which name different
  * streets: New York has a Lincoln Place and a Lincoln Plaza (#300).
  */
@@ -628,8 +645,11 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
     const beforeRegion = isPlace && isBeforeRegion(doc)
-    const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
+    // A street that is all the query says matches it fully, whatever the engine makes of it:
+    // `rue de clichy paris` is not Rue de Paris in Clichy.
+    if (!isPlace && agrees >= 1 && isAllTyped(words, doc, hasNumber)) bucket = maxBucket
+    const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessOtherType(agrees, words, doc)
     const d = c.hit.distanceMeters
@@ -678,8 +698,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isBeforeRegion(doc)
-      const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
       const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
+      if (!isPlace && agrees >= 1 && isAllTyped(words, doc, hasNumber)) bucket = maxBucket
+      const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessOtherType(agrees, words, doc)
       const d = entry.hit.distanceMeters

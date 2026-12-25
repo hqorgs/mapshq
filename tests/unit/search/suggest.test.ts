@@ -109,12 +109,13 @@ describe('suggest pipeline (#53)', () => {
       const { body } = await suggest({ q, params: params(countries ? { countries } : {}) }, { index: counted, store: null, attribution }, CONFIG)
       return [body.results[0]?.id, body.results[0]?.placeType, searches]
     }
-    expect(await find('andrassy ut 60 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
+    // The town, and then the street under another type there (#311).
+    expect(await find('andrassy ut 60 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 3])
     // A postcode the index does not have, and the town alone.
     expect(await find('1051 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
     expect(await find('1051 budapest andrassy ut 60', ['HU'])).toEqual(['mhq:place:1', 'place', 1])
     expect(await find('nowhere', ['HU'])).toEqual([undefined, undefined, 1])
-    expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 2])
+    expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 3])
     expect((await find('grafton street dublin, ireland'))[0]).toBe('mhq:place:2')
     // Without the comma too: only without its last word does a street in Texas match.
     expect((await find('grafton street dublin ireland'))[0]).toBe('mhq:place:2')
@@ -142,8 +143,8 @@ describe('suggest pipeline (#53)', () => {
       const { body } = await suggest({ q, params: params() }, { index: counted, store: null, attribution }, CONFIG)
       return [body.results.map(r => r.id).join(), searches]
     }
-    expect(await find('marienplatz 1 münchen')).toEqual(['mhq:place:2', 2])
-    expect(await find('marienplatz 1 munich')).toEqual(['mhq:place:2', 2])
+    expect(await find('marienplatz 1 münchen')).toEqual(['mhq:place:2', 3])
+    expect(await find('marienplatz 1 munich')).toEqual(['mhq:place:2', 3])
     // No town of exactly that name: what was found stays.
     expect((await find('marienplatz 1 munichen'))[0]).toBe('mhq:street:1')
     expect((await find('marienplatz 1 xyzzy'))[0]).toBe('mhq:street:1')
@@ -173,7 +174,7 @@ describe('suggest pipeline (#53)', () => {
     const search = async (q: string, countries: string[], hits: string[]) => {
       const real = index.search.bind(index)
       const engine = { engine: index.engine, search: async (hypotheses: Parameters<StreetIndex['search']>[0], options: Parameters<StreetIndex['search']>[1]) => {
-        if (hypotheses.some(h => h.kinds?.length === 1 && h.kinds[0] === 'place')) return real(hypotheses, options)
+        if (hypotheses.some(h => (h.kinds?.length === 1 && h.kinds[0] === 'place') || h.town)) return real(hypotheses, options)
         const all = (await real([{ text: hits[0]!, countries, limit: 10 }], options))[0]!
         return hypotheses.map(() => all.map(hit => ({ ...hit, droppedTokens: q.split(' ').length - 2 })))
       } } as unknown as StreetIndex
@@ -425,6 +426,39 @@ describe('suggest pipeline (#53)', () => {
     expect(await texts('east main st sun prairie')).toEqual(['East Main Street, Sun Prairie, WI 53590'])
     expect((await texts('4000 east main st sun prairie'))[0]).toBe('4000 East Main Street, Sun Prairie, WI 53590')
     expect((await texts('100 east main st sun prairie'))[0]).toBe('100 East Main Street, Sun Prairie, WI 53590')
+  })
+
+  it('lombard avenue san francisco: the street in that town, under the type it has (#311)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, hidden: string[] = [], importance = 600_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: shown.toLowerCase(), alt: [] }
+      return { ...base, id, kind, name, name_alt: [...alt, ...hidden], country, locality: [town.toLowerCase()], region: [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('types')
+    await index.import('types', [
+      doc('8101', 'street', 'US', 'Lombard Street', 'San Francisco'),
+      doc('8102', 'street', 'US', 'Lombard Avenue', 'Oxnard', [], 700_000),
+      doc('8103', 'place', 'US', 'San Francisco', 'San Francisco', [], 800_000),
+      // Palma's register gives no type: `calle` and `carrer` are only searchable.
+      doc('8111', 'street', 'ES', 'Joan Miró', 'Palma', ['calle joan miro', 'carrer joan miro']),
+      doc('8112', 'street', 'ES', 'Avinguda Joan Miró', 'Barcelona', [], 700_000),
+      doc('8113', 'street', 'ES', 'Manacor', 'Palma', ['calle manacor', 'carrer manacor']),
+      doc('8114', 'street', 'ES', 'Calle Vía Palma', 'Manacor', [], 700_000),
+    ])
+    await index.activate('types')
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('lombard avenue san francisco', 'US'))[0]).toBe('mhq:street:8101')
+    expect((await find('lombard st san francisco', 'US'))[0]).toBe('mhq:street:8101')
+    // Where a town has the street typed, that one, and without a town every one.
+    expect((await find('lombard avenue oxnard', 'US'))[0]).toBe('mhq:street:8102')
+    expect((await find('lombard avenue', 'US'))[0]).toBe('mhq:street:8102')
+    expect((await find('avinguda joan miró palma', 'ES'))[0]).toBe('mhq:street:8111')
+    expect((await find('avinguda joan miró barcelona', 'ES'))[0]).toBe('mhq:street:8112')
+    for (const q of ['carrer de manacor palma', 'c/ manacor palma', 'manacor palma'])
+      expect([q, (await find(q, 'ES'))[0]]).toEqual([q, 'mhq:street:8113'])
+    // A name no street of the town has stays the town's.
+    expect((await find('mulholland avenue san francisco', 'US'))[0]).toBe('mhq:place:8103')
   })
 
   it('madrid madrid: the town in a region of its name, before the streets (#309)', async () => {

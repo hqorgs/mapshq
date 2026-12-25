@@ -225,9 +225,18 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
     ], ctx('100 chandler street bos'))[0]!.hit.document.id).toBe('chandler-st-boston')
   })
 
-  it('never lifts a result above a stronger text bucket, and leaves queries that name nothing alone', () => {
+  it('never lifts a result above a stronger text bucket unless it is all the query says, and leaves queries that name nothing alone', () => {
     const strong: RankCandidate = { hit: hit('strong', 0.95, { name: 'elm street', locality: ['springfield'], display: { locality: 'Springfield' } }), resolution: res('exact', '49') }
-    expect(rank([at('weak', 'church street', 'Boston', ['boston'], 1), { ...strong }].map(c => c.hit.document.id === 'weak' ? { ...c, hit: { ...c.hit, textScore: 0.4 } } : c), ctx('49 church street boston'))[0]!.hit.document.id).toBe('strong')
+    expect(rank([at('weak', 'church street', 'Boston', ['boston'], 1), { ...strong }].map(c => c.hit.document.id === 'weak' ? { ...c, hit: { ...c.hit, textScore: 0.4 } } : c), ctx('49 church street boston suffolk'))[0]!.hit.document.id).toBe('strong')
+    // Rue de Paris in Clichy has two of the words in its name, Rue de Clichy in Paris one, and is what was typed.
+    const clichy = hit('clichy', 0.7, { name: 'rue de clichy', locality: ['paris'], country: 'FR', display: { street: 'Rue de Clichy', locality: 'Paris' } })
+    const paris = hit('paris', 1, { name: 'rue de paris', locality: ['clichy'], country: 'FR', display: { street: 'Rue de Paris', locality: 'Clichy' } })
+    const first = (queryText: string) => rank([{ hit: paris }, { hit: clichy }], { hasNumber: false, hasProximity: false, queryText, limit: 5 })[0]!.hit.document.id
+    expect(first('rue de clichy paris')).toBe('clichy')
+    expect(first('rue de clichy par')).toBe('clichy')
+    expect(first('rue de paris clichy')).toBe('paris')
+    // Another word typed is the engine's to weigh.
+    expect(first('rue de clichy paris 92110')).toBe('paris')
     // No query text: the same order as before agreement existed.
     const plain = { hasNumber: true, hasProximity: false, limit: 10 }
     const a = at('a', 'church street', 'Dorchester', ['dorchester', 'boston'], 4000)
