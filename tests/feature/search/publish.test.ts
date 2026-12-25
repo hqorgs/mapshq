@@ -9,11 +9,12 @@ import { registerTransport } from '@stacksjs/logging'
 import { Storage } from '@stacksjs/storage'
 import { buildDetail, liveRelease } from '../../../app/Admin/pipeline'
 import { ARTIFACT_DISK, uploadRelease } from '../../../app/Data/Artifacts'
+import { recordServedBefore } from '../../../app/Data/bench/servedBefore'
 import { shardOf } from '../../../app/Data/Clustering'
 import { buildManifest, readManifest, writeManifest } from '../../../app/Data/Manifest'
 import { streetIndex } from '../../../app/Search/engine'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { pruneEngineReleases, pruneReleaseDirs, publishRelease, PublishError, rollbackRelease } from '../../../app/Search/publish'
+import { prepareRelease, pruneEngineReleases, pruneReleaseDirs, publishRelease, PublishError, rollbackRelease } from '../../../app/Search/publish'
 import { readPointer, streamStreetDocuments } from '../../../app/Search/release'
 import { activeRelease, addressStore, closeRuntime, suggestDeps } from '../../../app/Search/runtime'
 import { buildTier1File, tier1FileName } from '../../../app/Search/SqliteStreetIndex'
@@ -161,6 +162,11 @@ describe('publishing a release on the serving host (#41)', () => {
     expect(again).toMatchObject({ release: 'pub-a', canary: { ok: false, answered: true } })
     // One that never served is still refused.
     await expect(publishRelease('pub-d', { goldenDir: newer, dir: releaseDirOf('pub-d') })).rejects.toThrow(/failed the canary/)
+    // Unless this machine is told it did, as the benchmark tells a rented one.
+    await recordServedBefore('pub-d')
+    expect(await prepareRelease('pub-d', { goldenDir: newer, dir: releaseDirOf('pub-d') })).toMatchObject({ release: 'pub-d', canary: { ok: false, answered: true } })
+    await streetIndex().drop('pub-d')
+    await db.deleteFrom('index_builds').where('release', '=', 'pub-d').execute()
     expect(readPointer()?.release).toBe('pub-a')
   }, 30_000)
 

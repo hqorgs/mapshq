@@ -12,6 +12,7 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { INTERNAL_SCOPE } from '../Billing/meter'
 import { BENCH_PORT } from '../Data/bench/localTypesense'
+import { recordServedBefore } from '../Data/bench/servedBefore'
 import { formatSwapMarkdown, judgeSwap, runSwap } from '../Data/bench/swap'
 import { LocalSwapStage } from '../Data/bench/swapStage'
 import Project from '../Models/Project'
@@ -56,7 +57,11 @@ export default defineCommand((cli) => {
         const rps = positive(options.rps, 'rps')
         const steadySec = positive(options.steady, 'steady')
         mkdirSync(dir, { recursive: true })
-        stage = new LocalSwapStage({ dir, releases: config.mapshq.artifacts.path, port: BENCH_PORT + 10, key: await loadKey() })
+        // Both are published releases, which this machine cannot know (#41). `loadKey` has refused any database but a local one.
+        const key = await loadKey()
+        for (const release of [options.from, options.to])
+          await recordServedBefore(release)
+        stage = new LocalSwapStage({ dir, releases: config.mapshq.artifacts.path, port: BENCH_PORT + 10, key })
         await stage.open(options.from)
         log.info(`the API serves ${options.from}`)
         const queries = prefixStreams(await loadAddresses({}))
