@@ -456,10 +456,13 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const hn = h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : undefined
     for (const hit of hitLists[i] ?? []) {
       let resolution: Resolution | undefined
+      let numberUnknown = false
       let matchedUnit: string | undefined
       let expandedUnits: Array<{ unit: string, location: { lat: number, lng: number } }> | undefined
       if (wantsAddress && hn && hit.document.kind === 'street') {
         const found = matches.get(probeKey(hit.document.id, hn))
+        // Looked up and not in the store: no house number of this street is known.
+        numberUnknown = !!found && (!found.found || found.addresses === 0)
         resolution = resolveHouseNumber({
           match: found?.found ? found.match ?? null : null,
           houseNumber: hn,
@@ -523,7 +526,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           candidates.push({ hit, hypothesis: i, resolution: { ...resolution, location: u.location }, unit: u.unit })
       }
       else {
-        candidates.push({ hit, hypothesis: i, ...(resolution ? { resolution } : {}), ...(matchedUnit ? { unit: matchedUnit } : {}) })
+        candidates.push({ hit, hypothesis: i, ...(resolution ? { resolution } : {}), ...(numberUnknown ? { numberUnknown } : {}), ...(matchedUnit ? { unit: matchedUnit } : {}) })
       }
     }
   })

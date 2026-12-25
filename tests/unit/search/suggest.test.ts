@@ -86,6 +86,25 @@ describe('suggest pipeline (#53)', () => {
     expect(top.properties!.confidence).toBe('rooftop')
   })
 
+  it('10 downing st near London, without open house numbers for the country: the street, not a house in Missouri (#266)', async () => {
+    const streets = new MemoryStreetIndex()
+    const [us, gb] = ['US', 'GB'].map(country => sampleDocuments().find(d => d.kind === 'street' && d.country === country)!)
+    const downing = { name: 'downing st', name_alt: ['downing street'], postcodes: [], importance: 10 }
+    // The sample store has number 1600 on the American street and is not asked for the British one's id.
+    await streets.createRelease('downing')
+    await streets.import('downing', [
+      { ...us!, ...downing, locality: ['ofallon'], region: ['mo'], location: { lat: 38.8, lng: -90.7 }, display: { street: 'Downing Street', locality: 'O’Fallon', region: 'MO' } },
+      { ...gb!, ...downing, id: '9010', locality: ['city of westminster'], region: [], location: { lat: 51.5032, lng: -0.127 }, display: { street: 'Downing Street', locality: 'City of Westminster' } },
+    ])
+    await streets.activate('downing')
+    const find = async (extra: Partial<GeoParams>) => (await suggest({ q: '1600 downing st', params: params(extra) }, { index: streets, store: sampleStore(), attribution }, CONFIG)).body.results
+    const near = await find({ proximity: { lat: 51.5, lng: -0.12 } })
+    expect(near.map(r => r.id)).toEqual(['mhq:street:9010', `mhq:address:${us!.id}:1600`])
+    expect(near[0]!.properties!.confidence).toBe('street')
+    // Asked from nowhere in particular, the house that is known comes first.
+    expect((await find({}))[0]!.id).toBe(`mhq:address:${us!.id}:1600`)
+  })
+
   it('75008 rue de: the Paris street by postcode, at street level', async () => {
     const top = (await run('75008 rue de')).body.results[0]!
     expect(top.text).toContain('Rue de Miromesnil')

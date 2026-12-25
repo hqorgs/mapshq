@@ -10,7 +10,7 @@
  *    region whose name is the whole query ("london"): it sits with the
  *    streets, and the blend decides (`isNamedCity`, #248).
  * 2. Inside that tier, a weighted blend of the house-number hit (exact over
- *    interpolated over none), closeness to the proximity point, importance,
+ *    interpolated over unknown over none), closeness to the proximity point, importance,
  *    and agreement with what was typed: the document's name as a phrase of
  *    the query, and the query naming the document's own locality rather than
  *    only one it also lists (a Dorchester street lists Boston; "49 church
@@ -62,6 +62,8 @@ export interface RankCandidate {
   hit: StreetHit
   /** House-number resolution for this street, when a number was typed. */
   resolution?: Resolution
+  /** The data has no house number at all on this street, so it cannot say whether the one typed is there (#266). */
+  numberUnknown?: boolean
   /** Secondary unit parsed from the query or matched in Tier 2. */
   unit?: string
   /** Stable result id (#58); defaults to the document id plus the resolved house number. */
@@ -111,6 +113,18 @@ export interface RankedCandidate extends RankCandidate {
 }
 
 const NUMBER_SCORE = { exact: 1, interpolated: 0.6, none: 0 } as const
+/**
+ * A street without any house numbers in the data (all of the United Kingdom)
+ * says nothing about the number typed. Below an estimate, so data that has the
+ * number still wins; high enough that "10 downing st" typed in London is the
+ * street around the corner and not number 10 of one in Missouri (#266).
+ */
+const UNKNOWN_NUMBER_SCORE = 0.5
+
+function numberScore(c: RankCandidate): number {
+  const hit = c.resolution?.numberHit ?? 'none'
+  return hit === 'none' && c.numberUnknown ? UNKNOWN_NUMBER_SCORE : NUMBER_SCORE[hit]
+}
 
 function candidateId(c: RankCandidate): string {
   if (c.id)
@@ -322,7 +336,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
     const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
-    const number = hasNumber && !isPlace ? NUMBER_SCORE[c.resolution?.numberHit ?? 'none'] : 0
+    const number = hasNumber && !isPlace ? numberScore(c) : 0
     const d = c.hit.distanceMeters
     const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
     const imp = doc.importance > 0 ? doc.importance : 0
@@ -339,6 +353,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     if (!prev || relevance > prev.relevance) {
       const entry: RankedCandidate = { hit: c.hit, id, relevance }
       if (c.resolution !== undefined) entry.resolution = c.resolution
+      if (c.numberUnknown) entry.numberUnknown = true
       if (c.unit !== undefined) entry.unit = c.unit
       if (c.hypothesis !== undefined) entry.hypothesis = c.hypothesis
       best.set(id, entry)
@@ -368,7 +383,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
       const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
-      const number = hasNumber && !isPlace ? NUMBER_SCORE[entry.resolution?.numberHit ?? 'none'] : 0
+      const number = hasNumber && !isPlace ? numberScore(entry) : 0
       const d = entry.hit.distanceMeters
       const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
       const imp = doc.importance > 0 ? doc.importance : 0

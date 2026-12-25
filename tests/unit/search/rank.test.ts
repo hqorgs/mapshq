@@ -12,6 +12,22 @@ const res = (numberHit: Resolution['numberHit'], houseNumber = '1600'): Resoluti
   ({ confidence: numberHit === 'exact' ? 'rooftop' : numberHit === 'none' ? 'street' : 'interpolated', accuracy: 'rooftop', numberHit, location: null, sources: [], houseNumber })
 
 describe('ranking (#51)', () => {
+  it('counts a street without any known house numbers as unknown, not as a miss (#266)', () => {
+    const order = (london: Partial<RankCandidate>): string[] => rank([
+      { hit: hit('missouri', 0.9, {}, 6_750_000), resolution: res('exact', '10') },
+      { hit: hit('london', 0.9, {}, 600), resolution: res('none', '10'), ...london },
+    ], { hasNumber: true, hasProximity: true, limit: 5 }).map(r => r.id)
+    expect(order({ numberUnknown: true })).toEqual(['london', 'missouri:10'])
+    // Has house numbers, but not this one: the address found stays first.
+    expect(order({})).toEqual(['missouri:10', 'london'])
+    // At the same distance a number that was found, or estimated, beats an unknown one.
+    const near = (numberHit: 'exact' | 'interpolated' | 'none') => rank([
+      { hit: hit('unknown', 0.9), resolution: res('none'), numberUnknown: true },
+      { hit: hit('known', 0.9), resolution: res(numberHit) },
+    ], { hasNumber: true, hasProximity: false, limit: 5 })[0]!.hit.document.id
+    expect([near('exact'), near('interpolated'), near('none')]).toEqual(['known', 'known', 'unknown'])
+  })
+
   it('puts the Pennsylvania Avenue that has 1600 above those that do not', () => {
     const candidates: RankCandidate[] = [
       { hit: hit('pa-ave-pittsburgh', 0.9, { importance: 5000 }), resolution: res('none') },
