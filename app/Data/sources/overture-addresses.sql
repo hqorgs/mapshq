@@ -63,6 +63,18 @@
 -- accent back; `CA'`, `DE'` and `FRA'` are shortened words that end in an apostrophe. `D' UNGHERIA` is D'Ungheria.
 -- Folding drops accents and apostrophes alike, so the street ids stay.
 --
+-- US counties and states pack more into a line than its street (#307), and the steps from `us_line` on take it apart:
+--   * The flat: `CENTRAL PARK DR APT 2421` was a street of its own, 29,000 of them in California and Florida.
+--     Orange County, Florida, has it behind the house number: `55 2205` is number 55, flat 2205 (190,748 rows).
+--   * The type or direction twice: `SW RODGERS AVE AVE SW` (DeSoto County, Florida), `Grand Ave Avenue`.
+--   * Remarks in brackets (`LINK RD (NO ACCESS)`), and `<Null>` for an empty field.
+--
+-- Charleroi puts the letters of its section behind the name (`Rue de la Paix (MT)`, 20,522 rows). It becomes the
+-- postal city, as the register's own postcodes confirm: MT is 6061, Montignies-sur-Sambre.
+--
+-- Mexico's register repeats the type in 158,000 rows (`CALLE CALLE DEL QUINTO SOL`), and says `SIN VALOR`,
+-- `* SN` or `LOTE BALDIO` (vacant lot) where there is no number.
+--
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
   SELECT *, CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
@@ -114,6 +126,29 @@ WITH source AS (
       '(\p{L}{3}[AEIOU])''( |$|[,.\-])', '\1<accent>\2', 'g'),
       'CASA<accent>', 'CASA'''), 'A<accent>', 'À'), 'E<accent>', 'È'), 'I<accent>', 'Ì'), 'O<accent>', 'Ò'), 'U<accent>', 'Ù') END AS it_street
   FROM named
+), american AS (
+  SELECT *, CASE WHEN country = 'US'
+    -- A line all in brackets keeps them, and is no name.
+    THEN trim(regexp_replace(regexp_replace(regexp_replace(street, '<null>', ' ', 'gi'), '(\S.*?)(?:\([^)]*\)|\([^)]*$)', '\1 ', 'g'), '\s+', ' ', 'g')) END AS us_line
+  FROM accented
+), housed AS (
+  SELECT *,
+    regexp_extract(us_line, '^(.+?) ((?:(?:(?:APT|UNIT|STE|SUITE|SPC|SPACE|BLDG|BUILDING|TRLR|TRAILER|LOT)(?: ?#? ?[A-Z]{0,2}-?\d[\w\-/]*| #?[A-Z])|# ?(?:[A-Z]{0,2}-?\d[\w\-/]*|[A-Z]))(?: |$))+)$', ['street', 'unit'], 'i') AS flat,
+    CASE WHEN country = 'US' THEN regexp_extract(trim(number), '^(\d+) (\d+)$', ['house', 'unit']) END AS pair
+  FROM american
+), worded AS (
+  SELECT *, str_split(coalesce(nullif(flat.street, ''), us_line), ' ') AS w FROM housed
+), once_directed AS (
+  SELECT * REPLACE (CASE WHEN len(w) >= 5 AND lower(w[1]) IN ('n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw') AND lower(w[1]) = lower(w[-1]) AND lower(w[-2]) = lower(w[-3])
+      THEN w[1:len(w) - 2]
+    WHEN len(w) >= 4 AND lower(w[1]) IN ('n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw') AND lower(w[1]) = lower(w[2]) THEN w[2:]
+    ELSE w END AS w)
+  FROM worded
+), once_typed AS (
+  SELECT *, CASE WHEN len(w) >= 3 AND ((lower(w[-1]) = lower(w[-2]) AND list_contains(['avenue', 'ave', 'av', 'street', 'st', 'road', 'rd', 'drive', 'dr', 'lane', 'ln', 'court', 'ct', 'circle', 'cir', 'place', 'pl', 'boulevard', 'blvd', 'trail', 'trl', 'terrace', 'ter', 'highway', 'hwy', 'parkway', 'pkwy', 'loop', 'way'], lower(w[-1])))
+      OR list_contains(['ave avenue', 'av avenue', 'st street', 'rd road', 'dr drive', 'ln lane', 'ct court', 'cir circle', 'pl place', 'blvd boulevard', 'trl trail', 'ter terrace', 'hwy highway', 'pkwy parkway', 'lp loop', 'aly alley'], lower(w[-2] || ' ' || w[-1])))
+    THEN list_concat(w[1:len(w) - 2], [w[-1]]) ELSE w END AS us_words
+  FROM once_directed
 )
 SELECT
   coalesce(
@@ -129,11 +164,20 @@ SELECT
     WHEN country = 'GL' THEN nullif(trim(address_levels[1].value), '')
     WHEN country = 'EE' THEN nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 1)), '')
     WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
-  nullif(trim(postal_city), '') AS postal_city,
+  CASE WHEN country = 'BE' AND nullif(trim(postal_city), '') IS NULL AND address_levels[len(address_levels)].value = 'Charleroi'
+    THEN CASE regexp_extract(trim(street), ' \(([A-Z]{2})\)$', 1)
+      WHEN 'CH' THEN 'Charleroi' WHEN 'ML' THEN 'Marcinelle' WHEN 'CT' THEN 'Couillet' WHEN 'DY' THEN 'Dampremy' WHEN 'MP' THEN 'Marchienne-au-Pont'
+      WHEN 'MS' THEN 'Monceau-sur-Sambre' WHEN 'MM' THEN 'Mont-sur-Marchienne' WHEN 'JT' THEN 'Jumet' WHEN 'GS' THEN 'Gosselies' WHEN 'LT' THEN 'Lodelinsart'
+      WHEN 'RT' THEN 'Ransart' WHEN 'RX' THEN 'Roux' WHEN 'GY' THEN 'Gilly' WHEN 'MT' THEN 'Montignies-sur-Sambre' END
+    ELSE nullif(trim(postal_city), '') END AS postal_city,
   nullif(trim(postcode), '') AS postcode,
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
     WHEN country = 'ES' THEN nullif(es_street, '')
     WHEN it_street <> '' THEN it_street
+    WHEN country = 'US' THEN nullif(array_to_string(us_words, ' '), '')
+    WHEN country = 'BE' THEN nullif(regexp_replace(trim(street), ' ?\([A-Z]{2}\)$', ''), '')
+    WHEN country = 'MX' AND split_part(trim(street), ' ', 1) = split_part(trim(street), ' ', 2) AND split_part(trim(street), ' ', 3) <> ''
+    THEN trim(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 1))
     WHEN country = 'MX' THEN nullif(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),
       '^((?:old|crowsnest|provincial trunk|\d{4,}) )?(\d+[a-z]?(?:\+\d+[a-z]?)?) (?:hwy|highway)( [nsew])?$', '\1Highway \2\3', 'i'),
@@ -144,12 +188,17 @@ SELECT
     THEN trim(number) || '/' || trim(unit)
     WHEN country = 'PT' THEN nullif(regexp_replace(trim(number), '^[Nn][ºo°.]* ?(\d)', '\1'), '')
     WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{8}$') THEN NULL
+    WHEN country = 'US' THEN nullif(regexp_replace(trim(regexp_replace(coalesce(nullif(pair.house, ''), number), ' ?<null>', '', 'gi')), '^0+([1-9]|$)', '\1'), '')
+    WHEN country = 'MX' AND regexp_matches(trim(number), '^\W*(SIN (VALOR|NUMERO|SN).*|SN ?VALOR|SN ?LOTE.*|\* ?SN|S N|LOTE BALDIO|EN CONSTRUCCION)$') THEN 'SN'
+    WHEN country = 'MX' THEN nullif(regexp_replace(trim(number), '^0+([1-9])', '\1'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(trim(number), '^(\d+)\.0( |$)', '\1\2'), '') ELSE nullif(trim(number), '') END AS number,
-  CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL ELSE nullif(trim(unit), '') END AS unit,
+  CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL
+    WHEN country = 'US' THEN coalesce(nullif(trim(unit), ''), nullif(trim(flat.unit), ''), CASE WHEN pair.unit <> pair.house THEN nullif(regexp_replace(pair.unit, '^0+$', ''), '') END)
+    ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,
   'unknown' AS placement,
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
   CASE WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
-FROM accented
+FROM once_typed

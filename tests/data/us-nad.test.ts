@@ -163,6 +163,35 @@ describe('USDOT NAD direct ingest (#23)', () => {
     ])
   })
 
+  it('keeps once what a county filled into two fields (#307)', async () => {
+    type Fields = Parameters<typeof nadRow>[0]
+    const cases: Array<[Fields, string, string | null, string | null]> = [
+      [{ St_Name: 'Grand Ave', St_PosTyp: 'Avenue', Add_Number: '29860', AddNum_Suf: '<Null>' }, 'Grand Avenue', '29860', null],
+      [{ St_Name: 'Chloe Road', St_PosTyp: 'Road', Add_Number: '1033', AddNum_Suf: '101' }, 'Chloe Road', '1033', '101'],
+      [{ St_PreDir: 'West', St_Name: 'W Main St', St_PosTyp: 'Street', Add_Number: '308', AddNum_Suf: '0' }, 'West Main Street', '308', null],
+      [{ St_PreDir: 'North', St_Name: 'High', St_PosTyp: 'Street', St_PosDir: 'North', Add_Number: '0054' }, 'North High Street', '54', null],
+      [{ St_Name: 'Highway 70 West', St_PosDir: 'West', Add_Number: '1', AddNum_Suf: '1/2' }, 'Highway 70 West', '1 1/2', null],
+      [{ St_Name: 'Matawan', St_PosTyp: 'Avenue', St_PosDir: '<Null>', Add_Number: '12', AddNum_Suf: '7', Unit: 'Apt 3' }, 'Matawan Avenue', '12', 'Apt 3'],
+      // These are as they should be.
+      [{ St_PreDir: 'East', St_Name: 'E', St_PosTyp: 'Street', Add_Number: '1', AddNum_Suf: 'A' }, 'East E Street', '1A', null],
+      [{ St_PreDir: 'East', St_Name: 'E St', Add_Number: '0' }, 'East E St', null, null],
+      [{ St_PreDir: 'South', St_Name: 'South Shore', St_PosTyp: 'Drive', Add_Number: '1' }, 'South South Shore Drive', '1', null],
+      [{ St_Name: 'North Shore', St_PosTyp: 'Circle', St_PosDir: 'North', Add_Number: '1' }, 'North Shore Circle North', '1', null],
+      [{ St_Name: 'Lane', St_PosTyp: 'Lane', Add_Number: '1' }, 'Lane Lane', '1', null],
+      [{ St_PreTyp: 'County Road', St_Name: 'E', St_PosDir: 'East', Add_Number: '1' }, 'County Road E East', '1', null],
+    ]
+    const csv = join(root, 'twice.csv')
+    await Bun.write(csv, [
+      US_NAD_COLUMNS.join(','),
+      ...cases.map(([fields], i) => nadRow({ OID_: String(i), UUID: `twice-${String(i).padStart(2, '0')}`, State: 'NE', Inc_Muni: 'Fremont', Zip_Code: '68025', Latitude: '41.44', Longitude: '-96.49', ...fields })),
+    ].join('\n'))
+    const input = await prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'twice'), localPath: csv })
+    const buildDir = join(root, 'twice')
+    await stageCountry({ buildDir, country: 'US', mapping: SOURCE_MAPPINGS['us-nad']!, input, version: '2026-09-30', knownSlugs: new Set(['nad-us']), blockedSlugs: [] })
+    const rows = await Array.fromAsync(duckdbRows<{ street: string, number: string | null, unit: string | null }>(`SELECT street, number, unit FROM read_parquet(${quoteSql(stagedFile(buildDir, 'US', 'us-nad'))}) ORDER BY source_id`))
+    expect(rows.map(row => [row.street, row.number, row.unit])).toEqual(cases.map(([, ...expected]) => expected))
+  })
+
   it('drops an address that expired, not a county whose every row carries one filler date', async () => {
     const row = (id: string, County: string, Expire: string): string => nadRow({ OID_: id, UUID: id, State: 'MN', County, Inc_Muni: 'Town', Zip_Code: '55401', St_Name: 'Main', St_PosTyp: 'Street', Add_Number: '1', Expire, Latitude: '44.9800', Longitude: '-93.2700' })
     const many = (prefix: string, county: string, n: number, expire: string): string[] => Array.from({ length: n }, (_, i) => row(`${prefix}-${i}`, county, expire))

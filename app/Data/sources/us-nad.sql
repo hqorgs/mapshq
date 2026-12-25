@@ -25,6 +25,15 @@
 -- Uninc_Comm also say 'Unincorporated' for an address in no municipality, and
 -- some states (all of New York City among them) write that on every row: neither
 -- is a city, so the locality is the first of the three that names one (#236).
+--
+-- Some counties fill two fields with one thing (#307). `parts` keeps it once:
+--   * The type is also in the name: `Grand Ave` and `Avenue`, `Chloe Road` and `Road`.
+--   * The direction before the name is also in it: `West` and `W Main`. Only when shortened, as
+--     `South` and `South Shore` can be two things, and not before a lone letter or type (`E St`).
+--   * The direction before the name is also behind the type: most of Nebraska outside Omaha and
+--     Lincoln has `North` High Street `North` (131,447 addresses). No street has one direction twice.
+--   * An empty value reads `<Null>` (74,963 house numbers of release 24, `29860 <Null>`).
+-- A second number in AddNum_Suf is the flat (`1033` and `101`), and 0 there is none.
 WITH filler AS (
   SELECT State AS filler_state, County AS filler_county, any_value(Expire) AS filler_expire
   FROM (
@@ -34,6 +43,31 @@ WITH filler AS (
   )
   WHERE same_day >= 100 AND same_day * 2 > county_rows AND nullif(trim(Expire), '') IS NOT NULL
   GROUP BY State, County
+), cleaned AS (
+  SELECT *,
+    nullif(trim(regexp_replace(St_PreDir, '<null>', '', 'gi')), '') AS pre_dir,
+    nullif(trim(regexp_replace(regexp_replace(St_Name, '<null>', ' ', 'gi'), '\s+', ' ', 'g')), '') AS full_name,
+    nullif(trim(regexp_replace(St_PosTyp, '<null>', '', 'gi')), '') AS post_type,
+    nullif(trim(regexp_replace(St_PosDir, '<null>', '', 'gi')), '') AS post_dir,
+    nullif(regexp_replace(trim(regexp_replace(AddNum_Suf, '<null>', '', 'gi')), '^0+$', ''), '') AS suffix
+  FROM read_parquet({{input}})
+), typed AS (
+  SELECT *, CASE
+    WHEN full_name LIKE '% %' AND (lower(split_part(full_name, ' ', -1)) = lower(post_type)
+      OR list_contains(['ave avenue', 'av avenue', 'st street', 'rd road', 'dr drive', 'ln lane', 'ct court', 'cir circle', 'pl place', 'blvd boulevard', 'trl trail', 'ter terrace', 'hwy highway', 'pkwy parkway', 'lp loop', 'aly alley'], lower(split_part(full_name, ' ', -1) || ' ' || post_type)))
+    THEN regexp_replace(full_name, ' \S+$', '') ELSE full_name END AS once_typed
+  FROM cleaned
+), parts AS (
+  SELECT *,
+    CASE WHEN lower(pre_dir) = CASE lower(split_part(once_typed, ' ', 1))
+        WHEN 'n' THEN 'north' WHEN 's' THEN 'south' WHEN 'e' THEN 'east' WHEN 'w' THEN 'west'
+        WHEN 'ne' THEN 'northeast' WHEN 'nw' THEN 'northwest' WHEN 'se' THEN 'southeast' WHEN 'sw' THEN 'southwest' END
+      AND NOT list_contains(['avenue', 'ave', 'av', 'street', 'st', 'road', 'rd', 'drive', 'dr', 'lane', 'ln', 'court', 'ct', 'circle', 'cir', 'place', 'pl', 'boulevard', 'blvd', 'trail', 'trl', 'terrace', 'ter', 'highway', 'hwy', 'parkway', 'pkwy', 'loop', 'way'], lower(split_part(once_typed, ' ', 2)))
+      AND length(split_part(once_typed, ' ', 2)) > 1
+    THEN regexp_replace(once_typed, '^\S+ ', '') ELSE once_typed END AS name,
+    CASE WHEN lower(post_dir) = lower(pre_dir) OR (post_type IS NULL AND once_typed LIKE '% %' AND lower(post_dir) = lower(split_part(once_typed, ' ', -1)))
+    THEN NULL ELSE post_dir END AS once_post_dir
+  FROM typed
 )
 SELECT
   'nad-us' AS source_key,
@@ -50,30 +84,31 @@ SELECT
   nullif(trim(Zip_Code), '') AS postcode,
   nullif(trim(concat_ws(
     ' ',
-    nullif(trim(St_PreMod), ''),
-    nullif(trim(St_PreDir), ''),
-    nullif(trim(St_PreTyp), ''),
-    nullif(trim(St_PreSep), ''),
-    nullif(trim(St_Name), ''),
-    nullif(trim(St_PosTyp), ''),
-    nullif(trim(St_PosDir), ''),
-    nullif(trim(St_PosMod), '')
+    nullif(trim(regexp_replace(St_PreMod, '<null>', '', 'gi')), ''),
+    pre_dir,
+    nullif(trim(regexp_replace(St_PreTyp, '<null>', '', 'gi')), ''),
+    nullif(trim(regexp_replace(St_PreSep, '<null>', '', 'gi')), ''),
+    name,
+    post_type,
+    once_post_dir,
+    nullif(trim(regexp_replace(St_PosMod, '<null>', '', 'gi')), '')
   )), '') AS street,
-  nullif(trim(concat_ws(
+  -- `0054` is 54, and 0 is no number.
+  nullif(regexp_replace(trim(concat_ws(
     '',
-    nullif(trim(AddNum_Pre), ''),
-    nullif(trim(Add_Number), ''),
+    nullif(trim(regexp_replace(AddNum_Pre, '<null>', '', 'gi')), ''),
+    nullif(trim(regexp_replace(Add_Number, '<null>', '', 'gi')), ''),
     -- A half stands apart: `101` and `1/2` are 101 1/2, not 1011/2.
-    CASE WHEN regexp_matches(trim(AddNum_Suf), '^\d') THEN ' ' || trim(AddNum_Suf) ELSE nullif(trim(AddNum_Suf), '') END
-  )), '') AS number,
-  nullif(trim(concat_ws(
+    CASE WHEN regexp_matches(suffix, '^\d+$') THEN NULL WHEN regexp_matches(suffix, '^\d') THEN ' ' || suffix ELSE suffix END
+  )), '^0+([1-9]|$)', '\1'), '') AS number,
+  coalesce(nullif(trim(concat_ws(
     ' ',
     nullif(trim(Building), ''),
     nullif(trim(Floor), ''),
     nullif(trim(Unit), ''),
     nullif(trim(Room), ''),
     nullif(trim(Seat), '')
-  )), '') AS unit,
+  )), ''), nullif(regexp_extract(suffix, '^\d+$'), '')) AS unit,
   CAST(Latitude AS DOUBLE) AS lat,
   CAST(Longitude AS DOUBLE) AS lon,
   CASE
@@ -89,6 +124,6 @@ SELECT
     AND filler_expire IS NULL
   )) AS retired,
   CAST(NULL AS VARCHAR) AS street_alt
-FROM read_parquet({{input}})
+FROM parts
 LEFT JOIN filler ON State IS NOT DISTINCT FROM filler_state AND County IS NOT DISTINCT FROM filler_county AND Expire = filler_expire
 WHERE {{country}} = 'US'
