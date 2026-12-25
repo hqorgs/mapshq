@@ -109,6 +109,25 @@ direct NAD adds addresses. Unit rows are why some states are above 1.
 Georgia, Michigan, Pennsylvania, South Dakota and Louisiana are under 0.35. Those are where the direct NAD
 and approved state or county registers matter most.
 
+### Files looked at for the states without points
+
+Read on 2026-12-25, on the publishers' own pages. OpenAddresses lists all of them, mostly with no licence. A
+disclaimer is no permission, so none is ingested. Each needs the publisher's written answer first, and then its
+own licence row.
+
+| Publisher | Rows | What its terms say about reuse |
+|---|---:|---|
+| SEMCOG, metro Detroit, buildings with an address | 1,682,137 | **Granted:** use, reproduce, modify, distribute and publish, royalty-free ([agreement](https://maps-semcog.opendata.arcgis.com/pages/copyright-license-agreement)). To ask: storage by customers, and whether its "all rights reserved" notice has to be in an API answer |
+| City of Detroit, base units | 486,886 | Nothing stated; its Terms of Use could not be read |
+| Hawaii County | 96,357 | Nothing stated |
+| Honolulu | 205,018 | Nothing stated; its geospatial terms are not public |
+| Maui County | 77,687 | Nothing stated |
+| Kauai County | 30,089 | Nothing stated, and users must indemnify the County |
+| New Hampshire GRANIT, parcels | 617,065 | For estimation and planning; the Department of Revenue Administration owns the data |
+| Clark County NV (Las Vegas), parcels | 820,050 | Nothing stated on the public service. The paid product may not be passed on without written consent |
+| Washoe County NV (Reno) | 268,542 | **Refused:** the data may not be resold, and its licence restricts passing it on |
+| Michigan, statewide structure points | unknown | No publisher terms found; the file is said to come from a records request |
+
 ### Rows that name only a state
 
 24.0M of the 126.2M US rows (all 1.7M of Missouri's but 17,000, and 2.5M of North Carolina's 6.1M) carry a
