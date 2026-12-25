@@ -25,6 +25,13 @@ describe('ranking (#51)', () => {
     expect(agreementOf(['kurfurstendamm', 'berlin'], { name: 'kurfurstendamm', locality: ['halensee', 'berlin'], region: ['be'], display: { locality: 'Halensee' }, country: 'DE' })).toBe(1)
   })
 
+  it('knows a town of several words by all but one of them (#320)', () => {
+    const town = (q: string, name: string) => agreementOf(q.split(' '), { name, locality: [], display: { locality: name }, country: 'PT', kind: 'place' })
+    expect([town('salir do porto leiria', 'salir do porto'), town('salir do poro leiria', 'salir do porto'), town('salir do poro leiria', 'salir de matos')]).toEqual([1, 0.8, 0])
+    // A single word says too little, and two wrong ones are another town.
+    expect([town('poro leiria', 'porto'), town('saler do poro', 'salir do porto')]).toEqual([0, 0])
+  })
+
   it('does not take the word that ends the street\'s name for the start of a town as well (#266)', () => {
     const missouri = { name: 'downing st', locality: ['unincorporated', 'stockton'], display: { locality: 'Unincorporated' }, country: 'US' }
     expect(agreementOf(['10', 'downing', 'st'], missouri)).toBe(0.5)

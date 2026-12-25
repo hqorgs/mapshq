@@ -418,6 +418,9 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   if (doc.kind === 'place') {
     if (names.some(n => nameInQuery(words, n)))
       return 1
+    // One word of several: `salir do poro` is Salir do Porto before Salir de Matos.
+    if (names.some(n => n.includes(' ') && nameInQuery(spelledAs(words, n) ?? [], n)))
+      return MISSPELLED
   }
   else {
     const indexed = indexSpelling(words, doc.country)
