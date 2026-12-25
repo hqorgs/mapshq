@@ -10,7 +10,7 @@ has already finished, and deletes its intermediate files as soon as the next que
 ```sh
 buddy maps:build --release 2026-11-18.0 --countries FR,LU   # the whole pipeline, then the release gate
 buddy maps:build --release 2026-11-18.0 --resume            # continue it: finished countries are skipped
-buddy maps:build --countries FR --only stage                # one step in this process: stage, conflate, localities, cluster, postcodes, ranges, timezones, boundaries, pois
+buddy maps:build --countries FR --only stage                # one step in this process: stage, conflate, localities, cluster, postcodes, ranges, businesses, timezones, boundaries, pois
 ```
 
 Without `--countries`, a build covers every launch country (`config.mapshq.countries`) that has an
@@ -26,7 +26,8 @@ approved or conditional address source in `DataSource`. Before any work starts t
 
 The work is a Stacks queue batch on the `builds` queue (`app/Commands/MapsBuild.ts`):
 
-1. One `BuildCountryJob` per country runs stage, conflate, localities, cluster, postcodes, ranges and the Tier 2 store
+1. One `BuildCountryJob` per country runs stage, conflate, localities, cluster, postcodes, ranges,
+   businesses and the Tier 2 store
    in order. Failures are allowed, so one country failing does not stop the others. Each step skips
    itself when its output is current, so a retry or a resumed build picks up where the country
    stopped. The job's timeout is sized to the largest country (the US), and the queue renews its
@@ -116,7 +117,8 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `addresses/country=CC.streets.parquet` (streets without addresses) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses, and unit postcodes a source staged (`stage/country=CC/postcodes/*.parquet`: Great Britain's, from OS Open Names, #26) | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts`; a staged unit no address names joins with no addresses, its area's importance counting it as `ADDRESSES_PER_UNIT` (15) |
 | Ranges (#28) | `BuildRangesJob` | the Tier 2 input, TIGER/Line ADDRFEAT (US only) | `tiger/country=US/ranges.parquet` | `app/Data/TigerRanges.ts`; see [US address ranges](#us-address-ranges-28) |
-| Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet` and `.streets.parquet` (streets without a number), the unit postcodes, the served ranges | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
+| Businesses (#322) | `BuildBusinessHousesJob` | the Tier 2 input, the streets without addresses, the Overture places theme | `businesses/country=CC/houses.parquet` | `app/Data/BusinessHouses.ts`; see [House numbers from business addresses](#house-numbers-from-business-addresses-322) |
+| Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet` and `.streets.parquet` (streets without a number), the unit postcodes, the served ranges, the houses of businesses | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
 
 ## Release assembly
 
@@ -340,6 +342,40 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   share of ranges with points that conflict (`conflictRate`), and how many are `served`, with the
   SHA-256 of the clustered addresses it was joined against. Only ranges staged for every state are
   reused by a build.
+
+## House numbers from business addresses (#322)
+
+Great Britain, Bavaria and parts of the United States have streets in the build and no houses: no
+open register has them. Overture's places theme gives the street address and the position of
+millions of businesses, and where a register has the same house the two agree. Measured on
+2026-12-16.0, one business in eight:
+
+| Country | Compared | Median distance | 90% within | Within 150 m |
+|---|---:|---:|---:|---:|
+| US | 1,087,942 | 13 m | 80 m | 94.9% |
+| DE | 371,211 | 7 m | 32 m | 97.8% |
+| FR | 206,398 | 8 m | 64 m | 95.2% |
+| CA | 96,372 | 27 m | 156 m | 89.5% |
+| NL | 64,832 | 2 m | 34 m | 97.2% |
+| MX | 28,002 | 14 m | 695 m | 79.1% |
+
+The `businesses` step reads the number, the street and the point of every open business of at least
+`config.mapshq.build.businessConfidence`, and nothing else about it: no name, phone, website or
+category. Records Foursquare contributed to are left out. Then:
+
+- A business belongs to the nearest street of its match key: within 300 m of a house of that street,
+  or within 1 km of the point of a street without houses. It never makes a street, a town or a
+  postcode.
+- Where the street has a register's house within 300 m, the register speaks. The business is only
+  compared with it, for the report.
+- Businesses at one number become one point. A number whose businesses lie apart is left out.
+- A country takes none when fewer than 85% of at least 500 known houses lie within 150 m of the
+  register's. By the table above, that is Mexico.
+
+The address store keeps such a point as `parcel`, its approximate placement, so an answer says
+`interpolated` and never `rooftop`, and a number between two of them is estimated like any other.
+`report.json` has the counts. One place in 32, by the hash of its id, is never read here:
+`bench:recall` (#319) asks for those, and would measure the data against itself otherwise.
 
 ## Place names (#29, #149)
 

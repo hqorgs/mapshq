@@ -31,7 +31,7 @@ const input = join(root, 'overture.parquet')
 const saved = { dir: config.mapshq.build.dir, artifacts: config.mapshq.artifacts.path, bucket: config.mapshq.artifacts.bucket }
 const datasets = OVERTURE_DATASETS as Record<string, Array<{ pattern: string, slug: string }>>
 const savedLU = datasets.LU
-const FULL_STEPS = { staging: 'done', conflating: 'done', localities: 'done', clustering: 'done', postcodes: 'done', ranges: 'done', addresses: 'done' }
+const FULL_STEPS = { staging: 'done', conflating: 'done', localities: 'done', clustering: 'done', postcodes: 'done', ranges: 'done', businesses: 'done', addresses: 'done' }
 const WITHOUT = ['places', 'pois', 'timezones', 'boundaries', 'shapes'] as const
 
 /** An Overture-shaped row: one address point. */

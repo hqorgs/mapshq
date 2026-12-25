@@ -17,7 +17,7 @@
  * - Never interpolates across a postcode/locality boundary when both endpoints
  *   carry different postcodes and no geometry connects them inside the gap.
  * - Never emits `rooftop` confidence.
- * - Never places a point outside the street's bounding box when one is known.
+ * - Never places a point outside the street's bounding box, when one is known, and the houses or range it lies between.
  */
 
 import type { LatLng } from '../StreetIndex'
@@ -336,7 +336,8 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
       const placed = hasGeom
         ? { location: pointAtDistanceWithCum(geometry!, sharedCum!, paAlong + (pbAlong - paAlong) * t, 0), usedGeometry: true }
         : placeLinear(a, b, t, 0)
-      const location = streetBbox ? clampToBbox(placed.location, streetBbox) : placed.location
+      // The two houses bound the answer too: a street known by one point has businesses' houses beyond it (#322).
+      const location = streetBbox ? clampToBbox(placed.location, including(streetBbox, a, b)) : placed.location
       return {
         location,
         confidence: 'interpolated',

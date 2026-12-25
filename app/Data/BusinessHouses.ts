@@ -1,0 +1,251 @@
+/**
+ * House numbers from business addresses (#322), for streets no register has houses on.
+ *
+ *   <build>/businesses/country=<CC>/staged.parquet  number, street and point of each open business
+ *   <build>/businesses/country=<CC>/houses.parquet  what the address store takes, one row per house
+ *   <build>/businesses/country=<CC>/report.json     counts, and how far known houses lie from the register's
+ *
+ * Overture's places theme (licence row S48) has the street address and the
+ * position of millions of businesses. Measured where a register has the same
+ * house, half of them lie within 13 m of it in the United States and 95%
+ * within 150 m. Great Britain, Sweden, Greece or Bavaria have no register in
+ * the build, and there a business is the only house known.
+ *
+ * **Read.** Only the address line, its country and the point: never a name,
+ * phone, website or category. A record Foursquare contributed to is left out,
+ * so its notice is not needed. One in 32 is held out (`HELD_OUT`), and
+ * `bench:recall` (#319) asks only for those: it would measure the data
+ * against itself otherwise.
+ *
+ * **Attached.** A business belongs to the nearest street of its match key, by
+ * the points of the street's houses (`HOUSE_STREET_M`) or of a street without
+ * any (`BARE_STREET_M`: a street source may give one point for all of it). It
+ * never makes a street, a town or a postcode. Where that street has a house
+ * from a register within `HOUSE_STREET_M` the register speaks, and the
+ * business only tells how well the two agree. A country where fewer than
+ * `AGREEING_SHARE` of `COMPARED_AT_LEAST` known houses lie within `AGREEING_M`
+ * takes none.
+ *
+ * Businesses at one number become one point, unless most of them lie more
+ * than `AGREEING_M` from their middle. The point is stored as `parcel`, the
+ * address store's approximate placement, so an answer says `interpolated`.
+ */
+
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
+import DataSource from '../Models/DataSource'
+import SourceRelease from '../Models/SourceRelease'
+import { HELD_OUT } from './bench/recall'
+import { canonicalText } from '../Search/CountryProfile'
+import { profileFor } from '../Search/profiles'
+import { streetOnlyFile, tier2InputFile } from './Clustering'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { boundsFilter, overturePlacesPath, poiSourceSlug } from './Pois'
+import { freshWriter } from './sink'
+import { assertCountry, quoteSql, sha256File } from './Staging'
+import { usStreetMatcher } from './TigerRanges'
+
+/** Bump when the output changes for the same input. */
+export const BUSINESS_HOUSES_VERSION = 1
+
+/** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
+export const HOUSE_STREET_M = 300
+/** How far it may lie from the point of a street without houses. */
+export const BARE_STREET_M = 1000
+export const AGREEING_M = 150
+export const AGREEING_SHARE = 0.85
+export const COMPARED_AT_LEAST = 500
+
+/** Join cells: at least `BARE_STREET_M` high, and as wide up to 60 degrees north. */
+const CELL_LAT = 0.01
+const CELL_LNG = 0.02
+
+export const businessDir = (buildDir: string, country: string): string => join(buildDir, 'businesses', `country=${assertCountry(country)}`)
+export const businessHousesFile = (buildDir: string, country: string): string => join(businessDir(buildDir, country), 'houses.parquet')
+export const businessReportFile = (buildDir: string, country: string): string => join(businessDir(buildDir, country), 'report.json')
+
+export interface BusinessHousesReport {
+  version: number
+  overtureRelease: string
+  minConfidence: number
+  /** The source the houses are credited to. */
+  slug: string
+  addressesSha256: string
+  streetsSha256: string
+  /** Businesses with a house number and a street. */
+  read: number
+  /** Of those, on a street of the build. */
+  onStreet: number
+  /** Of those, where a register has houses. */
+  covered: number
+  /** Of those, whose number the register has on that street, and how many lie within `AGREEING_M` of it. */
+  compared: number
+  agreeing: number
+  /** Houses handed to the address store; 0 when the country's businesses disagree with its register too often. */
+  houses: number
+  /** Numbers left out because their businesses lie apart. */
+  apart: number
+  builtAt: string
+}
+
+/** Whether a country's businesses agree with its register often enough; one with too few to compare is judged by the others. */
+export function businessesAgree(report: Pick<BusinessHousesReport, 'compared' | 'agreeing'>): boolean {
+  return report.compared < COMPARED_AT_LEAST || report.agreeing / report.compared >= AGREEING_SHARE
+}
+
+/** The places release of a country as a source release, recorded once; null while the source is not cleared for ingest. */
+export async function businessSourceRelease(country: string, overtureRelease: string): Promise<number | null> {
+  const source = DataSource.where('slug', poiSourceSlug(country)).first()
+  if (!source || !(INGESTED_STATUSES as readonly string[]).includes(source.status as string))
+    return null
+  const existing = SourceRelease.where('data_source_id', source.id).where('version', overtureRelease).first()
+  const release = existing ?? await SourceRelease.create({ dataSourceId: source.id, version: overtureRelease, url: overturePlacesPath(overtureRelease), fetchedAt: new Date().toISOString() })
+  return Number(release.id)
+}
+
+// Characters beyond ASCII are code points here: Bun writes them as `\u2013` in a raw string, which DuckDB cannot read.
+/** `12 High Street`, `Unit 3, 12a High Street`, `5-7 rue X`, `12 bis rue X`: the number before the street. A range is its first number. */
+const NUMBER_FIRST = String.raw`(?i)(?:^|[,;] ?)(\d{1,6}(?: ?(?:bis|ter|quater)\b|[a-z]\b)?)(?: ?[-\x{2013}/&] ?\d{1,6}[a-z]?)?,? +([^,;]*\p{L}[^,;]*)`
+/** `Hauptstraße 12 a`, `Via Roma, 12`, `Calle Mayor nº 5, bajo`, `Straße des 17. Juni 135`: the number after it. */
+const NUMBER_LAST = String.raw`(?i)^([^,;]*?[^\d,;\s])[\s,]+(?:n[.\x{b0}\x{ba}o]{0,2} ?)?(\d{1,5}(?: ?[a-z]\b)?)\.?(?:\s*[,;/(\-\x{2013}&+].*)?$`
+/** What follows the street in North America: `Main St Ste 400`, `5th Ave # 12`. */
+const UNIT_AFTER = String.raw`(?i)[ ](?:#|(?:ste|suite|unit|apt|fl|floor|rm|room|bldg|building|lot|spc|space|trlr)\b).*$`
+
+/** Writes the number, street and point of every open business of `country` with both. */
+export function stageBusinessesSql(input: { places: string, country: string, minConfidence: number, out: string }): string {
+  const country = assertCountry(input.country)
+  if (!(input.minConfidence >= 0 && input.minConfidence <= 1))
+    throw new Error(`minConfidence must be between 0 and 1: ${input.minConfidence}`)
+  const first = profileFor(country)?.numberPosition !== 'last'
+  const street = ['US', 'CA'].includes(country) ? `regexp_replace(part.street, ${quoteSql(UNIT_AFTER)}, '')` : 'part.street'
+  return `COPY (
+  SELECT DISTINCT upper(replace(part.number, ' ', '')) AS number, trim(${street}) AS street, lat, lon
+  FROM (
+    SELECT regexp_extract(line, ${quoteSql(first ? NUMBER_FIRST : NUMBER_LAST)}, ${first ? `['number', 'street']` : `['street', 'number']`}) AS part, lat, lon
+    FROM (
+      SELECT trim(regexp_replace(addresses[1].freeform, '\\s+', ' ', 'g')) AS line, round((bbox.ymin + bbox.ymax) / 2, 6)::DOUBLE AS lat, round((bbox.xmin + bbox.xmax) / 2, 6)::DOUBLE AS lon
+      FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
+      WHERE ${boundsFilter([country])}
+        AND upper(addresses[1].country) = ${quoteSql(country)}
+        AND (operating_status IS NULL OR operating_status = 'open')
+        AND confidence >= ${input.minConfidence}
+        AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0
+        AND NOT ${HELD_OUT}
+    )
+  )
+  WHERE part.number <> '' AND NOT regexp_matches(part.number, '^0') AND length(trim(${street})) > 1
+  ORDER BY street, number, lat, lon
+) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd)`
+}
+
+const metres = (aLat: string, aLon: string, bLat: string, bLon: string): string =>
+  `(111320 * sqrt(pow(${aLat} - ${bLat}, 2) + pow((${aLon} - ${bLon}) * cos(radians(${aLat})), 2)))`
+const cell = (lat: string, lon: string): string => `CAST(floor(${lat} / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(${lon} / ${CELL_LNG}) AS INTEGER) AS cx`
+
+/** The statements that find each business's street and write the houses and the counts. */
+export function joinBusinessesSql(input: { staged: string, addresses: string, streetOnly: string, matches: string, slug: string, out: string, counts: string }): string {
+  return `
+CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR'});
+CREATE TEMP TABLE b AS SELECT row_number() OVER (ORDER BY s.street, s.number, s.lat, s.lon) AS k, s.number, m.street_match, s.lat, s.lon, ${cell('s.lat', 's.lon')}
+  FROM read_parquet(${quoteSql(input.staged)}) s JOIN m ON m.street = s.street WHERE m.street_match <> '';
+CREATE TEMP TABLE h AS SELECT a.street_id, m.street_match, upper(replace(a.house_number, ' ', '')) AS number, a.lat_e6 / 1e6 AS lat, a.lng_e6 / 1e6 AS lon
+  FROM read_parquet(${quoteSql(input.addresses)}) a JOIN m ON m.street = a.street SEMI JOIN b ON b.street_match = m.street_match;
+-- The points a street is found by, one for each 50 metres or so.
+CREATE TEMP TABLE p AS
+  SELECT *, ${cell('lat', 'lon')} FROM (
+    SELECT street_id, street_match, true AS housed, avg(lat) AS lat, avg(lon) AS lon FROM h GROUP BY street_id, street_match, floor(lat * 2000), floor(lon * 2000)
+    UNION ALL
+    SELECT o.street_id, m.street_match, false, o.lat_e6 / 1e6, o.lng_e6 / 1e6 FROM read_parquet(${quoteSql(input.streetOnly)}) o JOIN m ON m.street = o.street SEMI JOIN b ON b.street_match = m.street_match);
+CREATE TEMP TABLE near AS
+  SELECT c.k, p.street_id, min(d) AS d, min(d) FILTER (housed) AS house_d
+  FROM (SELECT k, street_match, lat, lon, cy + cell // 3 - 1 AS cy, cx + cell % 3 - 1 AS cx FROM (SELECT *, unnest(range(9)) AS cell FROM b)) c
+  JOIN p ON p.street_match = c.street_match AND p.cy = c.cy AND p.cx = c.cx, LATERAL (SELECT ${metres('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d)
+  WHERE d <= CASE WHEN housed THEN ${HOUSE_STREET_M} ELSE ${BARE_STREET_M} END
+  GROUP BY c.k, p.street_id;
+CREATE TEMP TABLE placed AS
+  SELECT b.k, b.number, b.lat, b.lon, n.street_id, n.house_d IS NOT NULL AS covered
+  FROM (SELECT k, arg_min({'street_id': street_id, 'house_d': house_d}, (d, street_id)) AS n FROM near GROUP BY k) JOIN b USING (k);
+CREATE TEMP TABLE known AS
+  SELECT placed.k, any_value(covered) AS covered, min(${metres('placed.lat', 'placed.lon', 'h.lat', 'h.lon')}) AS off
+  FROM placed JOIN h ON h.street_id = placed.street_id AND h.number = placed.number GROUP BY placed.k;
+CREATE TEMP TABLE houses AS
+  SELECT street_id, number, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, count(*) FILTER (${metres('lat', 'lon', 'mid_lat', 'mid_lon')} <= ${AGREEING_M}) * 2 > count(*) AS together
+  FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM placed ANTI JOIN known USING (k) WHERE NOT covered WINDOW w AS (PARTITION BY street_id, number))
+  GROUP BY street_id, number;
+COPY (SELECT (SELECT count(*) FROM b) AS read, (SELECT count(*) FROM placed) AS on_street, (SELECT count(*) FROM placed WHERE covered) AS covered,
+  (SELECT count(*) FROM known WHERE covered) AS compared, (SELECT count(*) FROM known WHERE covered AND off <= ${AGREEING_M}) AS agreeing,
+  (SELECT count(*) FROM houses WHERE together) AS houses, (SELECT count(*) FROM houses WHERE NOT together) AS apart) TO ${quoteSql(input.counts)} (FORMAT json);
+COPY (
+  SELECT street_id, number AS house_number, CAST(round(lat * 1e6) AS INTEGER) AS lat_e6, CAST(round(lon * 1e6) AS INTEGER) AS lng_e6, 'parcel' AS placement, ${quoteSql(input.slug)} AS source
+  FROM houses, (SELECT count(*) AS compared, count(*) FILTER (off <= ${AGREEING_M}) AS agreeing FROM known WHERE covered)
+  WHERE together AND (compared < ${COMPARED_AT_LEAST} OR agreeing >= compared * ${AGREEING_SHARE})
+  ORDER BY street_id, number
+) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
+}
+
+export function readBusinessReport(buildDir: string, country: string): BusinessHousesReport | null {
+  const file = businessReportFile(buildDir, country)
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as BusinessHousesReport : null
+}
+
+/** The match key of a street name in `country`: the search's own fold, so both sources' spellings meet. */
+function streetMatcher(country: string): (street: string) => string {
+  if (country === 'US')
+    return usStreetMatcher()
+  const profile = profileFor(country)
+  if (!profile)
+    throw new Error(`No country profile for ${country}`)
+  return street => canonicalText(street, profile)
+}
+
+/** Builds a country's houses, or keeps those made from the same release, streets and settings. */
+export async function buildBusinessHouses(options: { buildDir: string, country: string, overtureRelease: string, minConfidence: number, places?: string }): Promise<{ skipped: boolean, report: BusinessHousesReport }> {
+  const { buildDir, overtureRelease, minConfidence } = options
+  const country = assertCountry(options.country)
+  const addresses = tier2InputFile(buildDir, country)
+  const streetOnly = streetOnlyFile(buildDir, country)
+  const inputs = { version: BUSINESS_HOUSES_VERSION, overtureRelease, minConfidence, slug: poiSourceSlug(country), addressesSha256: await sha256File(addresses), streetsSha256: await sha256File(streetOnly) }
+  const out = businessHousesFile(buildDir, country)
+  const prior = readBusinessReport(buildDir, country)
+  if (prior && existsSync(out) && Object.entries(inputs).every(([key, value]) => prior[key as keyof typeof inputs] === value))
+    return { skipped: true, report: prior }
+
+  const dir = businessDir(buildDir, country)
+  mkdirSync(dir, { recursive: true })
+  rmSync(businessReportFile(buildDir, country), { force: true })
+  const staged = join(dir, 'staged.parquet')
+  const places = options.places ?? overturePlacesPath(overtureRelease)
+  await duckdbExec(stageBusinessesSql({ places, country, minConfidence, out: staged }), { s3: places.startsWith('s3://') })
+
+  // The fold is Bun's, never a SQL imitation: DuckDB lists the names, Bun gives each its key, DuckDB joins them back.
+  const matches = join(dir, 'street-matches.ndjson')
+  const matchKey = streetMatcher(country)
+  const wanted = new Set<string>()
+  for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet(${quoteSql(staged)})`))
+    wanted.add(matchKey(row.street))
+  const writer = freshWriter(matches)
+  try {
+    const names = [staged, addresses, streetOnly].map(file => `SELECT street FROM read_parquet(${quoteSql(file)})`).join(' UNION ')
+    for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM (${names}) WHERE street IS NOT NULL AND street <> ''`)) {
+      const key = matchKey(row.street)
+      if (wanted.has(key))
+        writer.write(`${JSON.stringify({ street: row.street, street_match: key })}\n`)
+    }
+  }
+  finally {
+    await writer.end()
+  }
+
+  const tmp = `${out}.tmp`
+  const countsFile = join(dir, 'counts.json')
+  rmSync(tmp, { force: true })
+  await duckdbExec(joinBusinessesSql({ staged, addresses, streetOnly, matches, slug: inputs.slug, out: tmp, counts: countsFile }))
+  renameSync(tmp, out)
+  const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, houses: number, apart: number }
+  const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), apart: Number(c.apart) }
+  const report: BusinessHousesReport = { ...inputs, ...counted, houses: businessesAgree(counted) ? Number(c.houses) : 0, builtAt: new Date().toISOString() }
+  writeFileSync(businessReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
+  for (const file of [staged, matches, countsFile]) rmSync(file, { force: true })
+  return { skipped: false, report }
+}

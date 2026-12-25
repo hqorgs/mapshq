@@ -60,4 +60,4 @@ export function badge(status: string): string {
 }
 
 /** The order build steps run in, for the step timeline. */
-export const STEP_ORDER = ['staging', 'normalizing', 'conflating', 'localities', 'clustering', 'postcodes', 'ranges', 'addresses', 'emitting', 'gating']
+export const STEP_ORDER = ['staging', 'normalizing', 'conflating', 'localities', 'clustering', 'postcodes', 'ranges', 'businesses', 'addresses', 'emitting', 'gating']

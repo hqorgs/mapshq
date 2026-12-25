@@ -723,9 +723,10 @@ export async function* streetPointsOf(rows: AsyncIterable<{ street_id: string, l
 /**
  * The query that streams a staging Parquet (`street_id BIGINT` plus the
  * `StagedAddressRow` columns) in street id order. `ranges` adds the served
- * address ranges of `app/Data/TigerRanges.ts` to the streets they joined.
+ * address ranges of `app/Data/TigerRanges.ts` to the streets they joined, and
+ * `businesses` the houses of `app/Data/BusinessHouses.ts`.
  */
-export function stagedRowsSql(input: string, ranges?: string): string {
+export function stagedRowsSql(input: string, ranges?: string, businesses?: string): string {
   // A long block comes in `pieces` interpolation can span, each from its own first number to its last.
   const along = (axis: 'lat' | 'lng', number: string): string =>
     `CAST(round(start_${axis}_e6 + (${number} - from_hn)::DOUBLE / (to_hn - from_hn) * (end_${axis}_e6 - start_${axis}_e6)) AS INTEGER)`
@@ -743,8 +744,9 @@ FROM (
   )
 )`
     : ''
+  const businessRows = businesses ? `\nUNION ALL BY NAME\nSELECT * FROM read_parquet(${quote(businesses)})` : ''
   // Ordered by the BIGINT column, not the VARCHAR alias the rows carry.
   return `SELECT CAST(s.street_id AS VARCHAR) AS street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street
-FROM (SELECT street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street FROM read_parquet(${quote(input)})${rangeRows}) s
+FROM (SELECT street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street FROM read_parquet(${quote(input)})${rangeRows}${businessRows}) s
 ORDER BY s.street_id`
 }

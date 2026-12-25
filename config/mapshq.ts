@@ -707,6 +707,8 @@ const mapshq = {
   build: {
     dir: env.MAPS_BUILD_DIR ?? 'storage/maps/builds',
     overtureRelease: env.MAPS_OVERTURE_RELEASE ?? '2026-11-18.0',
+    /** Business addresses below this Overture confidence give no house number (#322, app/Data/BusinessHouses.ts). */
+    businessConfidence: 0.5,
     /** The Census TIGER/Line vintage whose US address ranges `maps:tiger` stages (#28). */
     tigerVintage: env.MAPS_TIGER_VINTAGE ?? '2026',
     /**

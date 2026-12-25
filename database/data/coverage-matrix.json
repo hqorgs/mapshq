@@ -848,7 +848,7 @@
       },
       "expectedLevel": "rooftop",
       "knownGaps": [
-        "Bavaria has no house numbers: the state sells its house coordinates. Its streets come from the state's open landscape model (Basis-DLM). The separate OSM gap layer would add house numbers after counsel review.",
+        "Bavaria has no register's house numbers: the state sells its house coordinates, so only those of businesses are known (Overture places, #322), answered as approximate. Its streets come from the state's open landscape model (Basis-DLM). The separate OSM gap layer would add house numbers after counsel review.",
         "Overture describes German coverage as partial without saying where; #25 measures each Land against household counts."
       ],
       "owners": [
@@ -888,7 +888,7 @@
             ]
           },
           "expectedLevel": "street",
-          "note": "The state sells its house coordinates, so there are no house numbers. Streets come from its open landscape model (Basis-DLM), from the first release that has it."
+          "note": "The state sells its house coordinates, so only the numbers of businesses are known (#322), answered as approximate. Streets come from its open landscape model (Basis-DLM), from the first release that has it."
         },
         {
           "code": "DE-BE",
@@ -2399,7 +2399,7 @@
       "expectedLevel": "street",
       "knownGaps": [
         "There is no open national address register (the Royal Mail PAF and OS AddressBase are not open), so the UK is street and postcode level.",
-        "House numbers come only from the separate OSM gap layer, where OSM has them, after counsel review; they are never merged with OS data.",
+        "House numbers are those of businesses (Overture places, #322), answered as approximate. The separate OSM gap layer would add more, after counsel review; it is never merged with OS data.",
         "Northern Ireland: OS Open Names and Code-Point Open cover Great Britain only and NI postcodes (BT) are blocked, so NI is place level unless the OSM layer covers it.",
         "Unit postcodes are staged from OS Open Names, which carries Code-Point Open's units with the populated place, district and region each lies in; Code-Point Open and the ONS products are not read separately. A unit has no address count: neither OS Open Names nor Code-Point Open publishes one."
       ],
@@ -4252,7 +4252,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4267,7 +4267,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4282,7 +4282,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4297,7 +4297,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4312,7 +4312,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4343,7 +4343,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4358,7 +4358,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4373,7 +4373,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4388,7 +4388,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4403,7 +4403,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4418,7 +4418,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4448,7 +4448,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4463,7 +4463,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4478,7 +4478,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4493,7 +4493,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4508,7 +4508,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4539,7 +4539,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4554,7 +4554,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4569,7 +4569,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4584,7 +4584,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4599,7 +4599,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4614,7 +4614,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4629,7 +4629,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4644,7 +4644,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4659,7 +4659,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4674,7 +4674,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4689,7 +4689,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4704,7 +4704,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4719,7 +4719,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4734,7 +4734,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4749,7 +4749,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4764,7 +4764,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4779,7 +4779,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4794,7 +4794,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4809,7 +4809,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4824,7 +4824,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4839,7 +4839,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     },
     {
       "shareAlike": false,
@@ -4854,7 +4854,7 @@
       "licenseName": "Community Data License Agreement – Permissive, Version 2.0",
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
-      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest only (#145); never joined to address, street or place records."
+      "notes": "Overture places theme (schema v2): Meta, Microsoft and other contributors under CDLA Permissive 2.0, Foursquare OS Places under Apache 2.0 (NOTICE kept), AllThePlaces under CC0. Points of interest (#145), and house numbers where no register has any, without Foursquare's records (#322)."
     }
   ]
 }

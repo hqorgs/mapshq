@@ -20,6 +20,12 @@ export const RECALL_COUNTRIES = [
   'PL', 'CZ', 'SK', 'HU', 'RO', 'BG', 'GR', 'HR', 'SI', 'RS', 'EE', 'LV', 'LT',
 ] as const
 
+/**
+ * The places only this benchmark sees, one in 32 by the hash of their id: the build takes house numbers from
+ * the others (app/Data/BusinessHouses.ts, #322). A condition on a column `id`.
+ */
+export const HELD_OUT = `md5(id) < '08'`
+
 /** A business stands on its plot, its address point at the door: this far apart they still name one house. */
 export const HOUSE_METERS = 300
 /** A street's own point may lie well along it. */
@@ -85,7 +91,7 @@ CREATE TEMP TABLE sample AS SELECT row_number() OVER (ORDER BY country, i) AS k,
     SELECT addresses[1].country AS country, min_by({'line': trim(addresses[1].freeform), 'town': trim(addresses[1].locality), 'postcode': addresses[1].postcode, 'region': addresses[1].region,
       'lat': (bbox.ymin + bbox.ymax) / 2, 'lng': (bbox.xmin + bbox.xmax) / 2}, md5(id), ${options.perCountry * 5}) AS top
     FROM read_parquet(${quoteSql(places)})
-    WHERE confidence > 0.9 AND addresses[1].country IN (${countries})
+    WHERE ${HELD_OUT} AND confidence > 0.9 AND addresses[1].country IN (${countries})
       AND regexp_matches(addresses[1].freeform, '\\d') AND regexp_matches(addresses[1].freeform, '\\p{L}{2}')
       AND length(addresses[1].freeform) BETWEEN 5 AND 70 AND coalesce(trim(addresses[1].locality), '') <> ''
     GROUP BY 1))
