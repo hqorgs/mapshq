@@ -72,8 +72,11 @@ artifact, `/v1/suggest` and `/v1/search` answer 503 `unavailable` until Typesens
 loading. So:
 
 - **Loading** (the journal shows it reading collections; memory climbing): wait. Do not restart
-  it; that starts the load over. The time has not been measured on the production index yet
-  (#7); ADR 0001 estimates 20 to 70 minutes for the full street index.
+  it; that starts the load over. The full index took **5 min 43 s** on this host on 2026-12-25,
+  and readiness was back 6 min 36 s after the engine stopped. With nothing in the disk cache, as
+  after a reboot, allow 8 minutes. Longer than 15 means something else is wrong: with Typesense's
+  default settings the load takes 23 to 24 minutes, so check that `TYPESENSE` in `config/cloud.ts`
+  is what the engine runs with. All measurements: [B4](../benchmarks/b4.md).
 - **Down** (not running, or failing to start): restart it once, `sudo systemctl restart
   ts-cloud-typesense`, and watch the journal. It serves every HQ app on the host: say so in the
   incident.

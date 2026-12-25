@@ -21,7 +21,7 @@ Readiness checks the database and cache, plus the search probes in `config/healt
 
 | Failing probe | Meaning | What to do |
 |---|---|---|
-| `search-engine` | Typesense did not answer, answered that it is not ready, or serves no release. After a restart it rebuilds its in-memory index for 20 to 70 minutes and stays here until it finishes. | `./buddy search:status` for the engine's own answer and memory. If it is loading, wait; liveness stays green. If it is down, see [restart](../runbooks/restart.md#3-typesense). |
+| `search-engine` | Typesense did not answer, answered that it is not ready, or serves no release. After a restart it rebuilds its in-memory index for 5 to 8 minutes and stays here until it finishes. | `./buddy search:status` for the engine's own answer and memory. If it is loading, wait; liveness stays green. If it is down, see [restart](../runbooks/restart.md#3-the-search-engine). |
 | `address-store` | No Tier 2 release is open, or its workers did not answer a lookup in time. | Check the release directory the pointer names exists and is readable, then the worker logs. See [restart](../runbooks/restart.md#4-release-files) and [memory](../runbooks/memory.md#3-tier-2-reads). |
 | `release` | No release pointer, or this process could not switch to the release the pointer names (its collection is not in Typesense, or its Tier 2 files cannot be opened); the log says which. A process that switched normally is never reported here. | `./buddy maps:publish --release <id>` for the release the pointer names, or `./buddy maps:rollback` (#41). |
 
