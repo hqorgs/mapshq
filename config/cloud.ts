@@ -2,6 +2,7 @@ import type { CloudConfig } from '@stacksjs/types'
 import type { CloudConfig as TsCloudConfig } from '@stacksjs/ts-cloud'
 import { env } from '@stacksjs/env'
 import { accountReconcileStatements, jobLauncherStatements, s3ReadStatements, s3ReadWriteStatements } from '@stacksjs/ts-cloud/drivers'
+import deps from './deps'
 
 const APP_SLUG = 'mapshq'
 const domain = env.APP_DOMAIN || 'mapshq.org'
@@ -273,6 +274,11 @@ export const tsCloud: TsCloudConfig = {
       // PostgreSQL 16 and Redis. Typesense 30.2 (/data/typesense) there is
       // MapsHQ's own, reconciled by every deploy.
       webServer: 'rpx',
+
+      // A host of MapsHQ's own gets the Bun the app is tested with, not the
+      // newest one: the restore drill found Bun 1.5 refusing files 1.4 read.
+      // The HQ host's Bun is its owner's.
+      ...(restoreHost ? { runtimeVersion: String(deps.dependencies?.bun) } : {}),
 
       // On a restore host of its own, MapsHQ runs the services the HQ host
       // otherwise provides, with the same settings (ADR 0001's memory budget).
