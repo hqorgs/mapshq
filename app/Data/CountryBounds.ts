@@ -21,7 +21,7 @@ export const COUNTRY_BOUNDS: Readonly<Record<string, readonly BBox[]>> = {
     [-179.3, 51.0, -129.9, 71.6], // Alaska
     [172.0, 51.0, 180.0, 53.1], // western Aleutians
     [-160.6, 18.8, -154.6, 22.4], // Hawaii
-    [-67.5, 17.6, -65.1, 18.7], // Puerto Rico and the US Virgin Islands
+    [-67.5, 17.6, -64.4, 18.7], // Puerto Rico and the US Virgin Islands
     [144.5, 13.1, 146.2, 20.7], // Guam and the Northern Mariana Islands
     [-171.2, -14.7, -168.0, -10.9], // American Samoa
   ],

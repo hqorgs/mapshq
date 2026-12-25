@@ -27,9 +27,10 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * `street_alt` column, #26; 3: a name with no letter or digit is no name; 4: a US, Canadian or German
  * record's only address level is its region, not its city, #22; 5: `Unincorporated` is no city, #236;
  * 6: a Canadian number without its `.0`, #292, and an
- * Estonian small place as the street, #293; 7: a Portuguese number without its `N`, #294).
+ * Estonian small place as the street, #293; 7: a Portuguese number without its `N`, #294;
+ * 8: the US Virgin Islands are inside the US, #28).
  */
-export const STAGING_VERSION = 7
+export const STAGING_VERSION = 8
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

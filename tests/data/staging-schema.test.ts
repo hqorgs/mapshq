@@ -93,6 +93,8 @@ describe('staging schema (#21)', () => {
     expect(insideCountry('FR', 2.35, 48.85)).toBe(true)
     expect(insideCountry('FR', -62.79, 17.90)).toBe(true) // Saint-Barthélemy
     expect(insideCountry('FR', 0, 0)).toBe(false)
+    for (const [lon, lat] of [[-64.93, 18.34], [-64.70, 17.75], [-66.11, 18.47], [144.75, 13.47], [145.75, 15.18], [-170.70, -14.28], [-157.86, 21.31]] as const)
+      expect(insideCountry('US', lon, lat)).toBe(true) // Charlotte Amalie, Christiansted, San Juan, Hagåtña, Saipan, Pago Pago, Honolulu
     const [row] = await Array.fromAsync(duckdbRows<{ inside: boolean }>(`SELECT ${insideCountrySql('FR', '55.45', '-21.1')} AS inside`))
     expect(row!.inside).toBe(true) // Réunion
   })
