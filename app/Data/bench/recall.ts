@@ -119,6 +119,20 @@ export interface RecallRow extends RecallAddress {
   engineMsWorldwide: number | null
 }
 
+/** Waits before a search the API could not answer is asked again. */
+const AGAIN_AFTER_MS = [1_000, 5_000]
+/** The longest a refused search waits: a limit per second or per minute, not a month's allowance. */
+const LONGEST_WAIT_MS = 60_000
+
+/** How long to wait before asking again for the `tries`th time, or null when the answer stands: a 503 by our own waits, a 429 as long as it says. */
+export function askAgainAfter(status: number, retryAfter: string | null, tries: number): number | null {
+  const wait = AGAIN_AFTER_MS[tries - 1]
+  if (wait === undefined || (status !== 503 && status !== 429))
+    return null
+  const asked = status === 429 ? Number(retryAfter ?? 1) * 1000 : wait
+  return asked >= 0 && asked <= LONGEST_WAIT_MS ? Math.max(wait, asked) : null
+}
+
 /** The street index's share of an answer's `Server-Timing` header. */
 export function engineMs(header: string | null): number | null {
   const found = /(?:^|,)\s*tier1;(?:[^,]*;)?dur=([\d.]+)/.exec(header ?? '')
