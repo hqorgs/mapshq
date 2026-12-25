@@ -590,12 +590,12 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
                 }))
               }
               else {
-                matchedUnit = unitVal
+                matchedUnit = h.unitText ?? unitVal
               }
             }
           }
           else if (unitVal) {
-            matchedUnit = unitVal
+            matchedUnit = h.unitText ?? unitVal
           }
         }
         else if (resolution.unit) {

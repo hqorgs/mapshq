@@ -174,12 +174,12 @@ describe('search and data audit regressions', () => {
     const foundAddr = await suggest({ q: '42 Main St Apt 3B', params: { limit: 5, types: ['address'] } }, deps)
     expect(foundAddr.body.results).toHaveLength(1)
     expect(foundAddr.body.results[0]!.properties.housenumber).toBe('42')
-    expect(foundAddr.body.results[0]!.properties.unit).toBe('3b')
+    expect(foundAddr.body.results[0]!.properties.unit).toBe('Apt 3B')
     expect(foundAddr.body.results[0]!.id).toBe(encodeFeatureId({ kind: 'address', id: '100', number: '42', unit: '3b' }))
 
     // retrieve & reverse accept language without error
     const ret = await retrieve(foundAddr.body.results[0]!.id!, deps, { maxInterpolationGapMeters: 300, language: 'en-US' })
-    expect(ret.body.results[0]!.properties.unit).toBe('3b')
+    expect(ret.body.results[0]!.properties.unit).toBe('Apt 3B')
     expect(ret.release).toBe('r1')
 
     const rev = await reverse({ lat: 39.7817, lng: -89.6501 }, 3, { index, attribution: () => 'MapsHQ' }, { maxMeters: 25_000, language: 'en' })

@@ -15,6 +15,7 @@ import type { CountryProfile } from '../CountryProfile'
 import type { Language } from '../profiles/languages'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
+import type { UnitTail } from './unitTail'
 import { canonicalText } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
@@ -64,6 +65,8 @@ export interface Hypothesis {
   /** Compact postcode; it also stays in `search.text`. */
   postcode?: string
   unit?: { designator: string, value: string }
+  /** The unit as it was typed (`Top 5`, `3º B`), to show when the register does not know it. */
+  unitText?: string
   /** Region code (upper case) typed in the query; it also stays in `search.text`. */
   regionCode?: string
   /**
@@ -344,6 +347,7 @@ function hypothesisFrom(
   const optional = new Set<number>()
   let lastInText: ClassifiedToken | undefined
   let unit: Hypothesis['unit']
+  const unitWords: string[] = []
   let regionCode: string | undefined
   let postcode: string | undefined
 
@@ -354,8 +358,10 @@ function hypothesisFrom(
     const token = tokens[i]!
     const best = token.candidates[0]!
     if (best.class === 'unit') {
+      unitWords.push(token.raw)
       if (best.role === 'designator')
-        unit = { designator: token.text, value: best.value ?? '' }
+        // `piso 3 puerta 2` is one flat, not flat 2.
+        unit = unit?.value && best.value ? { ...unit, value: `${unit.value} ${best.value}` } : { designator: token.text, value: best.value ?? '' }
       else if (unit && !unit.value)
         unit.value = token.text
       continue
@@ -425,8 +431,11 @@ function hypothesisFrom(
     hypothesis.houseNumber = reading.houseNumber.value
   if (postcode)
     hypothesis.postcode = postcode
-  if (unit)
+  if (unit) {
     hypothesis.unit = unit
+    if (unit.value)
+      hypothesis.unitText = unitWords.join(' ')
+  }
   if (regionCode)
     hypothesis.regionCode = regionCode
   return hypothesis
@@ -596,7 +605,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
   }
 
   const { query: joined, unit } = splitUnitTail(joinBlock(query, primary!.profile), primary!.profile)
-  const withUnit = (h: Hypothesis, value: string | undefined): Hypothesis => value ? { ...h, unit: { designator: '', value } } : h
+  const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail ? { ...h, unit: { designator: '', value: tail.value }, unitText: tail.typed } : h
   const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
   add(withUnit(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context), unit))

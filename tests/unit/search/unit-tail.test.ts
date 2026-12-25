@@ -35,6 +35,28 @@ describe('the flat after a house number', () => {
     expect(read('NO', 'Karl Johans gate 5 H0101, Oslo').slice(1)).toEqual(['5', 'h0101'])
   })
 
+  it('is a floor and a door in Spain, in Castilian and Catalan', () => {
+    for (const [q, unit] of [['Calle Mayor 20, 3º B, Madrid', '3o b'], ['Calle Mayor 20 3º B Madrid', '3o b'], ['Calle Mayor 20, 3 izq, Madrid', '3 izq'], ['Calle Mayor 20 3 dcha Madrid', '3 dcha'], ['Calle Mayor 20, bajo, Madrid', 'bajo'], ['Calle Mayor 20 piso 3 puerta 2 Madrid', '3 2']] as const)
+      expect(read('ES', q)).toEqual(['calle mayor madrid', '20', unit])
+    expect(read('ES', 'Avinguda Diagonal 400 2n 1a Barcelona')).toEqual(['ave diagonal barcelona', '400', '2n 1a'])
+    // No floor: a letter of the house, a town, a postcode.
+    expect(read('ES', 'Calle Mayor 20 B Madrid').slice(1)).toEqual(['20b', null])
+    expect(read('ES', 'Calle Mayor 20, 28013 Madrid').slice(1)).toEqual(['20', null])
+    expect(read('ES', 'Calle Mayor 20 Alicante').slice(1)).toEqual(['20', null])
+  })
+
+  it('is part of the number in Austria, after a slash', () => {
+    expect(read('AT', 'Kärntner Straße 10/2/5, 1010 Wien').slice(1)).toEqual(['10/2/5', null])
+  })
+
+  it('keeps the words it was typed with', () => {
+    const typed = (country: string, q: string) => buildHypotheses(q, { countries: [country] })[0]!.unitText
+    expect(typed('ES', 'Calle Mayor 20 3º B Madrid')).toBe('3º B')
+    expect(typed('AT', 'Mariahilfer Straße 1 Top 5, 1060 Wien')).toBe('Top 5')
+    expect(typed('ES', 'Calle Mayor 20 piso 3 puerta 2 Madrid')).toBe('piso 3 puerta 2')
+    expect(typed('US', '350 5th Ave Apt 4B, New York')).toBe('Apt 4B')
+  })
+
   it('tells floor 1 door 11 from floor 11 door 1', () => {
     const units = ['11 1', '1 11'].map(unit => ({ unit, latE6: 0, lngE6: 0 }))
     expect(matchUnit(units, '1 11').exact?.unit).toBe('1 11')
@@ -46,7 +68,10 @@ describe('the flat after a house number', () => {
     expect(line('DK', 'Nørrebrogade', '1 tv')).toBe('Nørrebrogade 50, 1. tv')
     expect(line('DK', 'Nørrebrogade', 'st a19')).toBe('Nørrebrogade 50, st. a19')
     expect(line('DK', 'Nørrebrogade', 'st')).toBe('Nørrebrogade 50, st.')
+    expect(line('DK', 'Nørrebrogade', '1. TV')).toBe('Nørrebrogade 50, 1. tv')
     expect(line('DK', 'Nørrebrogade', 'tv')).toBe('Nørrebrogade 50, tv')
+    expect(line('IS', 'Laugavegur', 'A')).toBe('Laugavegur 50A')
+    expect(line('IS', 'Laugavegur', 'bakhús')).toBe('Laugavegur 50 bakhús')
     expect(line('EE', 'Lai tänav', '21')).toBe('Lai tänav 50-21')
     expect(line('EE', 'Lai tänav', 'Kontor')).toBe('Lai tänav 50 Kontor')
     for (const unit of ['1 tv', '2 12', 'st a19', 'kl mf'])

@@ -19,7 +19,7 @@ const PREFIX_POSTCODE = /^([a-z]{1,3})-(\d+)$/
 const POSTCODE_SEP = /-/g
 const HAS_LETTER = /[a-z]/
 const ALNUM_NUMBER = /^(\d+)([a-z]{1,6})$/
-const COMPOUND_NUMBER = /^(\d+)([a-z]?[/-]\d+[a-z]?|[a-z]-[a-z]{1,4}|[a-z]?-[a-z]{1,2}\d{1,4}[a-z]?)$/
+const COMPOUND_NUMBER = /^(\d+)([a-z]?(?:[/-]\d+[a-z]?)+|[a-z]-[a-z]{1,4}|[a-z]?-[a-z]{1,2}\d{1,4}[a-z]?)$/
 const ORDINAL_TOKEN = /^\d+(?:st|nd|rd|th)$/
 const UNIT_VALUE = /\d|^[a-z]$/
 
