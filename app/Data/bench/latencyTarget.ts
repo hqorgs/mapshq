@@ -136,21 +136,21 @@ async function openSqlite(source: B2Source, options: { dir: string }): Promise<B
   }
 }
 
-/** The release's index on disk, when it is one whose searches read a bounded amount. */
+/** The release's index on disk, when it is in the layout built today: an older one would be measured without what has been added since. */
 function shippedPrefixFile(source: B2Source): string | null {
   const file = 'release' in source ? findPrefixIndexPath(source.release) : null
   if (!file)
     return null
   const index = SqlitePrefixStreetIndex.open(file)
   try {
-    return index.boundedReads ? file : null
+    return index.inCurrentLayout ? file : null
   }
   finally {
     index.close()
   }
 }
 
-/** The index on disk to measure: the file the release ships, or one built in `dir` when it ships none or one in the old layout. */
+/** The index on disk to measure: the file the release ships, or one built in `dir` when it ships none or one in an older layout. */
 export async function benchPrefixFile(source: B2Source, dir: string): Promise<string> {
   const shipped = shippedPrefixFile(source)
   if (shipped)

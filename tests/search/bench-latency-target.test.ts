@@ -1,10 +1,11 @@
+import { Database } from 'bun:sqlite'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { B2_VARIANTS, buildB2Queries, runB2Cell, sampleB2Addresses } from '../../app/Data/bench/latency'
-import { B2Target, benchDocuments } from '../../app/Data/bench/latencyTarget'
+import { B2Target, benchDocuments, benchPrefixFile } from '../../app/Data/bench/latencyTarget'
 import { BENCH_PORT, hasLocalTypesense } from '../../app/Data/bench/localTypesense'
 import { streamStreetDocuments } from '../../app/Search/release'
 import { buildPrefixIndex, prefixIndexFileName } from '../../app/Search/SqlitePrefixStreetIndex'
@@ -60,6 +61,27 @@ describe.skipIf(!hasLocalTypesense())('Benchmark B2 target (#6)', () => {
 
 /** The same cells on the SQLite engine (#224), with the file a release ships and without one. */
 describe('Benchmark B2 on SQLite (#6, #224)', () => {
+  it('measures a release\'s own index on disk only in the layout built today (#224)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-b2-layout-'))
+    try {
+      const release = join(dir, 'release')
+      await makeSampleRelease(release, 'r')
+      const shipped = join(release, prefixIndexFileName('r'))
+      await buildPrefixIndex(shipped, streamStreetDocuments(release), 'r')
+      expect(await benchPrefixFile({ release }, join(dir, 'built'))).toBe(shipped)
+
+      // Layout 2 is searched as fast, but corrects no typing mistakes.
+      const db = new Database(shipped)
+      db.exec(`UPDATE meta SET value = '2' WHERE key = 'layout'`)
+      db.close()
+      const built = await benchPrefixFile({ release }, join(dir, 'built'))
+      expect(built.startsWith(join(dir, 'built'))).toBe(true)
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   for (const [engine, shipped] of [['sqlite', true], ['sqlite', false], ['sqlite-prefix', true], ['sqlite-prefix', false]] as const) {
     it(`answers from both tiers, warm and cold, on ${engine}, from ${shipped ? 'the file the release ships' : 'a file it imports itself'}`, async () => {
       const dir = mkdtempSync(join(tmpdir(), 'mapshq-b2-sqlite-'))

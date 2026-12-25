@@ -380,9 +380,14 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     this.docCount = docCount
   }
 
-  /** True for a layout 2 file. */
+  /** True from layout 2 on. */
   get boundedReads(): boolean {
     return this.layout >= 2
+  }
+
+  /** Whether the file is in the layout `buildPrefixIndex` writes, so that it can do all this class does. */
+  get inCurrentLayout(): boolean {
+    return this.layout === LAYOUT
   }
 
   /** Opens an existing `prefix-<release>.sqlite` file in read-only mode. */
