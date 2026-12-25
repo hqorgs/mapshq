@@ -2511,7 +2511,7 @@
       "licenseSpdx": "LicenseRef-USGov-PD",
       "licenseName": "US federal work, not subject to copyright (17 U.S.C. 105)",
       "licenseUrl": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
-      "attributionText": "U.S. Census Bureau, TIGER/Line",
+      "attributionText": "U.S. Census Bureau, TIGER/Line®",
       "notes": "\"TIGER\" must not appear in a MapsHQ product or plan name. Interpolated results must be marked as such (#28)."
     },
     {

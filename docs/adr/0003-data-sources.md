@@ -166,7 +166,7 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `overture-us-mi-counties` | S06 | overture | address | LicenseRef-MI-County-Licence | blocked | Reproduced with permission granted by Allegan, Kent and Muskegon counties |
 | `overture-us-unread-local` | S07 | overture | address | Various local terms (not read) | blocked | Address data from Colorado, Oregon, Oakland County MI, Mississippi MARIS and DeSoto County, New York City and Carson City NV |
 | `nad-us` | S33 | nad | address | LicenseRef-USGov-PD | conditional | National Address Database (NAD) from the U.S. Department of Transportation |
-| `tiger-us` | S34 | tiger | street | LicenseRef-USGov-PD | conditional | U.S. Census Bureau, TIGER/Line |
+| `tiger-us` | S34 | tiger | street | LicenseRef-USGov-PD | conditional | U.S. Census Bureau, TIGER/Line® |
 | `overture-ca-statcan` | S08 | overture | address | LicenseRef-StatCan-Open-Licence | conditional | Adapted from Statistics Canada, National Address Register, 2024. This does not constitute an endorsement by Statistics Canada of this product. |
 | `overture-ca-qc` | S09 | overture | address | CC-BY-4.0 | conditional | Government of Le ministère des Ressources naturelles et des Forêts, licensed under CC BY 4.0 |
 | `overture-ca-yt` | S10 | overture | address | Open Government Licence - Yukon (not read) | blocked | Yukon data from Government of Yukon |

@@ -66,7 +66,7 @@ const englishOnly = true
     <li><strong>United States National Address Database.</strong> This data is not intended for use as a mailing list and is subject to state laws that prohibit that use. Do not use it to build or enrich a mailing list.</li>
     <li><strong>Statistics Canada.</strong> Do not merge or link results from Statistics Canada with other data to identify individuals, businesses or organisations.</li>
     <li><strong>Denmark, the Faroe Islands, Greenland and Liechtenstein.</strong> These sources' terms bind anyone the data is passed to; they are linked from the data sources page and apply to your use.</li>
-    <li><strong>Disclaimers.</strong> The disclaimers of the US Department of Transportation, MnGeo and INEGI, linked from the data sources page, apply to results from those sources. Results from INEGI have been transformed by MapsHQ and are not presented as INEGI's own.</li>
+    <li><strong>Disclaimers.</strong> The disclaimers of the US Department of Transportation, MnGeo and INEGI, linked from the data sources page, apply to results from those sources. Results from INEGI have been transformed by MapsHQ and are not presented as INEGI's own. TIGER/Line® is a registered trademark of the US Census Bureau and names a data source here, not a MapsHQ product; its boundaries are for statistical purposes and are not legal land descriptions.</li>
   </ul>
   <p>If you pass results on to your own customers, pass these conditions on with them.</p>
 

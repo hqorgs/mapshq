@@ -126,7 +126,7 @@ Row ids (S01 to S52) are stable so ingest issues can cite them.
 | Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
 |---|---|---|---|---|---|---|
 | S33 | USDOT National Address Database, direct download (for rows Overture omits, #23) | As S01 | As S01 | Yes | As S01 (mailing-list prohibition in customer terms) | Approved with conditions |
-| S34 | Census TIGER/Line (street names, address ranges for interpolation) | US federal work, not copyrighted. Proposed `LicenseRef-USGov-PD`. I could not read the TIGER technical documentation's legal chapter (PDF not extractable); secondary copies of it say the files are not copyrighted, "TIGER/Line" is a registered trademark that may not be used in commercial product names, and redistributors are asked to state that boundaries are for statistical purposes and are not legal land descriptions | Courtesy credit "U.S. Census Bureau, TIGER/Line". Do not use "TIGER" in a MapsHQ product or plan name. Interpolated results must be marked as such (#28) | Yes | Yes | Approved with conditions |
+| S34 | Census TIGER/Line (street names, address ranges for interpolation) | US federal work, not copyrighted. Proposed `LicenseRef-USGov-PD`. The legal chapter of the 2026 technical documentation (read 2026-12-25) says copyright protection is not available for US Government works and census materials may be reproduced freely, and asks that the Census Bureau be cited. "TIGER/Line" is a registered trademark that may not be part of a commercial product's name; whoever repackages the files is asked to say so visibly. The boundaries are for statistical purposes and are not legal land descriptions | Courtesy credit "U.S. Census Bureau, TIGER/Line®", and the trademark and disclaimer in the terms (#87). Do not use "TIGER" in a MapsHQ product or plan name. Interpolated results must be marked as such (#28) | Yes | Yes | Approved with conditions |
 
 ### Distributors
 
@@ -498,8 +498,7 @@ IP geolocation (S44 to S47; read 2026-12-01, IP2Location's terms re-read 2026-12
 
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
 (https://open.yukon.ca/open-government-licence-yukon, 403), Kent
-and Allegan County licences (403), NYC Open Data terms, Oregon GeoHub terms, the TIGER/Line legal
-chapter (PDF not extractable; secondary copies only), EUR-Lex text of Regulation (EU) 2023/138.
+and Allegan County licences (403), NYC Open Data terms, Oregon GeoHub terms, EUR-Lex text of Regulation (EU) 2023/138.
 Secondary sources used only for context: the LDBV open-data leaflet and netzpolitik.org's 2026
 report on the Munich appeal ruling (Bavaria), and data.europa.eu's note on the high-value datasets
 application date.
