@@ -374,9 +374,12 @@ function townBeingTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
     const tail = words.slice(-n).join(' ')
     if (tail.length < MIN_TOWN_PREFIX || !/^[a-z]/.test(tail))
       continue
-    const found = towns.startingWith(tail, search.countries)
-    if (!found.length)
+    const all = towns.startingWith(tail, search.countries)
+    if (!all.length)
       continue
+    // `via pontida mil` is in Milano before Milwaukee (#320).
+    const spoken = ({ country }: StreetDocument): boolean => !!reading.spokenIn?.includes(country)
+    const found = [...all.filter(spoken), ...all.filter(town => !spoken(town))]
     const largest = new Set(namesOf(found[0]!, tail))
     const named = streets.filter(({ document }) => [document.name, ...(document.name_alt ?? [])].some(name => ` ${name}`.includes(` ${tail}`)))
     if (named.length * 2 > streets.length || streets.some(hit => hit.document.locality.some(town => largest.has(town))))
@@ -670,18 +673,38 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const signal = AbortSignal.timeout(remaining())
   const tier1Result = await searchTier1(deps, [...searches, ...houses.map(toSearch)], { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
   const villages = tier1Result.hitLists.slice(searches.length)
-  let hitLists = tier1Result.hitLists.slice(0, searches.length).map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : list)
+  const marked = (lists: StreetHit[][]): StreetHit[][] => lists.map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : list)
+  let hitLists = marked(tier1Result.hitLists.slice(0, searches.length))
   let townsDegraded = false
   // "grafton street dublin ireland": a hit that had to leave out `ireland` is
   // no sign that it is a word of the address, so the country decides (#264).
   const found = (list: StreetHit[], i: number): StreetHit[] => hypotheses[i]!.countryAsWord ? list.filter(hit => !hit.droppedTokens) : list
+  // Nothing has all the words typed: a typo is only tried as the few most
+  // common words of all countries, so ask again where the street's language is
+  // spoken (#320: `via di mone tarpeo roma`). Those are the answer, unless
+  // they leave out more of the words.
+  const { spokenIn } = hypotheses[0]!
+  if (!tier1Result.degraded && spokenIn && hitLists.every(list => list.every(hit => hit.droppedTokens))) {
+    try {
+      const there = await searchTier1(deps, searches.map(search => ({ ...search, countries: spokenIn })), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+      const leftOut = (lists: StreetHit[][]): number => Math.min(...lists.flat().map(hit => hit.droppedTokens ?? 0))
+      if (there.hitLists.some(list => list.length) && leftOut(there.hitLists) <= leftOut(hitLists))
+        hitLists = marked(there.hitLists)
+      townsDegraded = there.degraded
+    }
+    catch (error) {
+      // What was found without them is still an answer, only not one to keep.
+      if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
+      townsDegraded = true
+    }
+  }
   if (!tier1Result.degraded && (!kinds || kinds.includes('place'))) {
     const nothing = hitLists.every((list, i) => missed(found(list, i), searches[i]!.text))
     const words = addressWords(hypotheses[0]!, searches[0]!)
     const hits = hitLists.flatMap((list, i) => found(list, i))
     if (words.length && !hits.some(hit => isWhereTyped(hit, words, searches[0]!.prefix !== false))) {
       const { towns, degraded: fromDisk } = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing)
-      townsDegraded = fromDisk
+      townsDegraded ||= fromDisk
       if (towns.length && !hits.some(hit => isInOneOf(hit, towns, words)))
         hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
     }

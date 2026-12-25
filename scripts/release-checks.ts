@@ -168,6 +168,12 @@ const checks: Check[] = [
   [315, 'sherbrooke street west montreal', 'ca', /^rue Sherbrooke O, Montréal/],
   [315, 'saint catherine street west montreal', 'ca', /^rue Sainte-Catherine O, Montréal/],
   [315, 'crescent street montreal', 'ca', /^rue Crescent, Montréal/],
+  [320, '231 uica czerniakowska warszawa', '', /^ulica Czerniakowska 231\b.*Warszawa/],
+  [320, '54 ulic polna warszawa', '', /^ulica Polna 54\b.*Warszawa/],
+  [320, '73 cale ramón i. aldana cuauhtémoc', '', /^Calle Ramón I\. Aldana 73\b/],
+  [320, '41 via di mone tarpeo roma', '', /^Via di Monte Tarpeo 41, Roma/],
+  [320, '2 via pontida mil', '', /^Via Pontida 2, Milano/, 5],
+  [320, '16 rannamäe tee tall', '', /^Rannamäe tee 16\b/, 5],
   [313, 'avenida da liberdade 10 lisboa', '', /Avenida da Liberdade.*Lisboa/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */

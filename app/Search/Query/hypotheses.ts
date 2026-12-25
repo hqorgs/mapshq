@@ -84,6 +84,8 @@ export interface Hypothesis {
    * (`named-house`, `namedHouse.ts`).
    */
   reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode' | 'named-house'
+  /** The countries that speak the language of the query's street type, where that narrows the search and no country was asked for (#320). */
+  spokenIn?: string[]
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
   classified: ClassifiedQuery
@@ -246,16 +248,20 @@ function countryOfPostcode({ tokens }: TokenizedQuery): string | undefined {
 const TOWN_WORDS = 3
 
 /**
- * The one country that speaks `language` and has the large town the query ends
- * with (`rue sherbrooke est montréal`), with a province or a postcode after it
- * or not. Undefined where two such countries have the town: Guadalajara.
+ * The one country that fits (it speaks the query's language) and has the large
+ * town the query ends with (`rue sherbrooke est montréal`), with a province or
+ * a postcode after it or not. Undefined where two such countries have the
+ * town: Guadalajara.
  */
-function countryOfTown({ tokens }: TokenizedQuery, language: Language, towns: HypothesisContext['towns']): string | undefined {
+function countryOfTown({ tokens }: TokenizedQuery, fits: (profile: CountryProfile) => boolean, towns: HypothesisContext['towns']): string | undefined {
   if (!towns)
     return undefined
   for (let end = tokens.length; end > 1; end--) {
     for (let start = Math.max(1, end - TOWN_WORDS); start < end; start++) {
-      const countries = towns.countriesOf(tokens.slice(start, end).map(token => token.text).join(' ')).filter(code => profileFor(code)?.languages.includes(language))
+      const countries = towns.countriesOf(tokens.slice(start, end).map(token => token.text).join(' ')).filter((code) => {
+        const profile = profileFor(code)
+        return !!profile && fits(profile)
+      })
       if (countries.length)
         return countries.length === 1 ? countries[0] : undefined
     }
@@ -283,7 +289,8 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * country of the large town typed (#296) or else the one that speaks it first.
  * A language that the chosen country does not speak adds its own profile as
  * a second candidate, and so does a town in another country that speaks it.
- * A French compass word is enough of a sign when such a town is typed as well.
+ * A French compass word is enough of a sign when such a town is typed as well,
+ * and so is a street type with a typo in it: `ulic polna warszawa` (#320).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   const language = queryLanguage(query)
@@ -326,14 +333,15 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
 
   const spoken = language ? profileForLanguage(language) : undefined
   if (spoken && language) {
-    const town = profileFor(countryOfTown(query, language, context.towns) ?? '')
+    const town = profileFor(countryOfTown(query, profile => profile.languages.includes(language), context.towns) ?? '')
     if (town && town !== choices[0]?.profile)
       choices.push({ profile: town, source: 'town' })
     else if (!choices[0]?.profile.languages.includes(language))
       choices.push({ profile: spoken, source: 'language' })
   }
-  else if (hasFrenchCompass(query)) {
-    const town = profileFor(countryOfTown(query, 'fr', context.towns) ?? '')
+  else {
+    const compass = hasFrenchCompass(query)
+    const town = profileFor(countryOfTown(query, profile => compass ? profile.languages.includes('fr') : profile.code !== DEFAULT_COUNTRY && !!correctStreetType(classify(query, profile), query, profile), context.towns) ?? '')
     if (town && town !== choices[0]?.profile)
       choices.push({ profile: town, source: 'town' })
   }
@@ -722,7 +730,18 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
   return named.sure ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile', countryAsWord: true }]
 }
 
+/**
+ * The countries that speak the language the query's street type is in. None for
+ * a language of the United States, which most streets are in anyway.
+ */
+function countriesSpeaking(query: TokenizedQuery, context: HypothesisContext): string[] | undefined {
+  const language = context.countries?.length ? undefined : queryLanguage(query)
+  const speaking = language ? PROFILES.filter(profile => profile.languages.includes(language)).map(profile => profile.code) : []
+  return speaking.length && !speaking.includes(DEFAULT_COUNTRY) ? speaking : undefined
+}
+
 function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis[] {
+  const spokenIn = countriesSpeaking(query, context)
   const [primary, secondary] = selectProfiles(query, context)
   const out: Hypothesis[] = []
   const add = (h: Hypothesis): void => {
@@ -732,7 +751,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
       if (sameHypothesis(out[i]!, h))
         return
     }
-    out.push(h)
+    out.push(spokenIn ? { ...h, spokenIn } : h)
   }
 
   const { query: joined, unit } = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(query, primary!.profile), primary!.profile), primary!.profile), primary!.profile)
@@ -746,8 +765,10 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
 
   if (secondary) {
     const tail = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(query, secondary.profile), secondary.profile), secondary.profile), secondary.profile)
-    const other = classify(tail.query, secondary.profile)
-    add(withUnit(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context), tail.unit))
+    const typed = classify(tail.query, secondary.profile)
+    const corrected = correctStreetType(typed, tail.query, secondary.profile)
+    const other = corrected ? classify(corrected, secondary.profile) : typed
+    add(withUnit(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, corrected ? 'street-type-typo' : 'other-profile', context), tail.unit))
   }
   // The engine drops words from the end when nothing has them all, so a
   // postcode in front that no street has would cost the street (#286).

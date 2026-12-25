@@ -144,8 +144,8 @@ describe('suggest pipeline (#53)', () => {
       const { body } = await suggest({ q, params: params() }, { index: counted, store: null, attribution }, CONFIG)
       return [body.results.map(r => r.id).join(), searches]
     }
-    expect(await find('marienplatz 1 münchen')).toEqual(['mhq:place:2', 3])
-    expect(await find('marienplatz 1 munich')).toEqual(['mhq:place:2', 3])
+    expect(await find('marienplatz 1 münchen')).toEqual(['mhq:place:2', 4])
+    expect(await find('marienplatz 1 munich')).toEqual(['mhq:place:2', 4])
     // No town of exactly that name: what was found stays.
     expect((await find('marienplatz 1 munichen'))[0]).toBe('mhq:street:1')
     expect((await find('marienplatz 1 xyzzy'))[0]).toBe('mhq:street:1')
@@ -322,6 +322,41 @@ describe('suggest pipeline (#53)', () => {
     // Nothing is asked of a town in another country, nor when places are not wanted.
     expect(await find('marszałkowska mar', 'PL')).not.toContain('mhq:street:9412')
     expect(await find('mar', 'FR', { types: ['street'] })).not.toContain('mhq:place:9411')
+  })
+
+  it('via pontida mil, via di mone tarpeo roma: looks where the street\'s language is spoken when no country is asked for (#320)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, importance: number) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: kind === 'street' ? [town.toLowerCase()] : [], region: [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('spoken')
+    await index.import('spoken', [
+      doc('9501', 'place', 'US', 'milwaukee', 'Milwaukee', 950_000),
+      doc('9502', 'place', 'IT', 'milano', 'Milano', 900_000),
+      doc('9503', 'street', 'IT', 'via pontida', 'Milano', 500_000),
+      // Has every word typed, by its region.
+      { ...doc('9504', 'street', 'IT', 'via pontida', 'Legnano', 600_000), region: ['milanese'] },
+      doc('9505', 'street', 'IT', 'via di monte tarpeo', 'Roma', 500_000),
+      doc('9506', 'place', 'IT', 'roma', 'Roma', 940_000),
+      doc('9507', 'street', 'PL', 'polna', 'Warszawa', 500_000),
+      doc('9508', 'place', 'PL', 'warszawa', 'Warszawa', 930_000),
+    ])
+    await index.activate('spoken')
+    // An engine whose few common words hold neither Milano nor Tarpeo, unless it looks in few countries.
+    const asked: Array<string | undefined> = []
+    const search = index.search.bind(index)
+    index.search = async (hypotheses, options) => {
+      asked.push(...hypotheses.map(h => h.town))
+      return (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town || hypotheses[i]!.countries ? hits : hits.filter(hit => !['9502', '9503', '9505'].includes(hit.document.id)))
+    }
+    const towns = (await loadBigTowns(index))!
+    const find = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution, towns }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('via di mone tarpeo roma'))[0]).toBe('mhq:street:9505')
+    asked.length = 0
+    expect(await find('via pontida mil')).toContain('mhq:street:9503')
+    expect(asked.filter(Boolean)[0]).toBe('milano')
+    // The town tells the country, and the country that `ulic` is a street.
+    expect((await find('54 ulic polna warszawa'))[0]).toBe('mhq:street:9507')
   })
 
   it('rue sherbrooke est montréal: Montréal read by the rules of Canada, not France (#296)', async () => {

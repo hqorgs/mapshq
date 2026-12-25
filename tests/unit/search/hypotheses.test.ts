@@ -169,6 +169,27 @@ describe('a large town typed at the end (#296)', () => {
     expect(queryLanguage(tokenize('hauptstraße am alten weg'))).toBe('de')
   })
 
+  it('takes the country where the first word is a street type with a typo in it (#320)', () => {
+    const towns = { countriesOf: (name: string) => ({ warszawa: ['PL'], cuauhtemoc: ['MX'], boston: ['US'], bergen: ['NO'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country} ${h.reason}: ${h.search.text}`)
+    expect(read('54 ulic polna warszawa')).toEqual(['PL primary: ulic polna warszawa', 'PL street-type-typo: polna warszawa'])
+    expect(read('73 cale aldana cuauhtémoc')).toEqual(['MX primary: cale aldana cuauhtemoc', 'MX street-type-typo: calle aldana cuauhtemoc'])
+    // Beside the country the visitor is in, there is room for the corrected reading only.
+    expect(read('54 ulic polna warszawa', { ipCountry: 'US' })).toEqual(['US primary: ulic polna warszawa', 'PL street-type-typo: polna warszawa'])
+    // No street type there, whatever the town.
+    for (const q of ['viva polska warszawa', 'color line bergen', '100 broadwey boston'])
+      expect(read(q)[0]).toStartWith('US primary')
+  })
+
+  it('names the countries that speak the language of the street type (#320)', () => {
+    const spoken = (q: string, context = {}) => buildHypotheses(q, context)[0]!.spokenIn
+    expect(spoken('via pontida mil')).toEqual(expect.arrayContaining(['IT']))
+    expect(spoken('via pontida mil', { countries: ['IT'] })).toBeUndefined()
+    // English is spoken where most of the streets are, and `polna` tells nothing.
+    expect(spoken('100 main street bos')).toBeUndefined()
+    expect(spoken('polna war')).toBeUndefined()
+  })
+
   it('takes a French compass word for a sign too, but only with such a town (#250)', () => {
     expect(chosen('sherbrooke ouest montreal')).toEqual(['CA town'])
     expect(chosen('5000 sherbrooke est montréal qc')).toEqual(['CA town'])
