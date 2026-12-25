@@ -63,7 +63,8 @@ SELECT
     '',
     nullif(trim(AddNum_Pre), ''),
     nullif(trim(Add_Number), ''),
-    nullif(trim(AddNum_Suf), '')
+    -- A half stands apart: `101` and `1/2` are 101 1/2, not 1011/2.
+    CASE WHEN regexp_matches(trim(AddNum_Suf), '^\d') THEN ' ' || trim(AddNum_Suf) ELSE nullif(trim(AddNum_Suf), '') END
   )), '') AS number,
   nullif(trim(concat_ws(
     ' ',

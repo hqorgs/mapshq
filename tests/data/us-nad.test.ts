@@ -98,6 +98,7 @@ const SAMPLE_NAD_CSV = [
     St_Name: 'Pine',
     St_PosTyp: 'St',
     Add_Number: '502',
+    AddNum_Suf: '1/2',
     Placement: 'Property Access',
     DateUpdate: '2026-01-10',
     Latitude: '47.6120',
@@ -260,6 +261,6 @@ describe('USDOT NAD direct ingest (#23)', () => {
       placement: 'entrance',
     })
     // Where the drive meets the road is not the building's entrance.
-    expect(rows[3]).toMatchObject({ source_id: 'nad-uuid-5', placement: 'parcel' })
+    expect(rows[3]).toMatchObject({ source_id: 'nad-uuid-5', placement: 'parcel', number: '502 1/2' })
   })
 })
