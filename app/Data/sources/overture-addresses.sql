@@ -30,6 +30,8 @@
 -- Estonia gives a small place in a village as one name, `Külitse alevik,Ülase väikekoht` (42,710 rows):
 -- the place is where another address has its street (#293).
 --
+-- Portugal has `N 11` (número) in 4,526 rows for number 11 (#294).
+--
 -- Toronto's numbers with a letter or a fraction were decimals once: `624.0 A` is 624 A, `345.0 1/2` is
 -- 345 1/2 (#292).
 --
@@ -67,6 +69,7 @@ SELECT
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit)
+    WHEN country = 'PT' THEN nullif(regexp_replace(trim(number), '^[Nn][ºo°.]* ?(\d)', '\1'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(trim(number), '^(\d+)\.0( |$)', '\1\2'), '') ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,

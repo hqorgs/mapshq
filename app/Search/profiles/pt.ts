@@ -6,5 +6,6 @@ export default defineProfile({
   name: 'Portugal',
   languages: ['pt'],
   numberPosition: 'last',
+  numberParts: 'lot',
   template: '{street} {number} {unit}, {postcode} {city}',
 })

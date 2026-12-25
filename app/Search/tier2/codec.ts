@@ -9,6 +9,7 @@
  */
 
 import { foldText } from '../normalize'
+import { lotForm } from '../Query/numberParts'
 import { readRegistryNumber, writeRegistryNumber } from '../registryNumber'
 
 /** Bumped on any change to the byte layout. The decoder refuses other versions. */
@@ -724,7 +725,7 @@ function searchTyped(houseNumber: string, search: (target: Target) => HouseNumbe
  */
 export function canonicalSuffix(suffix: string): string {
   if (suffix.startsWith(VERBATIM))
-    return VERBATIM + (foldText(suffix.slice(1)) || suffix.slice(1).toLowerCase())
+    return VERBATIM + (lotForm(foldText(suffix.slice(1))) || suffix.slice(1).toLowerCase())
   const s = suffix.normalize('NFKC').toLowerCase().replace(/^\.0(?=\s)/, '')
   let m = /^[\s.\-/]*(\p{L}+)\.?$/u.exec(s)
   if (m)

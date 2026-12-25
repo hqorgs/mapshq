@@ -11,7 +11,7 @@
 import type { CountryProfile } from '../CountryProfile'
 import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, TokenizedQuery } from './types'
 import { canonicalSingleWord } from '../CountryProfile'
-import { NO_NUMBER } from './numberParts'
+import { isVerbatimNumber } from './numberParts'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
 const LETTER = /^[a-z]$/
@@ -105,7 +105,7 @@ function numberCandidate(token: Token): Candidate | undefined {
     return undefined
   }
   if (shape === 'compound') {
-    if (text === NO_NUMBER)
+    if (isVerbatimNumber(text))
       return { class: 'number', confidence: 0.9, houseNumber: { number: '', suffix: text } }
     const joined = COMPOUND_NUMBER.exec(text)
     if (joined && joined[1]!.charCodeAt(0) !== 48)

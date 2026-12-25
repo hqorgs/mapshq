@@ -182,6 +182,13 @@ describe('staging schema (#21)', () => {
     expect(await numbers('AT')).toEqual([{ number: '12', unit: '3' }])
   })
 
+  it('drops the N in front of a Portuguese number (#294)', async () => {
+    const file = join(root, 'portugal.parquet')
+    await writeOverture(file, ['N 11', 'Nº 8', 'N 44A', '12', 'NORBERT', 'LOTE 15'].map((number, i) => [`p${i}`, 'PT', 'R Nogueiras', number, ['Braga', 'Braga'], 'pt/countrywide', -8.42, 41.55]))
+    const rows = await Array.fromAsync(duckdbRows<{ number: string }>(`SELECT number FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'PT' })}) ORDER BY source_id`))
+    expect(rows.map(row => row.number)).toEqual(['11', '8', '44A', '12', 'NORBERT', 'LOTE 15'])
+  })
+
   it('takes an Estonian small place for the street of its village (#293)', async () => {
     const file = join(root, 'estonia.parquet')
     await writeOverture(file, [

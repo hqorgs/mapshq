@@ -36,7 +36,8 @@ import { profileFor } from './profiles'
 import { houseNumberForms } from './registryNumber'
 import { isDateNumber } from './streetNumerals'
 import { buildHypotheses } from './Query/hypotheses'
-import { NO_NUMBER, numberPartsIn } from './Query/numberParts'
+import { lotForm, NO_NUMBER, numberPartsIn } from './Query/numberParts'
+import { joinSpacedRange } from './Query/tokenize'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from './suggest'
 import { toDegrees } from './tier2/codec'
@@ -133,7 +134,7 @@ function lineHouseNumber(line: string, profile: CountryProfile | undefined): str
   const parts = profile && numberPartsIn(line, profile)
   if (parts)
     return foldHouseNumber(parts)
-  const words = line.split(/[\s,]+/).map(foldHouseNumber)
+  const words = joinSpacedRange(line).split(/[\s,]+/).map(foldHouseNumber)
   for (const [i, token] of words.entries()) {
     // The 4 of `Via 4 Novembre 10` is the street's (#279).
     if (profile && isDateNumber(words, i, profile))
@@ -207,7 +208,7 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
 
   const wantNumber = lineHouseNumber(input.line, profile)
   // Written `s/n`, asked for as the register's `S-N` (#292).
-  const gotNumber = typeof props.housenumber === 'string' ? foldHouseNumber(props.housenumber === 's/n' ? NO_NUMBER : props.housenumber) : ''
+  const gotNumber = typeof props.housenumber === 'string' ? foldHouseNumber(props.housenumber === 's/n' ? NO_NUMBER : profile?.numberParts === 'lot' ? lotForm(foldText(props.housenumber)) : props.housenumber) : ''
   // Where houses have two numbers, `10` and `677` both ask for `677/10` (#241).
   const gotNumbers = profile?.registryNumbers ? houseNumberForms(gotNumber) : [gotNumber]
   // `2a` and `5-1` are answered as 2 with a unit A, and 5 with a unit 1 (#277).

@@ -127,9 +127,9 @@ export interface CountryProfile {
   /**
    * A part some house numbers of the country have (`Query/numberParts.ts`, #292): `point` for
    * a secondary building (`4.1`), `building` for one of several (`2 k-1`), `none` for an
-   * address without a number (`s/n`).
+   * address without a number (`s/n`), `lot` for a block and lot in its place (`Mz 5 Lote 9`, #294).
    */
-  readonly numberParts?: 'point' | 'building' | 'none'
+  readonly numberParts?: 'point' | 'building' | 'none' | 'lot'
   /** Many houses have a name and no number, registered as the house number of a village without streets (`Query/namedHouse.ts`, #293). */
   readonly namedHouses: boolean
 }
@@ -189,7 +189,7 @@ export interface ProfileDefinition {
   /** See `CountryProfile.namedHouses`. */
   namedHouses?: boolean
   /** See `CountryProfile.numberParts`. */
-  numberParts?: 'point' | 'building' | 'none'
+  numberParts?: 'point' | 'building' | 'none' | 'lot'
 }
 
 export function defineProfile(def: ProfileDefinition): CountryProfile {

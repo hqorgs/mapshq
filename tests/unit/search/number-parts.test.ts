@@ -32,6 +32,8 @@ beforeAll(async () => {
     street('1', 'CH', 'ch du stade', 'Chemin du Stade', 'Lausanne', 'lausanne', '1007'),
     street('2', 'LV', 'enkura iela', 'Enkura iela', 'Rīga', 'riga', 'LV-1048'),
     street('3', 'ES', 'calle inazares', 'Calle Inazares', 'Murcia', 'murcia', '30120'),
+    street('5', 'MX', 'calle andador 105 a', 'Calle Andador 105-A', 'Iztacalco', 'iztacalco', '08700'),
+    street('6', 'AT', 'blumen weg', 'Blumenweg', 'Feldkirchen', 'feldkirchen', '8073'),
     street('4', 'CA', 'king st', 'King St', 'Toronto', 'toronto', 'M5V1J2'),
   ])
   await index.activate('parts')
@@ -40,6 +42,8 @@ beforeAll(async () => {
     ['1', blob('1007', '1', '4', '4.1', '41')],
     ['2', blob('LV-1048', '1', '2', '2 k-1', '2 k-12', '5')],
     ['3', blob('30120', 'S-N', '1')],
+    ['5', blob('08700', 'MZ 5 LOTE 9', 'MZA 7 LOTE 15', 'LOTE 3', '9')],
+    ['6', blob('8073', '2 - 8', '8', '2')],
     ['4', blob('M5V 1J2', '624', '624.0 A', '345.0 1/2')],
   ])
   deps = {
@@ -90,12 +94,30 @@ describe('a house number with a part of its own', () => {
   })
 })
 
+describe('a block and lot, and a range (#294)', () => {
+  it('is one number in Mexico, however it is shortened', () => {
+    for (const q of ['Calle Andador Mz 5 Lote 9, Iztacalco', 'calle andador mza 5 lt 9 iztacalco', 'calle andador manzana 5 lote 9 iztacalco', 'calle andador mz5 lt9 iztacalco', 'Calle Andador Mz. 5, Lt. 9, Iztacalco'])
+      expect(read('MX', q)).toEqual(['calle andador iztacalco', 'mz 5 lote 9', null])
+    expect(read('MX', 'calle manzana 5 iztacalco')[1]).toBe('5')
+  })
+
+  it('reads two numbers with a spaced hyphen or a dash as a range, not a number and a postcode', () => {
+    for (const q of ['Blumenweg 2 - 8, 8073 Feldkirchen', 'blumenweg 2\u20138 8073 feldkirchen', 'blumenweg 2 \u2013 8 8073 feldkirchen'])
+      expect(read('AT', q)[1]).toBe('2-8')
+    expect(read('AT', 'Hauptstrasse 5 - 1010 Wien')[1]).toBe('5')
+    expect(read('AT', 'Hauptstrasse 8 - 2 Wien')[1]).not.toBe('8-2')
+  })
+})
+
 describe('the address of such a number', () => {
   it('is the one the register has, and its line finds it again', async () => {
     for (const [q, country, id, line] of [
       ['chemin du stade 4.1 lausanne', 'CH', '1:4.1', 'Chemin du Stade 4.1, 1007 Lausanne'],
       ['enkura iela 2 k-1 riga', 'LV', '2:2%20k-1', 'Enkura iela 2 k-1, Rīga, LV-1048'],
       ['calle inazares s/n murcia', 'ES', '3:S-N', 'Calle Inazares s/n, 30120 Murcia'],
+      ['calle andador 105-a mz 5 lt 9 iztacalco', 'MX', '5:MZ%205%20LOTE%209', undefined],
+      ['calle andador 105-a mz 7 lote 15 iztacalco', 'MX', '5:MZA%207%20LOTE%2015', undefined],
+      ['blumenweg 2 - 8 feldkirchen', 'AT', '6:2%20-%208', 'Blumenweg 2 - 8, 8073 Feldkirchen'],
       ['624a king st toronto', 'CA', '4:624.0%20A', undefined],
       ['345 1/2 king st toronto', 'CA', '4:345.0%201%2F2', undefined],
     ] as const) {
@@ -121,6 +143,8 @@ describe('the address of such a number', () => {
       ['Chemin du Stade 4.1', 'Lausanne', '1007', 'CH'],
       ['Enkura iela 2 k-1', 'Rīga', 'LV-1048', 'LV'],
       ['Calle Inazares s/n', 'Murcia', '30120', 'ES'],
+      ['Calle Andador 105-A MZA 7 LOTE 15', 'Iztacalco', '08700', 'MX'],
+      ['Blumenweg 2 - 8', 'Feldkirchen', '8073', 'AT'],
     ] as const) {
       const input = { line, city, postalCode, country }
       const { result } = await verifyAddress(input, deps)

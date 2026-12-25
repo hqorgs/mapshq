@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Mexico',
   languages: ['es'],
   numberPosition: 'last',
+  numberParts: 'lot',
   template: '{street} {number} {unit}, {postcode} {city}, {state}',
   openingTypes: { c: 'calle' },
   regions: {

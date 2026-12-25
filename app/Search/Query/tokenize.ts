@@ -16,6 +16,11 @@ const NUMBER_PIECE = /^(?:\d+[a-z]{0,2}\.\d{1,2}|s[/.-]n\.?)$/i
  * addition (`101B-A`, `10-A12`, #277), or a country prefix on a postcode.
  */
 const COMPOUND = /^(?:\d+[a-z]?(?:[/-]\d+[a-z]?)+|\d+[a-z]-[a-z]{1,4}|\d+[a-z]?-[a-z]{1,2}\d{1,4}[a-z]?|[a-z]{1,3}-\d{3,7})$/i
+/** A range written with spaces or a dash (`2 - 8`, `2–8`, #294). The fold would leave two numbers. */
+const SPACED_RANGE = /(?<=^|\s)(\d{1,4})([a-z]?)(?:\s+-\s+|\s*\u2013\s*)(\d{1,4}[a-z]?)(?=\s|$)/gi
+/** The widest one: `5 - 1010 Wien` is a number and a postcode. */
+const MAX_SPACED_RANGE = 60
+
 /** A letter that belongs to the word after it: `'s-Gravenhage`, `s-Gravenhage`, `'t`. */
 const OPENS_NAME = /^(?:['’‘`][a-z]|[a-z]-[a-z]{2})/i
 const ENDS_IN_SEPARATOR = /[\s,]$/u
@@ -49,6 +54,16 @@ function foldCompound(chunk: string): string {
   return out
 }
 
+/** The text with a range such as `2 - 8` as `2-8`. */
+export function joinSpacedRange(text: string): string {
+  if (!text.includes(' - ') && !text.includes('\u2013'))
+    return text
+  return text.replace(SPACED_RANGE, (typed, from: string, letter: string, to: string) => {
+    const span = Number.parseInt(to, 10) - Number(from)
+    return span > 0 && span <= MAX_SPACED_RANGE ? `${from}${letter}-${to}` : typed
+  })
+}
+
 export function tokenize(raw: string): TokenizedQuery {
   const len = raw.length
   const lastCode = len > 0 ? raw.charCodeAt(len - 1) : 0
@@ -60,7 +75,7 @@ export function tokenize(raw: string): TokenizedQuery {
   const tokens: Token[] = []
 
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
-    const segment = segments[segmentIndex]!
+    const segment = joinSpacedRange(segments[segmentIndex]!)
     if (!segment) continue
     const pieces = segment.split(WHITESPACE)
     for (let pi = 0; pi < pieces.length; pi++) {
