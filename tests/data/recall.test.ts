@@ -87,12 +87,13 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
 
   it('tells what the data lacks from what the search misses, worst country first', () => {
     const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, worldwide: verdict === 'house' && country === 'MX' ? 'none' : verdict, got: null, gotWorldwide: null, engineMs: 4, engineMsWorldwide: null })
-    const rows = [row('DE', 'house', '77'), row('DE', 'house', null), row('MX', 'street', '5'), row('MX', 'other', null), row('MX', 'house', '9'), row('MX', 'none', null)]
+    const rows = [row('DE', 'house', '77'), row('DE', 'house', null), row('MX', 'street', '5'), row('MX', 'other', null), row('MX', 'house', '9'), row('MX', 'unanswered', null)]
     expect(summarizeRecall(rows)).toEqual([
       { country: 'MX', asked: 4, house: 1, street: 1, worldwide: 0, known: 2, knownFound: 1 },
       { country: 'DE', asked: 2, house: 2, street: 0, worldwide: 2, known: 1, knownFound: 1 },
     ])
     expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 0.0% | 50.0% | 50.0% |')
+    expect(recallMarkdown(rows, 'r1')).toContain('in three tries: 2 of 12.')
     expect(recallMarkdown(rows, 'r1')).toContain('| With the country | 6 | 4.0 | 4.0 | 4.0 |\n| Without | 0 | n/a | n/a | n/a |')
   })
 
