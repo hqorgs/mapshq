@@ -54,7 +54,7 @@ import { SourceMappingError } from './sources'
 import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { supersededSources } from './SourcePriority'
 import { quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
-import { stagedRangesFile, tigerDir, usStreetMatcher } from './TigerRanges'
+import { ROAD_NUMBER, stagedRangesFile, tigerDir, usStreetMatcher } from './TigerRanges'
 
 /** Bump when the gaps change for the same input. */
 export const STREET_GAPS_VERSION = 1
@@ -101,8 +101,6 @@ export interface StreetNameKeys {
   /** Whether the name is a road number (`US Hwy 60`, `I- 95`, `Co Rd 12`). */
   numbered: boolean
 }
-
-const ROAD_NUMBER = /^(?:old |bus |alt )*(?:county rd|us hwy|state hwy|i|fm|rm|m|hwy|rte|loop|spur) (\d+[a-z]?)(?: |$)/
 
 /** Gives a US street name the keys it is compared by. */
 export function usStreetKeys(): (street: string) => StreetNameKeys {

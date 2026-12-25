@@ -27,7 +27,11 @@
  * `SAME_STREET_M` of it (`by_place`). Failing that, a compass word in front may
  * be missing on one side: Utah's registers have `North Timpview Drive` for the
  * Census' `Timpview Dr`, and Nebraska's `Old Potash Highway` for `W Old Potash
- * Hwy`. Two different ones never meet: `N Main St` is not `S Main St`. A register
+ * Hwy`; and spaces may fall elsewhere (`Mc Cann Rd`, `D'onofrio Drive`).
+ * What is still lost takes a street whose name differs only in its type
+ * (`Tombstone Canyon`, `Red Tail Dr` for `Red Tail Rd`), if at least
+ * `FITTING_NUMBERS` of its numbers there are the block's.
+ * Two different compass words never meet: `N Main St` is not `S Main St`. A register
  * that calls both halves of a street `4th Street` has every number twice: a
  * number both `E 4th St` and `W 4th St` claim is not served. An edge listed under several names keeps
  * the name that joins, so each edge side appears once.
@@ -56,7 +60,9 @@ import { config } from '@stacksjs/config'
 import { canonicalText } from '../Search/CountryProfile'
 import { numberedKey } from '../Search/numberedStreets'
 import { profileFor } from '../Search/profiles/index'
+import { foldText } from '../Search/normalize'
 import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
+import { US_TYPES_AFTER, US_TYPES_BEFORE } from '../Search/profiles/usStreetTypes'
 import { MAX_NUMERIC_HOUSE_NUMBER, MAX_RANGE_SPAN } from '../Search/tier2/codec'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
@@ -72,6 +78,9 @@ export const CONFLICT_RADIUS_M = 150
 
 /** The share of a range's points that may be off before it is no longer served. */
 export const CONFLICT_SHARE = 0.25
+
+/** How many of a block's numbers a street of another type must have on the spot to be its street. */
+export const FITTING_NUMBERS = 2
 
 /** A block longer than interpolation spans is served up to this length, once `CONFIRMING_POINTS` points lie where it puts them. */
 export const CONFIRMED_BLOCK_M = 800
@@ -232,28 +241,43 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
   }
 }
 
+/** What may stand before a road's kind: `Old US Hwy 70`, `N County Rd 12`. */
+const BEFORE_ROAD = '((?:old )?(?:(?:n|s|e|w|ne|nw|se|sw) )?(?:old )?)'
+/** A road's number, or the letters Wisconsin and Missouri give theirs (`County Rd MM`), then nothing but a compass word. */
+const ROAD_NUMBER_OR_LETTERS = '(?=\\d|[a-z]{1,2}(?: (?:n|s|e|w))?$)'
+/** States whose registers or whose Census files name a state road by the state (`Old NC 20 Hwy`), but for codes that are street words (`Ct`, `Co`). */
+const STATE_ROAD_CODES = 'al|az|ar|ca|fl|ga|id|il|ks|ky|md|mi|mn|mo|ms|mt|nc|nd|ne|nh|nj|nm|nv|ny|oh|ok|pa|ri|sc|sd|tn|tx|ut|va|vt|wa|wi|wv|wy'
+
 /** How a road number is written, and the one form it is compared in. */
 const ROAD_NUMBER_FORMS: readonly [RegExp, string][] = [
-  [/^(?:(?:co|county) (?:rd|hwy|rte)|cr|c r) (?=\d)/, 'county rd '],
-  [/^(?:u s|us)(?: (?:hwy|rte))? (?=\d)/, 'us hwy '],
-  [/^(?:(?:state|st) (?:hwy|rte|rd)|sr|sh) (?=\d)/, 'state hwy '],
-  [/^(?:interstate(?: hwy)?|ih|i) (?=\d)/, 'i '],
-  [/^(?:farm to market(?: rd)?|fm rd) (?=\d)/, 'fm '],
+  [new RegExp(`^${BEFORE_ROAD}(?:(?:co|county)(?: trunk)? (?:rd|hwy|rte)|cr|c r|cth) ${ROAD_NUMBER_OR_LETTERS}`), '$1county rd '],
+  [new RegExp(`^${BEFORE_ROAD}(?:u s|us|united states)(?: (?:hwy|rte))? (?=\\d)`), '$1us hwy '],
+  [new RegExp(`^${BEFORE_ROAD}(?:(?:(?:state|st)(?: trunk)?|${STATE_ROAD_CODES}) (?:hwy|rte|rd)|${STATE_ROAD_CODES}|sr|sh|sth) (?=\\d)`), '$1state hwy '],
+  [/^()(?:interstate(?: hwy)?|ih|i) (?=\d)/, '$1i '],
+  [/^()(?:farm to market(?: rd)?|fm rd) (?=\d)/, '$1fm '],
 ]
+/** The word some write after the number as well: `United States Highway 70 Highway`. */
+const HIGHWAY_AFTER = /((?:us|state) hwy (?:\d+[a-z]? ?)+?) hwy$/
 
-/** `cr 210` and `co rd 210` as `county rd 210`, `us 60` as `us hwy 60`; any other name as it is. */
+/** `cr 210` and `co rd 210` as `county rd 210`, `us 60` and `us 60 hwy` as `us hwy 60`; any other name as it is. */
 export function roadNumberKey(name: string): string {
   for (const [form, one] of ROAD_NUMBER_FORMS) {
     if (form.test(name))
-      return name.replace(form, one)
+      return name.replace(form, one).replace(HIGHWAY_AFTER, '$1')
   }
   return name
 }
+
+/** A match key that is a road number (`us hwy 60`, `i 95`, `county rd 12`), the number in its group. */
+export const ROAD_NUMBER = /^(?:old |bus |alt )*(?:county rd|us hwy|state hwy|i|fm|rm|m|hwy|rte|loop|spur) (\d+[a-z]?)(?: |$)/
 
 /**
  * The US match key of a street name: folded, street types and directionals
  * in one form, and a number in one spelling, whether it is the street's name
  * (`5th Ave` and New York City's `5 Avenue`) or a road's (`Co Rd 12`, `CR 12`).
+ * A street type in its official short form is the word it stands for: the
+ * Census writes `Laurel Crst` and `N Cll Seis`, the registers Laurel Crest and
+ * North Calle Seis.
  */
 export function usStreetMatcher(): (street: string) => string {
   const profile = profileFor('US')
@@ -263,11 +287,26 @@ export function usStreetMatcher(): (street: string) => string {
   return (street) => {
     let key = cache.get(street)
     if (key === undefined) {
-      key = roadNumberKey(numberedKey(canonicalText(street, profile), profile))
+      key = roadNumberKey(numberedKey(canonicalText(writtenOut(street), profile), profile))
       cache.set(street, key)
     }
     return key
   }
+}
+
+const DIRECTIONS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
+
+/** A folded name with the short forms that open and close it written out; a name of one word is that word. */
+function writtenOut(street: string): string {
+  const words = foldText(street).split(' ')
+  const first = words.length > 2 && DIRECTIONS.has(words[0]!) ? 1 : 0
+  const last = words.length > 2 && DIRECTIONS.has(words.at(-1)!) ? words.length - 2 : words.length - 1
+  if (last > first) {
+    // `Avenida Cochise` is an avenue, as the Census' `Ave Cochise` reads.
+    words[first] = words[first] === 'avenida' ? 'avenue' : US_TYPES_BEFORE.get(words[first]!) ?? words[first]!
+    words[last] = US_TYPES_AFTER.get(words[last]!) ?? words[last]!
+  }
+  return words.join(' ')
 }
 
 const LEADING_DIRECTION = new RegExp(`^(?:${[...new Set(Object.values(NORTH_AMERICAN_DIRECTIONALS))].join('|')}) (.+)$`)
@@ -276,6 +315,21 @@ const LEADING_DIRECTION = new RegExp(`^(?:${[...new Set(Object.values(NORTH_AMER
 export function undirectedKey(key: string, streetTypes: Pick<ReadonlySet<string>, 'has'>): string {
   const rest = LEADING_DIRECTION.exec(key)?.[1]
   return rest && !streetTypes.has(rest) ? rest : key
+}
+
+/** The compass word of a match key, in front or behind, and the key without it, its street type and its spaces. */
+export function bareName(key: string, streetTypes: Pick<ReadonlySet<string>, 'has'>): { bare: string, compass: string } {
+  const road = ROAD_NUMBER.exec(key)?.[1]
+  const words = key.split(' ')
+  let compass = ''
+  if (words.length > 1 && DIRECTIONS.has(words.at(-1)!))
+    compass = words.pop()!
+  if (words.length > 1 && DIRECTIONS.has(words[0]!) && !(words.length === 2 && streetTypes.has(words[1]!)))
+    compass = words.shift()!
+  // The everyday types only: `Tombstone Canyon` is Tombstone Canyon Road.
+  if (words.length > 1 && streetTypes.has(words.at(-1)!))
+    words.pop()
+  return { bare: road ? `road ${road}` : words.join(''), compass }
 }
 
 export interface TigerReport {
@@ -392,7 +446,7 @@ export function joinRangesSql(input: { staged: string, addresses: string, street
   const expectedLng = `(${deg('b.start_lng_e6')} + ${t} * (${deg('b.end_lng_e6')} - ${deg('b.start_lng_e6')}))`
   return `
 CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR'});
-CREATE TEMP TABLE u AS SELECT * FROM read_json(${quoteSql(input.undirected)}, format = 'newline_delimited', columns = {street_match: 'VARCHAR', name: 'VARCHAR'});
+CREATE TEMP TABLE u AS SELECT * FROM read_json(${quoteSql(input.undirected)}, format = 'newline_delimited', columns = {street_match: 'VARCHAR', name: 'VARCHAR', direction: 'VARCHAR', bare: 'VARCHAR', compass: 'VARCHAR'});
 CREATE TEMP TABLE a AS
   SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.house_number AS number, c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
   FROM read_parquet(${quoteSql(input.addresses)}) c JOIN m ON m.street = c.street;
@@ -419,33 +473,52 @@ CREATE TEMP TABLE by_zip AS
     )
   ) WHERE rn = 1;
 CREATE TEMP TABLE lost AS
-  SELECT r.tlid, r.side, r.street, r.street_match, u.name, ${midLat} AS lat, ${midLng} AS lon
+  SELECT r.tlid, r.side, r.street, r.street_match, u.name, u.direction, u.bare, u.compass, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
   FROM read_parquet(${quoteSql(input.staged)}) r JOIN u ON u.street_match = r.street_match
   ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side;
 -- The points of the streets those could be, one for each 50 metres or so.
 CREATE TEMP TABLE near AS
-  SELECT q.street_id, q.street_match, u.name, avg(q.lat) AS lat, avg(q.lon) AS lon, CAST(floor(avg(q.lat) / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(avg(q.lon) / ${CELL_LNG}) AS INTEGER) AS cx
+  SELECT q.street_id, q.street_match, u.name, u.direction, avg(q.lat) AS lat, avg(q.lon) AS lon, CAST(floor(avg(q.lat) / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(avg(q.lon) / ${CELL_LNG}) AS INTEGER) AS cx
   FROM (SELECT street_id, street_match, lat, lon FROM a UNION ALL SELECT street_id, street_match, lat, lon FROM o) q
   JOIN u ON u.street_match = q.street_match
   SEMI JOIN (SELECT DISTINCT name FROM lost) l ON l.name = u.name
-  GROUP BY q.street_id, q.street_match, u.name, floor(q.lat * 2000), floor(q.lon * 2000);
+  GROUP BY q.street_id, q.street_match, u.name, u.direction, floor(q.lat * 2000), floor(q.lon * 2000);
 CREATE TEMP TABLE found AS
-  SELECT tlid, side, street, street_match, street_id, NOT same AS undirected FROM (
-    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY NOT same, d, street_id, street) AS rn
+  SELECT tlid, side, street, street_match, street_id, one_sided AS undirected FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY one_sided, NOT same, d, street_id, street) AS rn
     FROM (
-      SELECT c.tlid, c.side, c.street, c.street_match, near.street_id, near.street_match = c.street_match AS same, ${metresSql('c.lat', 'c.lon', 'near.lat', 'near.lon')} AS d
+      SELECT c.tlid, c.side, c.street, c.street_match, near.street_id, near.street_match = c.street_match AS same, near.direction <> c.direction AS one_sided, ${metresSql('c.lat', 'c.lon', 'near.lat', 'near.lon')} AS d
       FROM (
         SELECT * EXCLUDE (cell), CAST(floor(lat / ${CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
         FROM (SELECT *, unnest(range(9)) AS cell FROM lost)
       ) c JOIN near ON near.name = c.name AND near.cy = c.cy AND near.cx = c.cx
       -- Two compass words that differ are two streets.
-      WHERE near.street_match = c.street_match OR near.street_match = near.name OR c.street_match = c.name
+      WHERE near.direction = c.direction OR near.direction = '' OR c.direction = ''
     ) WHERE d <= ${SAME_STREET_M}
+  ) WHERE rn = 1;
+CREATE TEMP TABLE fitted AS
+  SELECT tlid, side, street, street_match, street_id, true AS undirected FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY numbers DESC, street_id, street) AS rn
+    FROM (
+      SELECT c.tlid, c.side, c.street, c.street_match, p.street_id, count(DISTINCT p.n) AS numbers
+      FROM (
+        SELECT * EXCLUDE (cell), CAST(floor(lat / ${CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
+        FROM (SELECT *, unnest(range(9)) AS cell FROM lost ANTI JOIN found USING (tlid, side))
+      ) c JOIN (
+        SELECT a.street_id, u.bare, u.compass, ${n} AS n, a.lat, a.lon, CAST(floor(a.lat / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(a.lon / ${CELL_LNG}) AS INTEGER) AS cx
+        FROM a JOIN u ON u.street_match = a.street_match SEMI JOIN (SELECT DISTINCT bare FROM lost) l ON l.bare = u.bare
+        WHERE regexp_full_match(coalesce(a.number, ''), '[0-9]{1,15}')
+      ) p ON p.bare = c.bare AND p.cy = c.cy AND p.cx = c.cx
+      WHERE p.n BETWEEN c.from_hn AND c.to_hn AND (c.parity = 'all' OR (c.parity = 'odd') = (p.n % 2 = 1))
+        AND (p.compass = c.compass OR p.compass = '' OR c.compass = '')
+        AND ${metresSql('c.lat', 'c.lon', 'p.lat', 'p.lon')} <= ${SAME_STREET_M}
+      GROUP BY ALL
+    ) WHERE numbers >= ${FITTING_NUMBERS}
   ) WHERE rn = 1;
 CREATE TEMP TABLE best AS
   SELECT b.* REPLACE (coalesce(b.street_id, f.street_id) AS street_id, coalesce(f.street, b.street) AS street, coalesce(f.street_match, b.street_match) AS street_match),
     f.street_id IS NOT NULL AS by_place, coalesce(f.undirected, false) AS undirected
-  FROM by_zip b LEFT JOIN found f ON f.tlid = b.tlid AND f.side = b.side;
+  FROM by_zip b LEFT JOIN (SELECT tlid, side, street, street_match, street_id, undirected FROM found UNION ALL SELECT * FROM fitted) f ON f.tlid = b.tlid AND f.side = b.side;
 CREATE TEMP TABLE twice AS
   SELECT DISTINCT b.tlid, b.side FROM best b JOIN best o ON o.street_id = b.street_id
   WHERE b.undirected AND o.street_match <> b.street_match
@@ -534,8 +607,10 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
   const { streetTypes } = profileFor('US')!
   const undirectedWriter = freshWriter(undirected)
   try {
-    for (const key of keys)
-      undirectedWriter.write(`${JSON.stringify({ street_match: key, name: undirectedKey(key, streetTypes) })}\n`)
+    for (const key of keys) {
+      const name = undirectedKey(key, streetTypes)
+      undirectedWriter.write(`${JSON.stringify({ street_match: key, name: name.replaceAll(' ', ''), direction: key.slice(0, key.length - name.length).trim(), ...bareName(key, streetTypes) })}\n`)
+    }
   }
   finally {
     await undirectedWriter.end()
