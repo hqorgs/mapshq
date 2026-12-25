@@ -1,9 +1,29 @@
+import type { TownWithin } from '../CountryProfile'
 import { defineProfile } from '../CountryProfile'
 import { NORTH_AMERICAN_DIRECTIONALS } from './languages'
 import { US_TYPES_AFTER } from './usStreetTypes'
 
 /** Short forms that are words of their own inside a name: Joan of Arc, Fry Boulevard, La Via, Sta (Santa) Maria. */
 const WORDS_TOO = new Set(['arc', 'fry', 'is', 'sta', 'un', 'via'])
+
+/** Names that only look like a title, by state: `Industry, CA` is no town. */
+const TITLE_IN_NAME: Readonly<Record<string, readonly string[]>> = {
+  AZ: ['village of oak creek'],
+  CA: ['city of industry'],
+  IN: ['town of pines'],
+  MO: ['village of four seasons'],
+  NY: ['village of the branch'],
+}
+
+/**
+ * A town without its legal title (#304): some counties of Wisconsin and other
+ * states give `City of Madison` and `Village of Waunakee`. A `Township of` is
+ * left alone, because New Jersey has a town of the same name next to many.
+ */
+function townName(name: string, within?: TownWithin): string {
+  const town = /^(?:city|town|village|borough) of (\S.*)$/i.exec(name.trim())?.[1]
+  return !town || TITLE_IN_NAME[within?.region?.toUpperCase() ?? '']?.includes(name.trim().toLowerCase()) ? name : town
+}
 
 /** United States. Street types follow USPS Publication 28 abbreviations. */
 export default defineProfile({
@@ -14,6 +34,7 @@ export default defineProfile({
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   unitMark: '#',
   districtIsPlace: false,
+  townName,
   words: NORTH_AMERICAN_DIRECTIONALS,
   shortEndings: new Map([...US_TYPES_AFTER].filter(([form]) => !WORDS_TOO.has(form))),
   regions: {

@@ -194,6 +194,33 @@ describe('a city its register gives by the municipality only (production: "aveni
   })
 })
 
+describe('a US town given by its legal title (production: "state street madison wi", #304)', () => {
+  const shown = (locality: string, region: string): { d_locality: string, locality: string[] } => {
+    const { d_locality, locality: found } = toDocument({
+      id: '45', country: 'US', street: 'State Street', locality, region, postcode: null,
+      localities: [locality], postal_cities: null, districts: null, regions: null, postcodes: null,
+      n_addr: 40, lat: 43.07, lon: -89.39, min_lon: -89.4, min_lat: 43.06, max_lon: -89.38, max_lat: 43.08, locality_addresses: 4000, source: 'overture-us',
+    })
+    return { d_locality, locality: found }
+  }
+
+  it('shows the town by its name, and still finds it by its title', () => {
+    expect(shown('City of Madison', 'WI')).toEqual({ d_locality: 'Madison', locality: ['madison', 'city of madison'] })
+    expect(shown('VILLAGE OF WAUNAKEE', 'WI').d_locality).toBe('Waunakee')
+    expect(shown('Town of Sun Prairie', 'WI').d_locality).toBe('Sun Prairie')
+    expect(shown('City of Shasta Lake', 'CA').d_locality).toBe('Shasta Lake')
+  })
+
+  it('keeps a name that only looks like a title', () => {
+    for (const [name, region] of [['City of Industry', 'CA'], ['Village of Oak Creek', 'AZ'], ['Village of the Branch', 'NY'], ['Town of Pines', 'IN'], ['Village of Four Seasons', 'MO']] as const)
+      expect(shown(name, region).d_locality.toLowerCase()).toBe(name.toLowerCase())
+    // Oak Creek in Wisconsin is a town with a title.
+    expect(shown('City of Oak Creek', 'WI').d_locality).toBe('Oak Creek')
+    for (const name of ['Township of Washington', 'Bay City', 'Townsend', 'City of'])
+      expect(shown(name, 'NJ').d_locality.toLowerCase()).toBe(name.toLowerCase())
+  })
+})
+
 describe('the locality table and clustering (#29)', () => {
   let root: string
   let zip: string
