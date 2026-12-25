@@ -158,7 +158,12 @@
           "overture-us-ca-fl-public-record",
           "overture-us-mn",
           "nad-us",
-          "us-wi-milwaukee"
+          "us-wi-milwaukee",
+          "us-pa-allegheny",
+          "us-mn-olmsted",
+          "us-ga-alpharetta",
+          "us-ga-johns-creek",
+          "us-ga-sandy-springs"
         ]
       },
       "street": {
@@ -170,6 +175,11 @@
           "overture-us-mn",
           "nad-us",
           "us-wi-milwaukee",
+          "us-pa-allegheny",
+          "us-mn-olmsted",
+          "us-ga-alpharetta",
+          "us-ga-johns-creek",
+          "us-ga-sandy-springs",
           "tiger-us"
         ]
       },
@@ -178,6 +188,11 @@
           "overture-us-nad",
           "nad-us",
           "us-wi-milwaukee",
+          "us-pa-allegheny",
+          "us-mn-olmsted",
+          "us-ga-alpharetta",
+          "us-ga-johns-creek",
+          "us-ga-sandy-springs",
           "tiger-us"
         ]
       },
@@ -208,6 +223,7 @@
       },
       "licences": [
         "CC-BY-4.0",
+        "CC0-1.0",
         "CDLA-Permissive-2.0",
         "LicenseRef-CC-BY",
         "LicenseRef-MnGeo-Disclaimer",
@@ -225,7 +241,12 @@
         "S33",
         "S34",
         "S48",
-        "S60"
+        "S60",
+        "S61",
+        "S62",
+        "S63",
+        "S64",
+        "S65"
       ]
     },
     {
@@ -2611,6 +2632,86 @@
       "attributionText": "City of Milwaukee, Master Address Index and Parcel Outlines, CC BY, modified by MapsHQ",
       "region": "US-WI",
       "notes": "The National Address Database has no address in the city (#305). An address lies on its parcel. The parcel file names owners: only its tax key and outline are read."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-pa-allegheny",
+      "name": "Allegheny County, Pennsylvania (Pittsburgh): Property Assessments and Parcel Centroids",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S61",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "Allegheny County and the Western Pennsylvania Regional Data Center",
+      "region": "US-PA",
+      "notes": "No credit required; courtesy credit. An address lies on the centre of its parcel. The assessments hold sales and values: only the address, the use of the land and the parcel's id are read."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-mn-olmsted",
+      "name": "Olmsted County, Minnesota (Rochester): address points shared through MnGeo",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S62",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-MnGeo-Disclaimer",
+      "licenseName": "MnGeo disclaimer (no licence)",
+      "licenseUrl": "https://mn.gov/mngeo/gis-data-and-maps/disclaimer.jsp",
+      "attributionText": "MnGeo and Olmsted County",
+      "region": "US-MN",
+      "notes": "The terms of S05, for a county its copy in Overture does not have."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-ga-alpharetta",
+      "name": "City of Alpharetta, Georgia: address points",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S63",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "City of Alpharetta, GA, Address Points, CC BY 4.0, modified by MapsHQ",
+      "region": "US-GA",
+      "notes": "Points on signs, meters and ponds are left out."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-ga-johns-creek",
+      "name": "City of Johns Creek, Georgia: address points",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S64",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "City of Johns Creek, GA, Address Points, CC BY 4.0, modified by MapsHQ",
+      "region": "US-GA",
+      "notes": "Points on signs, meters and ponds are left out."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-ga-sandy-springs",
+      "name": "City of Sandy Springs, Georgia: address points",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S65",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "City of Sandy Springs, Georgia, Address Points, CC BY 4.0, modified by MapsHQ",
+      "region": "US-GA",
+      "notes": "Only active addresses are read."
     },
     {
       "shareAlike": false,

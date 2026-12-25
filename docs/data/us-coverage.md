@@ -19,6 +19,11 @@ Every US source is governed by [docs/legal/data-licences.md](../legal/data-licen
 | S34 | US Census TIGER/Line ADDRFEAT ranges | `tiger-us` | Approved with conditions | Address ranges for interpolated fallback (#28), and the names of streets no address point names (#270) |
 | S35 | OpenAddresses US distributor | per-publisher row required | Approved with conditions | Never ingested under a blanket slug; each state/county needs its own licence row |
 | S60 | City of Milwaukee's own address list and parcel map | `us-wi-milwaukee` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S61 | Allegheny County, Pennsylvania (Pittsburgh): Property Assessments and Parcel Centroids | `us-pa-allegheny` | Approved | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S62 | Olmsted County, Minnesota (Rochester): address points shared through MnGeo | `us-mn-olmsted` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S63 | City of Alpharetta, Georgia: address points | `us-ga-alpharetta` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S64 | City of Johns Creek, Georgia: address points | `us-ga-johns-creek` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S65 | City of Sandy Springs, Georgia: address points | `us-ga-sandy-springs` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
 
 ## Direct USDOT NAD staging (`us-nad.sql`)
 
@@ -146,7 +151,18 @@ gate's report names those with fewer than 500 (`app/Coverage/cities.ts`), so a c
 
 | City | Files | Addresses | Position |
 |---|---|---:|---|
-| Milwaukee | Master Address Index and parcel map, joined on the tax key | 334,632 records, all joined | On the parcel (`parcel`) |
+| Milwaukee | Master Address Index and parcel map, joined on the tax key | 334,198 | On the parcel (`parcel`) |
+| Pittsburgh and all of Allegheny County | Property assessments and parcel centroids, joined on the parcel's id | 484,689 | Centre of the parcel (`parcel`) |
+| Rochester and all of Olmsted County, MN | The county's address points at MnGeo | 72,925 | Not stated (`unknown`) |
+| Sandy Springs, GA | Address points, active ones | 63,004 | Not stated |
+| Alpharetta, GA | Address points, active ones on a building | 32,847 | Not stated |
+| Johns Creek, GA | Address points, active ones on a building | 32,014 | Not stated |
+
+Read on 2026-12-25 and left out: Philadelphia ("Commercial use is prohibited" without written permission), Johnson
+County KS (Overland Park, Olathe), Charleston County SC and Lehigh County PA refuse this use. Oklahoma City's policy
+sets "no restrictions on use or reuse", while the note on its address file says it is not meant to be downloaded; it,
+Madison and Henderson need the city's written answer. Corpus Christi and Plano are in Texas' parcel files, which are
+CC0, but their download answered 403. Most other cities state no licence at all.
 
 ### Rows that name only a state
 

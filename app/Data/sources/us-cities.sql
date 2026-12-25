@@ -13,7 +13,7 @@ SELECT
   region,
   district,
   locality,
-  locality AS postal_city,
+  postal_city,
   postcode,
   street,
   number,

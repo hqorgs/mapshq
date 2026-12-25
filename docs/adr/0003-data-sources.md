@@ -173,6 +173,11 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `overture-us-nv-carson-city` | S59 | overture | address | Conditions on the dataset, no licence granted | blocked | Carson City |
 | `nad-us` | S33 | nad | address | LicenseRef-USGov-PD | conditional | National Address Database (NAD) from the U.S. Department of Transportation |
 | `us-wi-milwaukee` | S60 | national | address | LicenseRef-CC-BY | conditional | City of Milwaukee, Master Address Index and Parcel Outlines, CC BY, modified by MapsHQ |
+| `us-pa-allegheny` | S61 | national | address | CC0-1.0 | approved | Allegheny County and the Western Pennsylvania Regional Data Center |
+| `us-mn-olmsted` | S62 | national | address | LicenseRef-MnGeo-Disclaimer | conditional | MnGeo and Olmsted County |
+| `us-ga-alpharetta` | S63 | national | address | CC-BY-4.0 | conditional | City of Alpharetta, GA, Address Points, CC BY 4.0, modified by MapsHQ |
+| `us-ga-johns-creek` | S64 | national | address | CC-BY-4.0 | conditional | City of Johns Creek, GA, Address Points, CC BY 4.0, modified by MapsHQ |
+| `us-ga-sandy-springs` | S65 | national | address | CC-BY-4.0 | conditional | City of Sandy Springs, Georgia, Address Points, CC BY 4.0, modified by MapsHQ |
 | `tiger-us` | S34 | tiger | street | LicenseRef-USGov-PD | conditional | U.S. Census Bureau, TIGER/Line® |
 | `overture-ca-statcan` | S08 | overture | address | LicenseRef-StatCan-Open-Licence | conditional | Adapted from Statistics Canada, National Address Register, 2024. This does not constitute an endorsement by Statistics Canada of this product. |
 | `overture-ca-qc` | S09 | overture | address | CC-BY-4.0 | conditional | Government of Le ministère des Ressources naturelles et des Forêts, licensed under CC BY 4.0 |

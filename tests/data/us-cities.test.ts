@@ -1,5 +1,5 @@
 import type { CoverageMatrix } from '../../database/data/coverage-matrix.schema'
-import type { UsCitySource } from '../../app/Data/sources/us-cities'
+import type { CityLayer, UsCitySource } from '../../app/Data/sources/us-cities'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -40,7 +40,8 @@ async function parcelZip(dir: string): Promise<Uint8Array> {
   return zipBytes(readdirSync(dir).map(name => ({ name, bytes: new Uint8Array(readFileSync(join(dir, name))) })))
 }
 
-const milwaukee = (minRows: number): UsCitySource => ({ ...US_CITY_SOURCES.find(s => s.slug === 'us-wi-milwaukee')!, minRows })
+const city = (slug: string, minRows = 1): UsCitySource => ({ ...US_CITY_SOURCES.find(s => s.slug === slug)!, minRows })
+const milwaukee = (minRows: number): UsCitySource => city('us-wi-milwaukee', minRows)
 const serve = (mai = MAI): typeof fetch => (async (url: string) => new Response(url.endsWith('.csv') ? mai : parcels as unknown as BodyInit)) as unknown as typeof fetch
 const never = (() => { throw new Error('should not fetch') }) as unknown as typeof fetch
 
@@ -64,8 +65,8 @@ describe('address files US cities publish (#305)', () => {
       expect(['approved', 'conditional']).toContain(row.status)
       expect(row.shareAlike).toBe(false)
       expect(mappingForSource({ slug: s.slug, provider: row.provider })?.name).toBe('us-cities')
-      for (const { url } of Object.values(s.files))
-        expect(new URL(url).protocol).toBe('https:')
+      for (const file of Object.values(s.files))
+        expect(new URL('layer' in file ? file.layer : file.url).protocol).toBe('https:')
     }
   })
 
@@ -87,6 +88,105 @@ describe('address files US cities publish (#305)', () => {
     ])
     // Owners' names stay in the city's file.
     expect(readFileSync(input).includes('PRIVATE OWNER')).toBe(false)
+  })
+
+  it('stages Allegheny County: the parcel\'s centre, names written out, towns apart from the mail\'s city', async () => {
+    const assessments = ['PARID,PROPERTYHOUSENUM,PROPERTYFRACTION,PROPERTYADDRESS,PROPERTYCITY,PROPERTYUNIT,PROPERTYZIP,MUNIDESC,USEDESC,SALEPRICE',
+      '1,414, ,GRANT ST,PITTSBURGH, ,15219,1st Ward  - PITTSBURGH,MUNICIPAL GOVERNMENT,123456',
+      '2,1114, ,E  CARSON ST,PITTSBURGH,UNIT 5,15203,17th Ward - PITTSBURGH,CONDOMINIUM,123456',
+      '3,185,1/2,SMITH ST W,MC KEESPORT,,15132,7th Ward  - McKEESPORT,SINGLE FAMILY,123456',
+      '4,31,A,E ST,PITTSBURGH,,15228,Mt.Lebanon  ,SINGLE FAMILY,123456',
+      '5,33,-307,MAPLE STREET EXT,ELIZABETH,,90210,Elizabeth Twp  ,SINGLE FAMILY,123456',
+      '6,35, ,BLVD OF THE ALLIES,PITTSBURGH,,15220,Greentree  ,RETAIL,123456',
+      // No house: vacant land, no number, a right of way, a parcel the map has not.
+      '7,37, ,GRANT ST,PITTSBURGH,,15219,1st Ward  - PITTSBURGH,VACANT COMMERCIAL LAND,123456',
+      '8,0, ,GRANT ST,PITTSBURGH,,15219,1st Ward  - PITTSBURGH,SINGLE FAMILY,123456',
+      '9,39, ,R OF W,PITTSBURGH,,15219,Baldwin Boro  ,SINGLE FAMILY,123456',
+      '99,41, ,GRANT ST,PITTSBURGH,,15219,Baldwin Boro  ,SINGLE FAMILY,123456'].join('\n')
+    const centroids = ['LAT,LONG,PIN,COUNTY', ...Array.from({ length: 9 }, (_, i) => `40.43${i},-79.99,${i + 1},ALLEGHENY`), '40.5,-79.9,1,ALLEGHENY'].join('\n')
+    const get = (async (url: string) => new Response(url.endsWith('assessments.csv') ? assessments : centroids)) as unknown as typeof fetch
+    const file = await prepareUsCities({ version: VERSION, dir: join(root, 'pgh'), sources: [city('us-pa-allegheny')], fetch: get, kept: null })
+    const rows = await Array.fromAsync(duckdbRows<Record<string, string | number | null>>(`SELECT number, street, unit, locality, postal_city, postcode, lat, lon, placement FROM read_parquet(${quoteSql(file)}) ORDER BY source_id`))
+    const at = { lon: -79.99, placement: 'parcel' }
+    expect(rows).toEqual([
+      { number: '414', street: 'GRANT Street', unit: null, locality: 'Pittsburgh', postal_city: 'PITTSBURGH', postcode: '15219', lat: 40.43, ...at },
+      { number: '1114', street: 'East CARSON Street', unit: '5', locality: 'Pittsburgh', postal_city: 'PITTSBURGH', postcode: '15203', lat: 40.431, ...at },
+      { number: '185 1/2', street: 'SMITH Street West', unit: null, locality: 'McKeesport', postal_city: 'MCKEESPORT', postcode: '15132', lat: 40.432, ...at },
+      { number: '31A', street: 'E Street', unit: null, locality: 'Mount Lebanon', postal_city: 'PITTSBURGH', postcode: '15228', lat: 40.433, ...at },
+      { number: '33', street: 'MAPLE STREET Extension', unit: null, locality: 'Elizabeth Township', postal_city: 'ELIZABETH', postcode: null, lat: 40.434, ...at },
+      { number: '35', street: 'Boulevard OF THE ALLIES', unit: null, locality: 'Green Tree', postal_city: 'PITTSBURGH', postcode: '15220', lat: 40.435, ...at },
+    ])
+  })
+
+  /** An ArcGIS server that gives `rows` two at a time; `says` is the count it reports. */
+  const arcgis = (rows: Record<string, unknown>[], says = rows.length): { get: typeof fetch, asked: URLSearchParams[] } => {
+    const asked: URLSearchParams[] = []
+    const get = (async (url: string) => {
+      const query = new URL(url).searchParams
+      asked.push(query)
+      if (query.get('returnCountOnly'))
+        return Response.json({ count: says })
+      const from = Number(query.get('resultOffset'))
+      return Response.json({ features: rows.slice(from, from + 2).map((attributes, i) => ({ attributes, geometry: { x: -84.3, y: 34 + (from + i) / 100 } })), exceededTransferLimit: from + 2 < rows.length })
+    }) as unknown as typeof fetch
+    return { get, asked }
+  }
+  const staged = async (slug: string, rows: Record<string, unknown>[]): Promise<{ rows: unknown[][], asked: URLSearchParams[] }> => {
+    const { get, asked } = arcgis(rows)
+    const file = await prepareUsCities({ version: VERSION, dir: join(root, slug), sources: [city(slug)], fetch: get, kept: null })
+    const found = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT number, street, unit, locality, postcode, lat FROM read_parquet(${quoteSql(file)}) ORDER BY lat`))
+    return { rows: found.map(row => Object.values(row)), asked }
+  }
+
+  it('takes a city\'s ArcGIS layer page by page, asking only for the fields it reads', async () => {
+    const point = { GlobalID: '{A}', PreDir: '', PostDir: '', UnitActual: '', City: 'Alpharetta', Zip: '30009' }
+    const { rows, asked } = await staged('us-ga-alpharetta', [
+      { ...point, StNumber: 333, PreDir: null, Name: 'North Point', PostType: 'Center', PostDir: 'East', UnitActual: '600', PtClass: 'Commercial - Suite' },
+      { ...point, StNumber: 12, PreDir: 'South', Name: 'Main', PostType: 'Street', PtClass: null },
+      { ...point, StNumber: 14, Name: 'Main', PostType: 'Street', PtClass: 'Nonbuilding Structure - Water Meter' },
+      { ...point, StNumber: 16, Name: 'Main', PostType: 'Street', PtClass: 'Residential - Undeveloped' },
+      { ...point, StNumber: 18, Name: 'Andover', PostType: null, PtClass: 'Residential - Single Structure' },
+    ])
+    expect(rows).toEqual([
+      ['333', 'North Point Center East', '600', 'Alpharetta', '30009', 34],
+      ['12', 'South Main Street', null, 'Alpharetta', '30009', 34.01],
+      ['18', 'Andover', null, 'Alpharetta', '30009', 34.04],
+    ])
+    expect(asked.map(q => q.get('resultOffset'))).toEqual([null, '0', '2', '4'])
+    const layer = city('us-ga-alpharetta').files.points as CityLayer
+    expect(asked[1]!.get('outFields')).toBe(layer.fields.join(','))
+    expect(asked[1]!.get('where')).toBe(`Status='Active'`)
+  })
+
+  it('writes Rochester\'s numbered streets as its signs do, and Sandy Springs\' own street types', async () => {
+    const mn = { add_id: 'x', anumbersuf: null, st_pre_dir: null, st_pre_typ: null, st_pos_dir: 'Northeast', zip: '55906', ctu_name: 'Rochester', postcomm: 'ROCHESTER', status: null }
+    const olmsted = await staged('us-mn-olmsted', [
+      ...['1', '2', '3', '10', '11', '12', '13', '21', '112', '10th'].map(st_name => ({ ...mn, anumber: 249, st_name, st_pos_typ: 'Street' })),
+      { ...mn, anumber: 7301, st_pre_typ: 'Highway', st_name: '52', st_pos_typ: null, st_pos_dir: 'South' },
+      { ...mn, anumber: 101, anumbersuf: '1/2', st_name: 'Berg', st_pos_typ: 'Lane' },
+      { ...mn, anumber: 0, st_name: 'Berg', st_pos_typ: 'Lane' },
+    ])
+    expect(olmsted.rows.map(r => `${r[0]} ${r[1]}`)).toEqual([
+      ...['1st', '2nd', '3rd', '10th', '11th', '12th', '13th', '21st', '112th', '10th'].map(n => `249 ${n} Street Northeast`),
+      '7301 Highway 52 South',
+      '101 1/2 Berg Lane Northeast',
+    ])
+    const ga = { GlobalID: 'x', Street_Dir: '', Post_Stree: '', Street_Apa: '', City: 'Sandy Springs', Zip_Codes: '30342' }
+    const sandy = await staged('us-ga-sandy-springs', [
+      { ...ga, Street_Num: 5555, Street_Nam: 'GLENRIDGE', Street_Suf: 'CONN', Street_Apa: 'STE 940' },
+      { ...ga, Street_Num: 420, Street_Nam: 'MEADOW GATE', Street_Suf: 'CLOS' },
+      { ...ga, Street_Num: 7, Street_Dir: 'W', Street_Nam: 'BELLE ISLE', Street_Suf: 'RD', Post_Stree: 'NE' },
+      { ...ga, Street_Num: 9, Street_Nam: 'HUNTCLIFF', Street_Suf: '' },
+    ])
+    expect(sandy.rows.map(r => `${r[0]} ${r[1]}`)).toEqual(['5555 GLENRIDGE Connector', '420 MEADOW GATE Close', '7 West BELLE ISLE Road Northeast', '9 HUNTCLIFF'])
+  })
+
+  it('refuses a layer that gives fewer rows than it counts, or an error with status 200', async () => {
+    const dir = join(root, 'short')
+    const take = (get: typeof fetch): Promise<string> => prepareUsCities({ version: VERSION, dir, sources: [city('us-ga-alpharetta')], fetch: get, kept: null })
+    await expect(take(arcgis([{ StNumber: 1 }], 500).get)).rejects.toThrow('us/ga/alpharetta: received 1 of 500 rows')
+    await expect(take((async () => Response.json({ error: { code: 400, message: 'Invalid query' } })) as unknown as typeof fetch)).rejects.toThrow('answered Invalid query')
+    expect(readdirSync(dir)).toEqual([])
   })
 
   it('reads a kept snapshot, and refuses one of another list of cities', async () => {

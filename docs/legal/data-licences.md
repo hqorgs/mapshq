@@ -16,8 +16,8 @@ licence, the row says so and the source is blocked until someone does.
 
 | Status | Rows | Meaning |
 |---|---|---|
-| Approved | 7 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 39 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved | 8 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
+| Approved with conditions | 43 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 12 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S60) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S65) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -82,6 +82,11 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S58 | US New York City address points | NYC Open Data Terms of Use, **not read** (403). Admin Code § 23-502(d), read in an unofficial copy, says public data sets are available without a licence requirement or restrictions on their use | The City may require source, version and modifications to be named | Likely, by the Admin Code | Likely, by the Admin Code | Blocked (terms unread: needs a person with a browser) |
 | S59 | US Nevada, Carson City | Conditions on the dataset, no express grant | Must be "conspicuously credited to Carson City", with a notice that the City does not answer for its accuracy and that changes were made without it | Neither granted nor refused | Neither granted nor refused | Blocked (read; no grant, and use accepts a duty to indemnify the City with attorney's fees) |
 | S60 | United States, City of Milwaukee (Master Address Index and Parcel Outlines on data.milwaukee.gov) | Creative Commons Attribution, version not stated (`LicenseRef-CC-BY`) | "City of Milwaukee, Master Address Index and Parcel Outlines, CC BY, modified by MapsHQ": credit, a link to the dataset and a notice of changes. Response, docs. The parcel file names owners, which are never read | Yes | Yes, credit travels | Approved with conditions |
+| S61 | United States, Allegheny County PA with Pittsburgh (Property Assessments and Parcel Centroids, at the Western Pennsylvania Regional Data Center) | `CC0-1.0`, both files. The center made the centroids from the county's parcel map, whose own page names no licence | None required; courtesy credit "Allegheny County and the Western Pennsylvania Regional Data Center" | Yes | Yes | Approved |
+| S62 | United States, Olmsted County MN with Rochester (address points the county shares through MnGeo) | No licence; MnGeo disclaimer, as S05. Proposed `LicenseRef-MnGeo-Disclaimer` | Courtesy credit "MnGeo and Olmsted County"; the disclaimer is carried in docs and customer terms, as S05 | Yes: users may use the data "for any purpose" | Yes, with the disclaimer passed on | Approved with conditions |
+| S63 | United States, City of Alpharetta GA (address points) | `CC-BY-4.0` | "City of Alpharetta, GA, Address Points, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S64 | United States, City of Johns Creek GA (address points) | `CC-BY-4.0` | "City of Johns Creek, GA, Address Points, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S65 | United States, City of Sandy Springs GA (address points) | `CC-BY-4.0` | "City of Sandy Springs, Georgia, Address Points, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S08 | Canada, Statistics Canada (Overture's national source) | Statistics Canada Open Licence (not the same text as `OGL-Canada-2.0`). Proposed `LicenseRef-StatCan-Open-Licence` | Exact notice: "Source: Statistics Canada, *product*, *reference date*. Reproduced and distributed on an 'as is' basis with the permission of Statistics Canada." For adapted data: "Adapted from Statistics Canada, *product*, *reference date*. This does not constitute an endorsement by Statistics Canada of this product." Response and docs | Yes: "use, reproduce, publish, freely distribute, or sell", sublicensing allowed on consistent terms | Yes. Customer terms must pass on the ban on merging or linking the data "with any other databases" to identify individuals, businesses or organisations | Approved with conditions |
 | S09 | Canada, Québec (Ministère des Ressources naturelles et des Forêts) | `CC-BY-4.0` | "Government of Le ministère des Ressources naturelles et des Forêts" (Overture's line), licence link. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S10 | Canada, Yukon | Open Government Licence – Yukon, named on the dataset itself (read 2026-12-25). The licence page returned 403; not read | Unknown | Unknown | Unknown | Blocked (licence unread: needs a person with a browser) |
@@ -384,7 +389,7 @@ Mitigations and fallback:
 
 | Issue | Rows it may use | Notes |
 |---|---|---|
-| #23 United States | S01 to S05, S33, S34, S35 (approved US sources only) | S06 and S54 to S59 blocked; NAD mailing-list rule into #87 |
+| #23 United States | S01 to S05, S33, S34, S35 (approved US sources only), S60 to S65 | S06 and S54 to S59 blocked; NAD mailing-list rule into #87 |
 | #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row; S21 blocked |
 | #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
@@ -532,6 +537,11 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - Yukon addresses: https://www.arcgis.com/sharing/rest/content/items/eddc69448d7b423b935bbde02799984e?f=json
 - Milwaukee (S60), both marked Creative Commons Attribution: https://data.milwaukee.gov/dataset/mai and
   https://data.milwaukee.gov/dataset/parcel-outlines
+- Allegheny County (S61), both marked Creative Commons CCZero: https://data.wprdc.org/dataset/property-assessments and
+  https://data.wprdc.org/dataset/parcel-centroids-in-allegheny-county-with-geographic-identifiers
+- Alpharetta (S63): https://www.arcgis.com/sharing/rest/content/items/e5c127b5219e41189a1f26b1ca19bd66?f=json
+- Johns Creek (S64): https://www.arcgis.com/sharing/rest/content/items/75f350634c2e489095a5dec5cb55b75d?f=json
+- Sandy Springs (S65): https://www.arcgis.com/sharing/rest/content/items/956267ab13b145a9a3a8a893ab620d48?f=json
 
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
 (https://open.yukon.ca/open-government-licence-yukon, 403), Kent

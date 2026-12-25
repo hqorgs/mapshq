@@ -214,7 +214,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     name: 'us-cities',
     providers: ['national'],
     get slugs() { return US_CITY_SOURCES.map(s => s.slug) },
-    input: () => Object.values(US_CITY_SOURCES[0]!.files)[0]!.url,
+    input: () => { const [file] = Object.values(US_CITY_SOURCES[0]!.files); return 'layer' in file! ? file.layer : file!.url },
     prepare: (version, dir, onProgress) => prepareUsCities({ version, dir, onProgress }),
     s3: false,
     inputColumns: US_CITIES_INPUT_COLUMNS,
