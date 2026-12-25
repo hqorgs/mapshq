@@ -93,7 +93,7 @@ Web UIs report caught client errors through `reportError()` (`resources/function
 - **Noise filtering (`app/Support/browserErrors.ts`):** drops browser-extension stack traces (`chrome-extension://`, `moz-extension://`, `safari-extension://`), `AbortError` from cancelled typeahead requests, `ResizeObserver loop`, and opaque `Script error.`.
 - **Scrubbing:** strips MapsHQ API keys (`mapshq_sk_*`, `mapshq_pk_*`), `Bearer` tokens, card numbers, and sensitive query parameters (`key`, `q`, `token`, `password`) before transmission and again on the server.
 - **Identity:** attaches `team_id` when signed in on the dashboard and stays anonymous on marketing and documentation pages.
-- **Source maps:** `buddy deploy` uploads them to BugHQ with `BUGHQ_UPLOAD_TOKEN`, a deploy-only secret, and production answers `404` for every `.map`.
+- **Source maps:** `buddy deploy` uploads the ones a build makes. A page's own scripts are built when it is first rendered, so the page server keeps their maps and sends new ones to BugHQ itself (stacksjs/stx#2361). Both use `BUGHQ_UPLOAD_TOKEN`; without it, a stack trace names the built script. Production answers `404` for every `.map`. `STX_SOURCE_MAPS=0` turns it off.
 
 ## Release tagging
 
