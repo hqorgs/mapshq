@@ -38,7 +38,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { rank, sharesNameWord } from './rank'
+import { MIN_REGION_PREFIX, rank, sharesNameWord } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -358,6 +358,33 @@ function townsTyped(reading: Hypothesis, search: StreetHypothesis, hits: readonl
   }))
 }
 
+/** Longest name of a region in words, as far as one being typed is looked for. */
+const MAX_REGION_WORDS = 3
+
+/**
+ * The town a query names in full before the word being typed, which may begin
+ * its region (#291): the engine never completes a region, so once a street of
+ * Rafína began with `att`, `rafina att` offered that street and never Rafína,
+ * Attica. Undefined when no street of a town called that was found, for then
+ * the engine left words out and has the town, and when the word is whole in a
+ * street's name: `springfield main` is Main Street, not Springfield in Maine.
+ */
+function townBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): { town: string, region: string } | undefined {
+  if (search.prefix === false || reading.houseNumber || reading.postcode)
+    return undefined
+  const words = search.text.split(' ')
+  const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
+  for (let n = Math.min(MAX_REGION_WORDS, words.length - 1); n > 0; n--) {
+    const town = words.slice(0, -n).join(' ')
+    const region = words.slice(-n).join(' ')
+    if (region.length < MIN_REGION_PREFIX || !streets.some(hit => hit.document.locality.includes(town)))
+      continue
+    const whole = streets.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some(name => ` ${name} `.includes(` ${region} `)))
+    return whole ? undefined : { town, region }
+  }
+  return undefined
+}
+
 export async function suggest(request: SuggestRequest, deps: SuggestDeps, config: SuggestConfig = DEFAULT_SUGGEST_CONFIG): Promise<SuggestOutcome> {
   const now = deps.now ?? (() => performance.now())
   const start = now()
@@ -572,6 +599,31 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       }
       catch (error) {
         // The streets around the town are still an answer, only not one to keep.
+        if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
+        townsDegraded = true
+      }
+    }
+  }
+  if (!tier1Result.degraded && (!kinds || kinds.includes('place'))) {
+    const asked = searches.flatMap((search, i) => {
+      const typed = townBeforeRegion(hypotheses[i]!, search, hitLists[i] ?? [])
+      return typed ? [{ i, ...typed, search: { ...search, text: typed.town, kinds: ['place' as const], prefix: false, typos: false, dropTokens: false } }] : []
+    })
+    if (asked.length) {
+      try {
+        const more = await searchTier1(deps, asked.map(a => a.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+        asked.forEach(({ i, town, region }, n) => {
+          const named = more.hitLists[n]!.filter(({ document }) => (document.name === town || !!document.name_alt?.includes(town))
+            && !!document.region?.some(name => name.startsWith(region)))
+            // Every word typed is in it, also where the first search had it without its region.
+            .map(hit => ({ ...hit, textScore: 1 }))
+          const ids = new Set(named.map(hit => hit.document.id))
+          hitLists[i] = [...hitLists[i]!.filter(hit => !ids.has(hit.document.id)), ...named]
+        })
+        townsDegraded ||= more.degraded
+      }
+      catch (error) {
+        // The streets are still an answer, only not one to keep.
         if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
         townsDegraded = true
       }

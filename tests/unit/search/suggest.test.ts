@@ -276,6 +276,39 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('mar', 'FR', { types: ['street'] })).not.toContain('mhq:place:9411')
   })
 
+  it('rafína att: the town in Attica, though a street of it starts the same (#291)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, region: string[], importance = 500_000) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: [town.toLowerCase()], region, postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const both = new MemoryStreetIndex()
+    await both.createRelease('regions')
+    await both.import('regions', [
+      doc('9501', 'place', 'GR', 'rafina', 'Rafina', ['attica'], 400_000),
+      doc('9502', 'street', 'GR', 'attikis', 'Rafina', [], 700_000),
+      doc('9503', 'place', 'GR', 'rafina', 'Rafina', ['crete'], 450_000),
+      doc('9511', 'place', 'US', 'springfield', 'Springfield', ['maine'], 300_000),
+      doc('9512', 'street', 'US', 'main st', 'Springfield', ['ma'], 700_000),
+      doc('9513', 'place', 'US', 'springfield', 'Springfield', ['massachusetts'], 590_000),
+    ])
+    await both.activate('regions')
+    let searches = 0
+    const search = both.search.bind(both)
+    both.search = (hypotheses, options) => (searches++, search(hypotheses, options))
+    const find = async (q: string, country: string, extra: Partial<GeoParams> = {}) => {
+      searches = 0
+      return (await suggest({ q, params: params({ countries: [country], ...extra }) }, { index: both, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    }
+    expect(await find('rafína att', 'GR')).toEqual(['mhq:place:9501', 'mhq:street:9502'])
+    // What follows the town is a whole word of its street's name.
+    expect((await find('springfield main', 'US'))[0]).toBe('mhq:street:9512')
+    expect(searches).toBe(1)
+    // The street first, as addresses are written, asks for no town.
+    expect((await find('main st springfield', 'US'))[0]).toBe('mhq:street:9512')
+    expect(searches).toBe(1)
+    // Nor when places are not wanted.
+    expect(await find('rafína att', 'GR', { types: ['street'] })).toEqual(['mhq:street:9502'])
+  })
+
   it('a city that is only a district\'s or a borough\'s: the same streets as without looking in the town (#273)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, country: string, locality: string[], region: string[]) => ({ ...base, id, name, name_alt: [], country, locality, region, postcodes: [], importance: 600_000, display: { street: name, locality: locality[0]! } })

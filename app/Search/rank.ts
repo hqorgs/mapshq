@@ -435,6 +435,24 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
  */
 export const NAMED_CITY_IMPORTANCE = 600_000
 
+/** Least letters of a region being typed after its town: `att` for Attica (#291). */
+export const MIN_REGION_PREFIX = 3
+
+/**
+ * Where the blend of such a place starts: at the top of its tier. Its name is
+ * typed in full and its region begun; a street of the town only starts with
+ * the same letters, however important it is. Several still go by their blend.
+ */
+const BEFORE_REGION_BLEND = 0.99
+
+/** Whether the query is a place's name, however small it is, and the beginning of its region: `rafina att` (#291). */
+function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region'>): boolean {
+  return doc.kind === 'place' && [doc.name, ...(doc.name_alt ?? [])].some((name) => {
+    const rest = queryText.startsWith(`${name} `) ? queryText.slice(name.length + 1) : ''
+    return rest.length >= MIN_REGION_PREFIX && !!doc.region?.some(region => region !== rest && region.startsWith(rest))
+  })
+}
+
 /** Whether the query is, in full, the name of a big city or region, alone or followed by its region ("london", "london england"). */
 export function isNamedCity(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'importance'>): boolean {
   if ((doc.kind !== 'place' && doc.kind !== 'region') || doc.importance < NAMED_CITY_IMPORTANCE)
@@ -477,7 +495,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     if (bucket < 0) bucket = 0
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
-    const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
+    const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
+    const tier = bucket * 2 + (isPlace && !beforeRegion && !isNamedCity(queryText, doc) ? 0 : 1)
     const agreement = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     const number = hasNumber && !isPlace ? numberScore(c, agreement) : 0
     const d = c.hit.distanceMeters
@@ -486,7 +505,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     let importance = Math.log1p(imp) * invLogCeiling
     if (importance > 1) importance = 1
     const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
-    const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
+    let blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
+    if (beforeRegion) blend = BEFORE_REGION_BLEND + blend * (1 - BEFORE_REGION_BLEND)
     // The blend fills [0, 1) inside its tier, so tiers never overlap.
     const clampedBlend = blend < 0.999999 ? blend : 0.999999
     const relevance = (tier + clampedBlend) * invTiers
@@ -524,7 +544,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       if (bucket < 0) bucket = 0
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
-      const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
+      const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
+      const tier = bucket * 2 + (isPlace && !beforeRegion && !isNamedCity(queryText, doc) ? 0 : 1)
       const agreement = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
       const number = hasNumber && !isPlace ? numberScore(entry, agreement) : 0
       const d = entry.hit.distanceMeters
@@ -533,7 +554,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       let importance = Math.log1p(imp) * invLogCeiling
       if (importance > 1) importance = 1
       const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
-      const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
+      let blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
+      if (beforeRegion) blend = BEFORE_REGION_BLEND + blend * (1 - BEFORE_REGION_BLEND)
       entry.parts = { bucket, tier, number, distance, importance, agreement, blend, shares: debugShares! }
     }
   }
