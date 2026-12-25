@@ -116,6 +116,19 @@ describe('staging schema (#21)', () => {
     expect(codes).toEqual([{ code: '75001', locality: 'Delicias', region: 'Chihuahua', source_slug: 'overture-mx' }])
   })
 
+  it('knows what other registers write for no name, and leaves real names alone (#302)', async () => {
+    const said = async (country: string, street: string): Promise<boolean> => {
+      const pattern = overture.namelessStreets?.[country]
+      if (!pattern) return false
+      const [row] = await Array.fromAsync(duckdbRows<{ hit: boolean }>(`SELECT regexp_matches(upper(trim(${lit(street)})), ${lit(pattern)}) AS hit`))
+      return row!.hit
+    }
+    for (const [country, street] of [['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon']] as const)
+      expect([street, await said(country, street)]).toEqual([street, true])
+    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus']] as const)
+      expect([street, await said(country, street)]).toEqual([street, false])
+  })
+
   it('stages one country with the filters applied and counted', async () => {
     const dir = join(root, 'build-a')
     const { report, skipped } = await stageCountry({ ...base, buildDir: dir, input })
