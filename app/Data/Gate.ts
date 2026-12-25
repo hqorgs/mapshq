@@ -6,6 +6,8 @@
  * - **counts**: per country and count (`config.mapshq.gate.metrics`), the
  *   change from the last published release. A drop of more than
  *   `gate.maxDrop` fails; a rise of more than `gate.warnRise` is a warning.
+ *   Fewer streets is only a warning where the old ones' ids lead to streets
+ *   of this release: doubles were merged, and nothing is missing.
  *   A country the build was asked for that has no data fails.
  * - **structure**: the manifest is valid for this code (versions included),
  *   every file it lists is present with its sha256, each country has its
@@ -134,9 +136,11 @@ function percent(fraction: number): string {
  * countries the build was asked for: one of them with no counts fails. Of a
  * country the previous release had and this build did not cover, only the
  * places are compared, which come with every build (a partial build is not a
- * regression).
+ * regression). `became` is what happened to the previous release's street ids:
+ * a street that led to another was a double of it, so only those that lead
+ * nowhere count as lost.
  */
-export function compareCounts(current: Record<string, CountryCounts>, previous: Record<string, CountryCounts> | null, expected: readonly string[], thresholds: CountThresholds): { checks: CountCheck[], failures: string[], warnings: string[] } {
+export function compareCounts(current: Record<string, CountryCounts>, previous: Record<string, CountryCounts> | null, expected: readonly string[], thresholds: CountThresholds, became: Record<string, StreetIdCounts> = {}): { checks: CountCheck[], failures: string[], warnings: string[] } {
   const checks: CountCheck[] = []
   const failures: string[] = []
   const warnings: string[] = []
@@ -156,7 +160,12 @@ export function compareCounts(current: Record<string, CountryCounts>, previous: 
       const then = before ? Number(before[metric] ?? 0) : null
       const change = then ? (now - then) / then : null
       let verdict: CountCheck['verdict'] = 'ok'
-      if (change !== null && change < -thresholds.maxDrop) {
+      const ids = metric === 'streets' ? became[country] : undefined
+      if (change !== null && change < -thresholds.maxDrop && ids && ids.gone <= (ids.kept + ids.moved + ids.gone) * thresholds.maxDrop) {
+        verdict = 'warn'
+        warnings.push(`${countryName(country)} has ${percent(-change)} fewer streets (${then!.toLocaleString('en')} → ${now.toLocaleString('en')}): ${ids.moved.toLocaleString('en')} old ones lead to another street now, ${ids.gone.toLocaleString('en')} lead nowhere.`)
+      }
+      else if (change !== null && change < -thresholds.maxDrop) {
         verdict = 'fail'
         failures.push(`${countryName(country)} lost ${percent(-change)} of its ${METRIC_NAMES[metric]} (${then!.toLocaleString('en')} → ${now.toLocaleString('en')}), more than the ${percent(thresholds.maxDrop)} allowed.`)
       }
@@ -319,10 +328,12 @@ export function goldenCountries(counts: Readonly<Record<string, CountryCounts>>,
 
 /** Run every check and decide. */
 export async function runGate(input: GateInput): Promise<GateReport> {
-  const counts = compareCounts(input.manifest.countries, input.previous?.countries ?? null, input.expected, input.counts)
+  const became = readStreetIdCounts(input.dir)
+  // The ids speak for the counts only when both are against the same release.
+  const sameBase = !!became && became.previous === input.previous?.release
+  const counts = compareCounts(input.manifest.countries, input.previous?.countries ?? null, input.expected, input.counts, sameBase ? became.countries : {})
   const structure = [...await checkStructure(input.dir, input.manifest, input.expected), ...(input.structure ?? [])]
   const failures = [...counts.failures, ...structure]
-  const became = readStreetIdCounts(input.dir)
   const ids = became && { ...became, countries: Object.fromEntries(Object.entries(became.countries).filter(([country]) => input.expected.includes(country))) }
   const warnings = [...counts.warnings, ...(ids ? lostIds(ids.countries, input.maxIdsGone ?? 0.01) : [])]
   let golden: GateReport['golden'] = null

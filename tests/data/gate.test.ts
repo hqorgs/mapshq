@@ -7,6 +7,7 @@ import { shardOf } from '../../app/Data/Clustering'
 import { checkStructure, compareCounts, countryName, gateAccepts, goldenCountries, lostIds, renderGateMarkdown, runGate, summariseLatency } from '../../app/Data/Gate'
 import { buildManifest } from '../../app/Data/Manifest'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
+import { writeRedirects } from '../../app/Search/redirects'
 import { buildAddressStore } from '../../app/Search/tier2/build'
 import { fromDegrees } from '../../app/Search/tier2/codec'
 import { SAMPLE_STREETS, sampleDocuments } from '../fixtures/sample'
@@ -40,6 +41,18 @@ describe('release gate: counts (#40)', () => {
     expect(checks.filter(c => c.country === 'AT').map(c => c.metric)).toEqual(['places'])
     // One the build was asked for and came back without is a failure, by every count.
     expect(compareCounts({ AT: counts(0, 0, 10, 0) }, { AT: counts(5_000) }, ['AT'], THRESHOLDS).failures.join(' ')).toContain('Austria (AT) lost 100.0% of its address points')
+  })
+
+  it('does not count a street that merged into another as lost', () => {
+    const before = { CA: counts(10_000, 1_000) }
+    const after = { CA: counts(10_000, 900) }
+    const merged = compareCounts(after, before, ['CA'], THRESHOLDS, { CA: { kept: 880, moved: 119, gone: 1 } })
+    expect(merged.failures).toEqual([])
+    expect(merged.warnings).toEqual(['Canada (CA) has 10.0% fewer streets (1,000 → 900): 119 old ones lead to another street now, 1 lead nowhere.'])
+    // Streets that lead nowhere are missing, and so are address points whatever became of the streets.
+    expect(compareCounts(after, before, ['CA'], THRESHOLDS, { CA: { kept: 880, moved: 20, gone: 100 } }).failures.join(' ')).toContain('lost 10.0% of its streets')
+    expect(compareCounts({ CA: counts(9_000, 900) }, before, ['CA'], THRESHOLDS, { CA: { kept: 880, moved: 119, gone: 1 } }).failures).toHaveLength(1)
+    expect(compareCounts(after, before, ['CA'], THRESHOLDS).failures).toHaveLength(1)
   })
 
   it('has nothing to compare for the first release', () => {
@@ -195,6 +208,21 @@ describe('release gate: golden queries and the verdict (#40)', () => {
     expect(accepted.override).toEqual({ reason: 'Berlin re-surveyed; duplicates removed' })
     expect(gateAccepts(accepted)).toBe(true)
     expect(renderGateMarkdown(accepted)).toContain('**Override:** Berlin re-surveyed; duplicates removed')
+  })
+
+  it('reads what became of the streets only against the release it compares with', async () => {
+    const file = writeRedirects(dir, new Map([['1', { successor: '2', since: '2026-12-25' }]]), { release: 'now', previous: 'before', countries: { DE: { kept: 1, moved: 1, gone: 0 } } })
+    try {
+      const input = { dir, manifest: await manifestOf(), expected: ['DE'], counts: THRESHOLDS, golden: null }
+      const streets = { DE: counts(2, 2, 0, 0) }
+      const report = await runGate({ ...input, previous: { release: 'before', countries: streets } })
+      expect(report.failures).toEqual([])
+      expect(report.warnings).toContain('Germany (DE) has 50.0% fewer streets (2 → 1): 1 old ones lead to another street now, 0 lead nowhere.')
+      expect((await runGate({ ...input, previous: { release: 'earlier', countries: streets } })).failures.join(' ')).toContain('lost 50.0% of its streets')
+    }
+    finally {
+      rmSync(file, { force: true })
+    }
   })
 
   it('fails a release with a truncated shard and does not run the queries on it', async () => {
