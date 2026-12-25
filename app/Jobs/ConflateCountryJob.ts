@@ -1,9 +1,12 @@
+import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
-import { buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
+import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { assertNoBuildCollisions, conflateCountry } from '../Data/Conflation'
+import { postTownsFile } from '../Data/PostTowns'
 import { sourceTable } from '../Data/SourcePriority'
 import DataSource from '../Models/DataSource'
+import { INGESTED_STATUSES } from './StageSourceJob'
 
 export interface ConflateCountryPayload {
   indexBuildId: number
@@ -28,15 +31,19 @@ export default new Job({
     const build = loadBuild(payload.indexBuildId)
     const country = payload.country.toUpperCase()
     const dir = buildDir(build.release as string)
-    const sources = sourceTable(DataSource.all().map(s => ({ slug: s.slug as string, provider: s.provider as string })))
+    const all = DataSource.all()
+    const sources = sourceTable(all.map(s => ({ slug: s.slug as string, provider: s.provider as string })))
+    const approved = new Set(all.filter(s => (INGESTED_STATUSES as readonly string[]).includes(s.status as string)).map(s => s.slug as string))
 
     await enterStatus(build, 'conflating')
     await markStep(build, country, 'conflating', 'running')
     try {
+      const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
       const { report, skipped } = await conflateCountry({
         buildDir: dir,
         country,
         sources,
+        postTowns,
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `conflating ${message}`),
       })
       const streets = await assertNoBuildCollisions(dir)

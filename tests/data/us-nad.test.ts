@@ -150,6 +150,8 @@ describe('USDOT NAD direct ingest (#23)', () => {
       row('2', { Inc_Muni: 'UNINCORPORATED', Uninc_Comm: 'Kew Gardens Hills', Post_City: 'Flushing' }),
       row('3', { Inc_Muni: 'Not stated', Post_City: 'Not stated' }),
       row('4', { Inc_Muni: 'Unincorporated', Post_City: 'Unincorporated' }),
+      row('5', { County: 'Ocean', Inc_Muni: 'Ocean, Point Pleasant Beach Borough', Post_City: 'Not stated' }),
+      row('6', { County: 'Essex County', Inc_Muni: 'Essex, Newark', Post_City: 'Newark' }),
     ].join('\n'))
     const input = await prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'cities'), localPath: csv })
     const buildDir = join(root, 'cities')
@@ -160,6 +162,8 @@ describe('USDOT NAD direct ingest (#23)', () => {
       { locality: 'Kew Gardens Hills', postal_city: 'Flushing' },
       { locality: null, postal_city: null },
       { locality: null, postal_city: null },
+      { locality: 'Point Pleasant Beach Borough', postal_city: null },
+      { locality: 'Newark', postal_city: 'Newark' },
     ])
   })
 

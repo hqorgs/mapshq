@@ -35,7 +35,8 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { municipalitySourceOf } from './LocalityTable'
-import { findMissingPlaces, placedRowsSql } from './MissingPlaces'
+import { findMissingPlaces, placedRowsSql, type PlaceColumn } from './MissingPlaces'
+import { keyTownSql, postTownRowsSql } from './PostTowns'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -47,9 +48,10 @@ import { freshWriter } from './sink'
  * `street_alt`, counts street-only rows apart, #26; 3: leaves out a copy of a
  * source that is staged itself, #23; 4: a row without a city is keyed by its
  * postcode's area or a map cell, #22; 5: a row that names no place takes its
- * nearest neighbour's, #242).
+ * nearest neighbour's, #242; 6: carries `post_town`, the town of a US ZIP code,
+ * which keys a street instead of a county, #314).
  */
-export const CONFLATION_VERSION = 5
+export const CONFLATION_VERSION = 6
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -67,29 +69,37 @@ export function stagedGlob(buildDir: string, country: string): string {
   return join(buildDir, 'stage', `country=${assertCountry(country)}`, '*.parquet')
 }
 
-/** The staged rows conflation reads: every file, without the `superseded` sources, with the `places` found for rows that name none. */
-export function stagedRowsSql(staged: string, superseded: readonly string[] = [], places?: string): string {
+/** A neighbour lends its post town where that is what an address is written with, else its municipality. */
+const placeColumn = (postTowns?: string): PlaceColumn => postTowns ? 'post_town' : 'locality'
+
+/** What fills in a row's town: `places` found for rows that name none (#242), and the `postTowns` of postcodes (#314). */
+export interface TownFiles { places?: string, postTowns?: string }
+
+/** The staged rows conflation reads: every file, without the `superseded` sources, with the towns filled in. */
+export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, postTowns }: TownFiles = {}): string {
   const files = `read_parquet(${quoteSql(staged)})`
   const rows = superseded.length ? `(SELECT * FROM ${files} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : files
-  return places ? placedRowsSql(rows, places) : rows
+  const placed = postTownRowsSql(rows, postTowns)
+  return places ? placedRowsSql(placed, places, placeColumn(postTowns)) : placed
 }
 
 /** The area a postcode names, without a ZIP's +4 or a Canadian code's block, which one street has many of. */
 const postcodeArea = (postcode: string): string => `regexp_replace(regexp_replace(trim(${postcode}), '^(\\d{5})-?\\d{4}$', '\\1'), '^([A-Za-z]\\d[A-Za-z]) ?\\d[A-Za-z]\\d$', '\\1')`
 
 /**
- * Street-key locality of a staged row: the locality, else the postal city.
+ * Street-key locality of a staged row: the locality, else the postal city;
+ * a US county gives way to the post town (#314).
  * A row with neither, and no neighbour to name its place, is keyed by its
  * postcode's area, and without that by a cell of a twentieth of a
  * degree (about 5 km), or every "Main St" of a state would be one street.
  */
-const keyLocality = (row: string): string => `coalesce(${row}.locality, ${row}.postal_city, ${postcodeArea(`${row}.postcode`)}, 'cell ' || CAST(round(${row}.lat * 20) AS INTEGER) || ' ' || CAST(round(${row}.lon * 20) AS INTEGER), '')`
+const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${postcodeArea(`${row}.postcode`)}, 'cell ' || CAST(round(${row}.lat * 20) AS INTEGER) || ' ' || CAST(round(${row}.lon * 20) AS INTEGER), '')`
 
 /** Distinct raw key tuples, numbered, for keying in Bun. */
-export function keyTuplesSql(staged: string, out: string, superseded: readonly string[] = [], places?: string): string {
+export function keyTuplesSql(staged: string, out: string, superseded: readonly string[] = [], towns: TownFiles = {}): string {
   return `COPY (
   SELECT row_number() OVER (ORDER BY region, locality, street) - 1 AS k, region, locality, street
-  FROM (SELECT DISTINCT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street FROM ${stagedRowsSql(staged, superseded, places)} s)
+  FROM (SELECT DISTINCT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street FROM ${stagedRowsSql(staged, superseded, towns)} s)
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
 }
 
@@ -101,13 +111,13 @@ const compact = (col: string): string => `lower(replace(coalesce(${col}, ''), ' 
  * NDJSON Bun wrote: `{ k, id, sf, lf }` (street id, folded street, folded
  * locality).
  */
-export function conflateSql(input: { staged: string, keys: string, ids: string, sources: SourceTable, out: string, superseded?: readonly string[], places?: string }): string {
+export function conflateSql(input: { staged: string, keys: string, ids: string, sources: SourceTable, out: string, superseded?: readonly string[], towns?: TownFiles }): string {
   return `COPY (
 WITH src AS (${sourceTableSql(input.sources)}),
 ids AS (SELECT k, CAST(id AS BIGINT) AS street_id, sf AS street_fold, lf AS locality_fold FROM read_json(${quoteSql(input.ids)}, format = 'newline_delimited', columns = {k: 'BIGINT', id: 'VARCHAR', sf: 'VARCHAR', lf: 'VARCHAR'})),
 keyed AS (
   SELECT s.*, i.street_id, i.street_fold, i.locality_fold, src.source_rank, src.cut
-  FROM ${stagedRowsSql(input.staged, input.superseded, input.places)} s
+  FROM ${stagedRowsSql(input.staged, input.superseded, input.towns)} s
   JOIN read_parquet(${quoteSql(input.keys)}) t
     ON t.region = coalesce(s.region, '') AND t.locality = ${keyLocality('s')} AND t.street = coalesce(s.street, '')
   JOIN ids i ON i.k = t.k
@@ -142,7 +152,7 @@ flagged AS (
 SELECT
   street_id, source_slug, source_id, a_slug AS anchor_slug, duplicate,
   ambiguous AND NOT duplicate AS ambiguous,
-  cut, country, region, district, locality, postal_city, postcode, street, number, unit, lat, lon, placement,
+  cut, country, region, district, locality, postal_city, post_town, postcode, street, number, unit, lat, lon, placement,
   street_alt, street_fold, locality_fold
 FROM flagged
 ORDER BY locality_fold, street_fold, street_id, number, unit, source_slug, source_id, lat, lon
@@ -158,7 +168,7 @@ export interface ConflateReport {
   rowsIn: number
   /** Staged rows left out because their source copies another staged one, per slug. Absent in reports before conflation version 3. */
   superseded?: Record<string, number>
-  /** Staged rows that name no place, and how many took a neighbour's (#242). Absent for a country with a municipality source, and before conflation version 5. */
+  /** Staged rows that name no place, and how many took a neighbour's (#242). Absent for a country with a municipality source and no post towns, and before conflation version 5. */
   placeless?: { missing: number, placed: number }
   duplicatesRemoved: number
   duplicateRate: number
@@ -183,6 +193,8 @@ export interface ConflateOptions {
   buildDir: string
   country: string
   sources: SourceTable
+  /** `postTownsFile` of a country that writes the post town (#314). */
+  postTowns?: string
   /** Ids of other countries already keyed in this build; collisions across countries fail too. */
   registry?: StreetIdRegistry
   onProgress?: (percent: number, message: string) => void | Promise<void>
@@ -232,12 +244,13 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   let missingPlaces: { missing: number, placed: number } | undefined
   try {
     await progress(2, `${country}: naming places`)
-    // A country with municipality polygons (#29) reads the place from them at clustering, which is exact.
-    missingPlaces = municipalitySourceOf(country) ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies), placesFile)
-    const places = missingPlaces?.placed ? placesFile : undefined
+    const { postTowns } = options
+    // A country with municipality polygons (#29) reads the place from them at clustering, which is exact, but not its post town.
+    missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns }), placesFile, placeColumn(postTowns))
+    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, postTowns }
 
     await progress(5, `${country}: listing street keys`)
-    await duckdbExec(`${keyTuplesSql(staged, keys, copies, places)};`)
+    await duckdbExec(`${keyTuplesSql(staged, keys, copies, towns)};`)
 
     await progress(15, `${country}: hashing street keys`)
     const registry = options.registry
@@ -275,7 +288,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     }
 
     await progress(30, `${country}: deduplicating`)
-    await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp, superseded: copies, places })};`)
+    await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp, superseded: copies, towns })};`)
     rmSync(keys, { force: true })
     rmSync(ids, { force: true })
     renameSync(keysTmp, keysOut)

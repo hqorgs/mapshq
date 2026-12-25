@@ -14,6 +14,11 @@
  * as its place (app/Data/Conflation.ts), and a country with municipality
  * polygons cleared for search (app/Data/LocalityTable.ts) uses those instead.
  *
+ * The US has such polygons, but not for every house, and shows the town of the
+ * post (#314): there a record takes its neighbour's post town and never its ZIP
+ * code. Tried on US streets with a ZIP code of their own, the neighbour within
+ * 500 m had the same one for 96.6%, and one 1 to 2 km away for 83%.
+ *
  * The boundary index (#155) would answer too, but it is Overture divisions
  * under the ODbL and stays apart from search (docs/legal/data-licences.md,
  * S42 and S28); this uses only the address sources themselves.
@@ -38,12 +43,19 @@ const cellX = (lon: string, y: string): string => `CAST(floor(${lon} * cos(radia
 /** Whether a staged row names no place at all. */
 export const placeless = (row: string): string => `${row}.locality IS NULL AND ${row}.postal_city IS NULL AND ${row}.postcode IS NULL`
 
+/** The column a neighbour's place goes to. */
+export type PlaceColumn = 'locality' | 'post_town'
+
+/** The place a row can lend for `column`. */
+const lent = (row: string, column: PlaceColumn): string =>
+  column === 'locality' ? `coalesce(${row}.locality, ${row}.postal_city)` : `coalesce(${row}.postal_city, ${row}.post_town)`
+
 /**
  * The DuckDB statements that write `(region, street, lat, lon, place)` for
  * each point of `rows` (a FROM clause) that names no place and has a
  * neighbour that does.
  */
-export function missingPlacesSql(rows: string, out: string): string {
+export function missingPlacesSql(rows: string, out: string, column: PlaceColumn = 'locality'): string {
   return `CREATE TEMP TABLE missing AS
   SELECT DISTINCT coalesce(s.region, '') AS region, coalesce(s.street, '') AS street, s.lat, s.lon FROM ${rows} s WHERE ${placeless('s')};
 CREATE TEMP TABLE around AS
@@ -52,8 +64,8 @@ CREATE TEMP TABLE around AS
 CREATE TEMP TABLE named AS
   SELECT n.* FROM (
     SELECT *, ${cellX('lon', 'y')} AS x FROM (
-      SELECT coalesce(s.region, '') AS region, lower(coalesce(s.street, '')) AS street, coalesce(s.locality, s.postal_city) AS place, s.lat, s.lon, ${cellY('s.lat')} AS y
-      FROM ${rows} s WHERE coalesce(s.locality, s.postal_city) IS NOT NULL
+      SELECT coalesce(s.region, '') AS region, lower(coalesce(s.street, '')) AS street, ${lent('s', column)} AS place, s.lat, s.lon, ${cellY('s.lat')} AS y
+      FROM ${rows} s WHERE ${lent('s', column)} IS NOT NULL
     )
   ) n SEMI JOIN around a ON a.region = n.region AND a.y = n.y AND a.x = n.x;
 -- One point per place and 50 m or so: whichever street is nearest, the place is what counts.
@@ -76,20 +88,20 @@ COPY (
 }
 
 /** `rows` with the places `missingPlacesSql` wrote to `places` filled in. */
-export function placedRowsSql(rows: string, places: string): string {
-  return `(SELECT s.* REPLACE (coalesce(s.locality, p.place) AS locality) FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(places)}) p
+export function placedRowsSql(rows: string, places: string, column: PlaceColumn = 'locality'): string {
+  return `(SELECT s.* REPLACE (coalesce(s.${column}, p.place) AS ${column}) FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(places)}) p
     ON ${placeless('s')} AND p.region = coalesce(s.region, '') AND p.street = coalesce(s.street, '') AND p.lat = s.lat AND p.lon = s.lon)`
 }
 
 /** How many rows name no place, and how many of them `places` names one for. Writes `places` only when there are any. */
-export async function findMissingPlaces(rows: string, places: string): Promise<{ missing: number, placed: number }> {
+export async function findMissingPlaces(rows: string, places: string, column: PlaceColumn = 'locality'): Promise<{ missing: number, placed: number }> {
   const count = async (from: string): Promise<number> => {
-    const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM ${from} s WHERE ${placeless('s')}`))
+    const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM ${from} s WHERE ${placeless('s')} AND s.${column} IS NULL`))
     return Number(row!.n)
   }
   const missing = await count(rows)
   if (!missing)
     return { missing: 0, placed: 0 }
-  await duckdbExec(missingPlacesSql(rows, places))
-  return { missing, placed: missing - await count(placedRowsSql(rows, places)) }
+  await duckdbExec(missingPlacesSql(rows, places, column))
+  return { missing, placed: missing - await count(placedRowsSql(rows, places, column)) }
 }

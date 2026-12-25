@@ -31,7 +31,8 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * 8: the US Virgin Islands are inside the US, #28;
  * 9: no street called "none" in Mexico, Portugal, Spain and Finland, #302; 10: nor in the US, #302;
  * 11: US cities' names out of capitals, #305, Spanish and Canadian names written forwards, and no German
- * record id for a house number; Italian accents, US lines taken apart and nothing said twice, #307).
+ * record id for a house number; Italian accents, US lines taken apart and nothing said twice, #307;
+ * New Jersey towns without their county, #314).
  */
 export const STAGING_VERSION = 11
 

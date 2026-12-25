@@ -23,6 +23,7 @@ import { buildCountryShapes } from '../Data/CountryShapes'
 import { duckdbExec, duckdbRows } from '../Data/duckdb'
 import { buildLocalityTable, conflatedRegions, municipalitySourceOf } from '../Data/LocalityTable'
 import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
+import { postTownsFile } from '../Data/PostTowns'
 import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
@@ -266,7 +267,8 @@ export default defineCommand((cli) => {
 
           // 2. The build steps, as maps:build runs them.
           await stageCountry({ buildDir, mapping, country, version, input, blockedSlugs, knownSlugs })
-          const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable })
+          const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved: approvedSlugs })
+          const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable, postTowns })
           const municipal = municipalitySourceOf(country)
           let municipalities: { slug: string, version: string } | undefined
           if (municipal) {
@@ -417,7 +419,8 @@ export default defineCommand((cli) => {
                 log.warn(`[global-sample] ${country}: 0 rows kept after licence filter; skipping`)
                 continue
               }
-              const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable })
+              const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved: approvedSlugs })
+              const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable, postTowns })
               const streetNames = await streetNamesFor(country, approvedSlugs, streetNamesCache)
               await clusterCountry({ buildDir, country, streetNames })
               const { report: postcodes } = await buildCountryPostcodes({ buildDir, country })

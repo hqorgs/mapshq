@@ -79,7 +79,10 @@ SELECT
   'US' AS country,
   nullif(upper(trim(State)), '') AS region,
   nullif(trim(County), '') AS district,
-  list_filter([trim(Inc_Muni), trim(Uninc_Comm), trim(Post_City)], lambda c: lower(c) NOT IN ('', 'not stated', 'unincorporated'))[1] AS locality,
+  -- New Jersey writes the county before the municipality: `Ocean, Point Pleasant Beach Borough` (#314).
+  list_filter([if(starts_with(lower(trim(Inc_Muni)), lower(regexp_replace(trim(County), ' County$', '', 'i')) || ', '),
+      trim(substr(trim(Inc_Muni), instr(trim(Inc_Muni), ',') + 1)), trim(Inc_Muni)), trim(Uninc_Comm), trim(Post_City)],
+    lambda c: lower(c) NOT IN ('', 'not stated', 'unincorporated'))[1] AS locality,
   list_filter([trim(Post_City)], lambda c: lower(c) NOT IN ('', 'not stated', 'unincorporated'))[1] AS postal_city,
   nullif(trim(Zip_Code), '') AS postcode,
   nullif(trim(concat_ws(

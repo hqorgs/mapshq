@@ -36,6 +36,7 @@ import { conflatedFile } from './Conflation'
 import { duckdbRows } from './duckdb'
 import { placeImportance, PEOPLE_PER_ADDRESS } from './Importance'
 import { canonicalPostcode, POSTCODE_PATTERNS } from './PostcodePatterns'
+import { writtenTownSql } from './PostTowns'
 import { assertCountry, quoteSql, sha256File, stagedPostcodeFiles } from './Staging'
 import { streetIdOfKey } from './StreetKey'
 import { freshWriter } from './sink'
@@ -45,9 +46,9 @@ import { freshWriter } from './sink'
  * (2: street-only rows, which carry a postcode district and no address, are
  * left out; 3: staged unit postcodes join, #26; 4: towns have the name people
  * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252; 6: St Charles is not also Street Charles, #266;
- * 7: an area of Cancún is not shown under its municipality, #299; 8: nor a US one under its town's legal title, #304).
+ * 7: an area of Cancún is not shown under its municipality, #299; 8: nor a US one under its town's legal title, #304; 9: a ZIP code has its post town, #314).
  */
-export const POSTCODES_VERSION = 8
+export const POSTCODES_VERSION = 9
 
 /**
  * Addresses a unit postcode stands for when a source gives the unit and not
@@ -118,8 +119,8 @@ const compactCodeSql = (col: string): string => `upper(regexp_replace(${col}, '[
 /** Addresses per distinct postcode, with their centroid, extent and leading localities, sorted by code. */
 export function postcodeGroupsSql(conflated: string): string {
   return `WITH a AS (
-  SELECT ${compactCodeSql('postcode')} AS code, lat, lon, locality, region, source_slug
-  FROM read_parquet(${quoteSql(conflated)})
+  SELECT ${compactCodeSql('postcode')} AS code, lat, lon, ${writtenTownSql('c')} AS locality, region, source_slug
+  FROM read_parquet(${quoteSql(conflated)}) c
   WHERE NOT duplicate AND postcode IS NOT NULL AND number IS NOT NULL
 ),
 loc AS (SELECT code, locality, count(*) AS n FROM a WHERE locality IS NOT NULL GROUP BY ALL),
