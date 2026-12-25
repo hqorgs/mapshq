@@ -261,6 +261,7 @@ describe('query-side canonicalization', () => {
     expect(country('221b baker street nw1 6xe')).toBe('GB')
     expect(country('10 downing street sw1a2aa', { ipCountry: 'FR' })).toBe('GB')
     expect(country('100 queen st w m5h 2n2')).toBe('CA')
+    expect(buildHypotheses('221b baker street nw1 6xe').map(h => h.search.countries)).toEqual([['GB']])
     expect(country('10 downing street sw1a 2aa', { countries: ['US'] })).toBe('US')
     for (const q of ['10 main st b2 2nd floor', '1200 nw 23rd st', '350 5th ave', 'apt e4 1st ave'])
       expect(country(q)).toBe('US')

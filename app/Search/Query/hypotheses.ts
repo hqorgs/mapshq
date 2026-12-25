@@ -468,6 +468,10 @@ function hypothesisFrom(
     if (countries.length)
       search.countries = countries
   }
+  // As sure as the country's name: `221b baker street nw1 6xe` is in no other (#286).
+  else if (choice.source === 'postcode') {
+    search.countries = [profile.code]
+  }
   if (context.proximity)
     search.proximity = context.proximity
   if (context.limit)
