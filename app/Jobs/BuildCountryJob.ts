@@ -15,6 +15,7 @@ import ConflateCountryJob from './ConflateCountryJob'
 import BuildPostcodesJob from './BuildPostcodesJob'
 import BuildRangesJob from './BuildRangesJob'
 import StageSourceJob from './StageSourceJob'
+import StageStreetGapsJob from './StageStreetGapsJob'
 
 export interface BuildCountryPayload {
   indexBuildId: number
@@ -76,8 +77,8 @@ async function buildCountryStore(build: ReturnType<typeof loadBuild>, country: s
 }
 
 /**
- * One country of an orchestrated build (#37): stage each pinned source,
- * conflate, find each street's municipalities (#29), cluster (shards are emitted once, when the release is
+ * One country of an orchestrated build (#37): stage each pinned source and
+ * the streets no address names (#270), conflate, find each street's municipalities (#29), cluster (shards are emitted once, when the release is
  * assembled), postcodes, address ranges (#28), then the Tier 2 store. Every step writes its own
  * output and skips itself when that output is current, so a retry or a
  * `maps:build --resume` picks up where the country stopped. Each step
@@ -106,6 +107,8 @@ export default new Job({
       assertNotCancelled(id)
       await StageSourceJob.dispatchNow({ indexBuildId: id, sourceReleaseId: stage.sourceReleaseId, countries: [country], ...(stage.input ? { input: stage.input } : {}) })
     }
+    assertNotCancelled(id)
+    await StageStreetGapsJob.dispatchNow({ indexBuildId: id, country })
     assertNotCancelled(id)
     await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })
     assertNotCancelled(id)

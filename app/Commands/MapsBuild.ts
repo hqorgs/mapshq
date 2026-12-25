@@ -29,6 +29,7 @@ import BuildTimezoneIndexJob from '../Jobs/BuildTimezoneIndexJob'
 import ClusterStreetsJob from '../Jobs/ClusterStreetsJob'
 import ConflateCountryJob from '../Jobs/ConflateCountryJob'
 import StageSourceJob from '../Jobs/StageSourceJob'
+import StageStreetGapsJob from '../Jobs/StageStreetGapsJob'
 import IndexBuild from '../Models/IndexBuild'
 
 /** Steps `--only` runs on their own, in this process. */
@@ -139,6 +140,7 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
     const { stages, releaseIds } = await pinSources(countries, stagingVersions(overture))
     await attachSourceReleases(id, releaseIds)
     for (const s of stages) await StageSourceJob.dispatchNow({ indexBuildId: id, sourceReleaseId: s.sourceReleaseId, countries: [s.country] })
+    for (const country of countries) await StageStreetGapsJob.dispatchNow({ indexBuildId: id, country })
   }
   if (step === 'conflate') {
     for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })

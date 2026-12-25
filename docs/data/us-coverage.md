@@ -16,7 +16,7 @@ Every US source is governed by [docs/legal/data-licences.md](../legal/data-licen
 | S06 | Michigan county licence agreements (Allegan, Kent, Muskegon) | `overture-us-mi-counties` | **Blocked** | Revocable / modification reserved; dropped at staging |
 | S07 | US local sources with unread terms (CO, OR, Oakland MI, MS, NYC, Carson City NV) | `overture-us-unread-local` | **Blocked** | Dropped at staging until terms are read and approved |
 | S33 | USDOT National Address Database direct download | `nad-us` | Approved with conditions | Staged by `app/Data/sources/us-nad.sql` with `placement` and `retired` lifecycle columns |
-| S34 | US Census TIGER/Line ADDRFEAT ranges | `tiger-us` | Approved with conditions | Staged by `buddy maps:tiger` (#28) for interpolated fallback only |
+| S34 | US Census TIGER/Line ADDRFEAT ranges | `tiger-us` | Approved with conditions | Address ranges for interpolated fallback (#28), and the names of streets no address point names (#270) |
 | S35 | OpenAddresses US distributor | per-publisher row required | Approved with conditions | Never ingested under a blanket slug; each state/county needs its own licence row |
 
 ## Direct USDOT NAD staging (`us-nad.sql`)
@@ -121,6 +121,13 @@ Any additional state or county source added beyond `nad-us` must:
 1. Have its publisher licence read and recorded as a new row in `docs/legal/data-licences.md`.
 2. Receive its own `DataSource` slug in `database/data/coverage-matrix.json`.
 3. Add a dedicated SQL mapping in `app/Data/sources/us-<state>.sql` (or use the licence-filtered OpenAddresses mapping in #24).
+
+## Streets without address points
+
+A state without open address points still has its streets: the names of the Census Bureau's street
+edges fill in every street no address names, at street level, and their address ranges place a house
+number on them as `interpolated` ([pipeline.md](pipeline.md#streets-without-addresses-270), #270). They
+are not addresses and are not counted in the table above.
 
 ## Interpolated fallback
 

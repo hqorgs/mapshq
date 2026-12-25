@@ -53,3 +53,12 @@ export function numberedForms(name: string, profile: CountryProfile): string[] {
     .filter(spelling => spelling !== words[at])
     .map(spelling => words.with(at, spelling).join(' '))
 }
+
+/**
+ * One spelling for all of a numbered street's: `5th ave`, `fifth ave` and `5
+ * ave` are each `5 ave`. For comparing names from two sources that number
+ * streets differently, never for display. Any other name is returned as it is.
+ */
+export function numberedKey(name: string, profile: CountryProfile): string {
+  return numberedForms(name, profile).find(form => form.split(' ').some(word => /^\d+$/.test(word))) ?? name
+}

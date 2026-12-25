@@ -1,0 +1,258 @@
+import type { StreetImportDocument } from '../../app/Data/StreetDocument'
+import type { StreetGapsReport } from '../../app/Data/StreetGaps'
+import type { StageReport } from '../../app/Data/Staging'
+import type { TigerReport } from '../../app/Data/TigerRanges'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
+import { clusterCountry, streetOnlyFile, tier2InputFile } from '../../app/Data/Clustering'
+import { conflateCountry } from '../../app/Data/Conflation'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { sourceTable } from '../../app/Data/SourcePriority'
+import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { streetDocumentProblems } from '../../app/Data/StreetDocument'
+import { currentStreetGaps, findStreetGaps, stageStreetGaps, streetGapsFile, streetGapsSql, TIGER_STREETS_MAPPING, usStreetKeys } from '../../app/Data/StreetGaps'
+import { joinTigerRanges, rangesFile, roadNumberKey, stagedRangesFile, stageTigerRanges, usStreetMatcher } from '../../app/Data/TigerRanges'
+import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
+import { scanHouseNumber } from '../../app/Search/tier2/codec'
+import { openStoreFile } from '../../app/Search/tier2/reader'
+import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
+import { zipBytes } from '../fixtures/ip'
+
+/**
+ * Streets no address point names (#270): one invented Nevada county, from
+ * staged addresses and Census edges to documents, ranges and a house number.
+ */
+
+// Each case runs several DuckDB processes.
+setDefaultTimeout(60_000)
+
+describe('comparing US street names (#270)', () => {
+  it('has one key for a numbered street however it is written', () => {
+    const key = usStreetMatcher()
+    for (const name of ['5th Ave', '5 Avenue', 'Fifth Avenue']) expect(key(name)).toBe('5 ave')
+    expect(key('Main Street')).toBe('main st')
+  })
+
+  it('has one key for a numbered road however it is written, and keeps kinds of road apart', () => {
+    const key = usStreetMatcher()
+    for (const name of ['Co Rd 210', 'CR 210', 'County Road 210']) expect(key(name)).toBe('county rd 210')
+    for (const name of ['US Hwy 60', 'US 60', 'U.S. Highway 60']) expect(key(name)).toBe('us hwy 60')
+    expect(key('State Hwy 60')).toBe('state hwy 60')
+    expect(roadNumberKey('county line rd')).toBe('county line rd')
+    expect(roadNumberKey('state st')).toBe('state st')
+  })
+
+  it('has a looser key without compass words and street type, never an empty one', () => {
+    const keys = usStreetKeys()
+    expect(keys('N Hardee St')).toEqual({ key: 'n hardee st', near: 'hardee st', bare: 'hardee', numbered: false })
+    expect(keys('Hardee')).toEqual({ key: 'hardee', near: 'hardee', bare: 'hardee', numbered: false })
+    expect(keys('North St').near).toBe('n st')
+    expect(keys('Las Vegas Blvd S').near).toBe('las vegas blvd')
+    expect(keys('US Hwy 60')).toMatchObject({ near: 'road 60', numbered: true })
+    expect(keys('Highway 60').near).toBe('road 60')
+    expect(keys('State Rte 9A').near).toBe('road 9a')
+  })
+})
+
+/** (TLID, FULLNAME, right from, right to, ZIP, line as lng lat pairs) */
+type Edge = [number, string, string, string, string | null, string]
+
+const EDGES: Edge[] = [
+  // Two blocks of a street with no address point.
+  [1, 'Fremont St', '100', '198', '89101', '-115.1400 36.1700, -115.1390 36.1700'],
+  [2, 'Fremont St', '200', '298', '89101', '-115.1390 36.1700, -115.1380 36.1700'],
+  // A road under two names.
+  [3, 'State Hwy 582', '10', '98', '89101', '-115.1300 36.1500, -115.1300 36.1510'],
+  [3, 'Boulder Rd', '10', '98', '89101', '-115.1300 36.1500, -115.1300 36.1510'],
+  // Covered: the same name in the ZIP code, however far off.
+  [4, '5th Ave', '1', '99', '89102', '-115.2000 36.1000, -115.2000 36.1010'],
+  // Covered: nearly the same name next to it, of a register without ZIP codes.
+  [5, 'N Hardee St', '1', '99', '89103', '-115.2200 36.1200, -115.2200 36.1206'],
+  // Covered: the same name nearby in another ZIP code.
+  [6, 'Co Rd 210', '1', '99', '89104', '-115.3000 36.2000, -115.3000 36.2010'],
+  // Not covered: the only address of that name is 40 km away. Outside every place.
+  [7, 'Elm St', '1', '99', '89105', '-115.6000 36.5000, -115.6000 36.5010'],
+  // Not covered: nearly the same name, but a kilometre off.
+  [8, 'W Hardee Ave', '1', '99', '89101', '-115.1500 36.1600, -115.1500 36.1606'],
+]
+
+/** (id, locality, postcode, street, number, lat, lon) */
+type Address = [string, string | null, string | null, string, string, number, number]
+
+const ADDRESSES: Address[] = [
+  ['a1', 'Las Vegas', '89102', '5 Avenue', '7', 36.1300, -115.1700],
+  ['a2', null, null, 'Hardee', '12', 36.1203, -115.2203],
+  ['a3', null, null, 'CR 210', '12', 36.2050, -115.3030],
+  ['a4', 'Henderson', '89015', 'Elm Street', '3', 36.0500, -115.0000],
+  ['a5', 'Las Vegas', '89102', 'Hardee Avenue', '3', 36.1700, -115.1500],
+]
+
+const lit = (v: string | null): string => (v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`)
+
+/** A Census zip of one shapefile. */
+async function writeShapeZip(dir: string, name: string, select: string): Promise<string> {
+  const shpDir = join(dir, `${name}-files`)
+  mkdirSync(shpDir, { recursive: true })
+  await duckdbExec(`INSTALL spatial; LOAD spatial; SET geometry_always_xy = true; COPY (${select}) TO '${join(shpDir, `${name}.shp`)}' (FORMAT GDAL, DRIVER 'ESRI Shapefile');`)
+  const zip = join(dir, `${name}.zip`)
+  writeFileSync(zip, zipBytes(readdirSync(shpDir).map(file => ({ name: file, bytes: new Uint8Array(readFileSync(join(shpDir, file))) }))))
+  return zip
+}
+
+async function writeAddresses(buildDir: string, addresses: readonly Address[]): Promise<void> {
+  const stage = join(buildDir, 'stage', 'country=US')
+  mkdirSync(stage, { recursive: true })
+  const values = addresses.map(([id, loc, pc, street, num, lat, lon]) =>
+    `('overture-us-nad', ${lit(id)}, 'US', 'NV', NULL::VARCHAR, ${lit(loc)}::VARCHAR, NULL::VARCHAR, ${lit(pc)}::VARCHAR, ${lit(street)}, ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'unknown', false, NULL::VARCHAR)`).join(', ')
+  await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'overture.parquet')}' (FORMAT parquet)`)
+}
+
+interface Gap { tlid: string, street: string, street_alt: string | null, state: string, place: string | null, zip: string | null }
+
+describe('a county with streets no address names (#270)', () => {
+  let root: string
+  let places: { code: string, path: string }[]
+  let report: StreetGapsReport
+  let staged: StageReport
+  let docs: StreetImportDocument[]
+  let ranges: TigerReport
+  const gaps = new Map<string, Gap>()
+
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), 'mapshq-gaps-'))
+    const downloads = join(root, 'downloads')
+    const edges = EDGES.map(([tlid, name, from, to, zip, line]) =>
+      `(${tlid}::BIGINT, ${lit(name)}, NULL::VARCHAR, NULL::VARCHAR, ${lit(from)}, ${lit(to)}, NULL::VARCHAR, ${lit(Number(from) % 2 ? 'O' : 'E')}, NULL::VARCHAR, ${lit(zip)}, 'N', 'N', ST_GeomFromText('LINESTRING(${line})'))`).join(', ')
+    const county = await writeShapeZip(downloads, 'tl_2026_32003_addrfeat', `SELECT * FROM (VALUES ${edges}) t(TLID, FULLNAME, LFROMHN, LTOHN, RFROMHN, RTOHN, PARITYL, PARITYR, ZIPL, ZIPR, OFFSETL, OFFSETR, geom)`)
+    const place = await writeShapeZip(downloads, 'tl_2026_32_place', `SELECT '3240000' AS GEOID, 'Las Vegas' AS NAME, '25' AS LSAD, 'C1' AS CLASSFP, ST_GeomFromText('POLYGON((-115.25 36.05, -115.05 36.05, -115.05 36.25, -115.25 36.25, -115.25 36.05))') AS geom`)
+    places = [{ code: '32', path: place }]
+    await writeAddresses(root, ADDRESSES)
+    await stageTigerRanges({ buildDir: root, vintage: '2026', files: [{ county: '32003', path: county }] })
+    report = await findStreetGaps({ buildDir: root, vintage: '2026', places })
+    for await (const row of duckdbRows<Gap>(`SELECT tlid, street, street_alt, state, place, zip FROM read_parquet('${streetGapsFile(root)}')`))
+      gaps.set(String(row.tlid), row)
+    staged = await stageStreetGaps({ buildDir: root, vintage: '2026', changed: true, blockedSlugs: [], knownSlugs: new Set(['tiger-us']) })
+    await conflateCountry({ buildDir: root, country: 'US', sources: sourceTable([{ slug: 'overture-us-nad', provider: 'overture' }, { slug: 'tiger-us', provider: 'tiger' }]) })
+    const clustered = await clusterCountry({ buildDir: root, country: 'US' })
+    docs = new TextDecoder().decode(zstdDecompressSync(readFileSync(clustered.report.docsFile))).trim().split('\n').map(line => JSON.parse(line) as StreetImportDocument)
+    ranges = await joinTigerRanges(root)
+  })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it('finds the edges of streets no address names, and leaves out the ones an address covers', () => {
+    expect([...gaps.keys()].sort()).toEqual(['1', '2', '3', '7', '8'])
+    expect(report).toMatchObject({ vintage: '2026', edges: 8, covered: 3, gaps: 5, placed: 4 })
+  })
+
+  it('names a street by what people call it, with its road number beside it', () => {
+    expect(gaps.get('3')).toMatchObject({ street: 'Boulder Rd', street_alt: 'State Hwy 582' })
+    expect(gaps.get('1')).toMatchObject({ street: 'Fremont St', street_alt: null, state: 'NV', zip: '89101' })
+  })
+
+  it('takes the city from the place an edge lies in, and none outside every place', () => {
+    expect(gaps.get('1')!.place).toBe('Las Vegas')
+    expect(gaps.get('7')!.place).toBeNull()
+  })
+
+  it('stages them as rows without a number', () => {
+    expect(staged).toMatchObject({ mapping: 'tiger-streets', version: '2026', schemaVersion: '2026', rowsStaged: 5, sources: { 'tiger-us': 5 } })
+  })
+
+  it('makes one document per street, without addresses, in its city', () => {
+    for (const doc of docs) expect(streetDocumentProblems(doc)).toEqual([])
+    const fremont = docs.filter(doc => doc.d_street === 'Fremont St')
+    expect(fremont).toHaveLength(1)
+    expect(fremont[0]).toMatchObject({ n_addr: 0, d_locality: 'Las Vegas', postcodes: ['89101'], source: 'tiger-us' })
+    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street and Hardee Avenue, beside the four gaps.
+    expect(docs).toHaveLength(9)
+    expect(docs.filter(doc => doc.n_addr === 0).map(doc => doc.d_street).sort()).toEqual(['Boulder Rd', 'Elm St', 'Fremont St', 'W Hardee Ave'])
+  })
+
+  it('joins the ranges of a gap to its document, and a numbered street\'s to the register\'s spelling', async () => {
+    const streetOf = new Map<string, string | null>()
+    for await (const row of duckdbRows<{ tlid: string, street_id: string | null }>(`SELECT tlid, CAST(street_id AS VARCHAR) AS street_id FROM read_parquet('${rangesFile(root)}')`))
+      streetOf.set(String(row.tlid), row.street_id)
+    const id = (name: string): string => docs.find(doc => doc.d_street === name)!.id
+    expect(streetOf.get('1')).toBe(id('Fremont St'))
+    expect(streetOf.get('2')).toBe(id('Fremont St'))
+    expect(streetOf.get('3')).toBe(id('Boulder Rd'))
+    expect(streetOf.get('7')).toBe(id('Elm St'))
+    expect(streetOf.get('4')).toBe(docs.find(doc => doc.postcodes.includes('89102') && doc.n_addr > 0 && /^5/.test(doc.d_street))!.id)
+    expect(ranges.join!.states).toEqual({ NV: { joinable: 8, joined: 6, joinRate: 0.75 } })
+    expect(ranges.join!.streetOnlySha256).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('places a house number on a street without address points, and calls it interpolated', async () => {
+    const { path } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(root, 'US'), rangesFile(root)))), { outDir: join(root, 'tier2'), shard: 'us', verify: true })
+    const store = openStoreFile(path)
+    try {
+      const fremont = docs.find(doc => doc.d_street === 'Fremont St')!
+      const { hn } = store.db.query('SELECT hn FROM street WHERE id = ?').get(BigInt(fremont.id)) as { hn: Uint8Array }
+      const [lat, lng] = fremont.location
+      const hit = resolveHouseNumber({ match: scanHouseNumber(hn, '250', store.sources), houseNumber: '250', street: { lat, lng }, streetBbox: [-115.14, 36.17, -115.138, 36.17], maxInterpolationGapMeters: 200 })
+      expect(hit).toMatchObject({ confidence: 'interpolated', accuracy: 'range', sources: ['tiger-us'] })
+      expect(hit.location!.lng).toBeCloseTo(-115.13849, 4)
+    }
+    finally {
+      store.close()
+    }
+  })
+
+  it('keeps gaps found from the same inputs, and finds them again when the addresses change', async () => {
+    expect(await currentStreetGaps(root, '2026')).toMatchObject({ gaps: 5 })
+    expect(await currentStreetGaps(root, '2027')).toBeNull()
+    const again = mkdtempSync(join(tmpdir(), 'mapshq-gaps-again-'))
+    try {
+      mkdirSync(join(again, 'tiger', 'country=US'), { recursive: true })
+      writeFileSync(stagedRangesFile(again), readFileSync(stagedRangesFile(root)))
+      await writeAddresses(again, ADDRESSES)
+      await findStreetGaps({ buildDir: again, vintage: '2026', places })
+      await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })
+      expect(await currentStreetGaps(again, '2026')).not.toBeNull()
+      await writeAddresses(again, [...ADDRESSES, ['a6', 'Las Vegas', '89101', 'Fremont Street', '110', 36.17, -115.1395]])
+      expect(await currentStreetGaps(again, '2026')).toBeNull()
+      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 3, covered: 5 })
+      expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
+    }
+    finally {
+      rmSync(again, { recursive: true, force: true })
+    }
+  })
+
+  it('stages nothing while the source is not cleared for ingest', async () => {
+    const report = await stageStreetGaps({ buildDir: root, vintage: '2026', changed: true, blockedSlugs: ['tiger-us'] })
+    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 5 } })
+  })
+
+  it('looks every edge\'s street up, instead of comparing it with every street of the country', async () => {
+    const names = join(root, 'plan-names.ndjson')
+    writeFileSync(names, `${JSON.stringify({ street: 'Elm St', ...usStreetKeys()('Elm St') })}\n`)
+    const addresses = `read_parquet('${join(root, 'stage', 'country=US', 'overture.parquet')}')`
+    const statements = streetGapsSql({ addresses, ranges: stagedRangesFile(root), names, areas: 'unused', places: 'unused', out: 'unused', version: '2026' }).split(/;\n/)
+    const covered = statements.findIndex(s => s.includes('CREATE TEMP TABLE covered'))
+    expect(covered).toBeGreaterThan(0)
+    const plan = join(root, 'plan.json')
+    await duckdbExec(`${statements.slice(0, covered).join(';\n')}; PRAGMA enable_profiling = 'json'; SET profiling_output = '${plan}'; ${statements[covered]};`)
+    const text = readFileSync(plan, 'utf8')
+    expect(text).toContain('HASH_JOIN')
+    expect(text).not.toMatch(/NL_JOIN|NESTED_LOOP|CROSS_PRODUCT/)
+  })
+
+  it('needs staged ranges and staged addresses first', async () => {
+    const empty = mkdtempSync(join(tmpdir(), 'mapshq-gaps-empty-'))
+    try {
+      await expect(findStreetGaps({ buildDir: empty, vintage: '2026', places })).rejects.toThrow('No staged TIGER ranges')
+      mkdirSync(join(empty, 'tiger', 'country=US'), { recursive: true })
+      writeFileSync(stagedRangesFile(empty), readFileSync(stagedRangesFile(root)))
+      await expect(findStreetGaps({ buildDir: empty, vintage: '2026', places })).rejects.toThrow('No staged US addresses')
+    }
+    finally {
+      rmSync(empty, { recursive: true, force: true })
+    }
+    expect(() => TIGER_STREETS_MAPPING.input('2026')).toThrow('findStreetGaps')
+    expect(existsSync(streetOnlyFile(root, 'US'))).toBe(true)
+  })
+})

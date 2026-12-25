@@ -110,9 +110,10 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 | Step | Job | Reads | Writes | Rules |
 |---|---|---|---|---|
 | Stage (#21, #22) | `StageSourceJob` | a source release | `stage/country=CC/<mapping>.parquet` | [staging-schema.md](staging-schema.md) |
+| Street gaps (#270) | `StageStreetGapsJob` | the staged addresses, TIGER/Line ADDRFEAT and PLACE (US only) | `tiger/country=US/street-gaps.parquet`, `stage/country=US/tiger-streets.parquet` | `app/Data/StreetGaps.ts`; part of the stage step, see [Streets without addresses](#streets-without-addresses-270) |
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
 | Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
-| Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
+| Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `addresses/country=CC.streets.parquet` (streets without addresses) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses, and unit postcodes a source staged (`stage/country=CC/postcodes/*.parquet`: Great Britain's, from OS Open Names, #26) | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts`; a staged unit no address names joins with no addresses, its area's importance counting it as `ADDRESSES_PER_UNIT` (15) |
 | Ranges (#28) | `BuildRangesJob` | the Tier 2 input, TIGER/Line ADDRFEAT (US only) | `tiger/country=US/ranges.parquet` | `app/Data/TigerRanges.ts`; see [US address ranges](#us-address-ranges-28) |
 | Tier 2 store (#35) | `BuildCountryJob` | `addresses/country=CC.parquet`, the unit postcodes, the served ranges | `tier2/addr-cc.sqlite` with its manifest | [tier2-format.md](tier2-format.md) |
@@ -253,6 +254,35 @@ is written).
   so an unchanged shard keeps its hash, and fixed-size zstd frames keep its bytes identical too.
 - Counts per country go to `CountryCoverage`, shards to `BuildArtifact` with their content hash.
 
+## Streets without addresses (#270)
+
+A street is in the index because an address point names it. Several states publish hardly any under
+terms we may use, so release `2026-12-13.2` had no street in Las Vegas, Detroit, Jackson, Manchester
+or Honolulu. The same Census file the address ranges come from names every US street edge that has
+house numbers. After a build's US sources are staged, and before they are conflated,
+`StageStreetGapsJob` stages the edges whose street no address names.
+
+- **Covered.** An edge is left out when address points give its street, under any of the names the
+  Census lists it by: the same name in the same ZIP code; the same name within about 1.5 km; or nearly
+  the same name (a compass word or the street type missing, or a road known by its number alone)
+  within about 200 m. When in doubt it is left out, since the same street twice in a list is worse
+  than one missing.
+- **Rows.** One per edge, at its middle, without a number, from the source `tiger-us`. A street gets
+  the name people use (`Boulder Rd`) and is also found by its road number (`State Hwy 582`). Its city
+  is the municipality or census-designated place the edge lies in, and otherwise its ZIP code stands
+  in, as for an address whose register names no city.
+- **After that** they are street-only rows like Great Britain's (#26): one document per street with
+  `n_addr: 0`. The edge's ranges join its document, so a house number on it is found as
+  `interpolated`.
+- **Report.** `tiger/country=US/street-gaps.json`: edges, how many an address covers, how many are
+  left, how many of those lie in a place, and the SHA-256 of every file it was made from. The step
+  runs again when one of them changes.
+
+Tried on 2026-12-24 with four counties of TIGER/Line 2025 against the streets of release
+`2026-12-13.2`: 100% of the named edges in Hinds County, Mississippi (Jackson) had no street there,
+37.6% in Catron County, New Mexico, 4.4% in Durham County, North Carolina, and 3.7% in Jefferson
+County, Colorado, most of those highways.
+
 ## US address ranges (#28)
 
 The Census Bureau's TIGER/Line ADDRFEAT files give every US street edge a from and to house
@@ -283,13 +313,14 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   side of each record becomes one row, with its state, county, ZIP code, parity (`odd`, `even` or
   `all`, from the parity code or from the two numbers) and the line's end points. A range written
   high to low is turned round, together with its end points, so `from_hn` always belongs to the
-  `start` point. The match key is `canonicalText` under the US profile, so `N Main St` meets
-  `North Main Street`. Dropped and counted in the report: sides with no street name, sides whose
+  `start` point. The match key is `usStreetMatcher`: `canonicalText` under the US profile, so `N Main
+  St` meets `North Main Street`, with one spelling for a number, so `5th Ave` meets New York City's
+  `5 Avenue` and `CR 210` meets `County Road 210`. Dropped and counted in the report: sides with no street name, sides whose
   numbers are not plain integers (the hyphenated Queens style), and sides without a line.
 - **Join** (`tiger/country=US/ranges.parquet`). Needs the build's clustered US addresses, whose
   street ids are final. Each edge side is kept once, whatever its names, and joined to the street
-  with the same match key and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. The
-  street names are keyed in Bun and handed to DuckDB, never folded in SQL.
+  with the same match key and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. An
+  edge that a street without addresses was made from (#270) belongs to that street. The street names are keyed in Bun and handed to DuckDB, never folded in SQL.
 - **Conflicts.** For each joined range, the address points it covers (in the range, same parity)
   are compared with where interpolation along the edge would put them. A range with a point more
   than 150 m off (`CONFLICT_RADIUS_M`) is flagged `conflict`, with its `points` and `conflicts`
@@ -300,7 +331,8 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   two points too far apart to interpolate. A served range places a number as `interpolated` with
   `accuracy: 'range'` and credits `tiger-us`; it is never counted or listed as an address.
 - **Report.** `tiger/country=US/report.json`: counties, sides read, staged and dropped by reason,
-  then for the join the share of ranges with a ZIP code that found a street (`joinRate`) and the
+  then for the join the share of ranges with a ZIP code that found a street (`joinRate`), the same for
+  each state (`states`), and the
   share of ranges with points that conflict (`conflictRate`), and how many are `served`, with the
   SHA-256 of the clustered addresses it was joined against. Only ranges staged for every state are
   reused by a build.

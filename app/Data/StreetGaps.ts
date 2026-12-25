@@ -1,0 +1,324 @@
+/**
+ * Streets without address points (#270): the United States streets that no
+ * approved address register names, taken from the Census Bureau's address
+ * ranges (ADR 0003, point 8; licence row S34).
+ *
+ * A street exists in the index because an address point names it. Nevada,
+ * Michigan, Mississippi, New Hampshire and Hawaii publish hardly any under
+ * terms we may use, so nothing in Las Vegas or Detroit could be found. TIGER/Line
+ * lists every street edge that has house numbers, with its name and its
+ * ZIP codes.
+ *
+ * The step runs after the address sources are staged and before conflation:
+ *
+ *   <build>/tiger/country=US/street-gaps.parquet   edges of streets no address names
+ *   <build>/stage/country=US/tiger-streets.parquet  the same as staged rows, without a number
+ *
+ * From there they are street-only rows like Great Britain's (OS Open Names,
+ * #26): one document per street with `n_addr: 0`, a neighbour of the same name
+ * merged into it by its cells.
+ *
+ * **Covered.** An edge is left out when address points already give its street,
+ * under any of the names the Census lists it by:
+ * 1. the same name in the same ZIP code;
+ * 2. the same name in the same or a touching cell of about `NAME_CELL_KM`, for
+ *    registers without ZIP codes and streets along a ZIP code's edge;
+ * 3. nearly the same name (a compass word or the street type missing) in the
+ *    same or a touching cell of about `NEAR_CELL_KM`: the register's `Hardee`
+ *    is the Census' `N Hardee St`.
+ *
+ * Names are compared by match key (`usStreetMatcher`), so `5th Ave` is `5 Avenue`.
+ * When in doubt an edge is left out: a street missing from a list is better
+ * than the same street in it twice.
+ *
+ * **Names.** Most edges of a numbered road carry its number and what people
+ * call it (`State Hwy 73`, `Evergreen Pkwy`). The street gets the one that is
+ * not a road number, and is also found by the other.
+ *
+ * **City.** The municipality or census-designated place the edge lies in. An
+ * edge in none is keyed by its ZIP code, like an address whose register names
+ * no city.
+ */
+
+import type { PlaceFile } from './LocalityTable'
+import type { StageReport } from './Staging'
+import type { SourceMapping } from './sources'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { profileFor } from '../Search/profiles/index'
+import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { municipalName, placeAreasSql } from './LocalityTable'
+import { freshWriter } from './sink'
+import { SourceMappingError } from './sources'
+import { TIGER_SOURCE_SLUG } from './sources/tiger'
+import { supersededSources } from './SourcePriority'
+import { quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
+import { stagedRangesFile, tigerDir, usStreetMatcher } from './TigerRanges'
+
+/** Bump when the gaps change for the same input. */
+export const STREET_GAPS_VERSION = 1
+
+/** The same name within about this distance is the same street. */
+export const NAME_CELL_KM = 1.5
+
+/** Nearly the same name within about this distance is the same street. */
+export const NEAR_CELL_KM = 0.2
+
+const VERSION_KEY = 'tiger_vintage'
+
+/** The staged rows' mapping. Not in `SOURCE_MAPPINGS`: it reads what the other mappings staged, so it runs after them (`StageStreetGapsJob`). */
+export const TIGER_STREETS_MAPPING: SourceMapping = {
+  name: 'tiger-streets',
+  providers: ['tiger'],
+  slugs: [TIGER_SOURCE_SLUG],
+  input: () => {
+    throw new SourceMappingError('tiger-streets stages the file findStreetGaps writes; pass it as input')
+  },
+  s3: false,
+  inputColumns: { tlid: 'VARCHAR', street: 'VARCHAR', street_alt: 'VARCHAR', state: 'VARCHAR', place: 'VARCHAR', zip: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
+  sourceSlugs: country => country.toUpperCase() === 'US' ? [{ pattern: TIGER_SOURCE_SLUG, slug: TIGER_SOURCE_SLUG }] : [],
+  checkSchemaVersion: (metadata) => {
+    const version = metadata[VERSION_KEY]
+    if (!version)
+      throw new SourceMappingError('Street gaps have no vintage in their metadata; stage the file findStreetGaps writes')
+    return version
+  },
+}
+
+export const streetGapsFile = (buildDir: string): string => join(tigerDir(buildDir), 'street-gaps.parquet')
+export const streetGapsReportFile = (buildDir: string): string => join(tigerDir(buildDir), 'street-gaps.json')
+
+const COMPASS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
+
+export interface StreetNameKeys {
+  /** The match key ranges and addresses are joined by. */
+  key: string
+  /** The key without the compass words around the name. */
+  near: string
+  /** `near` without its street type. */
+  bare: string
+  /** Whether the name is a road number (`US Hwy 60`, `I- 95`, `Co Rd 12`). */
+  numbered: boolean
+}
+
+const ROAD_NUMBER = /^(?:old |bus |alt )*(?:county rd|us hwy|state hwy|i|fm|rm|m|hwy|rte|loop|spur) (\d+[a-z]?)(?: |$)/
+
+/** Gives a US street name the keys it is compared by. */
+export function usStreetKeys(): (street: string) => StreetNameKeys {
+  const profile = profileFor('US')!
+  const match = usStreetMatcher()
+  return (street) => {
+    const key = match(street)
+    const words = key.split(' ')
+    // `N Main St NW` is `main st`; `North St` keeps its name.
+    const isType = (word: string | undefined): boolean => word !== undefined && profile.streetTypes.has(word)
+    if (words.length > 1 && COMPASS.has(words.at(-1)!))
+      words.pop()
+    if (words.length > 1 && COMPASS.has(words[0]!) && !(words.length === 2 && isType(words[1])))
+      words.shift()
+    const near = words.join(' ')
+    const bare = words.length > 1 && isType(words.at(-1)) ? words.slice(0, -1).join(' ') : near
+    // One road has several numbers' names (`Highway 60`, `US 60`): nearby, the number alone tells.
+    const road = ROAD_NUMBER.exec(key)?.[1]
+    return road ? { key, near: `road ${road}`, bare: `road ${road}`, numbered: true } : { key, near, bare, numbered: false }
+  }
+}
+
+/**
+ * A plain grid with columns of one width in degrees, right at 45 degrees north:
+ * cells of neighbouring rows line up, which looking up the eight around one needs.
+ */
+const cell = (km: number, lat: string, lon: string): { x: string, y: string } => {
+  const deg = km / 111.32
+  return { y: `CAST(floor(${lat} / ${deg}) AS INTEGER)`, x: `CAST(floor(${lon} / ${deg / Math.SQRT1_2}) AS INTEGER)` }
+}
+
+/** Every distinct street name of the address rows and of the ranges, for keying in Bun. */
+export function gapNamesSql(addresses: string, ranges: string): string {
+  return `SELECT DISTINCT street FROM (
+  SELECT street FROM ${addresses} WHERE number IS NOT NULL
+  UNION ALL SELECT street FROM read_parquet(${quoteSql(ranges)})
+) WHERE street IS NOT NULL AND trim(street) <> ''`
+}
+
+/** The statements that write the edges no address point's street covers. */
+export function streetGapsSql(input: { addresses: string, ranges: string, names: string, areas: string, places: string, out: string, version: string }): string {
+  const coarseA = cell(NAME_CELL_KM, 'a.lat', 'a.lon')
+  const fineA = cell(NEAR_CELL_KM, 'a.lat', 'a.lon')
+  const coarseE = cell(NAME_CELL_KM, 'lat', 'lon')
+  const fineE = cell(NEAR_CELL_KM, 'lat', 'lon')
+  // An edge looks into its own cell and the eight around it. The edges are streamed past the
+  // addresses' cells, so nothing nine times their number is ever held.
+  const nearby = (name: string, x: string, y: string, table: string, key: string): string =>
+    `SELECT q.tlid FROM (SELECT tlid, name, x, unnest([y - 1, y, y + 1]) AS y FROM (SELECT tlid, ${name} AS name, unnest([${x} - 1, ${x}, ${x} + 1]) AS x, ${y} AS y FROM e)) q
+    SEMI JOIN ${table} b ON b.${key} = q.name AND b.x = q.x AND b.y = q.y`
+  return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
+CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN'});
+-- Every name of every edge, at the edge's middle.
+CREATE TEMP TABLE e AS
+  SELECT *, ${coarseE.x} AS cx, ${coarseE.y} AS cy, ${fineE.x} AS fx, ${fineE.y} AS fy
+  FROM (
+    SELECT r.tlid, r.street, k.key, k.near, k.bare, k.numbered, any_value(r.state) AS state, min(r.zip) AS zip,
+      avg(r.start_lat_e6 + r.end_lat_e6) / 2e6 AS lat, avg(r.start_lng_e6 + r.end_lng_e6) / 2e6 AS lon
+    FROM read_parquet(${quoteSql(input.ranges)}) r JOIN k ON k.street = r.street
+    GROUP BY r.tlid, r.street, k.key, k.near, k.bare, k.numbered
+  );
+CREATE TEMP TABLE edge_zips AS SELECT DISTINCT r.tlid, k.key, r.zip FROM read_parquet(${quoteSql(input.ranges)}) r JOIN k ON k.street = r.street WHERE r.zip IS NOT NULL;
+CREATE TEMP TABLE by_zip AS
+  SELECT DISTINCT k.key, left(regexp_replace(coalesce(a.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip
+  FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
+CREATE TEMP TABLE by_cell AS SELECT DISTINCT k.key, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
+CREATE TEMP TABLE by_near AS SELECT DISTINCT k.near, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
+-- Each rule is a join on equalities: with any other condition DuckDB compares every edge with every street.
+CREATE TEMP TABLE covered AS
+  SELECT DISTINCT tlid FROM (
+    SELECT z.tlid FROM edge_zips z SEMI JOIN by_zip b ON b.key = z.key AND b.zip = z.zip
+    UNION ALL ${nearby('key', 'cx', 'cy', 'by_cell', 'key')}
+    UNION ALL ${nearby('near', 'fx', 'fy', 'by_near', 'near')}
+    UNION ALL ${nearby('bare', 'fx', 'fy', 'by_near', 'near')}
+  );
+CREATE TEMP TABLE gap AS
+  SELECT tlid, any_value(state) AS state, min(zip) AS zip, avg(lat) AS lat, avg(lon) AS lon,
+    list(street ORDER BY numbered, length(street) DESC, street) AS names
+  FROM e WHERE tlid NOT IN (SELECT tlid FROM covered) GROUP BY tlid;
+CREATE TEMP TABLE pl AS
+  SELECT n.municipality, ST_GeomFromWKB(r.wkb) AS geom
+  FROM read_parquet(${quoteSql(input.areas)}) r
+  JOIN read_json(${quoteSql(input.places)}, format = 'newline_delimited', columns = {geoid: 'VARCHAR', municipality: 'VARCHAR'}) n USING (geoid);
+CREATE TEMP TABLE placed AS
+  SELECT gap.tlid, min(pl.municipality) AS place FROM gap JOIN pl ON ST_Contains(pl.geom, ST_Point(gap.lon, gap.lat)) GROUP BY gap.tlid;
+COPY (
+  SELECT gap.tlid, names[1] AS street, names[2] AS street_alt, gap.state, placed.place, gap.zip, gap.lat, gap.lon
+  FROM gap LEFT JOIN placed USING (tlid)
+  ORDER BY gap.tlid
+) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, KV_METADATA {${VERSION_KEY}: ${quoteSql(input.version)}});
+COPY (SELECT (SELECT count(DISTINCT tlid) FROM e) AS edges, (SELECT count(*) FROM covered) AS covered, (SELECT count(*) FROM gap) AS gaps, (SELECT count(*) FROM placed) AS placed) TO ${quoteSql(`${input.out}.counts.json`)} (FORMAT json);`
+}
+
+export interface StreetGapsReport {
+  streetGapsVersion: number
+  vintage: string
+  /** What the step was made from: the staged address files and the staged ranges. */
+  inputs: Record<string, string>
+  /** Named, numbered Census edges; those an address street covers; those left. */
+  edges: number
+  covered: number
+  gaps: number
+  /** Gap edges that lie in a municipality or census-designated place. */
+  placed: number
+  seconds: number
+}
+
+export interface FindStreetGapsOptions {
+  buildDir: string
+  vintage: string
+  /** The PLACE files that name each edge's city. */
+  places: readonly PlaceFile[]
+}
+
+/** The staged address files of the US, but this step's own. */
+function addressFiles(buildDir: string): string[] {
+  const dir = stageDir(buildDir, 'US')
+  if (!existsSync(dir))
+    return []
+  return [...new Bun.Glob('*.parquet').scanSync({ cwd: dir })].filter(file => file !== `${TIGER_STREETS_MAPPING.name}.parquet`).sort().map(file => join(dir, file))
+}
+
+async function gapInputs(buildDir: string): Promise<Record<string, string>> {
+  const files = [...addressFiles(buildDir), stagedRangesFile(buildDir)]
+  return Object.fromEntries(await Promise.all(files.map(async file => [file.slice(buildDir.length + 1), await sha256File(file)] as const)))
+}
+
+/** The gaps already found from these very inputs, or null. */
+export async function currentStreetGaps(buildDir: string, vintage: string): Promise<StreetGapsReport | null> {
+  const file = streetGapsReportFile(buildDir)
+  if (!existsSync(file) || !existsSync(streetGapsFile(buildDir)) || !existsSync(stagedRangesFile(buildDir)))
+    return null
+  const report = await Bun.file(file).json() as StreetGapsReport
+  return report.streetGapsVersion === STREET_GAPS_VERSION && report.vintage === vintage
+    && JSON.stringify(report.inputs) === JSON.stringify(await gapInputs(buildDir))
+    ? report
+    : null
+}
+
+/** Writes `street-gaps.parquet` from the staged ranges and the staged address rows. */
+export async function findStreetGaps(options: FindStreetGapsOptions): Promise<StreetGapsReport> {
+  const started = performance.now()
+  const { buildDir } = options
+  const ranges = stagedRangesFile(buildDir)
+  if (!existsSync(ranges))
+    throw new Error(`No staged TIGER ranges at ${ranges}: stage them first (#28)`)
+  const files = addressFiles(buildDir)
+  if (!files.length)
+    throw new Error(`No staged US addresses in ${stageDir(buildDir, 'US')}: stage them first (#21)`)
+  if (!options.places.length)
+    throw new Error('No Census place files: the gaps would have no city')
+  const dir = tigerDir(buildDir)
+  mkdirSync(dir, { recursive: true })
+  const read = `read_parquet([${files.map(quoteSql).join(', ')}])`
+  const slugs = (await Array.fromAsync(duckdbRows<{ slug: string }>(`SELECT DISTINCT source_slug AS slug FROM ${read}`))).map(row => row.slug)
+  const copies = supersededSources(slugs)
+  const addresses = copies.length ? `(SELECT * FROM ${read} WHERE source_slug NOT IN (${copies.map(quoteSql).join(', ')}))` : read
+
+  const out = streetGapsFile(buildDir)
+  const tmp = `${out}.tmp`
+  const names = join(dir, 'gap-names.tmp.ndjson')
+  const areas = join(dir, 'gap-areas.tmp.parquet')
+  const places = join(dir, 'gap-places.tmp.ndjson')
+  try {
+    // The fold is Bun's, never a SQL imitation of it.
+    const keysOf = usStreetKeys()
+    const nameWriter = freshWriter(names)
+    for await (const { street } of duckdbRows<{ street: string }>(gapNamesSql(addresses, ranges)))
+      nameWriter.write(`${JSON.stringify({ street, ...keysOf(street) })}\n`)
+    await nameWriter.end()
+
+    await duckdbExec(placeAreasSql(options.places, areas))
+    const placeWriter = freshWriter(places)
+    for await (const row of duckdbRows<{ geoid: string, name: string, lsad: string | null, classfp: string | null }>(`SELECT geoid, name, lsad, classfp FROM read_parquet(${quoteSql(areas)})`)) {
+      const municipality = municipalName(row)
+      if (municipality)
+        placeWriter.write(`${JSON.stringify({ geoid: row.geoid, municipality })}\n`)
+    }
+    await placeWriter.end()
+
+    await duckdbExec(streetGapsSql({ addresses, ranges, names, areas, places, out: tmp, version: options.vintage }))
+    const counts = await Bun.file(`${tmp}.counts.json`).json() as Record<'edges' | 'covered' | 'gaps' | 'placed', number>
+    renameSync(tmp, out)
+    const report: StreetGapsReport = {
+      streetGapsVersion: STREET_GAPS_VERSION,
+      vintage: options.vintage,
+      inputs: await gapInputs(buildDir),
+      edges: Number(counts.edges),
+      covered: Number(counts.covered),
+      gaps: Number(counts.gaps),
+      placed: Number(counts.placed),
+      seconds: Math.round((performance.now() - started) / 1000),
+    }
+    await Bun.write(streetGapsReportFile(buildDir), `${JSON.stringify(report, null, 2)}\n`)
+    return report
+  }
+  finally {
+    for (const file of [names, areas, places, tmp, `${tmp}.counts.json`]) rmSync(file, { force: true })
+  }
+}
+
+/** Stages the gaps as street-only rows, replacing an earlier run's when the gaps changed. */
+export async function stageStreetGaps(options: { buildDir: string, vintage: string, changed: boolean, blockedSlugs: readonly string[], knownSlugs?: ReadonlySet<string> }): Promise<StageReport> {
+  const { buildDir, vintage } = options
+  if (options.changed) {
+    rmSync(stagedFile(buildDir, 'US', TIGER_STREETS_MAPPING.name), { force: true })
+    rmSync(stageReportFile(buildDir, 'US', TIGER_STREETS_MAPPING.name), { force: true })
+  }
+  const { report } = await stageCountry({
+    buildDir,
+    mapping: TIGER_STREETS_MAPPING,
+    country: 'US',
+    version: vintage,
+    input: streetGapsFile(buildDir),
+    blockedSlugs: options.blockedSlugs,
+    ...(options.knownSlugs ? { knownSlugs: options.knownSlugs } : {}),
+  })
+  return report
+}

@@ -38,16 +38,17 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { canonicalText } from '../Search/CountryProfile'
+import { numberedKey } from '../Search/numberedStreets'
 import { profileFor } from '../Search/profiles/index'
 import { MAX_RANGE_SPAN } from '../Search/tier2/codec'
-import { tier2InputFile } from './Clustering'
+import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { freshWriter } from './sink'
-import { STATE_BY_FIPS } from './sources/tiger'
+import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 2
+export const TIGER_RANGES_VERSION = 3
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -200,7 +201,29 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
   }
 }
 
-/** The US match key of a street name: folded, street types and directionals in one form. */
+/** How a road number is written, and the one form it is compared in. */
+const ROAD_NUMBER_FORMS: readonly [RegExp, string][] = [
+  [/^(?:(?:co|county) (?:rd|hwy|rte)|cr|c r) (?=\d)/, 'county rd '],
+  [/^(?:u s|us)(?: (?:hwy|rte))? (?=\d)/, 'us hwy '],
+  [/^(?:(?:state|st) (?:hwy|rte|rd)|sr|sh) (?=\d)/, 'state hwy '],
+  [/^(?:interstate(?: hwy)?|ih|i) (?=\d)/, 'i '],
+  [/^(?:farm to market(?: rd)?|fm rd) (?=\d)/, 'fm '],
+]
+
+/** `cr 210` and `co rd 210` as `county rd 210`, `us 60` as `us hwy 60`; any other name as it is. */
+export function roadNumberKey(name: string): string {
+  for (const [form, one] of ROAD_NUMBER_FORMS) {
+    if (form.test(name))
+      return name.replace(form, one)
+  }
+  return name
+}
+
+/**
+ * The US match key of a street name: folded, street types and directionals
+ * in one form, and a number in one spelling, whether it is the street's name
+ * (`5th Ave` and New York City's `5 Avenue`) or a road's (`Co Rd 12`, `CR 12`).
+ */
 export function usStreetMatcher(): (street: string) => string {
   const profile = profileFor('US')
   if (!profile)
@@ -209,7 +232,7 @@ export function usStreetMatcher(): (street: string) => string {
   return (street) => {
     let key = cache.get(street)
     if (key === undefined) {
-      key = canonicalText(street, profile)
+      key = roadNumberKey(numberedKey(canonicalText(street, profile), profile))
       cache.set(street, key)
     }
     return key
@@ -233,6 +256,8 @@ export interface TigerReport {
 export interface TigerJoinReport {
   /** The clustered addresses the ranges were joined to. */
   addressesSha256: string
+  /** The streets without address points (#270) the ranges were joined to, when the build has any. */
+  streetOnlySha256: string | null
   /** The widest gap interpolation bridges, which decides what is served. */
   maxGapMeters: number
   /** Edge sides, each once whatever its names. */
@@ -242,6 +267,8 @@ export interface TigerJoinReport {
   joined: number
   /** joined / joinable. */
   joinRate: number
+  /** The same by USPS state code, every state with a range. */
+  states: Record<string, { joinable: number, joined: number, joinRate: number }>
   /** Joined ranges covering at least one address point. */
   withPoints: number
   conflicted: number
@@ -304,8 +331,13 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
 const metresSql = (lat1: string, lng1: string, lat2: string, lng2: string): string =>
   `111320.0 * sqrt(pow(${lat1} - ${lat2}, 2) + pow((${lng1} - ${lng2}) * cos(radians((${lat1} + ${lat2}) / 2)), 2))`
 
-/** The statements that join staged ranges to the clustered streets and write `out`. */
-export function joinRangesSql(input: { staged: string, addresses: string, matches: string, out: string, maxGapMeters: number }): string {
+/**
+ * The statements that join staged ranges to the clustered streets and write
+ * `out`. `streetOnly` holds the streets no address point names
+ * (`streetOnlyFile`): an edge one of them was made from is its range, whatever
+ * its name or ZIP code; any other range finds them like an address street.
+ */
+export function joinRangesSql(input: { staged: string, addresses: string, streetOnly?: string, matches: string, out: string, maxGapMeters: number }): string {
   const deg = (column: string): string => `(${column} / 1e6)`
   const midLat = `((${deg('r.start_lat_e6')} + ${deg('r.end_lat_e6')}) / 2)`
   const midLng = `((${deg('r.start_lng_e6')} + ${deg('r.end_lng_e6')}) / 2)`
@@ -318,16 +350,25 @@ CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, forma
 CREATE TEMP TABLE a AS
   SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.house_number AS number, c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
   FROM read_parquet(${quoteSql(input.addresses)}) c JOIN m ON m.street = c.street;
+CREATE TEMP TABLE o AS
+  ${input.streetOnly
+    ? `SELECT c.street_id, c.source_slug, c.source_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
+  FROM read_parquet(${quoteSql(input.streetOnly)}) c JOIN m ON m.street = c.street`
+    : 'SELECT NULL::BIGINT AS street_id, NULL::VARCHAR AS source_slug, NULL::VARCHAR AS source_id, NULL::VARCHAR AS street_match, NULL::VARCHAR AS zip, NULL::DOUBLE AS lat, NULL::DOUBLE AS lon WHERE false'};
+CREATE TEMP TABLE edges AS SELECT source_id AS tlid, min(street_id) AS street_id FROM o WHERE source_slug = ${quoteSql(TIGER_SOURCE_SLUG)} GROUP BY source_id;
 CREATE TEMP TABLE s AS
-  SELECT street_id, street_match, zip, avg(lat) AS lat, avg(lon) AS lon FROM a WHERE length(zip) = 5 GROUP BY street_id, street_match, zip;
+  SELECT street_id, street_match, zip, avg(lat) AS lat, avg(lon) AS lon
+  FROM (SELECT street_id, street_match, zip, lat, lon FROM a UNION ALL SELECT street_id, street_match, zip, lat, lon FROM o)
+  WHERE length(zip) = 5 GROUP BY street_id, street_match, zip;
 CREATE TEMP TABLE best AS
   SELECT * EXCLUDE (d, rn) FROM (
     SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY street_id IS NULL, d, street) AS rn
     FROM (
-      SELECT r.*, s.street_id,
-        CASE WHEN s.street_id IS NULL THEN NULL ELSE ${metresSql(midLat, midLng, 's.lat', 's.lon')} END AS d
+      SELECT r.*, coalesce(edges.street_id, s.street_id) AS street_id,
+        CASE WHEN edges.street_id IS NOT NULL THEN 0 WHEN s.street_id IS NULL THEN NULL ELSE ${metresSql(midLat, midLng, 's.lat', 's.lon')} END AS d
       FROM read_parquet(${quoteSql(input.staged)}) r
       -- Equalities only: with any other condition DuckDB compares every range with every street.
+      LEFT JOIN edges ON edges.tlid = r.tlid
       LEFT JOIN s ON s.street_match = r.street_match AND s.zip = r.zip
     )
   ) WHERE rn = 1;
@@ -383,6 +424,7 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
   const addresses = tier2InputFile(buildDir, 'US')
   if (!existsSync(addresses))
     throw new Error(`No clustered US addresses at ${addresses}: cluster the US first (#34)`)
+  const streetOnly = existsSync(streetOnlyFile(buildDir, 'US')) ? streetOnlyFile(buildDir, 'US') : undefined
   const maxGapMeters = options.maxGapMeters ?? Number(config.mapshq.resolve.maxInterpolationGapMeters)
   const report = await Bun.file(reportPath).json() as TigerReport
   const dir = tigerDir(buildDir)
@@ -393,7 +435,7 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
   const matchKey = usStreetMatcher()
   const writer = freshWriter(matches)
   try {
-    for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet(${quoteSql(addresses)}) WHERE street IS NOT NULL AND street <> ''`))
+    for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet([${[addresses, ...streetOnly ? [streetOnly] : []].map(quoteSql).join(', ')}], union_by_name = true) WHERE street IS NOT NULL AND street <> ''`))
       writer.write(`${JSON.stringify({ street: row.street, street_match: matchKey(row.street) })}\n`)
   }
   finally {
@@ -403,22 +445,27 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
   const out = rangesFile(buildDir)
   const tmp = `${out}.tmp`
   rmSync(tmp, { force: true })
-  await duckdbExec(joinRangesSql({ staged, addresses, matches, out: tmp, maxGapMeters }))
+  await duckdbExec(joinRangesSql({ staged, addresses, ...streetOnly ? { streetOnly } : {}, matches, out: tmp, maxGapMeters }))
   renameSync(tmp, out)
   rmSync(matches, { force: true })
 
   let counts: { ranges: number, joinable: number, joined: number, with_points: number, conflicted: number, served: number } | undefined
-  for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted, count(*) FILTER (WHERE served) AS served FROM read_parquet(${quoteSql(out)})`))
+  for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) FILTER (WHERE zip IS NOT NULL) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted, count(*) FILTER (WHERE served) AS served FROM read_parquet(${quoteSql(out)})`))
     counts = row
   const c = counts ?? { ranges: 0, joinable: 0, joined: 0, with_points: 0, conflicted: 0, served: 0 }
   const ratio = (a: number, b: number): number => (b > 0 ? Math.round((a / b) * 10_000) / 10_000 : 0)
+  const states: TigerJoinReport['states'] = {}
+  for await (const row of duckdbRows<{ state: string, joinable: number, joined: number }>(`SELECT state, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) FILTER (WHERE zip IS NOT NULL) AS joined FROM read_parquet(${quoteSql(out)}) GROUP BY state ORDER BY state`))
+    states[row.state] = { joinable: Number(row.joinable), joined: Number(row.joined), joinRate: ratio(Number(row.joined), Number(row.joinable)) }
   report.join = {
     addressesSha256: await sha256File(addresses),
+    streetOnlySha256: streetOnly ? await sha256File(streetOnly) : null,
     maxGapMeters,
     ranges: Number(c.ranges),
     joinable: Number(c.joinable),
     joined: Number(c.joined),
     joinRate: ratio(Number(c.joined), Number(c.joinable)),
+    states,
     withPoints: Number(c.with_points),
     conflicted: Number(c.conflicted),
     conflictRate: ratio(Number(c.conflicted), Number(c.with_points)),
@@ -437,5 +484,6 @@ export async function currentTigerRanges(buildDir: string, vintage: string): Pro
   const joined = staged && !!report.join && existsSync(rangesFile(buildDir))
     && report.join.maxGapMeters === Number(config.mapshq.resolve.maxInterpolationGapMeters)
     && report.join.addressesSha256 === await sha256File(tier2InputFile(buildDir, 'US'))
+    && report.join.streetOnlySha256 === (existsSync(streetOnlyFile(buildDir, 'US')) ? await sha256File(streetOnlyFile(buildDir, 'US')) : null)
   return { staged, joined, report }
 }
