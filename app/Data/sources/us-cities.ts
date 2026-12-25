@@ -303,7 +303,80 @@ const SANDY_SPRINGS: UsCitySource = {
   minRows: 55_000,
 }
 
-export const US_CITY_SOURCES: readonly UsCitySource[] = [MILWAUKEE, ALLEGHENY, OLMSTED, ALPHARETTA, JOHNS_CREEK, SANDY_SPRINGS]
+const DEKALB_POINTS: CityLayer = {
+  layer: 'https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/Address/FeatureServer/0',
+  file: 'dekalb.ndjson',
+  id: 'FID',
+  where: `STATUS='Current'`,
+  fields: ['GlobalID', 'ADDRNUM', 'FULLNAME', 'UNITTYPE', 'UNITID', 'ADDRESSTYP', 'POSTAL_CIT', 'ZIPCODE'],
+}
+
+/** What DeKalb County numbers besides houses. */
+const DEKALB_NO_HOUSE = ['TELEPHONE BOXES', 'WATER METERS', 'SIGN/MONUMENT', 'CABLE BOX', 'CELL TOWER', 'ELECTRIC METER', 'ELECTRICAL GATE', 'POWER POLE', 'MARTA BUS STOP', 'CONSTR TRAILER', 'CONSTR.TRAILER', 'TRASH COMPACTOR', 'PUMP STATION', 'TRAFFIC SIGNAL', 'STREAM MONITOR', 'EMISSION STATION', 'COMMON AREA', 'MAIL KIOSK']
+
+/** DeKalb County, the east of Atlanta. It gives the post's town only, some of them mistyped. */
+const DEKALB: UsCitySource = {
+  sourceKey: 'us/ga/dekalb',
+  slug: 'us-ga-dekalb',
+  licenceRow: 'S66',
+  files: { points: DEKALB_POINTS },
+  sql: path => `SELECT GlobalID AS source_id, 'GA' AS region, 'DeKalb County' AS district, town AS locality, town AS postal_city, ${text('ZIPCODE')} AS postcode,
+    regexp_replace(trim(FULLNAME), '\\s+', ' ', 'g') AS street, trim(ADDRNUM) AS number,
+    CASE WHEN UNITTYPE ILIKE 'bldg' THEN 'Bldg ' || ${text('UNITID')} ELSE ${text('UNITID')} END AS unit, lat, lon, 'unknown' AS placement
+  FROM (SELECT *, ${caseSql(`upper(trim(POSTAL_CIT))`, [['ALTANTA', 'Atlanta'], ['ATLANDA', 'Atlanta'], ['STONE MOUNTAIN CID', 'Stone Mountain'], ['LILBURN', 'Lilburn']], text('POSTAL_CIT'))} AS town
+    FROM ${layerRows(path('points'), DEKALB_POINTS)})
+  WHERE regexp_matches(trim(ADDRNUM), '^[1-9]') AND trim(FULLNAME) <> '' AND coalesce(ADDRESSTYP, '') NOT IN (${DEKALB_NO_HOUSE.map(quoteSql).join(', ')})`,
+  minRows: 340_000,
+}
+
+const ATHENS_POINTS: CityLayer = {
+  layer: 'https://enigma.accgov.com/server/rest/services/ACC_Address_Point/FeatureServer/0',
+  file: 'athens.ndjson',
+  id: 'OBJECTID',
+  where: `Status='Active'`,
+  fields: ['GlobalID', 'HouseNum', 'HouseNumEx', 'PreDir', 'StreetName', 'StreetType', 'PostDir', 'Unit', 'AddType', 'City', 'POSTALCITY', 'Zipcode'],
+}
+
+/** Athens and the rest of Clarke County. `ACC` is the county's government, not a town; `US 29 Hwy N` is US Highway 29 North. */
+const ATHENS: UsCitySource = {
+  sourceKey: 'us/ga/athens-clarke',
+  slug: 'us-ga-athens-clarke',
+  licenceRow: 'S67',
+  files: { points: ATHENS_POINTS },
+  sql: path => `SELECT GlobalID AS source_id, 'GA' AS region, 'Clarke County' AS district, coalesce(nullif(${text('City')}, 'ACC'), ${text('POSTALCITY')}, 'Athens') AS locality, ${text('POSTALCITY')} AS postal_city, ${text('Zipcode')} AS postcode,
+    concat_ws(' ', ${compassSql('PreDir')}, CASE WHEN regexp_matches(trim(StreetName), '^US \\d+$') AND trim(StreetType) = 'Hwy' THEN 'US Highway ' || substr(trim(StreetName), 4)
+      ELSE concat_ws(' ', ${text('StreetName')}, ${typeSql(text('StreetType'))}) END, ${compassSql('PostDir')}) AS street,
+    concat_ws(' ', trim(HouseNum), ${text('HouseNumEx')}) AS number, ${text('Unit')} AS unit, lat, lon, 'unknown' AS placement
+  FROM ${layerRows(path('points'), ATHENS_POINTS)}
+  WHERE regexp_matches(trim(HouseNum), '^[1-9]') AND trim(StreetName) <> '' AND coalesce(AddType, '') <> 'UTILITY'`,
+  minRows: 65_000,
+}
+
+const OTTAWA_POINTS: CityLayer = {
+  layer: 'https://gis.miottawa.org/arcgis/rest/services/HostedServices/Addresses/FeatureServer/0',
+  file: 'ottawa.ndjson',
+  id: 'OBJECTID',
+  where: `AddressPointType IS NULL OR AddressPointType NOT LIKE 'Nonaddressed%'`,
+  fields: ['GlobalID', 'SiteNumber', 'Fraction', 'UnitNumber', 'StreetNamePreDirectional', 'StreetNamePreType', 'StreetName', 'StreetNamePostType', 'StreetNamePostDirectional', 'IncorporatedMunicipality', 'PostalCommunityName', 'PostalCode'],
+}
+
+/** Ottawa County, Michigan: Holland, Grand Haven, Hudsonville. Its terms ask for the date we took the file, and that nobody polls its server: a snapshot reads it once. */
+const OTTAWA: UsCitySource = {
+  sourceKey: 'us/mi/ottawa',
+  slug: 'us-mi-ottawa',
+  licenceRow: 'S68',
+  files: { points: OTTAWA_POINTS },
+  sql: path => `SELECT GlobalID AS source_id, 'MI' AS region, 'Ottawa County' AS district,
+    coalesce(regexp_replace(regexp_replace(${text('IncorporatedMunicipality')}, '^(City|Village) of ', ''), ' Charter Township$', ' Township'), ${text('PostalCommunityName')}) AS locality,
+    ${text('PostalCommunityName')} AS postal_city, ${text('PostalCode')} AS postcode,
+    concat_ws(' ', ${text('StreetNamePreDirectional')}, ${text('StreetNamePreType')}, ${text('StreetName')}, ${text('StreetNamePostType')}, ${text('StreetNamePostDirectional')}) AS street,
+    concat_ws(' ', trim(SiteNumber), ${text('Fraction')}) AS number, ${text('UnitNumber')} AS unit, lat, lon, 'unknown' AS placement
+  FROM ${layerRows(path('points'), OTTAWA_POINTS)}
+  WHERE regexp_matches(trim(SiteNumber), '^[1-9]') AND trim(StreetName) <> ''`,
+  minRows: 130_000,
+}
+
+export const US_CITY_SOURCES: readonly UsCitySource[] = [MILWAUKEE, ALLEGHENY, OLMSTED, ALPHARETTA, JOHNS_CREEK, SANDY_SPRINGS, DEKALB, ATHENS, OTTAWA]
 
 export function usCityRules(sources: readonly UsCitySource[] = US_CITY_SOURCES): SourceRule[] {
   return sources.map(s => ({ pattern: s.sourceKey, slug: s.slug }))

@@ -24,6 +24,9 @@ Every US source is governed by [docs/legal/data-licences.md](../legal/data-licen
 | S63 | City of Alpharetta, Georgia: address points | `us-ga-alpharetta` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
 | S64 | City of Johns Creek, Georgia: address points | `us-ga-johns-creek` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
 | S65 | City of Sandy Springs, Georgia: address points | `us-ga-sandy-springs` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S66 | DeKalb County, Georgia: address points | `us-ga-dekalb` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S67 | Athens-Clarke County, Georgia: address points | `us-ga-athens-clarke` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
+| S68 | Ottawa County, Michigan: address points | `us-mi-ottawa` | Approved with conditions | Staged by `app/Data/sources/us-cities.ts`, see below |
 
 ## Direct USDOT NAD staging (`us-nad.sql`)
 
@@ -157,6 +160,9 @@ gate's report names those with fewer than 500 (`app/Coverage/cities.ts`), so a c
 | Sandy Springs, GA | Address points, active ones | 63,004 | Not stated |
 | Alpharetta, GA | Address points, active ones on a building | 32,847 | Not stated |
 | Johns Creek, GA | Address points, active ones on a building | 32,014 | Not stated |
+| DeKalb County, GA (Decatur, Dunwoody, the east of Atlanta) | Address points, without meters, signs and the like | 386,629 | Not stated |
+| Athens and all of Clarke County, GA | Address points, active ones | 73,159 | Not stated |
+| Holland, Grand Haven and all of Ottawa County, MI | Address points with a number | 147,342 | Not stated |
 
 Read on 2026-12-25 and left out: Philadelphia ("Commercial use is prohibited" without written permission), Johnson
 County KS (Overland Park, Olathe), Charleston County SC and Lehigh County PA refuse this use. Oklahoma City's policy

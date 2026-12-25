@@ -681,7 +681,7 @@ const envSchema = defineEnv({
   // The snapshot (YYYY-MM-DD) of the address files US cities publish (#305).
   MAPS_US_CITIES_VERSION: {
     validation: schema.string(),
-    default: '2026-12-25',
+    default: '2026-12-26',
   },
 
   // The week (YYYY-MM-DD) of Bavaria's landscape model for its streets (#25).

@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 8 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 44 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 47 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S65) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S68) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -87,6 +87,9 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S63 | United States, City of Alpharetta GA (address points) | `CC-BY-4.0` | "City of Alpharetta, GA, Address Points, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S64 | United States, City of Johns Creek GA (address points) | `CC-BY-4.0` | "City of Johns Creek, GA, Address Points, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S65 | United States, City of Sandy Springs GA (address points) | `CC-BY-4.0` | "City of Sandy Springs, Georgia, Address Points, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S66 | United States, DeKalb County GA (address points) | `CC-BY-4.0` | "DeKalb County, GA, Address, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S67 | United States, Athens-Clarke County GA (address points) | `CC-BY-4.0` | "Athens-Clarke County, GA, Address Point, CC BY 4.0, modified by MapsHQ": credit, licence link and a notice of changes. Response, docs | Yes | Yes, credit travels | Approved with conditions |
+| S68 | United States, Ottawa County MI (address points) | The county's own open data terms: "a worldwide, royalty-free, non-exclusive, perpetual license to access, download, copy, modify, publish, distribute, and build derivative products or applications (including commercial applications)" | Credit "Data provided by Ottawa County, Michigan (Geospatial Insights & Solutions)", the date of retrieval and a notice of changes; no endorsement; no polling of its servers (a snapshot is read once). Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S08 | Canada, Statistics Canada (Overture's national source) | Statistics Canada Open Licence (not the same text as `OGL-Canada-2.0`). Proposed `LicenseRef-StatCan-Open-Licence` | Exact notice: "Source: Statistics Canada, *product*, *reference date*. Reproduced and distributed on an 'as is' basis with the permission of Statistics Canada." For adapted data: "Adapted from Statistics Canada, *product*, *reference date*. This does not constitute an endorsement by Statistics Canada of this product." Response and docs | Yes: "use, reproduce, publish, freely distribute, or sell", sublicensing allowed on consistent terms | Yes. Customer terms must pass on the ban on merging or linking the data "with any other databases" to identify individuals, businesses or organisations | Approved with conditions |
 | S09 | Canada, Québec (Ministère des Ressources naturelles et des Forêts) | `CC-BY-4.0` | "Government of Le ministère des Ressources naturelles et des Forêts" (Overture's line), licence link. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S10 | Canada, Yukon | Open Government Licence – Yukon, named on the dataset itself (read 2026-12-25). The licence page returned 403; not read | Unknown | Unknown | Unknown | Blocked (licence unread: needs a person with a browser) |
@@ -389,7 +392,7 @@ Mitigations and fallback:
 
 | Issue | Rows it may use | Notes |
 |---|---|---|
-| #23 United States | S01 to S05, S33, S34, S35 (approved US sources only), S60 to S65 | S06 and S54 to S59 blocked; NAD mailing-list rule into #87 |
+| #23 United States | S01 to S05, S33, S34, S35 (approved US sources only), S60 to S68 | S06 and S54 to S59 blocked; NAD mailing-list rule into #87 |
 | #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row |
 | #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
@@ -542,6 +545,9 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - Alpharetta (S63): https://www.arcgis.com/sharing/rest/content/items/e5c127b5219e41189a1f26b1ca19bd66?f=json
 - Johns Creek (S64): https://www.arcgis.com/sharing/rest/content/items/75f350634c2e489095a5dec5cb55b75d?f=json
 - Sandy Springs (S65): https://www.arcgis.com/sharing/rest/content/items/956267ab13b145a9a3a8a893ab620d48?f=json
+- DeKalb County (S66): https://www.arcgis.com/sharing/rest/content/items/4e2dcd52f44945ba8ee47bdd49a25391?f=json
+- Athens-Clarke County (S67): https://www.arcgis.com/sharing/rest/content/items/63ac622f811944588fb87371542e2979?f=json
+- Ottawa County (S68): https://www.arcgis.com/sharing/rest/content/items/efe5cb49d9a04486a2e4c202e7c0b8b7?f=json
 
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
 (https://open.yukon.ca/open-government-licence-yukon, 403), Kent

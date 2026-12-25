@@ -178,6 +178,9 @@ Greenland are not named in #11 but are in Overture and were counted in B0, so th
 | `us-ga-alpharetta` | S63 | national | address | CC-BY-4.0 | conditional | City of Alpharetta, GA, Address Points, CC BY 4.0, modified by MapsHQ |
 | `us-ga-johns-creek` | S64 | national | address | CC-BY-4.0 | conditional | City of Johns Creek, GA, Address Points, CC BY 4.0, modified by MapsHQ |
 | `us-ga-sandy-springs` | S65 | national | address | CC-BY-4.0 | conditional | City of Sandy Springs, Georgia, Address Points, CC BY 4.0, modified by MapsHQ |
+| `us-ga-dekalb` | S66 | national | address | CC-BY-4.0 | conditional | DeKalb County, GA, Address, CC BY 4.0, modified by MapsHQ |
+| `us-ga-athens-clarke` | S67 | national | address | CC-BY-4.0 | conditional | Athens-Clarke County, GA, Address Point, CC BY 4.0, modified by MapsHQ |
+| `us-mi-ottawa` | S68 | national | address | LicenseRef-Ottawa-County-MI-Open-Data | conditional | Data provided by Ottawa County, Michigan (Geospatial Insights & Solutions), retrieved {downloaded}, filtered and combined with other sources by MapsHQ |
 | `tiger-us` | S34 | tiger | street | LicenseRef-USGov-PD | conditional | U.S. Census Bureau, TIGER/Line® |
 | `overture-ca-statcan` | S08 | overture | address | LicenseRef-StatCan-Open-Licence | conditional | Adapted from Statistics Canada, National Address Register, 2024. This does not constitute an endorsement by Statistics Canada of this product. |
 | `overture-ca-qc` | S09 | overture | address | CC-BY-4.0 | conditional | Government of Le ministère des Ressources naturelles et des Forêts, licensed under CC BY 4.0 |

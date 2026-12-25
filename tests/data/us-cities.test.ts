@@ -181,6 +181,48 @@ describe('address files US cities publish (#305)', () => {
     expect(sandy.rows.map(r => `${r[0]} ${r[1]}`)).toEqual(['5555 Glenridge Connector', '420 Meadow Gate Close', '7 West Belle Isle Road Northeast', '9 Huntcliff'])
   })
 
+  it('takes the houses of DeKalb, Athens-Clarke and Ottawa counties, not their meters', async () => {
+    const dk = { GlobalID: 'x', UNITTYPE: ' ', UNITID: ' ', ADDRESSTYP: ' ', POSTAL_CIT: 'Decatur', ZIPCODE: '30030' }
+    const dekalb = await staged('us-ga-dekalb', [
+      { ...dk, ADDRNUM: '4922', FULLNAME: 'Johnnye  Way', POSTAL_CIT: 'Altanta' },
+      { ...dk, ADDRNUM: '2329', FULLNAME: 'Panola Road', UNITTYPE: 'Bldg', UNITID: 'A' },
+      { ...dk, ADDRNUM: '4360', FULLNAME: 'Chamblee Dunwoody Road', UNITTYPE: 'Ste', UNITID: '105', ADDRESSTYP: 'OFFICE PARK' },
+      { ...dk, ADDRNUM: '4362', FULLNAME: 'Chamblee Dunwoody Road', ADDRESSTYP: 'WATER METERS' },
+      { ...dk, ADDRNUM: '15', FULLNAME: 'Melford Place', UNITTYPE: 'Side' },
+    ])
+    expect(dekalb.rows).toEqual([
+      ['4922', 'Johnnye Way', null, 'Atlanta', '30030', 34],
+      ['2329', 'Panola Road', 'Bldg A', 'Decatur', '30030', 34.01],
+      ['4360', 'Chamblee Dunwoody Road', '105', 'Decatur', '30030', 34.02],
+      ['15', 'Melford Place', null, 'Decatur', '30030', 34.04],
+    ])
+    const ac = { GlobalID: 'x', HouseNumEx: ' ', PreDir: ' ', PostDir: ' ', Unit: null, AddType: 'RESIDENTIAL', City: 'Athens', POSTALCITY: 'Athens', Zipcode: 30601 }
+    const athens = await staged('us-ga-athens-clarke', [
+      { ...ac, HouseNum: 2360, PreDir: 'W', StreetName: 'Broad', StreetType: 'St', Unit: 'R3' },
+      { ...ac, HouseNum: 1465, StreetName: 'US 29', StreetType: 'Hwy', PostDir: 'N', City: 'ACC' },
+      { ...ac, HouseNum: 336, HouseNumEx: '1/2', StreetName: 'Carr', StreetType: 'St' },
+      { ...ac, HouseNum: 0, StreetName: 'Belmont', StreetType: 'Rd' },
+      { ...ac, HouseNum: 5, StreetName: 'Belmont', StreetType: 'Rd', AddType: 'UTILITY' },
+    ])
+    expect(athens.rows).toEqual([
+      ['2360', 'West Broad Street', 'R3', 'Athens', '30601', 34],
+      ['1465', 'US Highway 29 North', null, 'Athens', '30601', 34.01],
+      ['336 1/2', 'Carr Street', null, 'Athens', '30601', 34.02],
+    ])
+    const mi = { GlobalID: 'x', Fraction: null, UnitNumber: null, StreetNamePreDirectional: null, StreetNamePreType: null, StreetNamePostDirectional: null, PostalCommunityName: 'Holland', PostalCode: '49424' }
+    const ottawa = await staged('us-mi-ottawa', [
+      { ...mi, SiteNumber: '110', Fraction: '1/2', StreetNamePreDirectional: 'West', StreetName: '7th', StreetNamePostType: 'Street', IncorporatedMunicipality: 'City of Holland' },
+      { ...mi, SiteNumber: '777', UnitNumber: 'B', StreetName: 'Butternut', StreetNamePostType: 'Drive', IncorporatedMunicipality: 'Holland Charter Township' },
+      { ...mi, SiteNumber: '11863', StreetName: 'Northern', StreetNamePostType: 'Shores', IncorporatedMunicipality: null },
+      { ...mi, SiteNumber: null, StreetName: 'Northern', StreetNamePostType: 'Shores', IncorporatedMunicipality: null },
+    ])
+    expect(ottawa.rows).toEqual([
+      ['110 1/2', 'West 7th Street', null, 'Holland', '49424', 34],
+      ['777', 'Butternut Drive', 'B', 'Holland Township', '49424', 34.01],
+      ['11863', 'Northern Shores', null, 'Holland', '49424', 34.02],
+    ])
+  })
+
   it('refuses a layer that gives fewer rows than it counts, or an error with status 200', async () => {
     const dir = join(root, 'short')
     const take = (get: typeof fetch): Promise<string> => prepareUsCities({ version: VERSION, dir, sources: [city('us-ga-alpharetta')], fetch: get, kept: null })

@@ -163,7 +163,10 @@
           "us-mn-olmsted",
           "us-ga-alpharetta",
           "us-ga-johns-creek",
-          "us-ga-sandy-springs"
+          "us-ga-sandy-springs",
+          "us-ga-dekalb",
+          "us-ga-athens-clarke",
+          "us-mi-ottawa"
         ]
       },
       "street": {
@@ -180,6 +183,9 @@
           "us-ga-alpharetta",
           "us-ga-johns-creek",
           "us-ga-sandy-springs",
+          "us-ga-dekalb",
+          "us-ga-athens-clarke",
+          "us-mi-ottawa",
           "tiger-us"
         ]
       },
@@ -193,6 +199,9 @@
           "us-ga-alpharetta",
           "us-ga-johns-creek",
           "us-ga-sandy-springs",
+          "us-ga-dekalb",
+          "us-ga-athens-clarke",
+          "us-mi-ottawa",
           "tiger-us"
         ]
       },
@@ -227,6 +236,7 @@
         "CDLA-Permissive-2.0",
         "LicenseRef-CC-BY",
         "LicenseRef-MnGeo-Disclaimer",
+        "LicenseRef-Ottawa-County-MI-Open-Data",
         "LicenseRef-PublicDomain",
         "LicenseRef-US-State-PD-Judicial",
         "LicenseRef-USGov-PD"
@@ -246,7 +256,10 @@
         "S62",
         "S63",
         "S64",
-        "S65"
+        "S65",
+        "S66",
+        "S67",
+        "S68"
       ]
     },
     {
@@ -2713,6 +2726,54 @@
       "attributionText": "City of Sandy Springs, Georgia, Address Points, CC BY 4.0, modified by MapsHQ",
       "region": "US-GA",
       "notes": "Only active addresses are read."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-ga-dekalb",
+      "name": "DeKalb County, Georgia: address points",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S66",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "DeKalb County, GA, Address, CC BY 4.0, modified by MapsHQ",
+      "region": "US-GA",
+      "notes": "Only current addresses are read; meters, signs and other numbered objects are left out."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-ga-athens-clarke",
+      "name": "Athens-Clarke County, Georgia: address points",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S67",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Athens-Clarke County, GA, Address Point, CC BY 4.0, modified by MapsHQ",
+      "region": "US-GA",
+      "notes": "Only active addresses are read."
+    },
+    {
+      "shareAlike": false,
+      "slug": "us-mi-ottawa",
+      "name": "Ottawa County, Michigan: address points",
+      "country": "US",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S68",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-Ottawa-County-MI-Open-Data",
+      "licenseName": "Ottawa County GIS Open Data Portal Terms of Use",
+      "licenseUrl": "https://www.arcgis.com/home/item.html?id=efe5cb49d9a04486a2e4c202e7c0b8b7",
+      "attributionText": "Data provided by Ottawa County, Michigan (Geospatial Insights & Solutions), retrieved {downloaded}, filtered and combined with other sources by MapsHQ",
+      "region": "US-MI",
+      "notes": "The terms allow commercial derivatives and ask for the credit as written, the date of retrieval and a notice of changes. Read once for each snapshot, never polled."
     },
     {
       "shareAlike": false,
