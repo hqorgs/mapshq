@@ -35,7 +35,8 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { config } from '@stacksjs/config'
-import { runGate } from '../app/Data/Gate'
+import { runCoverageQa } from '../app/Coverage/qa'
+import { goldenCountries, goldenGate, summariseLatency, withReleaseSearch } from '../app/Data/Gate'
 import { LocalTypesense } from '../app/Data/bench/localTypesense'
 import { benchPrefixFile, pointAtBenchEngine } from '../app/Data/bench/latencyTarget'
 import { DiskFirstStreetIndex } from '../app/Search/DiskFirstStreetIndex'
@@ -139,7 +140,7 @@ const index = new Proxy(base, {
   get(target, key, receiver) {
     if (key === 'createRelease') {
       return async (release: string) => {
-        if (args.reuse && (await target.stats()).releases.includes(release)) {
+        if ((args.reuse || imported !== null) && (await target.stats()).releases.includes(release)) {
           reused = true
           return
         }
@@ -168,7 +169,8 @@ const index = new Proxy(base, {
         phase = 'query'
       }
     }
-    if (key === 'drop' && args.reuse)
+    // Both sets of questions use one import.
+    if (key === 'drop')
       return async () => {}
     return Reflect.get(target, key, receiver)
   },
@@ -178,15 +180,22 @@ const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as
 const baseline = existsSync(GOLDEN_BASELINE) ? JSON.parse(readFileSync(GOLDEN_BASELINE, 'utf8')) : {}
 sample()
 const t0 = performance.now()
-const report = await runGate({
-  dir,
-  manifest,
-  previous: null,
-  expected: [],
-  counts: { maxDrop: config.mapshq.gate.maxDrop, warnRise: config.mapshq.gate.warnRise, metrics: config.mapshq.gate.metrics },
-  golden: { index, thresholds: config.mapshq.golden.thresholds, baseline, tolerance: config.mapshq.golden.tolerance },
-  coverage: args['no-coverage'] ? null : { index, settings: config.mapshq.coverage.roundTrip },
-})
+// Not `runGate`: it asks nothing of a release that fails an earlier check, as one built before a check existed does.
+const release = `gate-${manifest.release}`
+const timings: Array<{ q: string, ms: number }> = []
+const countries = goldenCountries(manifest.countries, [])
+const golden = await goldenGate({ index, dir, release, countries, thresholds: config.mapshq.golden.thresholds, baseline, tolerance: config.mapshq.golden.tolerance }, timings)
+const coverage = args['no-coverage']
+  ? null
+  : await withReleaseSearch(index, release, dir, search => runCoverageQa({
+      dir,
+      release: manifest.release,
+      countries: manifest.countries,
+      search: (q, country) => search(q, { countries: [country] }),
+      settings: config.mapshq.coverage.roundTrip,
+    }), timings)
+if (!args.reuse)
+  await base.drop(release).catch(() => {})
 const totalMs = performance.now() - t0
 phase = 'end'
 sample()
@@ -205,23 +214,22 @@ const out = {
   documents: imported,
   importSeconds: importMs === null ? null : Math.round(importMs / 100) / 10,
   totalSeconds: Math.round(totalMs / 100) / 10,
-  fileBytes: base instanceof SqliteStreetIndex ? base.fileBytes(`gate-${manifest.release}`) : undefined,
-  latency: report.latency,
+  fileBytes: base instanceof SqliteStreetIndex ? base.fileBytes(release) : undefined,
+  latency: summariseLatency(base.engine, timings),
   /** How many readings the index on disk left to Typesense. */
   asked: base instanceof DiskFirstStreetIndex ? base.asked : undefined,
-  golden: report.golden && {
-    verdict: report.golden.verdict,
-    reports: report.golden.reports.map(r => ({ country: r.country, byClass: r.byClass, failures: r.failures.slice(0, 20) })),
+  golden: {
+    verdict: golden.verdict,
+    reports: golden.reports.map(r => ({ country: r.country, byClass: r.byClass, failures: r.failures.slice(0, 20) })),
   },
-  coverage: report.coverage && (report.coverage as { countries: Array<{ code: string, roundTrip?: { variants?: Record<string, { queries: number, top1: number, top5: number }>, passed?: boolean, misses?: unknown[] } }>, flagged: string[] }).countries.map(c => ({ country: c.code, passed: c.roundTrip?.passed, variants: c.roundTrip?.variants, misses: c.roundTrip?.misses })),
-  flagged: report.coverage?.flagged,
-  failures: report.failures,
+  coverage: coverage && (coverage as { countries: Array<{ code: string, roundTrip?: { variants?: Record<string, { queries: number, top1: number, top5: number }>, passed?: boolean, misses?: unknown[] } }>, flagged: string[] }).countries.map(c => ({ country: c.code, passed: c.roundTrip?.passed, variants: c.roundTrip?.variants, misses: c.roundTrip?.misses })),
+  flagged: coverage?.flagged,
   memoryPeaks: memory,
   cgroupPeak: args.cgroup ? cgroupMemory(args.cgroup).peak : undefined,
   samples,
 }
 const json = JSON.stringify(out, null, 2)
 if (args.out) writeFileSync(args.out, json)
-console.log(JSON.stringify({ ...out, samples: samples.length, golden: out.golden?.verdict, coverage: undefined }, null, 2))
+console.log(JSON.stringify({ ...out, samples: samples.length, golden: out.golden.verdict, coverage: undefined }, null, 2))
 await ownEngine?.stop()
 process.exit(0)

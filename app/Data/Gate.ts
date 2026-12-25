@@ -277,11 +277,11 @@ async function evaluateGoldenRows(input: GoldenGateInput, rows: GoldenRow[], cou
  * Tier 1 documents loaded into `index`, its Tier 2 store opened read-only,
  * queried through `suggest` exactly as the API runs it.
  */
-export async function goldenGate(input: GoldenGateInput): Promise<NonNullable<GateReport['golden']>> {
+export async function goldenGate(input: GoldenGateInput, timings?: Array<{ q: string, ms: number }>): Promise<NonNullable<GateReport['golden']>> {
   const { rows, countriesWithoutQueries } = goldenRows(input)
   if (!rows.length)
     return { reports: [], verdict: { ok: true, reasons: [] }, countriesWithoutQueries }
-  return withReleaseSearch(input.index, input.release, input.dir, search => evaluateGoldenRows(input, rows, countriesWithoutQueries, search))
+  return withReleaseSearch(input.index, input.release, input.dir, search => evaluateGoldenRows(input, rows, countriesWithoutQueries, search), timings)
 }
 
 /** The round-trip coverage QA settings for the gate (#43). */
