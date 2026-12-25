@@ -38,6 +38,12 @@
 -- Toronto's numbers with a letter or a fraction were decimals once: `624.0 A` is 624 A, `345.0 1/2` is
 -- 345 1/2 (#292).
 --
+-- Statistics Canada puts a street's type after its name, numbered roads included: `6 HWY` is Highway 6 and
+-- `19 RTE` Route 19 (about 100,000 rows). `16114 2 HWY` is a rural site, 16114 Highway 2.
+--
+-- Baden-Württemberg gives a building without a house number eight digits of its own (`Alte Straße`,
+-- 49532163; 291,793 rows). It has a street and no number.
+--
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
   SELECT *, CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
@@ -69,11 +75,15 @@ SELECT
   nullif(trim(postcode), '') AS postcode,
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
     WHEN country = 'MX' THEN nullif(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '')
+    WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),
+      '^((?:old|crowsnest|provincial trunk|\d{4,}) )?(\d+[a-z]?(?:\+\d+[a-z]?)?) (?:hwy|highway)( [nsew])?$', '\1Highway \2\3', 'i'),
+      '^(\d+[a-z]?) (?:rte|route)( [nsew])?$', 'Route \1\2', 'i'), '')
     ELSE nullif(trim(street), '') END AS street,
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit)
     WHEN country = 'PT' THEN nullif(regexp_replace(trim(number), '^[Nn][ºo°.]* ?(\d)', '\1'), '')
+    WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{8}$') THEN NULL
     WHEN country = 'CA' THEN nullif(regexp_replace(trim(number), '^(\d+)\.0( |$)', '\1\2'), '') ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,

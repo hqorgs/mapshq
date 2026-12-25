@@ -246,6 +246,39 @@ describe('staging schema (#21)', () => {
     expect(rows.map(row => row.number)).toEqual(['624 A', '345 1/2', '97', '10', '12.5'])
   })
 
+  it('writes Canada\'s numbered roads the way people do', async () => {
+    const file = join(root, 'canada-roads.parquet')
+    const roads: Record<string, string> = {
+      '6 HWY': 'Highway 6',
+      '97a HWY': 'Highway 97a',
+      '16 HWY W': 'Highway 16 W',
+      '93+95 HWY': 'Highway 93+95',
+      '16114 2 HWY': '16114 Highway 2',
+      'Old 3 HWY': 'Old Highway 3',
+      'Provincial Trunk 59 HWY': 'Provincial Trunk Highway 59',
+      '19 RTE': 'Route 19',
+      '500 ROUTE W': 'Route 500 W',
+      // These are names as they are.
+      'Route 230 E': 'Route 230 E',
+      'Trans Canada - RTE 1 HWY': 'Trans Canada - RTE 1 HWY',
+      '4th LINE': '4th LINE',
+      '53222 Range Road 272': '53222 Range Road 272',
+    }
+    await writeOverture(file, Object.keys(roads).map((street, i) => [`t${String(i).padStart(2, '0')}`, 'CA', street, '12', ['BC', 'Nakusp'], 'ca/countrywide', -117.8, 50.24]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })
+    const rows = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${sql}) ORDER BY source_id`))
+    expect(rows.map(row => row.street)).toEqual(Object.values(roads))
+  })
+
+  it('takes no record id for a German house number', async () => {
+    const file = join(root, 'germany.parquet')
+    await writeOverture(file, ['49532163', '00131054', '12', '27110', '7a'].map((number, i) => [`t${i}`, 'DE', 'Alte Straße', number, ['BW', 'Weil am Rhein'], 'de/bw/statewide', 7.62, 47.59]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'DE' })
+    const rows = await Array.fromAsync(duckdbRows<{ number: string | null, street: string }>(`SELECT number, street FROM (${sql}) ORDER BY source_id`))
+    expect(rows.map(row => row.number)).toEqual([null, null, '12', '27110', '7a'])
+    expect(new Set(rows.map(row => row.street))).toEqual(new Set(['Alte Straße']))
+  })
+
   it('puts a Croatian house number back that was taken from the street name', async () => {
     const file = join(root, 'croatia.parquet')
     await writeOverture(file, [
