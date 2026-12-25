@@ -29,9 +29,9 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * 6: a Canadian number without its `.0`, #292, and an
  * Estonian small place as the street, #293; 7: a Portuguese number without its `N`, #294;
  * 8: the US Virgin Islands are inside the US, #28;
- * 9: no street called "none" in Mexico, Portugal, Spain and Finland, #302).
+ * 9: no street called "none" in Mexico, Portugal, Spain and Finland, #302; 10: nor in the US, #302).
  */
-export const STAGING_VERSION = 9
+export const STAGING_VERSION = 10
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

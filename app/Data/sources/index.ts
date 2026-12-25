@@ -122,6 +122,9 @@ export function checkOvertureSchemaVersion(metadata: Readonly<Record<string, str
   return version
 }
 
+/** What US registers write for a street without a name. `No Name Road` is not one: people call roads that. */
+const US_NAMELESS_STREET = '^(UNNAMED|UNKNOWN|NOT YET NAMED|NOT NAMED)( (ROAD|RD|STREET|ST))?$|^UNASSIGNED( |$)'
+
 export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
   'overture-addresses': {
     name: 'overture-addresses',
@@ -148,6 +151,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       ES: '^(CALLE|CAMINO) SIN NOMBRE$',
       FI: '^TUNTEMATON$',
       PT: '^(\\S+ )?SEM NOME$',
+      US: US_NAMELESS_STREET,
       MX: '^(\\S+ ){0,2}(NINGUN[OA]|SIN NOMBRE|SIN REFERENCIA|NO DISPONIBLE|NO APLICA)$|^(CALLE|AVENIDA|PRIVADA|CERRADA|ANDADOR|CALLEJÓN|CIRCUITO|CAMINO|RETORNO|PEATONAL) S/?N$|^RASGO ',
     },
     // Of Mexico's 20,705 postcodes, 1,458 are only on addresses without a street name (2026-11-18.0).
@@ -197,6 +201,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     s3: false,
     inputColumns: US_NAD_INPUT_COLUMNS,
     sourceSlugs: country => country.toUpperCase() === 'US' ? [{ pattern: 'nad-us', slug: 'nad-us' }] : [],
+    namelessStreets: { US: US_NAMELESS_STREET },
     checkSchemaVersion: (metadata) => {
       const version = metadata[US_NAD_VERSION_KEY]
       if (!version)

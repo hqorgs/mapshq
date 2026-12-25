@@ -123,9 +123,9 @@ describe('staging schema (#21)', () => {
       const [row] = await Array.fromAsync(duckdbRows<{ hit: boolean }>(`SELECT regexp_matches(upper(trim(${lit(street)})), ${lit(pattern)}) AS hit`))
       return row!.hit
     }
-    for (const [country, street] of [['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon']] as const)
+    for (const [country, street] of [['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St']] as const)
       expect([street, await said(country, street)]).toEqual([street, true])
-    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus']] as const)
+    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road']] as const)
       expect([street, await said(country, street)]).toEqual([street, false])
   })
 
