@@ -41,6 +41,8 @@ const checks: Check[] = [
   [250, 'passeig de gracia 43 barcelona', 'es', /Gr[aà]cia 43, .*Barcelona/i],
   [250, 'ul. florianska 10 krakow', 'pl', /Floriańska 10, .*Kraków/],
   [250, 'sherbrooke ouest montreal', 'ca', /^Rue Sherbrooke O\b.*Montr[ée]al(?!-)/i],
+  [250, 'sherbrooke ouest montreal', '', /^Rue Sherbrooke O\b.*Montr[ée]al(?!-)/i],
+  [250, 'sherbrooke est montreal', '', /^Rue Sherbrooke E\b.*Montr[ée]al(?!-)/i],
   [252, 'bd st germain 100 paris', 'fr', /^100 Boulevard Saint-Germain, 75005 Paris$/],
   [252, 'la canebiere 10 marseille', 'fr', /10 .*Canebi[eè]re, 13001 Marseille$/i],
   [252, 'unter den linden 77 berlin', 'de', /^Unter den Linden 77, 10117 Berlin$/],

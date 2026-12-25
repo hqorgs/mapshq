@@ -19,7 +19,7 @@ import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
-import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
+import { COMPOUND_SUFFIXES, FRENCH_DIRECTIONALS, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
 import { isDateNumber, otherNumeral } from '../streetNumerals'
 import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
@@ -254,6 +254,15 @@ function countryOfTown({ tokens }: TokenizedQuery, language: Language, towns: Hy
 }
 
 /**
+ * Whether a French compass word follows the first word: `sherbrooke ouest
+ * montréal` (#250). Other languages have `est`, `nord` and `sud` too, so it
+ * says nothing about the language without a large town that speaks French.
+ */
+function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
+  return tokens.some((token, i) => i > 0 && !token.partial && token.shape === 'word' && Object.hasOwn(FRENCH_DIRECTIONALS, token.text))
+}
+
+/**
  * Candidate profiles, best first, at most two. Order of authority:
  * explicit `countries`, a flat or a postcode only one country writes so, the country
  * containing the proximity point,
@@ -261,6 +270,7 @@ function countryOfTown({ tokens }: TokenizedQuery, language: Language, towns: Hy
  * country of the large town typed (#296) or else the one that speaks it first.
  * A language that the chosen country does not speak adds its own profile as
  * a second candidate, and so does a town in another country that speaks it.
+ * A French compass word is enough of a sign when such a town is typed as well.
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   const language = queryLanguage(query)
@@ -308,6 +318,11 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
       choices.push({ profile: town, source: 'town' })
     else if (!choices[0]?.profile.languages.includes(language))
       choices.push({ profile: spoken, source: 'language' })
+  }
+  else if (hasFrenchCompass(query)) {
+    const town = profileFor(countryOfTown(query, 'fr', context.towns) ?? '')
+    if (town && town !== choices[0]?.profile)
+      choices.push({ profile: town, source: 'town' })
   }
 
   if (!choices.length)

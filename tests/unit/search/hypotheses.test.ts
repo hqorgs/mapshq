@@ -152,6 +152,19 @@ describe('a large town typed at the end (#296)', () => {
     expect(chosen('rue de rivoli paris')).toEqual(['FR town'])
   })
 
+  it('takes a French compass word for a sign too, but only with such a town (#250)', () => {
+    expect(chosen('sherbrooke ouest montreal')).toEqual(['CA town'])
+    expect(chosen('5000 sherbrooke est montréal qc')).toEqual(['CA town'])
+    expect(chosen('sherbrooke ouest montreal', { ipCountry: 'US' })).toEqual(['US ip', 'CA town'])
+    expect(chosen('sherbrooke ouest montreal', { ipCountry: 'CA' })).toEqual(['CA ip'])
+    // Not in a town that speaks no French, without a town, or as the first or the unfinished word.
+    expect(chosen('nord wien')).toEqual(['US default'])
+    expect(chosen('mitte nord wien')).toEqual(['US default'])
+    expect(chosen('sherbrooke ouest')).toEqual(['US default'])
+    expect(chosen('ouest montreal')).toEqual(['US default'])
+    expect(chosen('sherbrooke montreal')).toEqual(['US default'])
+  })
+
   it('says nothing where two of them have the town, or it is not at the end', () => {
     expect(chosen('calle reforma guadalajara')).toEqual(['MX language'])
     expect(chosen('rue de montréal lyon')).toEqual(['FR language'])
