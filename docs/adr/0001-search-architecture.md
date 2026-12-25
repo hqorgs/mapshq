@@ -1,6 +1,6 @@
 # ADR 0001: Search architecture
 
-- Status: accepted. Memory figures measured in B0 (#4), B1 (#5) and B5 (#8); latency (B2, #6) is still to be measured.
+- Status: accepted. Memory figures measured in B0 (#4), B1 (#5) and B5 (#8); latency (B2, #6) misses the 60 ms p95 on both machine types ([results](../benchmarks/b2.md)), so how short last words are answered is open again (#3).
 - Issue: #3
 
 ## Context
