@@ -163,6 +163,37 @@ describe('a city known only by its districts (production: "makedonska 30 beograd
   })
 })
 
+describe('a Canadian city that merged with its neighbours (production: "harrison garden blvd toronto", #324)', () => {
+  const row = (street: string, locality: string, region: string, lat: number, lon: number) => ({
+    id: '45', country: 'CA', street, locality, region, postcode: 'M2N 0H1',
+    localities: [locality], postal_cities: null, districts: null, regions: [region], postcodes: ['M2N 0H1'],
+    n_addr: 40, lat, lon, min_lon: lon - 0.01, min_lat: lat - 0.01, max_lon: lon + 0.01, max_lat: lat + 0.01, locality_addresses: 4000, source: 'overture-ca-statcan',
+  })
+
+  it('lists Toronto for a street in North York, and still shows North York', () => {
+    const doc = toDocument(row('HARRISON GARDEN BLVD', 'NORTH YORK', 'ON', 43.757, -79.407))
+    expect(doc.locality).toEqual(['n york', 'north york', 'toronto'])
+    expect(doc.d_locality).toBe('North York')
+  })
+
+  it.each([
+    ['MARCH RD', 'KANATA', 'ON', 45.34, -75.91, 'ottawa'],
+    ['ST JOSEPH BLVD', 'ORLÉANS', 'ON', 45.47, -75.51, 'ottawa'],
+    ['WILSON ST E', 'ANCASTER', 'ON', 43.22, -79.98, 'hamilton'],
+    ['PORTLAND ST', 'DARTMOUTH', 'NS', 44.67, -63.56, 'halifax'],
+    ['MUNICIPAL RD 80', 'VAL CARON', 'ON', 46.61, -81.01, 'greater sudbury'],
+    ['KENT ST W', 'LINDSAY', 'ON', 44.35, -78.74, 'kawartha lakes'],
+  ])('lists the city for %s in %s', (street, town, region, lat, lon, city) => {
+    expect(toDocument(row(street, town, region, lat, lon)).locality).toContain(city)
+  })
+
+  it('leaves towns of the same name elsewhere alone, and a street of the old city as it was', () => {
+    expect(toDocument(row('MAIN ST', 'CARLISLE', 'ON', 43.13, -81.55)).locality).toEqual(['carlisle'])
+    expect(toDocument(row('MAIN ST', 'LAWRENCETOWN', 'NS', 44.88, -65.16)).locality).toEqual(['lawrencetown'])
+    expect(toDocument(row('YONGE ST', 'TORONTO', 'ON', 43.66, -79.38)).locality).toEqual(['toronto'])
+  })
+})
+
 describe('a city its register gives by the municipality only (production: "avenida tulum cancún", #299)', () => {
   const row = (locality: string, lat: number, lon: number) => ({
     id: '44', country: 'MX', street: 'AVENIDA TULUM', locality, region: 'Quintana Roo', postcode: '77500',
