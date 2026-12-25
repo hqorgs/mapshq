@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { profileFor } from '../../../app/Search/profiles'
-import { formatAddress } from '../../../app/Search/CountryProfile'
+import { formatAddress, unitAsWritten } from '../../../app/Search/CountryProfile'
 import { buildHypotheses } from '../../../app/Search/Query/hypotheses'
 import { matchUnit } from '../../../app/Search/tier2/UnitCodec'
 
@@ -58,6 +58,24 @@ describe('the flat after a house number', () => {
     expect(typed('AT', 'Mariahilfer Straße 1 Top 5, 1060 Wien')).toBe('Top 5')
     expect(typed('ES', 'Calle Mayor 20 piso 3 puerta 2 Madrid')).toBe('piso 3 puerta 2')
     expect(typed('US', '350 5th Ave Apt 4B, New York')).toBe('Apt 4B')
+  })
+
+  it('is read without a country where no other country writes it so', () => {
+    const guess = (q: string) => { const h = buildHypotheses(q)[0]!; return [h.houseNumber?.number, h.unit?.value ?? null] }
+    expect(guess('Nørrebrogade 50, 1. tv, 2200 København N')).toEqual(['50', '1 tv'])
+    expect(guess('Nørrebrogade 50 st th 2200 København N')).toEqual(['50', 'st th'])
+    expect(guess('Calle Mayor 20, 3º B, 28013 Madrid')).toEqual(['20', '3o b'])
+    expect(guess('Avinguda Diagonal 400 2n 1a Barcelona')).toEqual(['400', '2n 1a'])
+    expect(guess('Karl Johans gate 5 H0101, Oslo')).toEqual(['5', 'h0101'])
+    // New York's streets are not Danish doors.
+    expect(buildHypotheses('new york 350 5 th ave')[0]!.country).toBe('US')
+    expect(buildHypotheses('main st 20 1 st floor')[0]!.country).toBe('US')
+  })
+
+  it('has its letter case back when it was typed (a query is lower case)', () => {
+    const written = (country: string, unit: string) => unitAsWritten(unit, profileFor(country)!)
+    expect([written('AT', 'top 5'), written('US', 'apt 4b'), written('NO', 'h0101'), written('FI', 'a 12')]).toEqual(['Top 5', 'Apt 4B', 'H0101', 'A 12'])
+    expect([written('ES', '3º b'), written('ES', '2n 1a'), written('ES', 'piso 3 puerta 2'), written('DK', '1. tv')]).toEqual(['3º B', '2n 1a', 'piso 3 puerta 2', '1. tv'])
   })
 
   it('tells floor 1 door 11 from floor 11 door 1', () => {

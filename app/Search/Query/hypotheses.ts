@@ -26,7 +26,7 @@ import { classify } from './classify'
 import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
 import { tokenize } from './tokenize'
-import { splitUnitTail } from './unitTail'
+import { countryOfUnit, splitUnitTail } from './unitTail'
 
 /** Never more than this many hypotheses for one query. */
 export const MAX_HYPOTHESES = 2
@@ -46,7 +46,7 @@ export interface HypothesisContext {
 }
 
 /** How the profile was chosen, strongest first. */
-export type ProfileSource = 'countries' | 'proximity' | 'ip' | 'language' | 'default'
+export type ProfileSource = 'countries' | 'unit' | 'proximity' | 'ip' | 'language' | 'default'
 
 export interface ProfileChoice {
   profile: CountryProfile
@@ -202,7 +202,8 @@ function profileForLanguage(language: Language): CountryProfile | undefined {
 
 /**
  * Candidate profiles, best first, at most two. Order of authority:
- * explicit `countries`, the country containing the proximity point,
+ * explicit `countries`, a flat only one country writes so, the country
+ * containing the proximity point,
  * `CF-IPCountry`, then the language implied by a street-type word. A
  * language that the chosen country does not speak adds its own profile as
  * a second candidate.
@@ -231,6 +232,10 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
   }
 
   const choices: ProfileChoice[] = []
+  // A flat only one country writes so says where the address is, wherever the person sits.
+  const unitProfile = profileFor(countryOfUnit(query) ?? '')
+  if (unitProfile)
+    return [{ profile: unitProfile, source: 'unit' }]
   const near = context.proximity ? countryAt(context.proximity) : null
   const nearProfile = near ? profileFor(near) : undefined
   const ipProfile = context.ipCountry ? profileFor(context.ipCountry) : undefined

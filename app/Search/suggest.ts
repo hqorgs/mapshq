@@ -19,6 +19,7 @@ import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
 import type { LatLng, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
+import { unitAsWritten } from './CountryProfile'
 import { IndexTimeoutError, IndexUnavailableError, STREET_KINDS } from './StreetIndex'
 import type { PostcodeAddressLookup, PostcodeLookup, RedirectLookup, ReverseCellLookup, StreetKeyLookup, StreetLookup, StreetRef } from './AddressStore'
 import type { ResultCandidate } from './format'
@@ -246,6 +247,13 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
 
 /** Least letters of a town being typed to look for it: `mil` for Milano. */
 const MIN_TOWN_PREFIX = 3
+
+/** A typed unit the register does not have, as the street's country writes one. */
+function typedUnit(h: Hypothesis, country: string): string {
+  const typed = h.unitText ?? h.unit!.value.trim()
+  const profile = profileFor(country)
+  return profile ? unitAsWritten(typed, profile) : typed
+}
 
 /**
  * The town a query ends in, when streets were found only outside it: every
@@ -590,12 +598,12 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
                 }))
               }
               else {
-                matchedUnit = h.unitText ?? unitVal
+                matchedUnit = typedUnit(h, hit.document.country)
               }
             }
           }
           else if (unitVal) {
-            matchedUnit = h.unitText ?? unitVal
+            matchedUnit = typedUnit(h, hit.document.country)
           }
         }
         else if (resolution.unit) {

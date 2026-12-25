@@ -66,6 +66,33 @@ const READERS: Partial<Record<string, TailReader>> = {
   },
 }
 
+/** Whether a token can be the house number its flat follows. */
+function isHouse(tokens: readonly Token[], at: number): boolean {
+  return at > 0 && /^\d+[a-z]?$/.test(tokens[at]!.text) && tokens[at - 1]!.shape === 'word'
+}
+
+/**
+ * The country whose flats are written like the one in the query, where no
+ * other country writes one so: `50, 1. tv`, `20, 3º B`, `400 2n 1a`, `5 H0101`.
+ */
+export function countryOfUnit(query: TokenizedQuery): string | undefined {
+  const { tokens } = query
+  for (let i = 1; i < tokens.length - 1; i++) {
+    if (!isHouse(tokens, i))
+      continue
+    const [first, second, third] = tokens.slice(i + 1, i + 4)
+    if (/^h0\d0\d$/.test(first!.text))
+      return 'NO'
+    // `350 5 th ave` is a street of New York: a door ends its part of the line or has a postcode after it.
+    const closed = third?.segment !== second?.segment || /^\d{4}$/.test(third?.text ?? '')
+    if (second?.segment === first!.segment && SIDE.test(second.text) && closed && (LOW_FLOOR.test(first!.text) || /^\d{1,2}$/.test(first!.text)))
+      return 'DK'
+    if (/^\d{1,2}[ºª]$/.test(first!.raw) || (/^\d(?:n|r|t|er|a)$/.test(first!.text) && /^\d{1,2}a$/.test(second?.text ?? '')))
+      return 'ES'
+  }
+  return undefined
+}
+
 /** The query without the unit after its house number, and that unit. A query without one is returned as it is. */
 export function splitUnitTail(query: TokenizedQuery, profile: CountryProfile): UnitTail {
   const reader = READERS[profile.code]
@@ -73,10 +100,7 @@ export function splitUnitTail(query: TokenizedQuery, profile: CountryProfile): U
     return { query }
   const { tokens } = query
   for (let i = 1; i < tokens.length; i++) {
-    const house = tokens[i]!
-    if (!/^\d+[a-z]?$/.test(house.text) || tokens[i - 1]!.shape !== 'word')
-      continue
-    const length = reader(house, tokens.slice(i + 1))
+    const length = isHouse(tokens, i) ? reader(tokens[i]!, tokens.slice(i + 1)) : 0
     if (!length)
       continue
     const taken = tokens.slice(i + 1, i + 1 + length)

@@ -422,6 +422,22 @@ export function hasUnitDesignator(unit: string, profile: CountryProfile): boolea
  */
 export type UnitStyle = 'addition' | 'letter' | 'slash' | 'comma' | 'flat' | 'floor' | 'box'
 
+/**
+ * A unit the register does not know, as it was typed but for its letter case,
+ * which a query no longer has: `Top 5`, `Apt 4B`, `H0101`, `3º B`. Danish
+ * doors are lower case, and so are the letters of an ordinal (`2n 1a`).
+ */
+export function unitAsWritten(typed: string, profile: CountryProfile): string {
+  if (profile.unitStyle === 'floor')
+    return typed
+  const capitalised = profile.languages.some(language => language === 'en' || language === 'de')
+  return typed.split(' ').map((word) => {
+    if (/^(?:\p{L}|\p{L}\d+)$/u.test(word) || (profile.unitStyle !== 'comma' && /^\d+\p{L}$/u.test(word)))
+      return word.toUpperCase()
+    return capitalised ? word.replace(/^\p{L}/u, letter => letter.toUpperCase()) : word
+  }).join(' ')
+}
+
 /** The house number with its unit as the country writes them together, or null where the template places them. */
 function writtenWithUnit(parts: AddressParts, profile: CountryProfile): string | null {
   const number = parts.number?.trim()
