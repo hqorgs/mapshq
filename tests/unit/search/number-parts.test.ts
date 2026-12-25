@@ -32,6 +32,8 @@ beforeAll(async () => {
     street('1', 'CH', 'ch du stade', 'Chemin du Stade', 'Lausanne', 'lausanne', '1007'),
     street('2', 'LV', 'enkura iela', 'Enkura iela', 'Rīga', 'riga', 'LV-1048'),
     street('3', 'ES', 'calle inazares', 'Calle Inazares', 'Murcia', 'murcia', '30120'),
+    street('8', 'ES', 'calle bailen', 'Calle Bailen', 'Madrid', 'madrid', '28013'),
+    street('9', 'ES', 'calle sanchez madrid', 'Calle Sanchez Madrid', 'Bailén', 'bailen', '23710'),
     street('5', 'MX', 'calle andador 105 a', 'Calle Andador 105-A', 'Iztacalco', 'iztacalco', '08700'),
     street('6', 'AT', 'blumen weg', 'Blumenweg', 'Feldkirchen', 'feldkirchen', '8073'),
     street('7', 'RS', 'dunavska', 'Dunavska', 'Beograd', 'beograd', '11000'),
@@ -43,6 +45,8 @@ beforeAll(async () => {
     ['1', blob('1007', '1', '4', '4.1', '41')],
     ['2', blob('LV-1048', '1', '2', '2 k-1', '2 k-12', '5')],
     ['3', blob('30120', 'S-N', '1')],
+    ['8', blob('28013', '1', '3')],
+    ['9', blob('23710', 'S-N', '1')],
     ['5', blob('08700', 'MZ 5 LOTE 9', 'MZA 7 LOTE 15', 'LOTE 3', '9')],
     ['6', blob('8073', '2 - 8', '8', '2')],
     ['7', blob('11000', '2', '2D', '2Đ', '4Đ', '6D', '24\u0410', '8C', '8Ć')],
@@ -132,6 +136,12 @@ describe('the address of such a number', () => {
       }
     }
     expect((await top('calle inazares s/n murcia', 'ES')).properties.house_number).toBe('s/n')
+  })
+
+  it('without a number is on the street and in the town typed, whether the register lists one there or not (#327)', async () => {
+    for (const q of ['calle bailén s/n madrid', 'calle de bailén sn madrid', 'Calle Bailén, sin número, Madrid'])
+      expect((await top(q, 'ES')).id).toBe('mhq:street:8')
+    expect((await top('calle sanchez madrid s/n bailén', 'ES')).id).toBe('mhq:address:9:S-N')
   })
 
   it('is never another house when the register lacks it', async () => {

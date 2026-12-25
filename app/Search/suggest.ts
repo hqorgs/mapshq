@@ -37,6 +37,7 @@ import { linkWordsOf } from './profiles/languages'
 import { numberOnStreet } from './Query/classify'
 import { buildHypotheses } from './Query/hypotheses'
 import { namedHouses, villagesTyped } from './Query/namedHouse'
+import { NO_NUMBER } from './Query/numberParts'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
@@ -871,8 +872,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       let expandedUnits: Array<{ unit: string, location: { lat: number, lng: number } }> | undefined
       if (wantsAddress && hn && hit.document.kind === 'street') {
         const found = matches.get(probeKey(hit.document.id, hn))
-        // Looked up and not in the store: no house number of this street is known.
-        numberUnknown = !!found && (!found.found || found.addresses === 0)
+        // Looked up and not in the store: no house number of this street is known. Nor is one known to be missing where none was typed.
+        numberUnknown = !!found && (!found.found || found.addresses === 0 || hn === NO_NUMBER)
         resolution = resolveHouseNumber({
           match: found?.found ? found.match ?? null : null,
           houseNumber: hn,
@@ -947,8 +948,10 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       }
     }
   })
+  const typedNumber = hypotheses[0]?.houseNumber
   const ranked = rank(candidates, {
     hasNumber: wantsAddress && (hypotheses.some(h => !!h.houseNumber && h.reason !== 'named-house') || candidates.some(c => hypotheses[c.hypothesis!]!.reason === 'named-house')),
+    ...(typedNumber ? { number: `${typedNumber.number}${typedNumber.suffix}` } : {}),
     hasProximity: !!params.proximity,
     queryText,
     otherTexts: hypotheses.map(h => h.reason === 'named-house' ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined),

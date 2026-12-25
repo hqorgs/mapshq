@@ -33,6 +33,7 @@ import { editDistance } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
+import { numberWords } from './Query/numberParts'
 import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies } from './profiles/languages'
 
 export interface RankWeights {
@@ -67,7 +68,7 @@ export interface RankCandidate {
   hit: StreetHit
   /** House-number resolution for this street, when a number was typed. */
   resolution?: Resolution
-  /** The data has no house number at all on this street, so it cannot say whether the one typed is there (#266). */
+  /** The data cannot say whether the number typed is on this street: it has none there at all (#266), or the address has no number (`s/n`, #327). */
   numberUnknown?: boolean
   /** Secondary unit parsed from the query or matched in Tier 2. */
   unit?: string
@@ -81,6 +82,8 @@ export interface RankContext {
   weights?: Partial<RankWeights>
   /** Whether the query carried a house number (otherwise the number share is left out). */
   hasNumber: boolean
+  /** The house number typed, when the fold takes it apart (`4.1`, `s/n`): its words are none a street lacks (#327). */
+  number?: string
   /** Whether a proximity point was given (otherwise the distance share is left out). */
   hasProximity: boolean
   /** The query folded by `foldText` (#31), as the documents' text is; without it the agreement share is left out. */
@@ -474,6 +477,16 @@ function isAllTyped(words: readonly string[], doc: StreetHit['document'], hasNum
   return left.length === 0 || (hasNumber && left.length === 1 && /^\d/.test(left[0]!))
 }
 
+/** The words of a query without those of a house number the fold took apart. */
+function withoutNumber(words: readonly string[], number: string): readonly string[] {
+  for (const form of numberWords(number)) {
+    const at = words.findIndex((_, i) => form.every((word, j) => words[i + j] === word))
+    if (at >= 0)
+      return [...words.slice(0, at), ...words.slice(at + form.length)]
+  }
+  return words
+}
+
 /**
  * Words English has one street type for here, but which name different
  * streets: New York has a Lincoln Place and a Lincoln Plaza (#300).
@@ -670,6 +683,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const invHalfMeters = 1 / (w.distanceHalfKm * 1000)
   const { hasNumber, hasProximity, debug } = ctx
   const words = ctx.queryText ? ctx.queryText.split(' ').filter(Boolean) : []
+  const addressed = ctx.number ? withoutNumber(words, ctx.number) : words
   const hasQuery = words.length > 0
   const queryText = words.join(' ')
   const unfinished = !hasNumber && lastWordUnfinished(queryText, words, candidates)
@@ -702,7 +716,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
-    if (!isPlace && agrees >= 1 && isAllTyped(words, doc, hasNumber)) bucket = maxBucket
+    if (!isPlace && agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessOtherType(agrees, words, doc)
@@ -753,7 +767,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isBeforeRegion(doc)
       const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
-      if (!isPlace && agrees >= 1 && isAllTyped(words, doc, hasNumber)) bucket = maxBucket
+      if (!isPlace && agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessOtherType(agrees, words, doc)

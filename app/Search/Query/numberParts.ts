@@ -12,6 +12,7 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Token, TokenizedQuery } from './types'
+import { foldText } from '../normalize'
 import { isDateNumber } from '../streetNumerals'
 import { tokenize } from './tokenize'
 
@@ -32,6 +33,11 @@ export function lotForm(folded: string): string {
 /** Whether a joined number has no digits in front to sort by: registers hold it as text. */
 export function isVerbatimNumber(text: string): boolean {
   return text === NO_NUMBER || LOT.test(text)
+}
+
+/** The folded words a joined number may be typed as: `4 1` for `4.1`, `s n` for `s/n`. */
+export function numberWords(number: string): string[][] {
+  return (number === NO_NUMBER ? ['s n', 'sn', 'sin numero'] : [foldText(number)]).map(form => form.split(' '))
 }
 
 /** How many tokens from `at` are one house number, and that number; undefined when they are not. */
