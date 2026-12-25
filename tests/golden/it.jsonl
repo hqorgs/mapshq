@@ -1,3 +1,5 @@
+{"q":"corso vittorio emanuele ii 20 milano","class":"clean","country":"IT","countries":["IT"],"expectText":"Corso Vittorio Emanuele Secondo 20, Milano","pinned":true,"asWritten":true}
+{"q":"via xx settembre 20 genova","class":"clean","country":"IT","countries":["IT"],"expectText":"Via Venti Settembre 20, Genova","pinned":true,"asWritten":true}
 {"q":"41 via di monte tarpeo roma","class":"clean","country":"IT","expectId":"mhq:address:2698305066051345921:41"}
 {"q":"3 lungotevere dei vallati roma","class":"clean","country":"IT","expectId":"mhq:address:3031720764715168761:3","countries":["IT"]}
 {"q":"7 via tommaso marino milano","class":"clean","country":"IT","expectId":"mhq:address:3400567260100494669:7"}

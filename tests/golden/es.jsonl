@@ -1,3 +1,4 @@
+{"q":"calle 2 de mayo 10 madrid","class":"clean","country":"ES","countries":["ES"],"expectText":"Calle Dos de Mayo 10, 28004","pinned":true,"asWritten":true}
 {"q":"paseo de la castellana 100 madrid","class":"clean","country":"ES","countries":["ES"],"expectText":"Paseo Castellana 100","pinned":true,"asWritten":true}
 {"q":"calle de la princesa 10 madrid","class":"clean","country":"ES","countries":["ES"],"expectText":"Calle Princesa 10, 28008","pinned":true,"asWritten":true}
 {"q":"la diagonal 400 barcelona","class":"clean","country":"ES","countries":["ES"],"expectText":"Avinguda Diagonal 400","pinned":true,"asWritten":true}

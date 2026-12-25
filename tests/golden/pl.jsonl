@@ -1,3 +1,4 @@
+{"q":"ul. 3 maja katowice","class":"clean","country":"PL","countries":["PL"],"expectText":"3 Maja, 40","pinned":true,"asWritten":true}
 {"q":"11a ulica emilii plater warszawa","class":"clean","country":"PL","expectId":"mhq:address:2582707555875194443:11A"}
 {"q":"6 ulica srebrna warszawa","class":"clean","country":"PL","expectId":"mhq:address:3975396257779399770:6"}
 {"q":"4 ulica gen. michała tokarzewskiego-karaszewicza warszawa","class":"clean","country":"PL","expectId":"mhq:address:302464004264422424:4"}

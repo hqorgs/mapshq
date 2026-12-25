@@ -19,6 +19,7 @@ import { canonicalText } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
 import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
+import { isDateNumber, otherNumeral } from '../streetNumerals'
 import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
 import { countryAt } from './countryAt'
@@ -261,6 +262,8 @@ function isFullPostcode(token: ClassifiedToken, profile: CountryProfile): boolea
 function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
   const tokens = classified.tokens
   const reading: Reading = {}
+  // The 3 of `ul. 3 Maja` is the street's, never a house's (#279). A comma ends a name.
+  const dated = (i: number): boolean => isDateNumber(tokens.map(t => t.segment === tokens[i]!.segment ? t.text : ''), i, profile)
   const firstIndex = tokens.findIndex(t => top(t) !== 'unit')
   const first = tokens[firstIndex]
 
@@ -269,7 +272,7 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
   // `5th ave` starts with the street's own number, not a house's (#239).
   const next = tokens[firstIndex + 1]
   const numberedStreet = !!first && top(first) === 'word' && !!next && next.segment === first.segment && top(next) === 'streetType'
-  if (first && numberOf(first) && first.shape !== 'word' && !numberedStreet) {
+  if (first && numberOf(first) && first.shape !== 'word' && !numberedStreet && !dated(firstIndex)) {
     const postcode = isFullPostcode(first, profile) && first.shape === 'number'
     if (profile.numberPosition === 'first') {
       if (postcode && first.text.length >= 5 && profile.code !== 'US') {
@@ -292,14 +295,14 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
     let chosen: number | undefined
     let seenWord = false
     tokens.forEach((token, i) => {
-      if (token.segment !== streetSegment || i === reading.postcode)
+      if (token.segment !== streetSegment || i === reading.postcode || dated(i))
         return
       if (top(token) === 'word' || top(token) === 'streetType')
         seenWord = true
       else if (seenWord && top(token) === 'number' && numberOf(token))
         chosen = i
     })
-    if (chosen === undefined && first && reading.postcode === undefined && top(first) === 'number' && numberOf(first))
+    if (chosen === undefined && first && reading.postcode === undefined && top(first) === 'number' && numberOf(first) && !dated(firstIndex))
       chosen = firstIndex
     if (chosen !== undefined)
       reading.houseNumber = { token: chosen, value: numberOf(tokens[chosen]!)! }
@@ -508,7 +511,8 @@ function withRegisterTown(text: string, profile: CountryProfile): string | undef
 /**
  * The search text with one name in its other spelling, or undefined: a town
  * by its everyday name (`den haag` for `s gravenhage`), a managed synonym
- * (`mlk` for `martin luther king`, `app/Search/Synonyms.ts`), or, in English,
+ * (`mlk` for `martin luther king`, `app/Search/Synonyms.ts`), the number of a
+ * date or a ruler (`xx settembre`, `streetNumerals.ts`), or, in English,
  * a possessive with and without its apostrophe. `King's Road` is indexed as
  * `king s rd` and `Kings Road` as `kings rd`, and people write either for both.
  * A respelled street has to match without typos, or `charles st boston`
@@ -518,7 +522,7 @@ export function otherSpelling(text: string, profile: CountryProfile): { text: st
   const town = withRegisterTown(text, profile)
   if (town)
     return { text: town }
-  const name = withOtherName(text, profile)
+  const name = otherNumeral(text, profile) ?? withOtherName(text, profile)
   return name ? { text: name, typos: false } : undefined
 }
 

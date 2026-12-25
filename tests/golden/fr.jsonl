@@ -1,3 +1,4 @@
+{"q":"10 rue du 4 septembre paris","class":"clean","country":"FR","countries":["FR"],"expectText":"10 Rue du Quatre Septembre, 75002","pinned":true,"asWritten":true}
 {"q":"12 rue jadin paris 17e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:570834644123033390:12"}
 {"q":"9 rue de prony paris 17e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:7123907467110119400:9"}
 {"q":"9z place boulnois paris 17e arrondissement","class":"clean","country":"FR","expectId":"mhq:address:309029476344794247:9Z"}

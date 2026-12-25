@@ -34,6 +34,7 @@ import { canonicalWords, formatAddress } from './CountryProfile'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { houseNumberForms } from './registryNumber'
+import { isDateNumber } from './streetNumerals'
 import { buildHypotheses } from './Query/hypotheses'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from './suggest'
@@ -126,8 +127,12 @@ function foldHouseNumber(value: string): string {
 }
 
 /** The house number written in a street line (`1600 Pennsylvania Ave`, `Hauptstraße 12a`), folded, or null. */
-function lineHouseNumber(line: string): string | null {
-  for (const token of line.split(/[\s,]+/).map(foldHouseNumber)) {
+function lineHouseNumber(line: string, profile: CountryProfile | undefined): string | null {
+  const words = line.split(/[\s,]+/).map(foldHouseNumber)
+  for (const [i, token] of words.entries()) {
+    // The 4 of `Via 4 Novembre 10` is the street's (#279).
+    if (profile && isDateNumber(words, i, profile))
+      continue
     if (/^\d+[a-z]?(?:[-/]\d+[a-z]?|-[a-z]{1,4}|-[a-z]{1,2}\d{1,4}[a-z]?)?$/.test(token))
       return token
   }
@@ -190,7 +195,7 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
   if (named.length > 0 && found * 2 < named.length)
     return 'street'
 
-  const wantNumber = lineHouseNumber(input.line)
+  const wantNumber = lineHouseNumber(input.line, profile)
   const gotNumber = typeof props.housenumber === 'string' ? foldHouseNumber(props.housenumber) : ''
   // Where houses have two numbers, `10` and `677` both ask for `677/10` (#241).
   const gotNumbers = profile?.registryNumbers ? houseNumberForms(gotNumber) : [gotNumber]
@@ -261,9 +266,9 @@ function buildLine(result: MapsHqResult, input: VerifyAddressInput, country: str
   if (!street)
     return input.line.trim()
   // A street-level answer keeps the number asked about: it is the address's, on the street found.
-  const houseNumber = (typeof props.housenumber === 'string' && props.housenumber.trim()) || lineHouseNumber(input.line) || ''
-  const unit = typeof props.unit === 'string' ? props.unit.trim() : ''
   const profile = country ? profileFor(country) : undefined
+  const houseNumber = (typeof props.housenumber === 'string' && props.housenumber.trim()) || lineHouseNumber(input.line, profile) || ''
+  const unit = typeof props.unit === 'string' ? props.unit.trim() : ''
   if (!profile)
     return [houseNumber, street, unit].filter(Boolean).join(' ')
   return standardLine(profile, street, houseNumber || undefined, unit || undefined)
@@ -420,9 +425,10 @@ function foldLine(line: string): string {
 }
 
 export function assessDeliverability(input: VerifyAddressInput, result: VerifiedAddress | null): DeliverabilityReport {
+  const profile = profileFor(result?.country ?? input.country ?? '')
   if (!result) {
     const missing: string[] = []
-    if (!lineHouseNumber(input.line))
+    if (!lineHouseNumber(input.line, profile))
       missing.push('house_number')
     return {
       verdict: 'undeliverable',
@@ -445,11 +451,11 @@ export function assessDeliverability(input: VerifyAddressInput, result: Verified
     corrected.push('unit')
 
   const missing: string[] = []
-  if (!lineHouseNumber(input.line) && !lineHouseNumber(result.line))
+  if (!lineHouseNumber(input.line, profile) && !lineHouseNumber(result.line, profile))
     missing.push('house_number')
 
   const unconfirmed: string[] = []
-  if (result.confidence === 'street' && lineHouseNumber(input.line))
+  if (result.confidence === 'street' && lineHouseNumber(input.line, profile))
     unconfirmed.push('house_number')
   if (input.unit && result.confidence !== 'rooftop')
     unconfirmed.push('unit')

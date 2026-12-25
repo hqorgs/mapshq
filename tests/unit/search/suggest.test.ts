@@ -208,6 +208,26 @@ describe('suggest pipeline (#53)', () => {
     expect(asked.filter(Boolean)).toEqual([])
   })
 
+  it('via xx settembre genova: the street Genoa writes Via Venti Settembre, before a village\'s XX Settembre (#279)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const via = (id: string, name: string, localities: string[], importance: number) => ({ ...base, id, name, name_alt: [], country: 'IT', locality: localities.map(l => l.toLowerCase()), region: [], postcodes: [], importance, display: { street: name, locality: localities[0]! } })
+    const italy = new MemoryStreetIndex()
+    await italy.createRelease('dates')
+    await italy.import('dates', [
+      via('9301', 'via xx settembre', ['Camogli', 'Genova'], 900_000),
+      via('9302', 'via venti settembre', ['Genova'], 500_000),
+      via('9303', 'corso vittorio emanuele secondo', ['Milano'], 500_000),
+      via('9304', 'corso vittorio emanuele ii', ['Bari'], 900_000),
+    ])
+    await italy.activate('dates')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['IT'] }) }, { index: italy, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await find('via xx settembre 20 genova')).toBe('mhq:street:9302')
+    expect(await find('via 20 settembre genova')).toBe('mhq:street:9302')
+    expect(await find('via venti settembre camogli')).toBe('mhq:street:9301')
+    expect(await find('corso vittorio emanuele ii 20 milano')).toBe('mhq:street:9303')
+    expect(await find('corso vittorio emanuele ii 20 bari')).toBe('mhq:street:9304')
+  })
+
   it('a city that is only a district\'s or a borough\'s: the same streets as without looking in the town (#273)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, country: string, locality: string[], region: string[]) => ({ ...base, id, name, name_alt: [], country, locality, region, postcodes: [], importance: 600_000, display: { street: name, locality: locality[0]! } })

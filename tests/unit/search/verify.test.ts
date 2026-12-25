@@ -62,6 +62,13 @@ describe('verifyConflict', () => {
     expect(verifyConflict(floor, { line: 'Herengracht 5-1', city: 'Amsterdam', postalCode: '1015 BA', country: 'NL' })).toBeNull()
   })
 
+  it('does not take the day in a street\'s name for the house number (#279)', () => {
+    const house = candidate({ housenumber: '10', street: 'Via Quattro Novembre', city: 'Roma', postcode: '00187', country_code: 'it' })
+    const ask = (line: string) => verifyConflict(house, { line, city: 'Roma', postalCode: '00187', country: 'IT' })
+    expect(ask('Via 4 Novembre 10')).toBeNull()
+    expect(ask('Via 4 Novembre 12')).toBe('house-number')
+  })
+
   it('accepts either number of a Czech house, and refuses a third (#241)', () => {
     const house = candidate({ housenumber: '677/10', street: 'Vodičkova', city: 'Praha', postcode: '11000', country_code: 'cz' })
     const ask = (number: string) => verifyConflict(house, { line: `Vodičkova ${number}`, city: 'Praha', postalCode: '110 00', country: 'CZ' })
