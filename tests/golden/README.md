@@ -45,6 +45,9 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   from the release `buddy maps:sample --preset global` builds, which cuts one or two city centres per
   country out of Overture Maps. In Estonia and Lithuania the rows name the town as people write it
   (`tallinn`, `vilnius`), not as the register does (#246).
+  A city-centre build has one street of a name where the full release may have two in the same city, so
+  its id can be the other street's (#263). Eleven such rows in Canada and Poland have the id of the live
+  release, matched by street, number and city.
 - `bg`, `cy`, `gr`, `hu`, `ie`, `li`, `mt`, `pt`, `ro`, `se`: up to 150 towns each, sampled with `--mode place`:
   the countries whose addresses are not in the index yet, so a town is the finest answer there is.
   Liechtenstein and Malta have fewer places than that. Data: GeoNames (CC BY 4.0).

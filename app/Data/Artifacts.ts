@@ -216,7 +216,7 @@ export async function verifyRemoteRelease(release: string, options: { fast?: boo
  * table this way to carry its ids forward (#58) when the release is not on
  * the builder's disk.
  */
-export async function fetchRelease(release: string, dir: string, kinds: readonly ReleaseManifest['files'][number]['kind'][]): Promise<{ manifest: ReleaseManifest, fetched: string[], kept: string[] }> {
+export async function fetchRelease(release: string, dir: string, kinds: readonly ReleaseManifest['files'][number]['kind'][], only: (file: ReleaseManifest['files'][number]) => boolean = () => true): Promise<{ manifest: ReleaseManifest, fetched: string[], kept: string[] }> {
   const disk = artifactDisk()
   const manifest = await readRemoteManifest(release)
   if (!manifest)
@@ -224,7 +224,7 @@ export async function fetchRelease(release: string, dir: string, kinds: readonly
   mkdirSync(dir, { recursive: true })
   const fetched: string[] = []
   const kept: string[] = []
-  for (const file of manifest.files.filter(f => kinds.includes(f.kind))) {
+  for (const file of manifest.files.filter(f => kinds.includes(f.kind) && only(f))) {
     const local = join(dir, file.path)
     if (existsSync(local) && (await hashFile(local)).sha256 === file.sha256) {
       kept.push(file.path)

@@ -13,8 +13,11 @@
  * one document per cluster: points are binned into a grid of `SPLIT_KM`
  * cells, occupied cells that touch (including diagonally) form a cluster,
  * so two clusters always have at least one empty cell between them. The
- * largest cluster keeps the street id; every other cluster takes the id of
- * `key#cx:cy`, its lowest cell, which stays put while that cluster does.
+ * largest cluster takes the street id; every other cluster takes the id of
+ * `key#cx:cy`, its lowest cell. Once a release has been published, each
+ * cluster keeps the id that release gave it (`clusterIds`, #263): which
+ * cluster is the largest, or where it begins, may change with new data, and an
+ * id somebody saved must not move to another street of the same name.
  *
  * Addresses without a street name (villages addressed by house number
  * only) have an empty street part; their document is named after the
@@ -47,13 +50,14 @@ import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { duckdbExec, duckdbRows } from './duckdb'
 import type { LocalityPopulations } from './Populations'
+import type { Extent, PreviousStreetIds } from './PreviousStreets'
 import type { StreetNames } from './StreetNames'
 import { IMPORTANCE_VERSION, streetImportance } from './Importance'
 import { streetMunicipalitiesFile } from './LocalityTable'
 import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingual'
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
-import { StreetIdCollisionError, StreetIdRegistry } from './StreetKey'
+import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
 /** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257). */
@@ -154,6 +158,61 @@ export function clusterCells(cells: readonly Cell[]): Cell[][] {
 /** The key of a split cluster: the street key and the cluster's lowest cell. */
 export function splitKey(streetKey: string, cluster: readonly Cell[]): string {
   return `${streetKey}#${cluster[0]!.cx}:${cluster[0]!.cy}`
+}
+
+/** How many of a cluster's points lie in cells the extent touches. */
+function pointsWithin(cluster: readonly Cell[], extent: Extent): number {
+  let points = 0
+  for (const c of cluster) {
+    const south = c.cy * CELL_DEG
+    const lngDeg = CELL_DEG / Math.cos((c.cy + 0.5) * CELL_DEG * Math.PI / 180)
+    const west = c.cx * lngDeg
+    if (south <= extent[3] && south + CELL_DEG >= extent[1] && west <= extent[2] && west + lngDeg >= extent[0])
+      points += c.n
+  }
+  return points
+}
+
+/**
+ * The key whose hash is each cluster's id, in the clusters' order: the street
+ * key itself for at most one of them, `key#cx:cy` for the others.
+ *
+ * Without a previous release the largest cluster has the street key. With one
+ * (#263):
+ *
+ * 1. A cluster over the cell a previous id was made from keeps that id.
+ * 2. The street's own id stays where the previous release had it: with the
+ *    cluster that has the most points there. A cluster that kept an id by the
+ *    first rule gets it only when no other is there and it lies mostly inside,
+ *    as when two streets grew into one.
+ * 3. An own id that is new goes to the largest cluster still without one. One
+ *    that left the data does not come back, since it would be another street.
+ * 4. The rest get the id of their lowest cell. Clusters share no cell, so no
+ *    two can ask for the same one.
+ */
+export function clusterIds(streetKey: string, clusters: readonly (readonly Cell[])[], previous?: PreviousStreetIds): string[] {
+  if (!previous)
+    return clusters.map((cluster, i) => i === 0 ? streetKey : splitKey(streetKey, cluster))
+  const streetId = streetIdOfKey(streetKey)
+  const extent = previous.extent(streetId)
+  // The common street by far: one cluster, where it was. No cell needs hashing.
+  if (clusters.length === 1 && extent && pointsWithin(clusters[0]!, extent) > 0)
+    return [streetKey]
+
+  const kept = clusters.map(cluster => cluster.map(cell => splitKey(streetKey, [cell])).find(key => previous.extent(streetIdOfKey(key)) !== undefined))
+  let own = -1
+  if (extent) {
+    const points = clusters.map(cluster => pointsWithin(cluster, extent))
+    const most = (candidates: number[]): number => candidates.reduce((best, i) => best < 0 || points[i]! > points[best]! ? i : best, -1)
+    const there = clusters.map((_, i) => i).filter(i => points[i]! > 0)
+    own = most(there.filter(i => !kept[i]))
+    if (own < 0)
+      own = most(there.filter(i => points[i]! * 2 > clusters[i]!.reduce((sum, cell) => sum + cell.n, 0)))
+  }
+  else if (!previous.retired(streetId)) {
+    own = kept.findIndex(key => !key)
+  }
+  return clusters.map((cluster, i) => i === own ? streetKey : kept[i] ?? splitKey(streetKey, cluster))
 }
 
 /** Street names in capitals a place needs before its register is taken to write them that way. */
@@ -530,6 +589,10 @@ export interface ClusterReport {
   populationsSha256?: string | null
   /** Where street names in a second language came from (#257), credited by the release; null without them. */
   streetNames?: { slug: string, sha256: string, downloaded: string } | null
+  /** The release whose street ids were kept (#263); null for a first release. */
+  previousRelease?: string | null
+  /** Documents whose id is not the one a first release would give them, because the previous release had another. */
+  keptIds?: number
   streetKeys: number
   splitStreets: number
   /** Duplicate same-street documents merged across official languages (#149). */
@@ -555,6 +618,8 @@ export interface ClusterOptions {
   populations?: LocalityPopulations
   /** The country's street names in its other official language (#257). */
   streetNames?: StreetNames
+  /** The ids the previous release gave this country's streets (#263). */
+  previous?: PreviousStreetIds
   onProgress?: (percent: number, message: string) => void | Promise<void>
 }
 
@@ -575,6 +640,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     && (existing.localitiesSha256 ?? null) === localitiesSha256
     && (existing.populationsSha256 ?? null) === (options.populations?.sha256 ?? null)
     && (existing.streetNames?.sha256 ?? null) === (options.streetNames?.sha256 ?? null)
+    && (existing.previousRelease ?? null) === (options.previous?.release ?? null)
   if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File))
     return { report: existing, skipped: true }
 
@@ -599,6 +665,8 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   let streetKeys = 0
   let splitStreets = 0
   let splitDocuments = 0
+  let mapped = 0
+  let keptIds = 0
   let rowsIn = 0
   let bilingualMerged = 0
   let documents = 0
@@ -618,12 +686,18 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
       if (!currentId) return
       streetKeys++
       const clusters = clusterCells(cells)
-      if (clusters.length > 1) {
-        splitStreets++
-        const parentId = BigInt(currentId)
-        for (const cluster of clusters.slice(1)) {
-          splitDocuments++
-          const key = splitKey(currentKey, cluster)
+      if (clusters.length > 1) splitStreets++
+      splitDocuments += clusters.length - 1
+      const parentId = BigInt(currentId)
+      const docKeys = clusterIds(currentKey, clusters, options.previous)
+      if (options.previous) {
+        const first = clusterIds(currentKey, clusters)
+        keptIds += docKeys.filter((key, i) => key !== first[i]).length
+      }
+      for (const [i, cluster] of clusters.entries()) {
+        const key = docKeys[i]!
+        if (key !== currentKey) {
+          mapped++
           const docId = splitRegistry.addKey(key)
           if (docId === parentId)
             throw new StreetIdCollisionError(docId, currentKey, key)
@@ -645,10 +719,10 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     }
     flush()
     // An empty map still has to be readable as NDJSON with the declared columns.
-    if (splitStreets === 0) mapWriter.write(`${JSON.stringify({ id: '0', cx: 0, cy: 0, doc: '0' })}\n`)
+    if (mapped === 0) mapWriter.write(`${JSON.stringify({ id: '0', cx: 0, cy: 0, doc: '0' })}\n`)
     await mapWriter.end()
     await splitWriter.end()
-    const splitRows = splitStreets === 0 ? 'SELECT CAST(NULL AS BIGINT) AS street_id, CAST(NULL AS VARCHAR) AS street_key WHERE false' : `SELECT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(splitText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'})`
+    const splitRows = mapped === 0 ? 'SELECT CAST(NULL AS BIGINT) AS street_id, CAST(NULL AS VARCHAR) AS street_key WHERE false' : `SELECT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(splitText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'})`
     await duckdbExec(`COPY (${splitRows} ORDER BY street_id) TO ${quoteSql(splitOut)} (FORMAT parquet, COMPRESSION zstd);`)
     rmSync(splitText, { force: true })
 
@@ -710,6 +784,8 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
       localitiesSha256,
       populationsSha256: options.populations?.sha256 ?? null,
       streetNames: options.streetNames ? { slug: options.streetNames.slug, sha256: options.streetNames.sha256, downloaded: options.streetNames.downloaded } : null,
+      previousRelease: options.previous?.release ?? null,
+      ...(options.previous ? { keptIds } : {}),
       streetKeys,
       splitStreets,
       ...(bilingualMerged > 0 ? { bilingualMerged } : {}),

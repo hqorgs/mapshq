@@ -6,10 +6,11 @@ import { coverageLevel } from '../Coverage/level'
 import { measureRegions } from '../Coverage/regions'
 import { b0Counts } from '../Data/b0'
 import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
-import { clusterCountry, emitShards } from '../Data/Clustering'
+import { clusterCountry, clusterDir, emitShards, shardOf } from '../Data/Clustering'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
 import { geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { LocalityPopulations } from '../Data/Populations'
+import { previousStreets } from '../Data/PreviousStreets'
 import { stagedSources } from '../Data/Staging'
 import { streetNamesFor } from '../Data/StreetNames'
 import BuildArtifact from '../Models/BuildArtifact'
@@ -58,19 +59,21 @@ export default new Job({
     try {
       const approved = new Set(DataSource.whereIn('status', [...INGESTED_STATUSES]).get().map(s => s.slug as string))
       const streetNames = await streetNamesFor(country, approved, join(buildConfig().dir, 'sources', 'street-names'))
+      const previous = await previousStreets(build, shardOf(country), country, join(clusterDir(dir, country), 'previous'))
       const { report, skipped } = await clusterCountry({
         buildDir: dir,
         country,
         populations: await countryPopulations(country, approved),
         streetNames,
+        ...(previous ? { previous } : {}),
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `clustering ${message}`),
-      })
+      }).finally(() => previous?.close())
       const ids = await assertNoBuildCollisions(dir, [join(dir, 'cluster', 'country=*', 'split-keys.parquet')])
       await markStep(build, country, 'clustering', 'done')
 
       const b0 = b0Counts(country)?.streetKeys
       const vsB0 = b0 ? `, ${((report.documents / b0 - 1) * 100).toFixed(1)}% against B0's ${b0.toLocaleString()} street keys` : ''
-      log.info(`[job] ClusterStreetsJob ${country}${skipped ? ' (already clustered, skipped)' : ''}: ${report.documents.toLocaleString()} documents from ${report.streetKeys.toLocaleString()} street keys (${report.splitStreets.toLocaleString()} split, ${report.villageDocuments.toLocaleString()} villages)${vsB0}; ${report.addresses.toLocaleString()} addresses; ${ids.toLocaleString()} ids in the build, no collision`)
+      log.info(`[job] ClusterStreetsJob ${country}${skipped ? ' (already clustered, skipped)' : ''}: ${report.documents.toLocaleString()} documents from ${report.streetKeys.toLocaleString()} street keys (${report.splitStreets.toLocaleString()} split, ${report.villageDocuments.toLocaleString()} villages)${vsB0}; ${report.addresses.toLocaleString()} addresses; ${ids.toLocaleString()} ids in the build, no collision${report.previousRelease ? `; ${(report.keptIds ?? 0).toLocaleString()} kept the id ${report.previousRelease} gave them where the rule for a first release would have changed it` : ''}`)
 
       const conflated = await readConflateReport(dir, country)
       const staged = await stagedSources(dir, country)

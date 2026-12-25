@@ -6,6 +6,7 @@ import { config } from '@stacksjs/config'
 import { Storage } from '@stacksjs/storage'
 import { ARTIFACT_DISK, artifactKey, fetchRelease, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease, verifyRemoteRelease } from '../../app/Data/Artifacts'
 import { buildManifest, readManifest, writeManifest } from '../../app/Data/Manifest'
+import { previousStreets } from '../../app/Data/PreviousStreets'
 
 // The bucket is a local disk here: the same Storage adapter contract as S3.
 const root = mkdtempSync(join(tmpdir(), 'mapshq-artifacts-'))
@@ -118,5 +119,30 @@ describe('releases in the bucket (#39)', () => {
     expect(existsSync(join(into, 'addr-fr.sqlite.part'))).toBe(false)
     writeFileSync(join(bucket, prefix, '2026-11-01.0', 'addr-fr.sqlite'), readFileSync(join(local, '2026-11-01.0', 'addr-fr.sqlite')))
     await expect(fetchRelease('2099-01-01.0', into, ['streets'])).rejects.toThrow('release 2099-01-01.0 has no manifest.json in the bucket')
+  })
+
+  it('hands a build the previous release\'s street ids, and leaves no copy of it behind (#263)', async () => {
+    const street = (id: string, country: string) => `${JSON.stringify({ id, country, name: 'x', bbox: [2.1, 48.1, 2.2, 48.2] })}\n`
+    const { dir, manifest } = await release('2026-12-02.0', street('9', 'FR') + street('18446744073709551615', 'FR') + street('5', 'BE'), '2026-12-02T00:00:00Z')
+    await uploadRelease(dir, manifest)
+    await publishLatest(manifest, { passed: true, at: '2026-12-02T01:00:00Z' })
+    const saved = config.mapshq.artifacts.bucket
+    config.mapshq.artifacts.bucket = 'here'
+    const work = join(root, 'previous')
+    try {
+      const build = (id: string) => ({ release: id }) as unknown as Parameters<typeof previousStreets>[0]
+      const previous = (await previousStreets(build('2026-12-16.1'), 'eu-west', 'FR', work))!
+      expect([previous.release, previous.size]).toEqual(['2026-12-02.0', 2])
+      expect([...previous.extent(9n)!].map(v => Math.round(v * 10) / 10)).toEqual([2.1, 48.1, 2.2, 48.2])
+      expect(previous.extent(18446744073709551615n)).toBeDefined()
+      expect(previous.extent(5n)).toBeUndefined()
+      expect(existsSync(work)).toBe(false)
+      previous.close()
+      // Building the published release again has nothing before it to keep.
+      expect(await previousStreets(build('2026-12-02.0'), 'eu-west', 'FR', work)).toBeNull()
+    }
+    finally {
+      config.mapshq.artifacts.bucket = saved
+    }
   })
 })

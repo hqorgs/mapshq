@@ -6,13 +6,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { LocalityPopulations } from '../../app/Data/Populations'
-import { capitalsSql, clusterCells, clusterCountry, clusterReportFile, CLUSTERING_VERSION, documentPasses, documentRows, DOCUMENTS_PER_PASS, emitShards, ROWS_PER_PASS, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
+import { capitalsSql, clusterCells, clusterCountry, clusterIds, clusterReportFile, CLUSTERING_VERSION, documentPasses, documentRows, DOCUMENTS_PER_PASS, emitShards, ROWS_PER_PASS, shardOf, SHARDS, tier2InputFile } from '../../app/Data/Clustering'
 import { conflatedFile, conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { streetDocumentProblems } from '../../app/Data/StreetDocument'
-import { streetId } from '../../app/Data/StreetKey'
+import { PreviousStreets } from '../../app/Data/PreviousStreets'
+import { canonicalStreetKey, streetId, streetIdOfKey } from '../../app/Data/StreetKey'
+import { writeRedirects } from '../../app/Search/redirects'
 
 // Each case runs several DuckDB processes.
 setDefaultTimeout(60_000)
@@ -213,5 +215,101 @@ describe('street clustering (#34)', () => {
     const again = await clusterCountry({ buildDir: dir, country: 'FR' })
     expect(again.skipped).toBe(false)
     expect(again.report.clusteringVersion).toBe(CLUSTERING_VERSION)
+  })
+})
+
+describe('a street keeps the id the previous release gave it (#263)', () => {
+  const CELL = 1.5 / 111.32
+  const KEY = 'FR||plougastel daoulas|rue de l eglise'
+  /** A cluster of one cell on the equator, `n` points strong. */
+  const at = (cx: number, n: number) => [{ cx, cy: 0, n }]
+  const over = (cx: number, to = cx): [number, number, number, number] => [(cx + 0.4) * CELL, 0.4 * CELL, (to + 0.6) * CELL, 0.6 * CELL]
+  const release = (streets: Record<string, [number, number, number, number]>, retired: string[] = []) => {
+    const ids = new Map(Object.entries(streets).map(([key, extent]) => [streetIdOfKey(key), extent]))
+    const gone = new Set(retired.map(streetIdOfKey))
+    return { release: 'before', extent: (id: bigint) => ids.get(id), retired: (id: bigint) => gone.has(id) }
+  }
+
+  it('gives a first release the ids it always had', () => {
+    expect(clusterIds(KEY, [at(9, 50), at(0, 10)])).toEqual([KEY, `${KEY}#0:0`])
+  })
+
+  it('leaves both in place when the smaller one becomes the larger', () => {
+    const before = release({ [KEY]: over(0), [`${KEY}#9:0`]: over(9) })
+    expect(clusterIds(KEY, [at(0, 50), at(9, 10)], before)).toEqual([KEY, `${KEY}#9:0`])
+    expect(clusterIds(KEY, [at(9, 90), at(0, 50)], before)).toEqual([`${KEY}#9:0`, KEY])
+  })
+
+  it('does not let a new and larger street take the id of the one that was there', () => {
+    expect(clusterIds(KEY, [at(9, 90), at(0, 50)], release({ [KEY]: over(0) }))).toEqual([`${KEY}#9:0`, KEY])
+  })
+
+  it('does not hand the id of a street that left the data to the one that is left', () => {
+    expect(clusterIds(KEY, [at(9, 10)], release({ [KEY]: over(0), [`${KEY}#9:0`]: over(9) }))).toEqual([`${KEY}#9:0`])
+    // Nor in the release after that, when the id is only in the redirect table.
+    expect(clusterIds(KEY, [at(20, 30), at(9, 10)], release({ [`${KEY}#9:0`]: over(9) }, [KEY]))).toEqual([`${KEY}#20:0`, `${KEY}#9:0`])
+  })
+
+  it('keeps an id made from a cell that is no longer the lowest', () => {
+    const grown = [{ cx: 8, cy: 0, n: 4 }, { cx: 9, cy: 0, n: 10 }]
+    expect(clusterIds(KEY, [at(0, 50), grown], release({ [KEY]: over(0), [`${KEY}#9:0`]: over(9) }))).toEqual([KEY, `${KEY}#9:0`])
+  })
+
+  it('keeps the street id when two streets grow into one', () => {
+    const one = [0, 1, 2, 3].map(cx => ({ cx, cy: 0, n: cx < 3 ? 20 : 5 }))
+    expect(clusterIds(KEY, [one], release({ [KEY]: over(0, 1), [`${KEY}#3:0`]: over(3) }))).toEqual([KEY])
+    expect(clusterIds(KEY, [[...one, ...at(4, 1)], at(9, 3)], release({ [KEY]: over(0, 1), [`${KEY}#3:0`]: over(3) }))).toEqual([KEY, `${KEY}#9:0`])
+  })
+
+  it('never gives one id to two streets', () => {
+    const before = release({ [KEY]: over(0, 30), [`${KEY}#9:0`]: over(9), [`${KEY}#20:0`]: over(20) })
+    for (const clusters of [[at(9, 9), at(20, 8), at(0, 7), at(14, 6)], [at(20, 9), at(9, 1)], [at(40, 9), at(9, 1)]]) {
+      const ids = clusterIds(KEY, clusters, before)
+      expect(new Set(ids).size).toBe(clusters.length)
+    }
+  })
+
+  it('reads the ids from a release and builds the next one with them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-previous-'))
+    try {
+      await prepare(join(dir, 'one'))
+      const one = (await clusterCountry({ buildDir: join(dir, 'one'), country: 'FR' })).report
+      expect(one.previousRelease).toBeNull()
+      const release = join(dir, 'release')
+      mkdirSync(release)
+      writeFileSync(join(release, 'streets-eu-west.jsonl.zst'), readFileSync(one.docsFile))
+      writeRedirects(release, new Map([['77', { successor: null, since: '2026-12-01' }]]), { release: 'one', previous: 'none' })
+
+      const eglise = (file: string) => readDocs(file).filter(d => d.d_street === 'Rue de l\'Église')
+      const base = streetIdOfKey(canonicalStreetKey({ country: 'FR', locality: 'Plougastel-Daoulas', street: 'Rue de l\'Église' })).toString()
+      const hamlet = eglise(one.docsFile).find(d => d.id !== base)!
+
+      // The hamlet's street, the smaller one, gets four more houses and becomes the larger.
+      const more: Row[] = [5, 7, 9, 11].map(n => [`b${n}`, 'Plougastel-Daoulas', '29470', 'Rue de l\'Église', String(n), 48.3721, -4.3022])
+      await prepare(join(dir, 'two'), 'unknown', [...ROWS, ...more])
+      const moved = (await clusterCountry({ buildDir: join(dir, 'two'), country: 'FR' })).report
+      expect(eglise(moved.docsFile).find(d => d.n_addr === 6)!.id).toBe(base) // what #263 is about
+
+      const previous = await PreviousStreets.read('one', release, 'eu-west', 'FR')
+      expect(previous.size).toBe(one.documents)
+      expect([previous.retired(77n), previous.retired(78n)]).toEqual([true, false])
+      const { report, skipped } = await clusterCountry({ buildDir: join(dir, 'two'), country: 'FR', previous })
+      previous.close()
+      expect(skipped).toBe(false)
+      expect(report).toMatchObject({ previousRelease: 'one', keptIds: 2 })
+      const now = eglise(report.docsFile)
+      expect(now.find(d => d.n_addr === 6)!.id).toBe(hamlet.id)
+      expect(now.find(d => d.n_addr === 3)!.id).toBe(base)
+
+      // The address store's rows follow: each house is under the id of its own street.
+      const rows = await Array.fromAsync(duckdbRows<{ id: string, n: number }>(`SELECT CAST(street_id AS VARCHAR) AS id, count(*) AS n FROM read_parquet('${report.tier2File}') WHERE street_id IN (${base}, ${hamlet.id}) GROUP BY 1`))
+      expect(Object.fromEntries(rows.map(r => [r.id, Number(r.n)]))).toEqual({ [base]: 3, [hamlet.id]: 6 })
+
+      // A country the previous release did not cover.
+      expect((await PreviousStreets.read('one', release, 'eu-south', 'IT')).size).toBe(0)
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

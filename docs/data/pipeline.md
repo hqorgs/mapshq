@@ -164,7 +164,8 @@ The release's manifest, the release gate and publication to the artifacts bucket
   or the postcode's area (a ZIP without its +4) when it has neither, or a map cell of a twentieth of a
   degree when it has no postcode either.
   The same inputs always give the same ids, and an unchanged street keeps its id across source
-  releases because nothing but its own name and place enters the key.
+  releases because nothing but its own name and place enters the key. Where a city has two streets of
+  one name, the previous release says which is which (see Clustering).
 - **Places.** A row with no locality, postal city or postcode takes the place of the nearest row that
   has one: on the same street within 250 m, else on any street within 500 m
   (`app/Data/MissingPlaces.ts`, #242). 112,924 Serbian rows name none, and tried on rows that do, the
@@ -222,8 +223,12 @@ is written).
 
 - One document per street key. Points are binned into 1.5 km cells; cells that touch, diagonals
   included, form one cluster, so separate clusters are always more than one empty cell apart.
-  The largest cluster keeps the street id, every other one takes the id of `key#cx:cy` (its
-  lowest cell), and the Tier 2 input uses the same ids.
+  In a first release the largest cluster takes the street id and every other one the id of `key#cx:cy`
+  (its lowest cell). After that each cluster keeps the id the previous release gave it (#263,
+  `clusterIds`): the build fetches that release's street shard and redirect table and looks up where
+  each id was. So when the smaller of two streets becomes the larger, their ids do not swap, and the id
+  of a street that left the data does not pass to another of the same name. The cluster report's
+  `keptIds` counts the documents this changed. The Tier 2 input uses the same ids.
 - A street in a city-state (Berlin), or in a district of a city its register never names (Belgrade's
   give `Stari Grad`), lists the city as well: `cityRegions` and `cityDistricts` in the country's
   profile. Belgrade's district is still what is shown, its addresses having no postcode to tell two
