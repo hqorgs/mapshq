@@ -7,6 +7,7 @@ export default defineProfile({
   languages: ['es'],
   numberPosition: 'last',
   numberParts: 'lot',
+  numberedStreets: true,
   template: '{street} {number} {unit}, {postcode} {city}, {state}',
   openingTypes: { c: 'calle' },
   regions: {

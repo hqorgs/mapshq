@@ -132,6 +132,8 @@ export interface CountryProfile {
   readonly numberParts?: 'point' | 'building' | 'none' | 'lot'
   /** Many houses have a name and no number, registered as the house number of a village without streets (`Query/namedHouse.ts`, #293). */
   readonly namedHouses: boolean
+  /** Many streets are a type and a number, `Calle 60`: the number after the type is the street's, not a house's (#298). */
+  readonly numberedStreets: boolean
 }
 
 /**
@@ -188,6 +190,8 @@ export interface ProfileDefinition {
   registryNumbers?: boolean
   /** See `CountryProfile.namedHouses`. */
   namedHouses?: boolean
+  /** See `CountryProfile.numberedStreets`. */
+  numberedStreets?: boolean
   /** See `CountryProfile.numberParts`. */
   numberParts?: 'point' | 'building' | 'none' | 'lot'
 }
@@ -273,6 +277,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     ...(def.unitStyle ? { unitStyle: def.unitStyle } : {}),
     registryNumbers: def.registryNumbers ?? false,
     namedHouses: def.namedHouses ?? false,
+    numberedStreets: def.numberedStreets ?? false,
     ...(def.numberParts ? { numberParts: def.numberParts } : {}),
   }
 }

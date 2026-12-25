@@ -25,7 +25,7 @@ import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
 import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
-import { joinNumberParts } from './numberParts'
+import { dropNumberSign, joinNumberParts, streetsOwnNumber } from './numberParts'
 import { tokenize } from './tokenize'
 import { countryOfUnit, splitUnitTail } from './unitTail'
 
@@ -371,16 +371,25 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
   // A house number after the street words: the last one in the street's segment.
   if (!reading.houseNumber) {
     const streetSegment = tokens.find(t => top(t) === 'word' || top(t) === 'streetType')?.segment
-    let chosen: number | undefined
-    let seenWord = false
-    tokens.forEach((token, i) => {
-      if (token.segment !== streetSegment || i === reading.postcode || dated(i))
-        return
-      if (top(token) === 'word' || top(token) === 'streetType')
-        seenWord = true
-      else if (seenWord && top(token) === 'number' && numberOf(token))
-        chosen = i
-    })
+    const numberIn = (segment: number | undefined, from: number): number | undefined => {
+      const own = streetsOwnNumber(tokens, from, profile)
+      let found: number | undefined
+      let seenWord = false
+      tokens.forEach((token, i) => {
+        if (token.segment !== segment || i === reading.postcode || i === own || dated(i))
+          return
+        if (top(token) === 'word' || top(token) === 'streetType')
+          seenWord = true
+        else if (seenWord && top(token) === 'number' && numberOf(token))
+          found = i
+      })
+      return found
+    }
+    let chosen = numberIn(streetSegment, reading.postcode === firstIndex ? firstIndex + 1 : firstIndex)
+    // `Avenida Colón, Calle 21 200`: the numbered street beside the named one, and the number after both (#298).
+    const second = chosen === undefined && profile.numberedStreets ? tokens.findIndex(t => streetSegment !== undefined && t.segment === streetSegment + 1) : -1
+    if (second > 0 && top(tokens[second]!) === 'streetType')
+      chosen = numberIn(tokens[second]!.segment, second)
     // Or the first word, but for the postcode: `1012 LG 1`, `1012 LG, 1 Damrak`.
     const leadIndex = reading.postcode === firstIndex ? firstIndex + 1 : firstIndex
     const lead = tokens[leadIndex]
@@ -698,7 +707,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     out.push(h)
   }
 
-  const { query: joined, unit } = splitUnitTail(joinNumberParts(joinBlock(query, primary!.profile), primary!.profile), primary!.profile)
+  const { query: joined, unit } = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(query, primary!.profile), primary!.profile), primary!.profile), primary!.profile)
   const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail ? { ...h, unit: { designator: '', value: tail.value }, unitText: tail.typed } : h
   const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
@@ -708,7 +717,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     add(withUnit(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context), unit))
 
   if (secondary) {
-    const tail = splitUnitTail(joinNumberParts(joinBlock(query, secondary.profile), secondary.profile), secondary.profile)
+    const tail = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(query, secondary.profile), secondary.profile), secondary.profile), secondary.profile)
     const other = classify(tail.query, secondary.profile)
     add(withUnit(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context), tail.unit))
   }

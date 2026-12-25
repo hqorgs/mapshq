@@ -12,6 +12,7 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Token, TokenizedQuery } from './types'
+import { isDateNumber } from '../streetNumerals'
 import { tokenize } from './tokenize'
 
 /** An address without a number, as registers write it and as the store compares it. */
@@ -68,6 +69,36 @@ function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile)
     default:
       return undefined
   }
+}
+
+/**
+ * Where the number that belongs to the street's name is, after the type it
+ * opens with (`calle 60`), in a country that numbers its streets, or -1 (#298).
+ */
+export function streetsOwnNumber(tokens: ReadonlyArray<Pick<Token, 'text' | 'segment'>>, from: number, profile: CountryProfile): number {
+  const type = tokens[from]
+  const number = tokens[from + 1]
+  return profile.numberedStreets && type && number && number.segment === type.segment && /^\d/.test(number.text)
+    && (profile.streetTypes.has(type.text) || profile.openingTypes.has(type.text))
+    ? from + 1
+    : -1
+}
+
+/**
+ * The query without the `#` that opens a house number (`Avenida Juárez #20`,
+ * #298), where the number follows the street. After a house number it opens a
+ * flat, and stays.
+ */
+export function dropNumberSign(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  const { tokens } = query
+  const at = profile.numberPosition === 'last' ? tokens.findIndex(token => token.shape === 'sign') : -1
+  if (at < 1 || !/^\d/.test(tokens[at + 1]?.text ?? ''))
+    return query
+  const texts = tokens.slice(0, at).map(token => token.text)
+  const own = streetsOwnNumber(tokens, 0, profile)
+  if (texts.some((text, i) => /^\d/.test(text) && i !== own && !isDateNumber(texts, i, profile)))
+    return query
+  return { ...query, tokens: tokens.toSpliced(at, 1).map((token, index) => ({ ...token, index })) }
 }
 
 /** Such a number in a line as typed (`Enkura iela 2 k-1`), or undefined. */

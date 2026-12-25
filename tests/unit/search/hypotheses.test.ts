@@ -108,6 +108,35 @@ describe('country selection order', () => {
   })
 })
 
+describe('numbered streets and the number sign (#298)', () => {
+  const reads = (q: string, country = 'MX') => {
+    const [h] = buildHypotheses(q, { countries: [country] })
+    return [h!.search.text, h!.houseNumber ? h!.houseNumber.number + h!.houseNumber.suffix : undefined, h!.unit?.value]
+  }
+
+  it('takes the number after the type as the street\'s own', () => {
+    expect(reads('calle 60 mérida')).toEqual(['calle 60 merida', undefined, undefined])
+    expect(reads('calle 60, mérida')).toEqual(['calle 60 merida', undefined, undefined])
+    expect(reads('c. 60 491 mérida')).toEqual(['calle 60 merida', '491', undefined])
+    expect(reads('97000 calle 60 491 mérida')[1]).toBe('491')
+    expect(reads('Avenida Colón, Calle 21 200B, 97070 Mérida')[1]).toBe('200b')
+    expect(reads('Calle 14, Calle 12-A 382, Mérida')[1]).toBe('382')
+    expect(reads('calle 60, calle 47, mérida')[1]).toBeUndefined()
+    expect(reads('calle juárez 60 mérida')).toEqual(['calle juarez merida', '60', undefined])
+    // Elsewhere a type can be a street of its own: the Ring in Vienna.
+    expect(reads('ring 1 wien', 'AT')[1]).toBe('1')
+  })
+
+  it('reads # as the sign of a house number, and after one as the flat\'s', () => {
+    expect(reads('avenida juárez #20 guadalajara')).toEqual(['ave juarez guadalajara', '20', undefined])
+    expect(reads('avenida juárez # 20, guadalajara')).toEqual(['ave juarez guadalajara', '20', undefined])
+    expect(reads('calle 60 #491, mérida')).toEqual(['calle 60 merida', '491', undefined])
+    expect(reads('calle 5 de mayo #10 puebla')[1]).toBe('10')
+    expect(reads('avenida juárez 20 #3 guadalajara')).toEqual(['ave juarez guadalajara', '20', '3'])
+    expect(reads('350 5th ave #12 new york', 'US').slice(1)).toEqual(['350', '12'])
+  })
+})
+
 describe('a large town typed at the end (#296)', () => {
   const large: Record<string, string[]> = { 'montreal': ['CA'], 'quebec': ['CA'], 'trois rivieres': ['CA'], 'geneve': ['CH'], 'wien': ['AT'], 'guadalajara': ['ES', 'MX'], 'paris': ['FR'], 'madrid': ['ES'] }
   const towns = { countriesOf: (name: string) => large[name] ?? [] }
