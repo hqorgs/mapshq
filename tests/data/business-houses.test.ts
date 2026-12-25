@@ -1,0 +1,150 @@
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { HELD_OUT } from '../../app/Data/bench/recall'
+import { buildBusinessHouses, businessesAgree, businessHousesFile, stageBusinessesSql } from '../../app/Data/BusinessHouses'
+import { streetOnlyFile, tier2InputFile } from '../../app/Data/Clustering'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
+import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
+import { scanHouseNumber } from '../../app/Search/tier2/codec'
+import { openStoreFile } from '../../app/Search/tier2/reader'
+
+/**
+ * Business addresses as house numbers (#322): places in Overture's column
+ * layout, read without their names, attached to the streets of a small build.
+ * The streets, numbers and businesses are invented.
+ */
+
+// Each case runs several DuckDB processes.
+setDefaultTimeout(60_000)
+
+interface Business { line: string, lat: number, lon: number, country?: string, id?: string, confidence?: number, status?: string, dataset?: string }
+
+const md5 = (text: string): string => new Bun.CryptoHasher('md5').update(text).digest('hex')
+/** An id the build reads (`HELD_OUT` keeps the others from it), or one it does not. */
+function idOf(name: string, held = false): string {
+  for (let i = 0; ; i++) {
+    if ((md5(`${name}${i}`) < '08') === held)
+      return `${name}${i}`
+  }
+}
+
+async function writePlaces(file: string, businesses: readonly Business[]): Promise<void> {
+  const rows = businesses.map((b, i) => `(${[
+    `'${b.id ?? idOf(`p${i}-`)}'`,
+    `{'primary': 'Secret Name'}`,
+    `[{'freeform': '${b.line.replaceAll('\'', '\'\'')}', 'country': '${b.country ?? 'GB'}'}]`,
+    b.confidence ?? 0.9,
+    b.status ? `'${b.status}'` : 'NULL::VARCHAR',
+    `[{'dataset': '${b.dataset ?? 'meta'}'}]`,
+    `{'xmin': ${b.lon}::DOUBLE, 'xmax': ${b.lon}::DOUBLE, 'ymin': ${b.lat}::DOUBLE, 'ymax': ${b.lat}::DOUBLE}`,
+  ].join(', ')})`)
+  await duckdbExec(`COPY (SELECT * FROM (VALUES ${rows.join(', ')}) t(id, names, addresses, confidence, operating_status, sources, bbox)) TO '${file}' (FORMAT parquet)`)
+}
+
+describe('business addresses as house numbers (#322)', () => {
+  let dir = ''
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-business-test-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  const parsed = async (country: string, lines: string[], at: { lat: number, lon: number }): Promise<string[]> => {
+    const places = join(dir, `lines-${country}.parquet`)
+    const out = join(dir, `lines-${country}-staged.parquet`)
+    await writePlaces(places, lines.map((line, i) => ({ line, country, lat: at.lat + i / 10_000, lon: at.lon })))
+    await duckdbExec(stageBusinessesSql({ places, country, minConfidence: 0.5, out }))
+    return (await Array.fromAsync(duckdbRows<{ number: string, street: string }>(`SELECT number, street FROM read_parquet('${out}') ORDER BY lat`))).map(r => `${r.number} | ${r.street}`)
+  }
+
+  it('reads the number where the country writes it', async () => {
+    expect(await parsed('GB', ['12 High Street', 'Unit 3, 14a High Street', '5-7 The Green, Ealing', 'The Old Mill', 'Suite 9'], { lat: 51.5, lon: -0.1 }))
+      .toEqual(['12 | High Street', '14A | High Street', '5 | The Green'])
+    expect(await parsed('US', ['1600 5th Ave Ste 400', '350 5th Ave # 12', '20 N Main St, Suite 5', '0 Main St'], { lat: 40.7, lon: -74 }))
+      .toEqual(['1600 | 5th Ave', '350 | 5th Ave', '20 | N Main St'])
+    expect(await parsed('DE', ['Hauptstraße 12 a', 'Straße des 17. Juni 135', 'Hauptstr. 5-7', 'Am Markt'], { lat: 52.5, lon: 13.4 }))
+      .toEqual(['12A | Hauptstraße', '135 | Straße des 17. Juni', '5 | Hauptstr.'])
+    expect(await parsed('ES', ['Calle Mayor, 5', 'Calle Mayor nº 7, bajo', 'Calle 2 de Mayo 23'], { lat: 40.4, lon: -3.7 }))
+      .toEqual(['5 | Calle Mayor', '7 | Calle Mayor', '23 | Calle 2 de Mayo'])
+    expect(await parsed('FR', ['12 bis rue du Lot', '3, rue Pasteur'], { lat: 48.8, lon: 2.3 })).toEqual(['12BIS | rue du Lot', '3 | rue Pasteur'])
+  })
+
+  it('reads no name, and leaves out what is closed, unsure, held out or Foursquare\'s', async () => {
+    const places = join(dir, 'kept.parquet')
+    const out = join(dir, 'kept-staged.parquet')
+    const at = { lat: 51.5, lon: -0.1 }
+    await writePlaces(places, [
+      { line: '1 High Street', ...at },
+      { line: '2 High Street', status: 'permanently_closed', ...at },
+      { line: '3 High Street', confidence: 0.3, ...at },
+      { line: '4 High Street', id: idOf('held-', true), ...at },
+      { line: '5 High Street', dataset: 'Foursquare', ...at },
+      { line: '6 High Street', country: 'IE', ...at },
+      { line: '7 High Street', status: 'open', ...at },
+    ])
+    expect(HELD_OUT).toBe(`md5(id) < '08'`)
+    await duckdbExec(stageBusinessesSql({ places, country: 'GB', minConfidence: 0.5, out }))
+    const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT * FROM read_parquet('${out}') ORDER BY number`))
+    expect(rows).toEqual([{ number: '1', street: 'High Street', ...at }, { number: '7', street: 'High Street', ...at }])
+    expect(() => stageBusinessesSql({ places, country: 'GB', minConfidence: 2, out })).toThrow('minConfidence')
+  })
+
+  it('attaches numbers to streets without houses, and leaves a register\'s streets alone', async () => {
+    const buildDir = join(dir, 'build')
+    mkdirSync(join(buildDir, 'addresses'), { recursive: true })
+    const addresses = tier2InputFile(buildDir, 'GB')
+    // Station Road has houses of its own; High Street is one point, as a street source gives it.
+    await duckdbExec(`COPY (SELECT 7::BIGINT AS street_id, n::VARCHAR AS house_number, NULL::VARCHAR AS unit, NULL::VARCHAR AS postcode, (51600000 + n * 100)::INTEGER AS lat_e6, 200000::INTEGER AS lng_e6, 'rooftop' AS placement, 'register' AS source,
+      NULL::INTEGER AS range_end, NULL::VARCHAR AS range_parity, NULL::INTEGER AS range_end_lat_e6, NULL::INTEGER AS range_end_lng_e6, 'Station Road' AS street FROM (VALUES (1), (3), (5)) t(n)) TO '${addresses}' (FORMAT parquet);
+      COPY (SELECT 9::BIGINT AS street_id, 'High Street' AS street, NULL::VARCHAR AS postcode, 51500000::INTEGER AS lat_e6, -100000::INTEGER AS lng_e6, 'streets' AS source_slug, 'x' AS source_id) TO '${streetOnlyFile(buildDir, 'GB')}' (FORMAT parquet)`)
+    const places = join(dir, 'places.parquet')
+    await writePlaces(places, [
+      { line: '12 High St', lat: 51.501, lon: -0.1 },
+      { line: '18 HIGH STREET', lat: 51.502, lon: -0.1 },
+      { line: '18 High Street', lat: 51.5022, lon: -0.1 },
+      // One number in two places 600 m apart is neither.
+      { line: '20 High Street', lat: 51.503, lon: -0.1 },
+      { line: '20 High Street', lat: 51.4976, lon: -0.1 },
+      // Another town's High Street, and a street nobody knows.
+      { line: '9 High Street', lat: 51.56, lon: -0.1 },
+      { line: '4 Nowhere Lane', lat: 51.5, lon: -0.1 },
+      { line: '5 Station Rd', lat: 51.6006, lon: 0.2 },
+      { line: '7 Station Road', lat: 51.6007, lon: 0.2 },
+    ])
+    const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', minConfidence: 0.5, places }
+    const { report, skipped } = await buildBusinessHouses(options)
+    expect(skipped).toBe(false)
+    expect(report).toMatchObject({ slug: 'overture-places-gb', read: 9, onStreet: 7, covered: 2, compared: 1, agreeing: 1, houses: 2, apart: 1 })
+    const houses = businessHousesFile(buildDir, 'GB')
+    expect(await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT CAST(street_id AS VARCHAR) AS street_id, house_number, lat_e6, lng_e6, placement, source FROM read_parquet('${houses}')`))).toEqual([
+      { street_id: '9', house_number: '12', lat_e6: 51501000, lng_e6: -100000, placement: 'parcel', source: 'overture-places-gb' },
+      { street_id: '9', house_number: '18', lat_e6: 51502100, lng_e6: -100000, placement: 'parcel', source: 'overture-places-gb' },
+    ])
+    expect((await buildBusinessHouses(options)).skipped).toBe(true)
+    expect((await buildBusinessHouses({ ...options, minConfidence: 0.6 })).skipped).toBe(false)
+
+    const outDir = join(dir, 'store')
+    await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(addresses, undefined, houses))), { outDir, shard: 'gb', release: 'r1', verify: true, collectSizes: false })
+    const store = openStoreFile(join(outDir, 'addr-gb.sqlite'))
+    try {
+      const { hn } = store.db.query('SELECT hn FROM street WHERE id = 9').get() as { hn: Uint8Array }
+      const at = (houseNumber: string): ReturnType<typeof resolveHouseNumber> => resolveHouseNumber({ match: scanHouseNumber(hn, houseNumber, store.sources), houseNumber, street: { lat: 51.5, lng: -0.1 }, streetBbox: [-0.1, 51.5, -0.1, 51.5], maxInterpolationGapMeters: 300 })
+      expect(at('12')).toMatchObject({ confidence: 'interpolated', accuracy: 'parcel' })
+      // A third of the way from 12 to 18, though the street itself is known by one point.
+      expect(at('14')).toMatchObject({ confidence: 'interpolated', accuracy: 'interpolated' })
+      expect(at('14').location!.lat).toBeCloseTo(51.501367, 5)
+      expect(at('90').confidence).toBe('street')
+    }
+    finally {
+      store.close()
+    }
+    expect(existsSync(join(buildDir, 'businesses', 'country=GB', 'staged.parquet'))).toBe(false)
+  })
+
+  it('uses none where the register too often says otherwise', () => {
+    expect(businessesAgree({ compared: 1000, agreeing: 949 })).toBe(true)
+    expect(businessesAgree({ compared: 1000, agreeing: 791 })).toBe(false)
+    // Nothing to compare with: judged by the countries that have a register.
+    expect(businessesAgree({ compared: 0, agreeing: 0 })).toBe(true)
+  })
+})

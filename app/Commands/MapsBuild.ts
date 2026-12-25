@@ -22,6 +22,7 @@ import AssembleReleaseJob from '../Jobs/AssembleReleaseJob'
 import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
 import BuildCountryJob from '../Jobs/BuildCountryJob'
 import BuildLocalitiesJob from '../Jobs/BuildLocalitiesJob'
+import BuildBusinessHousesJob from '../Jobs/BuildBusinessHousesJob'
 import BuildPoisJob from '../Jobs/BuildPoisJob'
 import BuildPostcodesJob from '../Jobs/BuildPostcodesJob'
 import BuildRangesJob from '../Jobs/BuildRangesJob'
@@ -33,7 +34,7 @@ import StageStreetGapsJob from '../Jobs/StageStreetGapsJob'
 import IndexBuild from '../Models/IndexBuild'
 
 /** Steps `--only` runs on their own, in this process. */
-export const BUILD_STEPS = ['stage', 'conflate', 'localities', 'cluster', 'postcodes', 'ranges', 'timezones', 'boundaries', 'pois'] as const
+export const BUILD_STEPS = ['stage', 'conflate', 'localities', 'cluster', 'postcodes', 'ranges', 'businesses', 'timezones', 'boundaries', 'pois'] as const
 type Step = typeof BUILD_STEPS[number]
 
 /** Build statuses a build cannot be resumed from: its release has been handed on. */
@@ -119,6 +120,7 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
   const jobs = pending.map(country => batchable(BuildCountryJob, {
     indexBuildId: buildId,
     country,
+    overtureRelease: overture,
     stages: stages.filter(s => s.country === country).map(s => ({ sourceReleaseId: s.sourceReleaseId, ...(options.inputs?.[s.mapping] ? { input: options.inputs[s.mapping] } : {}) })),
   }))
   const batch = await Batch.create(jobs)
@@ -160,6 +162,9 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
   }
   if (step === 'ranges') {
     for (const country of countries) await BuildRangesJob.dispatchNow({ indexBuildId: id, country })
+  }
+  if (step === 'businesses') {
+    for (const country of countries) await BuildBusinessHousesJob.dispatchNow({ indexBuildId: id, country, overtureRelease: overture })
   }
   if (step === 'timezones') await BuildTimezoneIndexJob.dispatchNow({ release })
   if (step === 'boundaries') await BuildBoundaryIndexJob.dispatchNow({ release, overture, countries })

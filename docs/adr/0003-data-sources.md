@@ -58,6 +58,9 @@ attribution output and the coverage page all need one list of sources to agree o
    *(2026-12-24, #257: Brussels, the Helsinki region and South Tyrol publish every street's name
    in both official languages (S50 to S52). Overture's rows carry one, so clustering adds the other as an
    alternative name. No address comes from these sources.)*
+   *(2026-12-25, #322: where a street has no register's house, the street address and point of a
+   business (Overture places, S48, without Foursquare's records) give its number, answered as
+   approximate. It never makes a street, a town or a postcode.)*
 9. **Expected level** is `rooftop` (house-number points exist for most of the country), `street`
    (streets but not house numbers) or `place` (localities only). Overture point placement varies
    by source (building, entrance, parcel centroid), so `rooftop` is a level of detail, not a

@@ -40,6 +40,7 @@ import { emitShards, readClusterReport } from './Clustering'
 import { buildCountryShapes } from './CountryShapes'
 import { buildCountryPostcodes } from './Postcodes'
 import { poiSourceSlug } from './Pois'
+import { readBusinessReport } from './BusinessHouses'
 import { previousRelease } from './Publish'
 import { readStageReport } from './Staging'
 import { SOURCE_MAPPINGS } from './sources'
@@ -133,6 +134,9 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
       for (const slug of Object.keys(staged?.sources ?? {}))
         dates[slug] = { version: staged!.version, downloaded: staged!.stagedAt.slice(0, 10) }
     }
+    const businesses = readBusinessReport(work, country)
+    if (businesses?.houses)
+      dates[businesses.slug] = { version: businesses.overtureRelease, downloaded: businesses.builtAt.slice(0, 10) }
     const names = (await readClusterReport(work, country))?.streetNames
     if (names)
       dates[names.slug] = { version: names.downloaded, downloaded: names.downloaded }

@@ -3,12 +3,19 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
+import { HELD_OUT, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
   country: 'DE', line: 'Unter den Linden 77', town: 'Berlin', postcode: '10117', region: null, lat: 52.5163, lng: 13.3802, near: 40, street: 'Unter den Linden', number: '77', ...over,
 })
+/** An id of the share the build leaves to this benchmark (`HELD_OUT`). */
+function heldOut(name: string): string {
+  for (let i = 0; ; i++) {
+    if (new Bun.CryptoHasher('md5').update(`${name}${i}`).digest('hex') < '08')
+      return `${name}${i}`
+  }
+}
 const answer = (number: string | null, lat: number, lng: number, placeType = 'address'): RecallAnswer => ({ text: 'x', center: { lat, lng }, placeType, properties: { house_number: number } })
 
 describe('real addresses found (#319)', () => {
@@ -38,7 +45,7 @@ describe('real addresses found (#319)', () => {
     const out = join(dir, 'sample.jsonl')
     const box = (lng: number, lat: number): string => `{'xmin': ${lng}, 'xmax': ${lng}, 'ymin': ${lat}, 'ymax': ${lat}}`
     const place = (id: string, freeform: string, country: string, confidence: number, lng: number, lat: number): string =>
-      `('${id}', {'primary': 'Secret Name'}, [{'freeform': '${freeform}', 'locality': 'Berlin', 'postcode': '10117', 'region': NULL::VARCHAR, 'country': '${country}'}], ${confidence}, ${box(lng, lat)})`
+      `('${heldOut(id)}', {'primary': 'Secret Name'}, [{'freeform': '${freeform}', 'locality': 'Berlin', 'postcode': '10117', 'region': NULL::VARCHAR, 'country': '${country}'}], ${confidence}, ${box(lng, lat)})`
     await duckdbExec(`
 COPY (SELECT * FROM (VALUES ${[
   place('a', 'Unter den Linden 77', 'DE', 0.97, 13.3802, 52.5163),
@@ -63,13 +70,16 @@ COPY (SELECT * FROM (VALUES ('Unter den Linden', '77', ${box(13.3801, 52.5164)})
     const box = `{'xmin': 10.0, 'xmax': 10.0, 'ymin': 50.0, 'ymax': 50.0}`
     await duckdbExec(`
 COPY (SELECT c || i AS id, [{'freeform': 'Street ' || i, 'locality': 'Town', 'postcode': '1', 'region': NULL::VARCHAR, 'country': c}] AS addresses, 0.95 AS confidence, ${box} AS bbox
-  FROM range(40) r(i), (VALUES ('US'), ('DE')) t(c)) TO '${places}' (FORMAT parquet);
+  FROM range(2000) r(i), (VALUES ('US'), ('DE')) t(c)) TO '${places}' (FORMAT parquet);
 COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${addresses}' (FORMAT parquet);`)
     const draw = async (): Promise<string[]> => {
       await duckdbExec(recallSampleSql('2026-12-16.0', { perCountry: 3, out, places, addresses }))
       return (await Bun.file(out).text()).trim().split('\n').map((line) => { const row = JSON.parse(line) as RecallAddress; return `${row.country} ${row.line}` })
     }
     const first = await draw()
+    // Nothing the build takes a house number from (#322).
+    expect(HELD_OUT).toBe(`md5(id) < '08'`)
+    expect(first.every(line => new Bun.CryptoHasher('md5').update(line.replace(' Street ', '')).digest('hex') < '08')).toBe(true)
     expect(first.filter(line => line.startsWith('US'))).toHaveLength(15)
     expect(first.filter(line => line.startsWith('DE'))).toHaveLength(3)
     expect(await draw()).toEqual(first)

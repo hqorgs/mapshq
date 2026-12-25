@@ -28,7 +28,7 @@ export function buildProgressId(buildId: number): string {
 }
 
 /** `config.mapshq.build`: the builds directory and the pinned source releases. */
-export function buildConfig(): { dir: string, overtureRelease: string, tigerVintage: string, osOpenNamesVersion: string, usNadVersion: string, usCitiesVersion: string, bavariaStreetsVersion: string } {
+export function buildConfig(): { dir: string, overtureRelease: string, tigerVintage: string, osOpenNamesVersion: string, usNadVersion: string, usCitiesVersion: string, bavariaStreetsVersion: string, businessConfidence: number } {
   return config.mapshq.build
 }
 
