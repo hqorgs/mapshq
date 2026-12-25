@@ -78,10 +78,10 @@ describe('downloading a vintage (#28)', () => {
       asked.push(url)
       if (url.endsWith('/ADDRFEAT/')) return new Response(listing)
       if (url.endsWith('_24033_addrfeat.zip') && asked.filter(u => u === url).length === 1) return new Response('gone', { status: 503 })
-      return new Response(`zip of ${url.split('/').pop()}`)
+      return new Response(`PK\x03\x04 zip of ${url.split('/').pop()}`)
     }) as unknown as typeof fetch
     try {
-      writeFileSync(join(dir, 'tl_2026_11001_addrfeat.zip'), 'kept')
+      writeFileSync(join(dir, 'tl_2026_11001_addrfeat.zip'), 'PK\x03\x04 kept')
       await expect(downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: ['DC', 'md'], dir, fetch: fetchStub, concurrency: 1 })).rejects.toThrow('503')
       expect(existsSync(join(dir, 'tl_2026_24033_addrfeat.zip.part'))).toBe(false)
       expect(asked.some(u => u.includes('_11001_'))).toBe(false)
@@ -91,9 +91,42 @@ describe('downloading a vintage (#28)', () => {
       expect(result.files.map(f => f.code)).toEqual(['11001', '24031', '24033'])
       expect(result.fetched).toBe(1)
       expect(progress).toEqual([2, 3])
-      expect(readFileSync(join(dir, 'tl_2026_11001_addrfeat.zip'), 'utf8')).toBe('kept')
-      expect(readFileSync(join(dir, 'tl_2026_24033_addrfeat.zip'), 'utf8')).toBe('zip of tl_2026_24033_addrfeat.zip')
+      expect(readFileSync(join(dir, 'tl_2026_11001_addrfeat.zip'), 'utf8')).toBe('PK\x03\x04 kept')
+      expect(readFileSync(join(dir, 'tl_2026_24033_addrfeat.zip'), 'utf8')).toBe('PK\x03\x04 zip of tl_2026_24033_addrfeat.zip')
       expect(asked.filter(u => u.includes('_01001_'))).toEqual([])
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('takes the year before for a file the server lists and refuses, never the page it sends instead', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-tiger-dl-'))
+    const asked: string[] = []
+    let refuseOlder = false
+    const fetchStub = (async (url: string) => {
+      asked.push(url.split('/').pop()!)
+      if (url.endsWith('/ADDRFEAT/')) return new Response(listing)
+      if (url.includes('tl_2026_24033') || (refuseOlder && url.includes('tl_2025'))) return new Response('<html><title>Request Rejected</title></html>')
+      if (url.includes('tl_2026_24031') && asked.filter(name => name.includes('24031')).length === 1) return new Response('<html>busy</html>')
+      return new Response(`PK\x03\x04 zip of ${url.split('/').pop()}`)
+    }) as unknown as typeof fetch
+    const download = () => downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: ['MD'], dir, fetch: fetchStub, retryMs: 0 })
+    try {
+      // What a build before this check left behind is not taken for the file.
+      writeFileSync(join(dir, 'tl_2026_24033_addrfeat.zip'), '<html><title>Request Rejected</title></html>')
+      refuseOlder = true
+      await expect(download()).rejects.toThrow('no ADDRFEAT zip for 24033, nor one of 2025')
+      refuseOlder = false
+      const result = await download()
+      expect(result.older).toEqual([{ code: '24033', vintage: '2025' }])
+      expect(result.files).toEqual([
+        { code: '24031', path: join(dir, 'tl_2026_24031_addrfeat.zip'), vintage: '2026' },
+        { code: '24033', path: join(dir, 'tl_2025_24033_addrfeat.zip'), vintage: '2025' },
+      ])
+      expect(readFileSync(result.files[1]!.path, 'utf8')).toBe('PK\x03\x04 zip of tl_2025_24033_addrfeat.zip')
+      expect(existsSync(join(dir, 'tl_2026_24033_addrfeat.zip'))).toBe(false)
+      expect(existsSync(join(dir, 'tl_2026_24033_addrfeat.zip.part'))).toBe(false)
     }
     finally {
       rmSync(dir, { recursive: true, force: true })

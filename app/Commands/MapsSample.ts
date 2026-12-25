@@ -278,6 +278,8 @@ export default defineCommand((cli) => {
             else {
               const root = buildConfig().dir
               const downloads = await downloadTigerLayer({ vintage, layer: municipal.layer, states, dir: tigerCacheDir(root.startsWith('/') ? root : path.projectPath(root), vintage, municipal.layer) })
+              for (const file of downloads.older)
+                log.warn(`TIGER ${vintage}: the server refuses state ${file.code}, so its ${file.vintage} file is used`)
               const localities = await buildLocalityTable({ buildDir, country, version: vintage, files: downloads.files })
               log.info(`Localities: ${localities.streetsNamed.toLocaleString()} of ${localities.streets.toLocaleString()} streets placed in a municipality from ${municipal.name} ${vintage}`)
               municipalities = { slug: municipal.slug, version: vintage }

@@ -270,7 +270,10 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   vintage's ADDRFEAT directory. The command refuses while that source is blocked.
 - **Downloads.** One zip per county, listed from the vintage's directory and kept under
   `<build dir>/sources/tiger/<vintage>/addrfeat/` between builds. A file already there is not fetched again,
-  and a new one is renamed into place only once complete.
+  and a new one is renamed into place only once complete. What arrives has to be a zip: the Census
+  server's firewall answers some names it lists with a "Request Rejected" page and status 200. A file
+  refused twice is taken from the vintage before, warned about, and that vintage is recorded on the
+  build as well.
 - **Staging** (`app/Data/TigerRanges.ts`, `tiger/country=US/ranges-staged.parquet`). Each numbered
   side of each record becomes one row, with its state, county, ZIP code, parity (`odd`, `even` or
   `all`, from the parity code or from the two numbers) and the line's end points. A range written

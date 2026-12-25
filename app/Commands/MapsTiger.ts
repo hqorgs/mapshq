@@ -47,6 +47,8 @@ export default defineCommand((cli) => {
             },
           })
           log.info(`TIGER ${vintage}: ${downloads.files.length} county files (${downloads.fetched} fetched now) in ${cache}`)
+          for (const file of downloads.older)
+            log.warn(`TIGER ${vintage}: the server refuses county ${file.code}, so its ${file.vintage} file is used`)
           const report = await stageTigerRanges({ buildDir: dir, vintage, states, files: downloads.files.map(file => ({ county: file.code, path: file.path })) })
           log.success(`Staged ${report.staged.toLocaleString()} of ${report.sides.toLocaleString()} numbered sides from ${report.counties} counties (source release ${releaseId})`)
           for (const [reason, n] of Object.entries(report.dropped)) if (n) log.info(`  dropped, ${reason}: ${n.toLocaleString()}`)

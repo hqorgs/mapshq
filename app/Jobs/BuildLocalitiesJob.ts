@@ -68,6 +68,9 @@ export default new Job({
         states: [],
         dir: tigerCacheDir(root.startsWith('/') ? root : path.projectPath(root), vintage, source.layer),
       })
+      for (const file of downloads.older)
+        log.warn(`TIGER ${vintage}: the server refuses state ${file.code}, so its ${file.vintage} file is used`)
+      await attachSourceReleases(build.id as number, await Promise.all([...new Set(downloads.older.map(file => file.vintage))].map(tigerSourceRelease)))
       await reportProgress(build.id as number, 48, `localities ${country}: placing streets in municipalities`)
       const report = await buildLocalityTable({ buildDir: dir, country, version: vintage, files: downloads.files })
       await markStep(build, country, 'localities', 'done')

@@ -50,6 +50,9 @@ export default new Job({
             dir: tigerCacheDir(root.startsWith('/') ? root : path.projectPath(root), vintage, 'ADDRFEAT'),
             onProgress: (done, total) => reportProgress(id, 80, `ranges ${country}: ${done} of ${total} county files`),
           })
+          for (const file of downloads.older)
+            log.warn(`TIGER ${vintage}: the server refuses county ${file.code}, so its ${file.vintage} file is used`)
+          await attachSourceReleases(id, await Promise.all([...new Set(downloads.older.map(file => file.vintage))].map(tigerSourceRelease)))
           assertNotCancelled(id)
           await stageTigerRanges({
             buildDir: dir,
