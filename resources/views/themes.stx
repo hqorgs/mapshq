@@ -262,8 +262,10 @@ function syncUrlSlug(slug: string): void {
   catch {}
 }
 
+const reduceMotion = usePreferredReducedMotion()
+
 function scrollToWorkspace(): void {
-  workspaceEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  workspaceEl.value?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' })
 }
 
 function selectTheme(item: ClientGalleryTheme, shouldScroll = false): void {
@@ -828,7 +830,7 @@ onDestroy(() => {
   <p :if="errorMsg()" role="alert" class="mt-4 px-4 py-2.5 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ errorMsg() }}</p>
 
   {{-- Split-pane Live Map + Inspector / Studio --}}
-  <div ref="workspaceEl" class="grid gap-5 items-start mt-7 scroll-mt-20 lg:grid-cols-12">
+  <div ref="workspaceEl" class="grid gap-5 items-start mt-7 lg:grid-cols-12">
     {{-- Live interactive vector map --}}
     <div class="lg:col-span-7 lg:sticky lg:top-20">
       <div class="overflow-hidden relative h-[420px] sm:h-[500px] lg:h-[600px] bg-content border border-line rounded-panel">

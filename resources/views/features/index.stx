@@ -36,7 +36,7 @@ const families = featureFamiliesFor(tr)
 
 <div class="mx-auto px-4 py-6 sm:px-6 sm:py-10 max-w-6xl">
   @foreach(families as family)
-    <section id="{{ family.id }}" class="py-8 sm:py-10 scroll-mt-20" aria-labelledby="family-{{ family.id }}">
+    <section id="{{ family.id }}" class="py-8 sm:py-10" aria-labelledby="family-{{ family.id }}">
       <div class="flex gap-4 items-start">
         <span class="grid place-items-center shrink-0 size-11 text-accent-ink bg-accent-solid rounded-control" aria-hidden="true"><span class="size-6 {{ family.icon }}"></span></span>
         <div class="min-w-0">

@@ -85,7 +85,7 @@ const demoMessages = JSON.stringify(Object.fromEntries([
 </div>
 
 {{-- The platform: every family of endpoints --}}
-<section id="platform" class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl scroll-mt-20 home-lazy" aria-labelledby="platform-title">
+<section id="platform" class="mx-auto px-4 py-16 sm:px-6 sm:py-24 max-w-6xl home-lazy" aria-labelledby="platform-title">
   <p class="font-medium text-accent text-sm">{{ tr.t('home.products.eyebrow') }}</p>
   <h2 id="platform-title" class="mt-3 max-w-2xl font-semibold text-3xl text-fg tracking-tight sm:text-4xl home-reveal">{{ tr.t('home.products.title') }}</h2>
   <p class="mt-4 max-w-2xl text-fg-muted text-lg">{{ tr.t('home.products.lead') }}</p>

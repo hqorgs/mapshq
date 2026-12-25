@@ -35,7 +35,7 @@ const delta = changeText
 
   <ol class="divide-line divide-y" data-changelog="entries">
     @foreach(items as item)
-      <li id="{{ item.id }}" class="py-8 scroll-mt-20" data-kind="{{ item.kind }}">
+      <li id="{{ item.id }}" class="py-8" data-kind="{{ item.kind }}">
         <article>
           <header>
             <p class="flex flex-wrap gap-2 items-center text-fg-muted text-sm">
