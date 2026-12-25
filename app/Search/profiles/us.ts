@@ -6,12 +6,13 @@ import { US_TYPES_AFTER } from './usStreetTypes'
 /** Short forms that are words of their own inside a name: Joan of Arc, Fry Boulevard, La Via, Sta (Santa) Maria. */
 const WORDS_TOO = new Set(['arc', 'fry', 'is', 'sta', 'un', 'via'])
 
-/** Names that only look like a title, by state: `Industry, CA` is no town. */
+/** Names that only look like a title, by state. */
 const TITLE_IN_NAME: Readonly<Record<string, readonly string[]>> = {
   AZ: ['village of oak creek'],
   CA: ['city of industry'],
   IN: ['town of pines'],
   MO: ['village of four seasons'],
+  NM: ['city of the sun'],
   NY: ['village of the branch'],
 }
 
@@ -22,6 +23,9 @@ const TITLE_IN_NAME: Readonly<Record<string, readonly string[]>> = {
  */
 function townName(name: string, within?: TownWithin): string {
   const town = /^(?:city|town|village|borough) of (\S.*)$/i.exec(name.trim())?.[1]
+  // The city is officially Angels; its people and the post say Angels Camp.
+  if (town?.toLowerCase() === 'angels' && within?.region?.toUpperCase() === 'CA')
+    return 'Angels Camp'
   return !town || TITLE_IN_NAME[within?.region?.toUpperCase() ?? '']?.includes(name.trim().toLowerCase()) ? name : town
 }
 

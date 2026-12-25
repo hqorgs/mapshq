@@ -565,7 +565,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     if (coarse) postcodes.add(coarse)
   }
 
-  const towns = [dLocality, ...(row.localities ?? []).map(townName), ...(row.postal_cities ?? []), ...(row.localities ?? []), ...publishedNames.map(entry => entry.locality), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)]
+  const towns = [dLocality, ...(row.localities ?? []).map(townName), ...(row.postal_cities ?? []).map(townName), ...(row.postal_cities ?? []), ...(row.localities ?? []), ...publishedNames.map(entry => entry.locality), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)]
   const districts = profile && !profile.districtIsPlace ? [] : row.districts ?? []
   const locality = localityList([...towns, ...districts], profile, dLocality)
   // Found by its district's name, but as large as its town: Arluno, in the province of Milan, is not a city of 1.3 million (#274).
