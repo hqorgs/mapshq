@@ -2,20 +2,21 @@
  * What a B2 cell (#6) is measured against: a throwaway engine holding a
  * release (or made-up streets), searched through the production pipeline in
  * this process, and put in the state the cell names. The engine is Typesense,
- * or the SQLite file of #224.
+ * the SQLite file of #224, or the index on disk that answers in degraded mode
+ * (`sqlite-prefix`), which has no typo tolerance.
  *
  * - `warm`: other addresses are typed first, unmeasured.
  * - `cold`: the engine is stopped and started again on its data, and the
  *   Tier 2 files are dropped from the page cache, with SQLite's own file. Once
  *   every document is back, the first request is measured.
  * - `importing`: warm, while a worker loads a shard beside it. Typesense only:
- *   a host on SQLite takes a finished file and imports nothing.
+ *   the other two take a finished file and import nothing.
  */
 
 import type { LoadQuery } from '../../Search/loadtest'
 import type { StreetDocument, StreetIndex } from '../../Search/StreetIndex'
 import type { B2State, B2SystemSample } from './latency'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { cpus } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -25,15 +26,17 @@ import { AddressStore } from '../../Search/AddressStore'
 import { runLoad } from '../../Search/loadtest'
 import { streamStreetDocuments } from '../../Search/release'
 import { suggestConfig } from '../../Search/runtime'
+import { buildPrefixIndex, findPrefixIndexPath, prefixIndexFileName, SqlitePrefixStreetIndex } from '../../Search/SqlitePrefixStreetIndex'
 import { SqliteStreetIndex, tier1FileName } from '../../Search/SqliteStreetIndex'
 import { serverTiming, suggest } from '../../Search/suggest'
 import { collectionName, TypesenseStreetIndex } from '../../Search/TypesenseStreetIndex'
+import { WorkerPrefixStreetIndex } from '../../Search/WorkerPrefixStreetIndex'
 import { BENCH_API_KEY, LocalTypesense } from './localTypesense'
 import { evictFile } from './pageCache'
 import { syntheticStreets } from './syntheticStreets'
 
 /** Where the documents come from: a built release's directory, or this many made-up streets. */
-export const B2_ENGINES = ['typesense', 'sqlite'] as const
+export const B2_ENGINES = ['typesense', 'sqlite', 'sqlite-prefix'] as const
 export type B2Engine = typeof B2_ENGINES[number]
 
 export type B2Source = { release: string } | { docs: number }
@@ -131,6 +134,54 @@ async function openSqlite(source: B2Source, options: { dir: string }): Promise<B
   }
 }
 
+/** The release's index on disk, when it is one whose searches read a bounded amount. */
+function shippedPrefixFile(source: B2Source): string | null {
+  const file = 'release' in source ? findPrefixIndexPath(source.release) : null
+  if (!file)
+    return null
+  const index = SqlitePrefixStreetIndex.open(file)
+  try {
+    return index.boundedReads ? file : null
+  }
+  finally {
+    index.close()
+  }
+}
+
+/** The index on disk in its own workers, as the API opens it: the file the release ships, or one built here. */
+async function openPrefix(source: B2Source, options: { dir: string }): Promise<BenchEngine> {
+  const { prefixTimeoutMs, prefixWorkers } = config.mapshq.store
+  let file = shippedPrefixFile(source)
+  if (!file) {
+    mkdirSync(options.dir, { recursive: true })
+    file = join(options.dir, prefixIndexFileName(RELEASE))
+    await buildPrefixIndex(file, benchDocuments(source), RELEASE)
+  }
+  const open = async (): Promise<WorkerPrefixStreetIndex> => {
+    const index = new WorkerPrefixStreetIndex(file!, RELEASE, prefixTimeoutMs, prefixWorkers)
+    const health = await index.health()
+    if (!health.ready) {
+      index.close()
+      throw new Error(`the index on disk did not open: ${health.detail}`)
+    }
+    return index
+  }
+  let index = await open()
+  const { documents } = await index.stats()
+  const engine: BenchEngine = {
+    index,
+    documents,
+    restart: async () => {
+      index.close()
+      evictFile(file!)
+      engine.index = index = await open()
+    },
+    residentBytes: async () => process.memoryUsage.rss(),
+    stop: async () => index.close(),
+  }
+  return engine
+}
+
 /** The whole machine's CPU in use since the last call, 0 to 100, over every core. */
 function cpuMeter(): () => number {
   const read = (): { busy: number, all: number } => cpus().reduce((sum, { times }) => {
@@ -169,7 +220,9 @@ export class B2Target {
   }
 
   static async open(source: B2Source, options: { dir: string, port: number, engine?: B2Engine }): Promise<B2Target> {
-    const engine = options.engine === 'sqlite' ? await openSqlite(source, options) : await openTypesense(source, options)
+    const engine = options.engine === 'sqlite'
+      ? await openSqlite(source, options)
+      : options.engine === 'sqlite-prefix' ? await openPrefix(source, options) : await openTypesense(source, options)
     let store: AddressStore | null = null
     try {
       const dir = 'release' in source ? source.release : null

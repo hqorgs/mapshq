@@ -7,6 +7,7 @@ import { B2_VARIANTS, buildB2Queries, runB2Cell, sampleB2Addresses } from '../..
 import { B2Target, benchDocuments } from '../../app/Data/bench/latencyTarget'
 import { BENCH_PORT, hasLocalTypesense } from '../../app/Data/bench/localTypesense'
 import { streamStreetDocuments } from '../../app/Search/release'
+import { buildPrefixIndex, prefixIndexFileName } from '../../app/Search/SqlitePrefixStreetIndex'
 import { buildTier1File } from '../../app/Search/SqliteStreetIndex'
 import { makeSampleRelease } from '../fixtures/release'
 
@@ -59,16 +60,18 @@ describe.skipIf(!hasLocalTypesense())('Benchmark B2 target (#6)', () => {
 
 /** The same cells on the SQLite engine (#224), with the file a release ships and without one. */
 describe('Benchmark B2 on SQLite (#6, #224)', () => {
-  for (const shipped of [true, false]) {
-    it(`answers from both tiers, warm and cold, from ${shipped ? 'the file the release ships' : 'a file it imports itself'}`, async () => {
+  for (const [engine, shipped] of [['sqlite', true], ['sqlite', false], ['sqlite-prefix', true], ['sqlite-prefix', false]] as const) {
+    it(`answers from both tiers, warm and cold, on ${engine}, from ${shipped ? 'the file the release ships' : 'a file it imports itself'}`, async () => {
       const dir = mkdtempSync(join(tmpdir(), 'mapshq-b2-sqlite-'))
       const release = join(dir, 'release')
       let target: B2Target | undefined
       try {
         await makeSampleRelease(release, 'r')
-        if (shipped)
+        if (shipped && engine === 'sqlite')
           await buildTier1File(release, 'r', streamStreetDocuments(release))
-        target = await B2Target.open({ release }, { dir: join(dir, 'engine'), port: 0, engine: 'sqlite' })
+        if (shipped && engine === 'sqlite-prefix')
+          await buildPrefixIndex(join(release, prefixIndexFileName('r')), streamStreetDocuments(release), 'r')
+        target = await B2Target.open({ release }, { dir: join(dir, 'engine'), port: 0, engine })
         expect(target.documents).toBeGreaterThan(0)
         const addresses = await sampleB2Addresses(benchDocuments({ release }), { count: 20, dir: release })
         const { queries } = buildB2Queries(addresses, B2_VARIANTS[3]!, { requests: 40 })
