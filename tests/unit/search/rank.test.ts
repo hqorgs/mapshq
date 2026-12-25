@@ -2,7 +2,7 @@ import type { RankCandidate } from '../../../app/Search/rank'
 import type { Resolution } from '../../../app/Search/resolveHouseNumber'
 import type { StreetDocument, StreetHit } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
-import { agreementOf, isNamedCity, linkWordsLeftOut, nameInQuery, nameMatch, phraseInQuery, rank, typeLeftOut } from '../../../app/Search/rank'
+import { agreementOf, firstNameLeftOut, isNamedCity, linkWordsLeftOut, nameInQuery, nameMatch, phraseInQuery, rank, typeLeftOut } from '../../../app/Search/rank'
 
 const doc = (id: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
   ({ id, kind: 'street', name: id, locality: ['x'], country: 'US', location: { lat: 0, lng: 0 }, importance: 100, ...extra })
@@ -269,6 +269,44 @@ describe('a street named without its small words', () => {
     const first = (queryText: string): string => rank([{ hit: merano }, { hit: bolzano }], { limit: 2, queryText })[0]!.id
     expect(first('via portici bolzano')).toBe('bolzano')
     expect(first('via portici merano')).toBe('merano')
+  })
+})
+
+describe('a street named without the first name (#273)', () => {
+  const asked = (q: string, name: string, country: string, towns: string[] = []): boolean => firstNameLeftOut(q.split(' '), name, country, towns)
+
+  it('counts the surname after the street type, with titles and small words left out', () => {
+    expect(asked('via garibaldi 5 genova', 'via giuseppe garibaldi', 'IT')).toBe(true)
+    expect(asked('avenue foch 10 paris', 'avenue du marechal foch', 'FR')).toBe(true)
+    expect(asked('calle machado 5 madrid', 'calle antonio machado', 'ES')).toBe(true)
+    // Registered surname first.
+    expect(asked('via garibaldi 10 torino', 'via garibaldi giuseppe', 'IT', ['torino'])).toBe(true)
+    expect(asked('via garibaldi', 'via garibaldi giuseppe', 'IT', ['torino'])).toBe(true)
+  })
+
+  it('leaves alone other names, other types and what is still being typed', () => {
+    expect(asked('via san marco milano', 'via san giovanni', 'IT', ['milano'])).toBe(false)
+    expect(asked('corso garibaldi milano', 'via giuseppe garibaldi', 'IT', ['milano'])).toBe(false)
+    expect(asked('via gari', 'via giuseppe garibaldi', 'IT')).toBe(false)
+    expect(asked('via garibaldi', 'via garibaldi', 'IT')).toBe(false)
+    expect(asked('rue 1918 lille', 'rue du 11 novembre 1918', 'FR', ['lille'])).toBe(false)
+    expect(asked('main st', 'north main st', 'US')).toBe(false)
+  })
+
+  it('answers the street in the city typed, also with an estimated number, before an exact one in its province', () => {
+    const via = (id: string, name: string, locality: string[], importance: number) => hit(id, 1, { name, name_alt: [], country: 'IT', locality, display: { street: name, locality: locality[0]! }, importance })
+    const order = (queryText: string, village: StreetHit, city: StreetHit, numberHit: Resolution['numberHit']) => rank([
+      { hit: village, resolution: res('exact', '10') },
+      { hit: city, resolution: res(numberHit, '10') },
+    ], { hasNumber: true, hasProximity: false, queryText, limit: 2 }).map(r => r.hit.document.id)
+    const olevano = via('olevano', 'via cavour', ['olevano romano', 'roma'], 620_000)
+    expect(order('via cavour 10 roma', olevano, via('roma', 'via cavour', ['roma'], 560_000), 'interpolated')).toEqual(['roma', 'olevano'])
+    const levante = via('levante', 'via garibaldi', ['sestri levante', 'genova'], 620_000)
+    for (const numberHit of ['exact', 'interpolated'] as const)
+      expect(order('via garibaldi 10 genova', levante, via('genova', 'via giuseppe garibaldi', ['genova'], 560_000), numberHit)).toEqual(['genova', 'levante'])
+    expect(order('via garibaldi 10 sestri levante', levante, via('genova', 'via giuseppe garibaldi', ['genova'], 560_000), 'exact')).toEqual(['levante', 'genova'])
+    // In the town named, the address that is known still comes before an estimate.
+    expect(order('via cavour 10 roma', via('known', 'via cavour', ['roma'], 500_000), via('estimated', 'via cavour', ['roma'], 560_000), 'interpolated')).toEqual(['known', 'estimated'])
   })
 })
 

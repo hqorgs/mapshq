@@ -120,10 +120,20 @@ const NUMBER_SCORE = { exact: 1, interpolated: 0.6, none: 0 } as const
  * street around the corner and not number 10 of one in Missouri (#266).
  */
 const UNKNOWN_NUMBER_SCORE = 0.5
+/**
+ * What an estimated and an unknown number count for on the street that was
+ * typed, in the town that was typed: a number the data only estimates is no
+ * reason to answer another town. Number 10 of Via Cavour in Rome is estimated,
+ * and villages of the province have an exact one (#273).
+ */
+const NUMBER_SCORE_AS_NAMED = { interpolated: 0.95, unknown: 0.9 } as const
 
-function numberScore(c: RankCandidate): number {
+function numberScore(c: RankCandidate, agreement: number): number {
   const hit = c.resolution?.numberHit ?? 'none'
-  return hit === 'none' && c.numberUnknown ? UNKNOWN_NUMBER_SCORE : NUMBER_SCORE[hit]
+  const asNamed = agreement >= STREET_AND_TOWN_NAMED
+  if (hit === 'none' && c.numberUnknown)
+    return asNamed ? NUMBER_SCORE_AS_NAMED.unknown : UNKNOWN_NUMBER_SCORE
+  return hit === 'interpolated' && asNamed ? NUMBER_SCORE_AS_NAMED.interpolated : NUMBER_SCORE[hit]
 }
 
 function candidateId(c: RankCandidate): string {
@@ -250,6 +260,42 @@ export function linkWordsLeftOut(words: readonly string[], name: string, country
   return phraseInQuery(asked, core.join(' '), core.length)
 }
 
+/**
+ * Whether the query names the street but leaves out a person's first name or
+ * title: "via garibaldi genova" is Via Giuseppe Garibaldi, "avenue foch"
+ * Avenue du Maréchal Foch (#273). Only for names that open with their type.
+ * Some registers put the first name last (Via Garibaldi Giuseppe); there the
+ * query has to end or go on with one of the street's `towns`, because "via san
+ * marco milano" does not name Via San Giovanni.
+ */
+export function firstNameLeftOut(words: readonly string[], name: string, country: string, towns: readonly string[]): boolean {
+  const profile = profileFor(country)
+  const links = linkWordsOf(profile?.languages ?? [])
+  if (!profile || !links.size)
+    return false
+  const [type, ...rest] = name.split(' ').filter((part, i) => i === 0 || !links.has(part))
+  if (!type || rest.length < 2 || !profile.streetTypes.has(type) || profile.streetTypes.has(rest.at(-1)!))
+    return false
+  const asked = words.filter(word => !links.has(word))
+  const typedAt = (part: readonly string[]): number => {
+    if (!part.some(word => /[^\d\s]{3}/.test(word)))
+      return -1
+    return asked.findIndex((word, i) => word === type && part.every((p, j) => asked[i + 1 + j] === p))
+  }
+  for (let left = 1; left < rest.length; left++) {
+    if (typedAt(rest.slice(left)) >= 0)
+      return true
+    const opening = rest.slice(0, -left)
+    const at = typedAt(opening)
+    if (at < 0)
+      continue
+    const next = asked.slice(at + 1 + opening.length).find(word => !/^\d/.test(word))
+    if (!next || towns.some(town => town.startsWith(next)))
+      return true
+  }
+  return false
+}
+
 /** Whether the document's name, or an alternative name, is a phrase of the query as written. */
 function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt'>): boolean {
   return phraseInQuery(words, doc.name) || !!doc.name_alt?.some(n => phraseInQuery(words, n))
@@ -263,15 +309,17 @@ function cityOfRegion(doc: { region?: string[], country?: string }): string[] {
   return doc.region.map(region => cities[region.toUpperCase()]).filter(city => !!city).map(city => foldText(city!))
 }
 
-/** What a name counts for with its street type left out, against 0.5 for the name as written. */
-const TYPE_LEFT_OUT = 0.4
+/** What a name counts for with its street type or a first name left out, against 0.5 for the name as written. */
+const PART_LEFT_OUT = 0.4
+/** What a street agrees with the query at least when the query names both it and its own town (`agreementOf`). */
+const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
 
 /**
  * How far a document agrees with what was typed, 0..1: half for its name
  * (or an alternative name) as a phrase of the query (`nameInQuery`), its
  * small words left out or not (`linkWordsLeftOut`), a little less when its
  * street type was left out (`typeLeftOut`): "dam amsterdam" is Dam before
- * Damstraat (#267). The other half for the query naming its own locality (the first in its list), a quarter when the query
+ * Damstraat (#267), or a first name (`firstNameLeftOut`). The other half for the query naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
  * The word being typed is not the start of a town when it already ends the
  * street's name: the `st` of "10 downing st" is not Stockton (#266).
@@ -292,8 +340,8 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
     const names = [doc.name, ...(doc.name_alt ?? [])]
     if (names.some(n => linkWordsLeftOut(words, n, doc.country!)))
       score += 0.5
-    else if (names.some(n => typeLeftOut(words, n, doc.country!)))
-      score += TYPE_LEFT_OUT
+    else if (names.some(n => typeLeftOut(words, n, doc.country!) || firstNameLeftOut(words, n, doc.country!, doc.locality ?? [])))
+      score += PART_LEFT_OUT
   }
   const queryText = words.join(' ')
   const nameEndsQuery = [doc.name, ...(doc.name_alt ?? [])].some(n => queryText === n || queryText.endsWith(` ${n}`))
@@ -358,13 +406,13 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
     const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
-    const number = hasNumber && !isPlace ? numberScore(c) : 0
+    const agreement = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
+    const number = hasNumber && !isPlace ? numberScore(c, agreement) : 0
     const d = c.hit.distanceMeters
     const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
     const imp = doc.importance > 0 ? doc.importance : 0
     let importance = Math.log1p(imp) * invLogCeiling
     if (importance > 1) importance = 1
-    const agreement = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
     const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
     // The blend fills [0, 1) inside its tier, so tiers never overlap.
@@ -405,13 +453,13 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
       const tier = bucket * 2 + (isPlace && !isNamedCity(queryText, doc) ? 0 : 1)
-      const number = hasNumber && !isPlace ? numberScore(entry) : 0
+      const agreement = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
+      const number = hasNumber && !isPlace ? numberScore(entry, agreement) : 0
       const d = entry.hit.distanceMeters
       const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
       const imp = doc.importance > 0 ? doc.importance : 0
       let importance = Math.log1p(imp) * invLogCeiling
       if (importance > 1) importance = 1
-      const agreement = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
       const weighted = wImportance * importance + wNumber * number + wDistance * distance + wAgreement * agreement
       const blend = invTotalWeight > 0 ? weighted * invTotalWeight : 0
       entry.parts = { bucket, tier, number, distance, importance, agreement, blend, shares: debugShares! }
