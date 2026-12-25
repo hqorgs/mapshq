@@ -148,3 +148,6 @@
 {"q":"9 riharda vāgnera iela rīga","class":"clean","country":"LV","expectId":"mhq:address:5307146050855528258:9"}
 {"q":"14i hanzas iela rīga","class":"clean","country":"LV","expectId":"mhq:address:492835985964649312:14I"}
 {"q":"3 vašingtona laukums rīga","class":"clean","country":"LV","expectId":"mhq:address:8123497465665646396:3"}
+{"q":"Enkura iela 2 k-1, Rīga","class":"clean","country":"LV","countries":["LV"],"expectText":"Enkura iela 2 k-1, Rīga","asWritten":true}
+{"q":"Vecstārasti, Amatnieki","class":"clean","country":"LV","countries":["LV"],"expectText":"Vecstārasti, Amatnieki","asWritten":true}
+{"q":"Ezermalas, Stopiņu pag.","class":"clean","country":"LV","countries":["LV"],"expectText":"Ezermalas, Stopiņu pag.","asWritten":true}

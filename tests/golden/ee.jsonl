@@ -148,3 +148,6 @@
 {"q":"13e tartu maantee tallinn","class":"clean","country":"EE","expectId":"mhq:address:3239531148531039137:13e"}
 {"q":"5 toom-rüütli tänav tallinn","class":"clean","country":"EE","expectId":"mhq:address:2616126484883687832:5"}
 {"q":"7 teatri väljak tallinn","class":"clean","country":"EE","expectId":"mhq:address:1501728378488553147:7","countries":["EE"]}
+{"q":"Tohvri, Laeva küla","class":"clean","country":"EE","countries":["EE"],"expectText":"Tohvri, Laeva küla","asWritten":true}
+{"q":"laeva küla tohvri","class":"clean","country":"EE","countries":["EE"],"expectText":"Tohvri, Laeva küla","asWritten":true}
+{"q":"Ülase väikekoht 5, Külitse alevik","class":"clean","country":"EE","countries":["EE"],"expectText":"Ülase väikekoht 5, Külitse alevik","asWritten":true}

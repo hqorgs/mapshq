@@ -148,3 +148,4 @@
 {"q":"4 gartenbaupromenade wien","class":"clean","country":"AT","expectId":"mhq:address:6437824657304930896:4","countries":["AT"]}
 {"q":"12 kleine stadtgutgasse wien","class":"clean","country":"AT","expectId":"mhq:address:9042606963399286617:12","countries":["AT"]}
 {"q":"2 leopold-figl-gasse wien","class":"clean","country":"AT","expectId":"mhq:address:489417329467999407:2","countries":["AT"]}
+{"q":"Blumenweg 2 - 8, 8073 Feldkirchen","class":"clean","country":"AT","countries":["AT"],"expectText":"Blumenweg 2 - 8, 8073","asWritten":true}

@@ -149,3 +149,4 @@
 {"q":"10 calle primero de mayo cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:3778677453480745663:10"}
 {"q":"85 calle juan a. mateos cuauhtémoc","class":"clean","country":"MX","expectId":"mhq:address:4717128255860792712:85"}
 {"q":"av hidalgo ciudad de méxico","class":"clean","country":"MX","countries":["MX"],"expectText":"Avenida Hidalgo, ","pinned":true,"asWritten":true}
+{"q":"calle andador 105-a mz 5 lt 9 iztacalco","class":"clean","country":"MX","countries":["MX"],"expectText":"MZ 5 LOTE 9","asWritten":true}

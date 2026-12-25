@@ -148,3 +148,4 @@
 {"q":"72 talstrasse zürich","class":"clean","country":"CH","expectId":"mhq:address:7091100799159578589:72","countries":["CH"]}
 {"q":"40 sihlberg zürich","class":"clean","country":"CH","expectId":"mhq:address:497884055348473566:40","countries":["CH"]}
 {"q":"15 waisenhausstrasse zürich","class":"clean","country":"CH","expectId":"mhq:address:5447548211375079440:15","countries":["CH"]}
+{"q":"Chemin du Stade 4.1, 1007 Lausanne","class":"clean","country":"CH","countries":["CH"],"expectText":"Chemin du Stade 4.1, 1007 Lausanne","asWritten":true}

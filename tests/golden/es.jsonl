@@ -154,3 +154,4 @@
 {"q":"14 calle san leonardo madrid","class":"clean","country":"ES","expectId":"mhq:address:4773181688793489883:14","countries":["ES"]}
 {"q":"7 calle sierpe madrid","class":"clean","country":"ES","expectId":"mhq:address:4564472499160501793:7","countries":["ES"]}
 {"q":"1 calle daoiz madrid","class":"clean","country":"ES","expectId":"mhq:address:3027442761336980944:1","countries":["ES"]}
+{"q":"calle inazares s/n molina de segura","class":"clean","country":"ES","countries":["ES"],"expectText":"Calle Inazares s/n","asWritten":true}

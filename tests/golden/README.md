@@ -56,8 +56,12 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
 - `bg`, `cy`, `gr`, `hu`, `ie`, `li`, `mt`, `pt`, `ro`, `se`: up to 150 towns each, sampled with `--mode place`:
   the countries whose addresses are not in the index yet, so a town is the finest answer there is.
   Liechtenstein and Malta have fewer places than that. Data: GeoNames (CC BY 4.0).
-- Czechia, Slovakia, Serbia and Greenland have no file yet: how their addresses are read changed
-  (#241, #242, #245), so their rows are sampled from the next full release.
+- `cz`, `sk`, `rs`, `gl`: 150 addresses each, sampled the same way from builds of central Prague, Bratislava
+  and Belgrade and of all of Greenland, after how their addresses are read changed (#241, #242, #245).
+  Their ids are those of the first release built after 2026-12-24, so the release before it misses them.
+  Czech and Slovak rows ask by the street number (`6 ctiborova`) and by both numbers (`503/17 svatoslavova`).
+- The last rows of `ch`, `lv`, `es`, `ee`, `mx` and `at` are house numbers written in a way of the country's
+  own (#292, #293, #294): `4.1`, `2 k-1`, `s/n`, a block and lot, a range, and a house's name.
 
 The credit and licence of every country's address data are in docs/adr/0003-data-sources.md and on
 the country's coverage page.
