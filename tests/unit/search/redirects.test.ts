@@ -72,6 +72,30 @@ describe('id redirects (#58)', () => {
       expect(successorOf(old, whole).redirects.get('1')!.successor).toBe('10')
     })
 
+    it('is followed when its source wrote it in another way (#307)', () => {
+      const here: [number, number, number, number] = [2.65, 39.57, 2.66, 39.575]
+      const at = (id: string, name: string, country: string, extra: Partial<StreetDocument> = {}) => doc(id, name, 39.572, 2.655, { country, ...box(...here), ...extra })
+      for (const [country, was, now] of [
+        ['ES', 'calle robles de los', 'calle de los robles'],
+        ['ES', 'puerto manacor', 'manacor'],
+        ['ES', 'aldea alameda requejo el', 'el requejo'],
+        ['CA', '6 hwy w', 'hwy 6 w'],
+        ['EE', 'kalikula suur kalikula uhistu', 'suur kalikula uhistu'],
+      ] as const) {
+        const { redirects, counts } = successorOf(at('1', was, country), at('10', now, country), at('11', 'otra', country))
+        expect([was, redirects.get('1')!.successor]).toEqual([was, '10'])
+        expect(counts).toMatchObject({ moved: 1, corrected: 1, gone: 0 })
+      }
+      // Without its first word it is only the same street on the same ground.
+      const longer = at('10', 'manacor', 'ES', box(2.6, 39.5, 2.7, 39.6))
+      expect(successorOf(at('1', 'puerto manacor', 'ES'), longer).redirects.get('1')!.successor).toBeNull()
+      // The same words elsewhere are another street.
+      const elsewhere = doc('10', 'calle de los robles', 40.4, -3.7, { country: 'ES', ...box(-3.71, 40.39, -3.69, 40.41) })
+      expect(successorOf(at('1', 'calle robles de los', 'ES'), elsewhere).redirects.get('1')!.successor).toBeNull()
+      // Fewer words left out wins, however the documents come.
+      expect(successorOf(at('1', 'puerto de la mar', 'ES'), at('10', 'la mar', 'ES'), at('11', 'de la mar', 'ES')).redirects.get('1')!.successor).toBe('11')
+    })
+
     it('is not taken for the street of that name in the next town', () => {
       const next = us('10', 'main street', 'franktown', 39.509, -104.7005, [-104.702, 39.5025, -104.699, 39.515])
       expect(successorOf(old, next).redirects.get('1')!.successor).toBeNull()

@@ -13,6 +13,10 @@
  *   by that name, whatever its town. One that only shares another name must
  *   also cover the same ground (`RENAMED_OVERLAP`), as streets that cross do
  *   share those;
+ * - it is a street a source used to write in another way (#307): the same words
+ *   in another order (`calle robles de los`, `calle de los robles`), or with words
+ *   before the name that did not belong to it (`puerto manacor`, `manacor`), on
+ *   the same ground;
  * - it was removed.
  *
  * The first two redirect to the successor's id; removals are tombstones. Rows from the previous
@@ -216,6 +220,80 @@ class SuccessorSearch {
   }
 }
 
+/** How many words before a street's name may turn out not to belong to it: `aldea alameda`, `puerto d en`. */
+const MAX_LEADING_WORDS = 3
+
+/** The words of a folded name in an order of their own, so two orders of them are one key. */
+const bagOf = (words: readonly string[]): string => [...words].sort().join(' ')
+
+/**
+ * Finds the streets `SuccessorSearch` did not: those a source used to write in
+ * another way. Its keys are many, so it is only told of the streets left over.
+ */
+class RewordedSearch {
+  private readonly dropped: Array<{ doc: Dropped, bags: string[] }> = []
+  private readonly bags = new Set<string>()
+  private readonly byPlace = new Map<string, Array<{ id: string, box: Box }>>()
+
+  drop(doc: Dropped): void {
+    const [country, name] = doc.names[0]!.split('\u0000') as [string, string]
+    const words = name.split(' ')
+    const bags = words.slice(0, MAX_LEADING_WORDS + 1).map((_, leading) => `${country}\u0000${bagOf(words.slice(leading))}`)
+    for (const bag of bags) {
+      this.bags.add(bag)
+      this.byPlace.set(this.placeKey(bag, cellOf(doc.location.lng), cellOf(doc.location.lat)), [])
+    }
+    this.dropped.push({ doc, bags })
+  }
+
+  get size(): number {
+    return this.dropped.length
+  }
+
+  offer(doc: SuccessorDocument): void {
+    if (doc.kind !== 'street')
+      return
+    const country = doc.country.toUpperCase()
+    const bags = [...new Set([doc.name, ...doc.name_alt ?? []].map(name => `${country}\u0000${bagOf(foldText(name).split(' '))}`))].filter(bag => this.bags.has(bag))
+    if (!bags.length)
+      return
+    const box = boxOf(doc, SAME_PLACE_METERS)
+    const [west, south, east, north] = box.map(cellOf) as [number, number, number, number]
+    if ((east - west + 1) * (north - south + 1) > MAX_CELLS)
+      return
+    for (const bag of bags) {
+      for (let x = west; x <= east; x++) {
+        for (let y = south; y <= north; y++)
+          this.byPlace.get(this.placeKey(bag, x, y))?.push({ id: doc.id, box })
+      }
+    }
+  }
+
+  * results(): Generator<{ doc: Dropped, successor: string | null }> {
+    for (const { doc, bags } of this.dropped)
+      yield { doc, successor: this.find(doc, bags) }
+  }
+
+  /** The fewest words left out first, then the most ground in common. */
+  private find(doc: Dropped, bags: readonly string[]): string | null {
+    for (const [leading, bag] of bags.entries()) {
+      const found = (this.byPlace.get(this.placeKey(bag, cellOf(doc.location.lng), cellOf(doc.location.lat))) ?? [])
+        .filter(({ box }) => contains(box, doc.location))
+        .map(({ id, box }) => ({ id, shared: overlap(box, doc.box) }))
+        // Fewer words say less, so the street must also be where the old one was.
+        .filter(({ shared }) => leading === 0 || shared >= RENAMED_OVERLAP)
+        .sort((a, b) => b.shared - a.shared || (a.id < b.id ? -1 : 1))
+      if (found[0])
+        return found[0].id
+    }
+    return null
+  }
+
+  private placeKey(bag: string, x: number, y: number): string {
+    return `${bag}\u0000${x}:${y}`
+  }
+}
+
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   const list = map.get(key)
   if (list)
@@ -352,12 +430,27 @@ function count(counts: RedirectCounts, doc: Pick<StreetDocument, 'kind' | 'count
     (counts.countries[doc.country.toUpperCase()] ??= { kept: 0, moved: 0, gone: 0 })[what]++
 }
 
-/** Puts what `search` found into the table. */
-function record(search: SuccessorSearch, redirects: RedirectMap, counts: RedirectCounts, options: RedirectOptions): void {
+/** Puts what `search` found into the table; returns the search for the streets it did not find. */
+function record(search: SuccessorSearch, redirects: RedirectMap, counts: RedirectCounts, options: RedirectOptions): RewordedSearch {
+  const left = new RewordedSearch()
   for (const { doc, successor, corrected } of search.results()) {
+    if (successor === null && doc.names.length) {
+      left.drop(doc)
+      continue
+    }
     redirects.set(doc.id, { successor, since: options.today })
     count(counts, doc, successor === null ? 'gone' : 'moved')
     if (corrected)
+      counts.corrected++
+  }
+  return left
+}
+
+function recordReworded(search: RewordedSearch, redirects: RedirectMap, counts: RedirectCounts, options: RedirectOptions): void {
+  for (const { doc, successor } of search.results()) {
+    redirects.set(doc.id, { successor, since: options.today })
+    count(counts, doc, successor === null ? 'gone' : 'moved')
+    if (successor !== null)
       counts.corrected++
   }
 }
@@ -399,7 +492,7 @@ function finalizeRedirects(
 }
 
 /**
- * Two-pass redirect builder for large releases: keeps only a compact sorted
+ * Redirect builder for large releases, which reads them instead of holding them: keeps only a compact sorted
  * `BigUint64Array` of `after` ids (~8 B/doc) and, of the documents, only the dropped
  * ones and those one of them may lead to (`SuccessorSearch`).
  */
@@ -434,7 +527,12 @@ export async function computeRedirectsTwoPass(
     for await (const doc of readAfter())
       search.offer(doc)
   }
-  record(search, redirects, counts, options)
+  const left = record(search, redirects, counts, options)
+  if (left.size > 0) {
+    for await (const doc of readAfter())
+      left.offer(doc)
+  }
+  recordReworded(left, redirects, counts, options)
 
   return finalizeRedirects(redirects, afterIds, counts, options)
 }
@@ -468,7 +566,10 @@ export function computeRedirects(
   }
   for (const doc of newer)
     search.offer(doc)
-  record(search, redirects, counts, options)
+  const left = record(search, redirects, counts, options)
+  for (const doc of newer)
+    left.offer(doc)
+  recordReworded(left, redirects, counts, options)
 
   return finalizeRedirects(redirects, afterIds, counts, options)
 }
