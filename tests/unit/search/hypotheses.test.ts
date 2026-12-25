@@ -76,6 +76,15 @@ describe('country selection order', () => {
     expect(queryLanguage(tokenize('rue de'))).toBe('fr')
   })
 
+  it('the small word after a type that several languages share tells which it is (#313)', () => {
+    const language = (q: string) => queryLanguage(tokenize(q))
+    expect(['avenue des champs élysées 50', 'place de la concorde', "place d'armes 3", 'boulevard de waterloo 10'].map(language)).toEqual(['fr', 'fr', 'fr', 'fr'])
+    expect(['avenida da liberdade 10', 'avenida dos aliados', 'avenida de la constitución 3', 'plaza del sol'].map(language)).toEqual(['pt', 'pt', 'es', 'es'])
+    expect(['avenue of the americas', 'avenue a', 'park avenue', 'place'].map(language)).toEqual(['en', 'en', 'en', 'en'])
+    // So the postcode and the number are told apart.
+    expect(buildHypotheses(tokenize('75008 avenue des champs élysées 50'))[0]).toMatchObject({ country: 'FR', postcode: '75008', houseNumber: { number: '50' } })
+  })
+
   it('reads a shortened street type at the start in the language that writes it so (#250, #252)', () => {
     const language = (q: string) => queryLanguage(tokenize(q))
     expect(['c/ mayor 10 madrid', 'C. Mayor 10, Madrid'].map(language)).toEqual(['es', 'es'])

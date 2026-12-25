@@ -164,6 +164,8 @@ const checks: Check[] = [
   [307, 'carrer de manacor palma', 'es', /Manacor, .*Palma/],
   [307, 'calle miguel de unamuno zaragoza', 'es', /^Calle Miguel de Unamuno, .*Zaragoza/],
   [307, 'highway 6 nakusp', 'ca', /^Highway 6, .*Nakusp/i],
+  [313, '75008 avenue des champs élysées 50', '', /^50 Avenue des Champs[- ][ÉE]lys[ée]es, 75008/i],
+  [313, 'avenida da liberdade 10 lisboa', '', /Avenida da Liberdade.*Lisboa/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

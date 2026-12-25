@@ -19,7 +19,7 @@ import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
-import { COMPOUND_SUFFIXES, FRENCH_DIRECTIONALS, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
+import { COMPOUND_SUFFIXES, FRENCH_DIRECTIONALS, linkWordsOf, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
 import { isDateNumber, otherNumeral } from '../streetNumerals'
 import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
@@ -136,7 +136,9 @@ const MIN_WRITTEN_TYPE = 4
  * still being typed counts half. A type the tokenizer takes apart (`c.so`,
  * `p.zza`) counts as the one word it is. A word that only ends like a type
  * says nothing against one written out: `avenue bertie albrecht` is not in
- * Finnish, whose roads end in `tie`.
+ * Finnish, whose roads end in `tie`. The small word after a type tells its
+ * languages apart: `avenue des champs elysees` is not English, and `avenida
+ * da` is Portuguese (#313).
  */
 export function queryLanguage(query: TokenizedQuery): Language | undefined {
   let scores: Map<Language, number> | undefined
@@ -171,6 +173,9 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
     if (languages) {
       // A letter is a weaker sign than a word: `avenue c` is not Slovenian.
       add(languages, token.text.length === 1 ? weight / 2 : weight)
+      const linked = next?.shape === 'word' && !next.partial ? languages.filter(language => linkWordsOf([language]).has(next.text)) : []
+      if (linked.length)
+        add(linked, weight / 2)
       continue
     }
     if (token.partial || token.text.length < MIN_COMPOUND_STEM + 2)
