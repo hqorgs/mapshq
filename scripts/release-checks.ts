@@ -98,6 +98,7 @@ const checks: Check[] = [
   [293, 'Ülase väikekoht 5, Külitse alevik', 'ee', /^Ülase väikekoht 5, (\d{5} )?Külitse alevik/],
   [301, 'manchester xing', 'us', /^Manchester Crossing/i],
   [301, 'regency rdg', 'us', /^Regency Ridge/i],
+  [301, 'regency ridge', 'us', /^Regency Ridge/i],
   [301, 'caddis bnd', 'us', /^Caddis Bend/i],
   [301, 'kennedy hts madison', 'us', /^Kennedy Heights.*Madison/i],
   [302, 'unnamed road', 'us', /^(?!Unnamed Road)/i],

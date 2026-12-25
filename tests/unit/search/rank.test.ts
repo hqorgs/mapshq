@@ -235,6 +235,13 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
     expect(first('rue de clichy paris')).toBe('clichy')
     expect(first('rue de clichy par')).toBe('clichy')
     expect(first('rue de paris clichy')).toBe('paris')
+    // The street called just that, before one with half the name in a town that starts with the rest.
+    const ridge = hit('ridge', 0.9, { name: 'regency ridge', locality: ['andover'], country: 'US', importance: 600_000, display: { street: 'Regency Ridge', locality: 'Andover' } })
+    const court = hit('court', 0.9, { name: 'regency ct', name_alt: ['regency court'], locality: ['ridgecrest'], country: 'US', importance: 700_000, display: { street: 'Regency Ct', locality: 'Ridgecrest' } })
+    const regency = (queryText: string) => rank([{ hit: court }, { hit: ridge }], { hasNumber: false, hasProximity: false, queryText, limit: 5 })[0]!.hit.document.id
+    expect(regency('regency ridge')).toBe('ridge')
+    expect(regency('regency ridgec')).toBe('court')
+    expect(regency('regency court ridgecrest')).toBe('court')
     // Another word typed is the engine's to weigh.
     expect(first('rue de clichy paris 92110')).toBe('paris')
     // No query text: the same order as before agreement existed.

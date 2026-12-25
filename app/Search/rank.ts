@@ -440,7 +440,18 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
     score += 0.5
   else if (localities.some(l => l !== own && named(l)))
     score += 0.25
-  return score
+  return isWholeName(words, names, doc) ? Math.max(score, WHOLE_NAME) : score
+}
+
+/**
+ * What a street agrees at least whose name is all of the query (#301): more
+ * than one with its type left out in a town that begins with the last word.
+ * `regency ridge` is Regency Ridge, not Regency Court in Ridgecrest.
+ */
+const WHOLE_NAME = 0.95
+
+function isWholeName(words: readonly string[], names: readonly string[], doc: { country?: string, kind?: StreetHit['document']['kind'] }): boolean {
+  return doc.kind !== 'place' && words.length > 1 && (names.includes(words.join(' ')) || names.includes(indexSpelling(words, doc.country).join(' ')))
 }
 
 /**
