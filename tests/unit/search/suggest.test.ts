@@ -7,6 +7,7 @@ import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { DEFAULT_SUGGEST_CONFIG, serverTiming, suggest } from '../../../app/Search/suggest'
+import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
 import { ApiError } from '../../../app/Support/ApiError'
 import { sampleDocuments, sampleStore } from '../../fixtures/sample'
 
@@ -365,6 +366,28 @@ describe('suggest pipeline (#53)', () => {
     expect(searches).toBe(1)
     // Nor when places are not wanted.
     expect(await find('rafína att', 'GR', { types: ['street'] })).toEqual(['mhq:street:9502'])
+  })
+
+  it('finds a number on either stretch of a street that reads the same, and lists the street once (#306)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const stretch = (id: string, lng: number, importance: number) => ({ ...base, id, name: 'e main st', name_alt: ['east main st'], country: 'US', locality: ['sun prairie'], region: ['wi'], postcodes: ['53590'], importance, location: { lat: 43.18, lng }, display: { street: 'East Main Street', locality: 'Sun Prairie', region: 'WI', postcode: '53590' } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('stretches')
+    await index.import('stretches', [stretch('9801', -89.21, 500_000), stretch('9802', -89.17, 200_000)])
+    await index.activate('stretches')
+    const blob = (houseNumber: string) => decodeStreet(encodeStreet([{ houseNumber, unit: null, postcode: null, placement: 'rooftop', sourceId: 0, latE6: fromDegrees(43.18), lngE6: fromDegrees(-89.17) }]), ['register'])
+    const numbers = new Map([['9801', blob('100')], ['9802', blob('4000')]])
+    const store = {
+      lookupStreets: async (refs: ReadonlyArray<{ id: string | bigint, houseNumber?: string }>) => ({
+        status: 'ok',
+        release: 'stretches',
+        streets: refs.map(r => ({ id: String(r.id), found: true, addresses: 1, match: findHouseNumber(numbers.get(String(r.id))!, r.houseNumber!) })),
+      }),
+    } as unknown as NonNullable<Parameters<typeof suggest>[1]['store']>
+    const texts = async (q: string) => (await suggest({ q, params: params({ countries: ['US'] }) }, { index, store, attribution }, CONFIG)).body.results.map(r => r.text)
+    expect(await texts('east main st sun prairie')).toEqual(['East Main Street, Sun Prairie, WI 53590'])
+    expect((await texts('4000 east main st sun prairie'))[0]).toBe('4000 East Main Street, Sun Prairie, WI 53590')
+    expect((await texts('100 east main st sun prairie'))[0]).toBe('100 East Main Street, Sun Prairie, WI 53590')
   })
 
   it('chicago il: the city a region\'s code follows, before the streets named after it', async () => {

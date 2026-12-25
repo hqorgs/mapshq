@@ -82,6 +82,23 @@ describe('ranking (#51)', () => {
     expect(first('pl', 'exact', 'exact', 'ES')).toBe('Plaza')
   })
 
+  it('shows a street that reads the same twice only once, and every address on it (#306)', () => {
+    const stretch = (id: string, lng: number, importance: number, extra: Partial<StreetDocument['display']> = {}, numberHit?: Resolution['numberHit']): RankCandidate => ({
+      hit: hit(id, 0.9, { name: 'e main st', locality: ['sun prairie'], location: { lat: 43.18, lng }, importance, display: { street: 'East Main Street', locality: 'Sun Prairie', region: 'WI', postcode: '53590', ...extra } }),
+      ...(numberHit ? { resolution: res(numberHit, '300') } : {}),
+    })
+    const ids = (candidates: RankCandidate[], limit = 5): string[] =>
+      rank(candidates, { hasNumber: candidates.some(c => c.resolution), hasProximity: false, queryText: 'east main street sun prairie', limit, shown: true }).map(r => r.hit.document.id)
+    expect(ids([stretch('town', -89.17, 20), stretch('city', -89.21, 5000)])).toEqual(['city'])
+    // The next result takes the place of the one left out.
+    expect(ids([stretch('city', -89.21, 5000), stretch('town', -89.17, 4000), stretch('other', -89.2, 20, { postcode: '53591' })], 2)).toEqual(['city', 'other'])
+    // Far apart, or written another way, they are two streets.
+    expect(ids([stretch('city', -89.21, 5000), stretch('far', -88.9, 20)])).toEqual(['city', 'far'])
+    expect(ids([stretch('city', -89.21, 5000), stretch('burke', -89.17, 20, { locality: 'Burke' })])).toEqual(['city', 'burke'])
+    // The number is on the smaller stretch: its address comes first, and the street once.
+    expect(ids([stretch('city', -89.21, 5000, {}, 'none'), stretch('town', -89.17, 20, {}, 'exact'), stretch('west', -89.25, 10, {}, 'none')])).toEqual(['town', 'city'])
+  })
+
   it('counts a street without any known house numbers as unknown, not as a miss (#266)', () => {
     const order = (london: Partial<RankCandidate>): string[] => rank([
       { hit: hit('missouri', 0.9, {}, 6_750_000), resolution: res('exact', '10') },

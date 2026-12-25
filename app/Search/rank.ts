@@ -22,7 +22,8 @@
  * `relevance` encodes the tier and the blend in one number in 0..1, so it is
  * non-increasing down the list by construction. Duplicates sharing a result
  * id (the same street reached by two hypotheses) collapse to the best one,
- * and the list is cut to `limit` only after ranking.
+ * and, in the list that is shown, so do two stretches of a street that would
+ * read the same (#306). The list is cut to `limit` only after ranking.
  */
 
 import type { Resolution } from './resolveHouseNumber'
@@ -30,6 +31,7 @@ import type { StreetHit } from './StreetIndex'
 import { canonicalWords } from './CountryProfile'
 import { editDistance } from './MemoryStreetIndex'
 import { foldText } from './normalize'
+import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
 import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 
@@ -86,6 +88,8 @@ export interface RankContext {
   /** By hypothesis, the text of a reading in another spelling (`king s rd` for `kings road`, #253): its hits are compared with that. */
   otherTexts?: ReadonlyArray<string | undefined>
   limit: number
+  /** The list is the one shown: a street that reads the same twice is in it once. Not for choosing which streets to look a number up in, for it may be on either. */
+  shown?: boolean
   /** Attach score parts (the playground, #124; the caller only sets this for secret keys). */
   debug?: boolean
 }
@@ -450,6 +454,11 @@ export function namesOtherType(words: readonly string[], doc: Pick<StreetHit['do
   return own.size === 1 && !own.has([...typed][0]!)
 }
 
+/** What a document agrees with the query, less `OTHER_TYPE_TYPED` when that applies. */
+function lessOtherType(agrees: number, words: readonly string[], doc: StreetHit['document']): number {
+  return agrees > OTHER_TYPE_TYPED && namesOtherType(words, doc) ? agrees - OTHER_TYPE_TYPED : agrees
+}
+
 /**
  * How important a place must be to be what a person means by its bare name.
  * Uppsala, Cork and Eger are above it; every town called Street, Union,
@@ -514,6 +523,42 @@ function isCityBeingTyped(queryText: string, doc: Pick<StreetHit['document'], 'k
   return doc.kind === 'place' && doc.importance >= NAMED_CITY_IMPORTANCE && [doc.name, ...(doc.name_alt ?? [])].some(name => name.startsWith(queryText))
 }
 
+/** How far apart two streets that read the same may be to be shown as one: the two sides of a town, not two towns. */
+const SAME_STREET_M = 10_000
+
+/** What a street is shown as, when that is all there is to it: undefined for an address and for what is not a street. */
+function streetLine(candidate: RankedCandidate): string | undefined {
+  const doc = candidate.hit.document
+  const resolution = candidate.resolution
+  if (doc.kind !== 'street' || !doc.display?.street || (resolution && resolution.numberHit !== 'none'))
+    return undefined
+  return [doc.country, doc.display.street, doc.display.locality, doc.display.region, doc.display.postcode].map(part => foldText(part ?? '')).join('|')
+}
+
+/**
+ * The first `limit` results, without a street that reads the same as a better
+ * one close by (#306): a street is a document per stretch, and per
+ * municipality it runs through, and nobody can choose between two equal lines.
+ * An address keeps its own line, on whichever stretch its number is.
+ */
+function withoutTwins(ranked: readonly RankedCandidate[], limit: number): RankedCandidate[] {
+  const kept: RankedCandidate[] = []
+  const shown = new Map<string, RankedCandidate[]>()
+  for (const candidate of ranked) {
+    if (kept.length >= limit)
+      break
+    const line = streetLine(candidate)
+    if (line !== undefined) {
+      const same = shown.get(line) ?? []
+      if (same.some(other => haversineMeters(other.hit.document.location, candidate.hit.document.location) <= SAME_STREET_M))
+        continue
+      shown.set(line, [...same, candidate])
+    }
+    kept.push(candidate)
+  }
+  return kept
+}
+
 export function rank(candidates: readonly RankCandidate[], ctx: RankContext): RankedCandidate[] {
   const limit = Math.max(0, ctx.limit)
   if (candidates.length === 0 || limit === 0)
@@ -554,7 +599,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
-    const agreement = agrees > OTHER_TYPE_TYPED && namesOtherType(words, doc) ? agrees - OTHER_TYPE_TYPED : agrees
+    const agreement = lessOtherType(agrees, words, doc)
     const d = c.hit.distanceMeters
     const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
     const imp = doc.importance > 0 ? doc.importance : 0
@@ -591,7 +636,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     return v
   }
   out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const sliced = out.length > limit ? out.slice(0, limit) : out
+  const sliced = ctx.shown ? withoutTwins(out, limit) : out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {
       const entry = sliced[i]!
@@ -602,8 +647,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isPlaceBeforeRegion(queryText, doc)
       const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
-      const agreement = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
-      const number = hasNumber && !isPlace ? numberScore(entry, agreement) : 0
+      const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
+      const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
+      const agreement = lessOtherType(agrees, words, doc)
       const d = entry.hit.distanceMeters
       const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
       const imp = doc.importance > 0 ? doc.importance : 0

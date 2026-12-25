@@ -792,6 +792,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     queryText,
     otherTexts: hypotheses.map(h => h.reason === 'named-house' ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined),
     limit: params.limit,
+    shown: true,
     ...(config.rank ? { weights: config.rank } : {}),
     ...(request.debug ? { debug: true } : {}),
   })
