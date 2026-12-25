@@ -681,15 +681,16 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const found = (list: StreetHit[], i: number): StreetHit[] => hypotheses[i]!.countryAsWord ? list.filter(hit => !hit.droppedTokens) : list
   // Nothing has all the words typed: a typo is only tried as the few most
   // common words of all countries, so ask again where the street's language is
-  // spoken (#320: `via di mone tarpeo roma`). Those are the answer, unless
-  // they leave out more of the words.
+  // spoken (#320: `via di mone tarpeo roma`). The ranking tells which has more
+  // of the address: elsewhere is a Rue Jean Robert Hira for `roberta hira iela`.
   const { spokenIn } = hypotheses[0]!
   if (!tier1Result.degraded && spokenIn && hitLists.every(list => list.every(hit => hit.droppedTokens))) {
     try {
       const there = await searchTier1(deps, searches.map(search => ({ ...search, countries: spokenIn })), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-      const leftOut = (lists: StreetHit[][]): number => Math.min(...lists.flat().map(hit => hit.droppedTokens ?? 0))
-      if (there.hitLists.some(list => list.length) && leftOut(there.hitLists) <= leftOut(hitLists))
-        hitLists = marked(there.hitLists)
+      hitLists = marked(there.hitLists).map((list, i) => {
+        const ids = new Set(list.map(hit => hit.document.id))
+        return [...list, ...hitLists[i]!.filter(hit => !ids.has(hit.document.id))]
+      })
       townsDegraded = there.degraded
     }
     catch (error) {

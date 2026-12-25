@@ -174,6 +174,7 @@ const checks: Check[] = [
   [320, '41 via di mone tarpeo roma', '', /^Via di Monte Tarpeo 41, Roma/],
   [320, '2 via pontida mil', '', /^Via Pontida 2, Milano/, 5],
   [320, '16 rannamäe tee tall', '', /^Rannamäe tee 16\b/, 5],
+  [320, '1 roberta hira iela rīga', '', /^Roberta Hirša iela 1, Rīga/],
   [313, 'avenida da liberdade 10 lisboa', '', /Avenida da Liberdade.*Lisboa/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */

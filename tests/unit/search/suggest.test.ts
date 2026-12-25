@@ -338,6 +338,9 @@ describe('suggest pipeline (#53)', () => {
       { ...doc('9504', 'street', 'IT', 'via pontida', 'Legnano', 600_000), region: ['milanese'] },
       doc('9505', 'street', 'IT', 'via di monte tarpeo', 'Roma', 500_000),
       doc('9506', 'place', 'IT', 'roma', 'Roma', 940_000),
+      doc('9509', 'street', 'LV', 'roberta hirsa iela', 'Riga', 500_000),
+      doc('9510', 'place', 'LV', 'riga', 'Riga', 900_000),
+      doc('9511', 'street', 'FR', 'r jean roberta hira', 'Le Moule', 500_000),
       doc('9507', 'street', 'PL', 'polna', 'Warszawa', 500_000),
       doc('9508', 'place', 'PL', 'warszawa', 'Warszawa', 930_000),
     ])
@@ -347,11 +350,13 @@ describe('suggest pipeline (#53)', () => {
     const search = index.search.bind(index)
     index.search = async (hypotheses, options) => {
       asked.push(...hypotheses.map(h => h.town))
-      return (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town || hypotheses[i]!.countries ? hits : hits.filter(hit => !['9502', '9503', '9505'].includes(hit.document.id)))
+      return (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town || hypotheses[i]!.countries ? hits : hits.filter(hit => !['9502', '9503', '9505', '9509'].includes(hit.document.id)))
     }
     const towns = (await loadBigTowns(index))!
     const find = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution, towns }, CONFIG)).body.results.map(r => r.id)
     expect((await find('via di mone tarpeo roma'))[0]).toBe('mhq:street:9505')
+    // More of its words are in a street elsewhere, but not the town.
+    expect((await find('roberta hira iela riga'))[0]).toBe('mhq:street:9509')
     asked.length = 0
     expect(await find('via pontida mil')).toContain('mhq:street:9503')
     expect(asked.filter(Boolean)[0]).toBe('milano')
