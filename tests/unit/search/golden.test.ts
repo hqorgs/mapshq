@@ -98,6 +98,14 @@ describe('golden-query suite (#59)', () => {
     expect((await evaluateGolden([place('mhq:place:gone', 'gone')], async () => []))[0]!.byClass.clean).toMatchObject({ rows: 1, recallAt1: 0 })
   })
 
+  it('judges a query asked as written by itself, outside the sampled recall', async () => {
+    const sampled: GoldenRow = { q: '8 rue de miromesnil paris', class: 'clean', country: 'FR', expectText: 'Miromesnil' }
+    const landmark: GoldenRow = { q: 'tour eiffel', class: 'clean', country: 'FR', expectText: 'Eiffel', pinned: true, asWritten: true }
+    const [report] = await evaluateGolden([sampled, landmark], async () => [{ text: '8 Rue de Miromesnil, Paris' }])
+    expect(report!.byClass.clean).toEqual({ rows: 1, recallAt1: 1, recallAt5: 1 })
+    expect(judgeGolden([report!]).reasons).toEqual(['FR: 1 pinned row(s) failed'])
+  })
+
   it('fails below thresholds, on a pinned failure, and on a baseline drop', () => {
     const report = { country: 'FR', byClass: { clean: { rows: 100, recallAt1: 0.94, recallAt5: 0.99 }, typo: { rows: 100, recallAt1: 0.9, recallAt5: 0.95 } }, medianKeystrokes: 9, failures: [], pinnedFailures: 1 }
     const verdict = judgeGolden([report], undefined, { FR: { typo: 0.93 } })

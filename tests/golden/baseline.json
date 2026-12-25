@@ -2,19 +2,29 @@
   "AT": {
     "clean": 1.0,
     "prefix": 0.99,
-    "typo": 0.91
+    "typo": 0.93
   },
   "BE": {
     "clean": 0.98,
     "prefix": 0.98,
+    "typo": 0.95
+  },
+  "BG": {
+    "clean": 1.0,
+    "prefix": 1.0,
     "typo": 0.98
   },
   "CA": {
     "clean": 0.96,
     "prefix": 0.96,
-    "typo": 0.95
+    "typo": 0.97
   },
   "CH": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.99
+  },
+  "CY": {
     "clean": 1.0,
     "prefix": 1.0,
     "typo": 0.98
@@ -27,82 +37,116 @@
   "DK": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.96
+    "typo": 0.92
   },
   "ES": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.89
+    "typo": 0.92
   },
   "FI": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.99
+    "typo": 0.98
   },
   "FO": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.97
+    "typo": 0.96
   },
   "FR": {
     "clean": 0.98,
     "prefix": 0.98,
-    "typo": 0.94
+    "typo": 0.97
   },
   "GB": {
     "clean": 0.99,
     "prefix": 0.96,
-    "typo": 0.94
+    "typo": 0.96
+  },
+  "GR": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.99
   },
   "HR": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.97
+    "typo": 0.99
+  },
+  "HU": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.98
+  },
+  "IE": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.96
   },
   "IS": {
     "clean": 1.0,
     "prefix": 0.98,
-    "typo": 0.98
+    "typo": 1.0
   },
   "IT": {
     "clean": 0.99,
     "prefix": 0.84,
-    "typo": 0.9
+    "typo": 0.91
   },
   "LU": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.98
+    "typo": 1.0
   },
   "LV": {
     "clean": 1.0,
     "prefix": 0.98,
     "typo": 0.91
   },
+  "MT": {
+    "clean": 0.98,
+    "typo": 0.91
+  },
   "MX": {
     "clean": 0.97,
     "prefix": 0.97,
-    "typo": 0.82
+    "typo": 0.85
   },
   "NL": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.97
+    "typo": 0.98
   },
   "NO": {
     "clean": 0.99,
     "prefix": 0.98,
-    "typo": 0.92
+    "typo": 0.95
   },
   "PL": {
     "clean": 0.95,
     "prefix": 0.95,
     "typo": 0.88
   },
+  "PT": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 0.97
+  },
+  "RO": {
+    "clean": 1.0,
+    "prefix": 0.99,
+    "typo": 0.99
+  },
+  "SE": {
+    "clean": 1.0,
+    "prefix": 1.0,
+    "typo": 1.0
+  },
   "SI": {
     "clean": 1.0,
     "prefix": 1.0,
-    "typo": 0.99
+    "typo": 1.0
   },
   "US": {
     "clean": 0.99,

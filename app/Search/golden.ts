@@ -37,7 +37,7 @@ export interface GoldenRow {
   maxRank?: number
   /** Must pass regardless of thresholds (the ADR reference queries). */
   pinned?: boolean
-  /** Asked only as written: no prefix or typo row is made from it, so it does not weigh on a country's sampled recall. */
+  /** Asked only as written: no prefix or typo row is made from it, and it is in no class's recall, which is of the sampled rows. Pinned, it fails a run by itself. */
   asWritten?: boolean
 }
 
@@ -238,10 +238,12 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
         continue
       }
       const rank = rankOf(hits, row)
-      const t = tally[row.class] ??= { rows: 0, at1: 0, at5: 0 }
-      t.rows++
-      if (rank === 1) t.at1++
-      if (rank !== null && rank <= 5) t.at5++
+      if (!row.asWritten) {
+        const t = tally[row.class] ??= { rows: 0, at1: 0, at5: 0 }
+        t.rows++
+        if (rank === 1) t.at1++
+        if (rank !== null && rank <= 5) t.at5++
+      }
       if (rank === null || rank > (row.maxRank ?? 1))
         failures.push({ q: row.q, class: row.class, rank, pinned: !!row.pinned, expected: row.expectId ?? row.expectIds?.join(' or ') ?? row.expectText, got: hits.slice(0, 3).map(h => ({ id: h.id, text: h.text })) })
       if (typed !== null) keystrokes.push(typed)
