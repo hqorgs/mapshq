@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
-import { httpSearch } from '../../../app/Search/goldenSearch'
+import { httpInRelease, httpSearch } from '../../../app/Search/goldenSearch'
 import { makeSampleRelease } from '../../fixtures/release'
 
 const answer = (): Response => Response.json({ results: [{ id: 'mhq:street:1', text: 'High Street, Oxford OX1' }] })
@@ -25,6 +25,17 @@ function api(answers: Response[]) {
 }
 
 describe('the golden suite against a running API (#59)', () => {
+  it('asks whether the release has a feature', async () => {
+    const server = api([answer(), new Response('{}', { status: 404 }), new Response('', { status: 521 }), answer(), new Response('', { status: 401 })])
+    const has = httpInRelease('https://api.example', { key: 'mk_internal', ...server })
+    expect(await has('mhq:address:1:11%20B')).toBe(true)
+    expect(server.asked[0]!.url.pathname).toBe('/v1/retrieve/mhq%3Aaddress%3A1%3A11%2520B')
+    expect(server.asked[0]!.headers).toEqual({ 'X-MapsHQ-Key': 'mk_internal' })
+    expect(await has('mhq:place:2')).toBe(false)
+    expect(await has('mhq:place:3')).toBe(true)
+    await expect(has('mhq:place:4')).rejects.toThrow('HTTP 401')
+  })
+
   it('sends the key, the row\'s context and reads the results', async () => {
     const server = api([answer()])
     const hits = await httpSearch('https://api.example', { key: 'mk_internal', ...server })({ q: 'high street', countries: ['GB'], proximity: { lat: 51.7, lng: -1.2 } })

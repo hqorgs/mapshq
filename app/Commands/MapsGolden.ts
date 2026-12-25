@@ -17,7 +17,7 @@ import { ExitCode } from '@stacksjs/types'
 import type { GoldenReport } from '../Search/golden'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { GOLDEN_SAMPLE_MODES, sampleGoldenRows } from '../Search/goldenSampler'
-import { GOLDEN_BASELINE, GOLDEN_DIR, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
+import { GOLDEN_BASELINE, GOLDEN_DIR, httpInRelease, httpSearch, localSearch, readGoldenFile } from '../Search/goldenSearch'
 import { readPointer } from '../Search/release'
 import { closeRuntime } from '../Search/runtime'
 
@@ -30,6 +30,7 @@ function printReport(r: GoldenReport): void {
   const parts = Object.entries(r.byClass).map(([cls, s]) => `${cls} ${(s!.recallAt1 * 100).toFixed(1)}% @1, ${(s!.recallAt5 * 100).toFixed(1)}% @5 (${s!.rows})`)
   log.info(`${r.country}: ${parts.join('; ')}; median keystrokes ${r.medianKeystrokes ?? 'n/a'}`)
   for (const f of r.failures.slice(0, 10)) log.info(`  miss [${f.class}] ${JSON.stringify(f.q)} rank ${f.rank ?? '-'}, expected ${f.expected ?? '-'}, got ${JSON.stringify(f.got?.map(h => h.text) ?? [])}`)
+  if (r.absent?.length) log.info(`  not counted, the release does not have them (${r.absent.length}): ${r.absent.slice(0, 20).join('; ')}`)
 }
 
 export default defineCommand((cli) => {
@@ -72,11 +73,14 @@ export default defineCommand((cli) => {
           .filter(r => !options.pois || !options.country || r.country === options.country.toUpperCase())
         const rows = expandRows(clean, seed)
 
-        const search = options.baseUrl ? httpSearch(options.baseUrl, { key: options.key, onUnreachable: status => log.warn(`the API could not be reached (HTTP ${status}) at ${new Date().toISOString()}; trying again`) }) : await localSearch()
+        const http = { key: options.key, onUnreachable: (status: number) => log.warn(`the API could not be reached (HTTP ${status}) at ${new Date().toISOString()}; trying again`) }
+        const search = options.baseUrl ? httpSearch(options.baseUrl, http) : await localSearch()
+        // The rows may be newer than what a running API serves. A release being built has to have them all.
+        const inRelease = options.baseUrl ? httpInRelease(options.baseUrl, http) : undefined
         const concurrency = options.baseUrl ? Number(options.concurrency ?? 2) : 1
         if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error('--concurrency must be a whole number from 1 to 16')
         // Printed as each country is done, so a run that is cut short still says what it found.
-        const reports = await evaluateGolden(rows, search, { keystrokes: true, concurrency, onReport: options.json ? undefined : printReport })
+        const reports = await evaluateGolden(rows, search, { keystrokes: true, concurrency, inRelease, onReport: options.json ? undefined : printReport })
         const baselineFile = options.pois ? POI_BASELINE : GOLDEN_BASELINE
         const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : {}
         const verdict = judgeGolden(reports, config.mapshq.golden.thresholds, baseline, config.mapshq.golden.tolerance)

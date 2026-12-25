@@ -75,23 +75,19 @@ const UNREACHABLE = new Set([502, 504, 520, 521, 522, 523, 524])
 /** How long it is given to come back, try by try: a gateway restart took 10 s (#262). */
 const UNREACHABLE_WAITS_MS = [2_000, 4_000, 8_000, 16_000]
 
+type Ask = (url: URL) => Promise<Response>
+
 /**
- * Search through a running API. A 429 or 503 that asks for a short wait is
+ * Asks a running API. A 429 or 503 that asks for a short wait is
  * tried again: relevance is what the answers say, and how many are refused
  * under load is the load test's to judge. An API that cannot be reached gets
  * half a minute, so a restart does not end a run of an hour.
  */
-export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): GoldenSearch {
+function asker(options: HttpSearchOptions): Ask {
   const send = options.fetch ?? ((url, init) => fetch(url, init))
   const sleep = options.sleep ?? (ms => Bun.sleep(ms))
   const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}
-  return async ({ q, proximity, countries, types }) => {
-    const url = new URL('/v1/suggest', baseUrl)
-    url.searchParams.set('q', q)
-    url.searchParams.set('limit', '5')
-    if (proximity) url.searchParams.set('proximity', `${proximity.lat},${proximity.lng}`)
-    if (countries) url.searchParams.set('countries', countries.join(','))
-    if (types) url.searchParams.set('types', types.join(','))
+  return async (url) => {
     let res = await send(url, { headers })
     for (const wait of UNREACHABLE_WAITS_MS) {
       if (!UNREACHABLE.has(res.status)) break
@@ -107,8 +103,35 @@ export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): Go
       await sleep(wait)
       res = await send(url, { headers })
     }
+    return res
+  }
+}
+
+/** Search through a running API. */
+export function httpSearch(baseUrl: string, options: HttpSearchOptions = {}): GoldenSearch {
+  const ask = asker(options)
+  return async ({ q, proximity, countries, types }) => {
+    const url = new URL('/v1/suggest', baseUrl)
+    url.searchParams.set('q', q)
+    url.searchParams.set('limit', '5')
+    if (proximity) url.searchParams.set('proximity', `${proximity.lat},${proximity.lng}`)
+    if (countries) url.searchParams.set('countries', countries.join(','))
+    if (types) url.searchParams.set('types', types.join(','))
+    const res = await ask(url)
     if (!res.ok) throw new Error(`${url.pathname}?q=${q}: HTTP ${res.status}`)
     const body = await res.json() as { results: Array<{ id?: string, text: string }> }
     return body.results.map(r => ({ id: r.id, text: r.text }))
+  }
+}
+
+/** Whether the release a running API serves has a feature (`EvaluateOptions.inRelease`). */
+export function httpInRelease(baseUrl: string, options: HttpSearchOptions = {}): (id: string) => Promise<boolean> {
+  const ask = asker(options)
+  return async (id) => {
+    const url = new URL(`/v1/retrieve/${encodeURIComponent(id)}`, baseUrl)
+    const res = await ask(url)
+    await res.body?.cancel()
+    if (!res.ok && res.status !== 404) throw new Error(`${url.pathname}: HTTP ${res.status}`)
+    return res.ok
   }
 }

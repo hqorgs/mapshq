@@ -58,6 +58,8 @@ export interface GoldenReport {
    */
   failures: Array<{ q: string, class: GoldenClass, rank: number | null, pinned: boolean, expected?: string, got?: GoldenHit[] }>
   pinnedFailures: number
+  /** Queries whose feature the release does not have (`EvaluateOptions.inRelease`). In no class's recall: search cannot find them. */
+  absent?: string[]
 }
 
 export interface GoldenThresholds {
@@ -128,10 +130,22 @@ export function typoVariant(q: string, seed: number): string | null {
   return out.join(' ')
 }
 
-/** Expand clean rows into prefix and typo rows (seeded), keeping the clean ones. */
+/** A number for a text (FNV-1a), the same wherever it is asked. */
+function seedOf(text: string): number {
+  let hash = 0x811C9DC5
+  for (let i = 0; i < text.length; i++)
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  return hash >>> 0
+}
+
+/**
+ * Expand clean rows into prefix and typo rows (seeded), keeping the clean
+ * ones. A row's typo depends on the row alone, so adding rows or a country
+ * leaves every other row's as it was and recall can be compared.
+ */
 export function expandRows(clean: readonly GoldenRow[], seed = 1): GoldenRow[] {
   const out: GoldenRow[] = []
-  clean.forEach((row, n) => {
+  clean.forEach((row) => {
     out.push(row)
     if (row.class !== 'clean' || row.asWritten)
       return
@@ -139,7 +153,7 @@ export function expandRows(clean: readonly GoldenRow[], seed = 1): GoldenRow[] {
     // Half of a place's region is still a query (`uppsala upp`); half of a two-word street is any street.
     if (words.length > 2 || (words.length === 2 && row.expectId?.startsWith('mhq:place:')))
       out.push({ ...row, class: 'prefix', q: `${words.slice(0, -1).join(' ')} ${words.at(-1)!.slice(0, Math.max(1, Math.ceil(words.at(-1)!.length / 2)))}`, maxRank: Math.max(row.maxRank ?? 1, 5), pinned: false })
-    const typo = typoVariant(row.q, seed * 100_003 + n)
+    const typo = typoVariant(row.q, seedOf(`${seed} ${row.country} ${row.q}`))
     if (typo)
       out.push({ ...row, class: 'typo', q: typo, pinned: false })
   })
@@ -174,6 +188,11 @@ export interface EvaluateOptions {
   keystrokes?: boolean
   /** Rows searched at once. Default 1; the report is the same for any number. */
   concurrency?: number
+  /**
+   * Whether the release has a feature. Asked for each one a row wanted and did
+   * not get: rows drawn from newer data name places an older release lacks.
+   */
+  inRelease?: (id: string) => Promise<boolean>
   /** Called with each country's report as soon as it is done. */
   onReport?: (report: GoldenReport) => void
 }
@@ -193,16 +212,31 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
   const byCountry = new Map<string, GoldenRow[]>()
   for (const row of rows) byCountry.set(row.country, [...(byCountry.get(row.country) ?? []), row])
   const reports: GoldenReport[] = []
+  const known = new Map<string, Promise<boolean>>()
+  const missing = async (row: GoldenRow, hits: readonly GoldenHit[]): Promise<boolean> => {
+    const ids = row.expectId ? [row.expectId] : row.expectIds ?? []
+    if (!options.inRelease || !ids.length || rankOf(hits, row) !== null) return false
+    for (const id of ids) {
+      if (!known.has(id)) known.set(id, options.inRelease(id))
+      if (await known.get(id)) return false
+    }
+    return true
+  }
   for (const [country, list] of [...byCountry.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const tally: Partial<Record<GoldenClass, { rows: number, at1: number, at5: number }>> = {}
     const failures: GoldenReport['failures'] = []
     const keystrokes: number[] = []
-    const answers = await mapLimited(list, options.concurrency ?? 1, async row => ({
-      row,
-      hits: await search({ q: row.q, proximity: row.proximity, countries: row.countries, types: row.types }),
-      typed: options.keystrokes && row.class === 'clean' ? await keystrokesToTop5(row, search) : null,
-    }))
-    for (const { row, hits, typed } of answers) {
+    const absent: string[] = []
+    const answers = await mapLimited(list, options.concurrency ?? 1, async (row) => {
+      const hits = await search({ q: row.q, proximity: row.proximity, countries: row.countries, types: row.types })
+      const gone = await missing(row, hits)
+      return { row, hits, gone, typed: options.keystrokes && !gone && row.class === 'clean' ? await keystrokesToTop5(row, search) : null }
+    })
+    for (const { row, hits, typed, gone } of answers) {
+      if (gone && !row.pinned) {
+        if (row.class === 'clean') absent.push(row.q)
+        continue
+      }
       const rank = rankOf(hits, row)
       const t = tally[row.class] ??= { rows: 0, at1: 0, at5: 0 }
       t.rows++
@@ -222,6 +256,7 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
       medianKeystrokes: keystrokes.length ? keystrokes[Math.floor((keystrokes.length - 1) / 2)]! : null,
       failures,
       pinnedFailures: failures.filter(f => f.pinned).length,
+      ...(absent.length ? { absent } : {}),
     }
     reports.push(report)
     options.onReport?.(report)
@@ -229,17 +264,24 @@ export async function evaluateGolden(rows: readonly GoldenRow[], search: GoldenS
   return reports
 }
 
+/** The share of a country's clean rows a release may lack before that is a fault in the release, not its age. */
+const MAX_ABSENT = 0.1
+
 export interface GoldenVerdict { ok: boolean, reasons: string[] }
 
 /**
  * Pass or fail: thresholds on clean and typo recall@1, every pinned row,
- * and no drop below the committed baseline by more than `tolerance`.
+ * a release that has what the rows name (`MAX_ABSENT`), and no drop below the committed baseline by more than `tolerance`.
  */
 export function judgeGolden(reports: readonly GoldenReport[], thresholds: GoldenThresholds = DEFAULT_GOLDEN_THRESHOLDS, baseline: Record<string, Partial<Record<GoldenClass, number>>> = {}, tolerance = 0.01): GoldenVerdict {
   const reasons: string[] = []
   for (const r of reports) {
     if (r.pinnedFailures)
       reasons.push(`${r.country}: ${r.pinnedFailures} pinned row(s) failed`)
+    const absent = r.absent?.length ?? 0
+    const named = absent + (r.byClass.clean?.rows ?? 0)
+    if (absent > named * MAX_ABSENT)
+      reasons.push(`${r.country}: the release lacks ${absent} of the ${named} features its rows name`)
     const clean = r.byClass.clean?.recallAt1
     const typo = r.byClass.typo?.recallAt1
     if (clean !== undefined && clean < thresholds.clean)

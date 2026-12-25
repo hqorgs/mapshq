@@ -71,6 +71,33 @@ describe('golden-query suite (#59)', () => {
     expect(rows[1]!.maxRank).toBe(5)
   })
 
+  it('keeps a row\'s typo when other rows and countries are added', () => {
+    const row: GoldenRow = { q: '8 rue de miromesnil paris', class: 'clean', country: 'FR', expectText: 'Miromesnil' }
+    const typo = (rows: GoldenRow[]) => expandRows(rows).find(r => r.class === 'typo' && r.country === 'FR')!.q
+    expect(typo([{ q: 'hauptstrasse 12 berlin', class: 'clean', country: 'DE', expectText: 'Berlin' }, row])).toBe(typo([row]))
+  })
+
+  it('leaves out of recall what the release does not have, and fails when that is a lot', async () => {
+    const place = (id: string, q: string): GoldenRow => ({ q, class: 'clean', country: 'HU', expectId: id })
+    const rows = Array.from({ length: 10 }, (_, i) => place(`mhq:place:${i}`, `town${i}`))
+    const asked: string[] = []
+    const run = (list: GoldenRow[]) => evaluateGolden(
+      expandRows(list),
+      async ({ q }) => q.startsWith('gone') ? [] : [{ id: `mhq:place:${q === 'town9' ? 'other' : list.find(r => r.q === q)?.expectId?.split(':')[2]}`, text: q }],
+      { inRelease: async (id) => { asked.push(id); return !id.includes('gone') } },
+    )
+    const [report] = await run([...rows, place('mhq:place:gone', 'gone')])
+    expect(report!.absent).toEqual(['gone'])
+    // One of ten is missed although the release has it.
+    expect(report!.byClass.clean).toMatchObject({ rows: 10, recallAt1: 0.9 })
+    expect(asked.filter(id => id === 'mhq:place:gone')).toHaveLength(1)
+    expect(judgeGolden([report!]).reasons).toEqual(['HU: clean recall@1 90.0% < 95%'])
+    const [many] = await run([...rows.slice(0, 9), place('mhq:place:gone1', 'gone1'), place('mhq:place:gone2', 'gone2')])
+    expect(judgeGolden([many!]).reasons).toEqual(['HU: the release lacks 2 of the 11 features its rows name'])
+    // Not asked to tell them apart, as in the release gate: a miss.
+    expect((await evaluateGolden([place('mhq:place:gone', 'gone')], async () => []))[0]!.byClass.clean).toMatchObject({ rows: 1, recallAt1: 0 })
+  })
+
   it('fails below thresholds, on a pinned failure, and on a baseline drop', () => {
     const report = { country: 'FR', byClass: { clean: { rows: 100, recallAt1: 0.94, recallAt5: 0.99 }, typo: { rows: 100, recallAt1: 0.9, recallAt5: 0.95 } }, medianKeystrokes: 9, failures: [], pinnedFailures: 1 }
     const verdict = judgeGolden([report], undefined, { FR: { typo: 0.93 } })
