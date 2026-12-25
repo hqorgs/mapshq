@@ -33,7 +33,7 @@ import { resolveLocation } from './location'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { buildHypotheses } from './Query/hypotheses'
-import { namedHouses } from './Query/namedHouse'
+import { namedHouses, villagesTyped } from './Query/namedHouse'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
@@ -639,8 +639,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (towns)
     hitLists = hitLists.map((list, i) => [...list, ...townsTyped(hypotheses[i]!, searches[i]!, list, towns)])
   hypotheses.push(...houses)
-  // With the house's name found in it, every word typed is in the address.
-  hitLists.push(...villages.map(list => list.map(hit => ({ ...hit, textScore: 1 }))))
+  hitLists.push(...villages.map((list, i) => villagesTyped(list, houses[i]!)))
   if (params.bbox)
     hitLists = hitLists.map(list => list.filter(hit => inBbox(hit, params.bbox!)))
   lap('tier1')
@@ -783,7 +782,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     hasNumber: wantsAddress && (hypotheses.some(h => !!h.houseNumber && h.reason !== 'named-house') || candidates.some(c => hypotheses[c.hypothesis!]!.reason === 'named-house')),
     hasProximity: !!params.proximity,
     queryText,
-    otherTexts: hypotheses.map(h => h.reason === 'other-spelling' || h.reason === 'named-house' ? h.search.text : undefined),
+    otherTexts: hypotheses.map(h => h.reason === 'named-house' ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined),
     limit: params.limit,
     ...(config.rank ? { weights: config.rank } : {}),
     ...(request.debug ? { debug: true } : {}),

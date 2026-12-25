@@ -3,9 +3,10 @@
  * countryside an address is `Tohvri, Laeva küla` or `Ezermalas, Stopiņu pag.`,
  * a third of all addresses there. The registers have the name as the house
  * number of a village without streets, so the query is also read as a name and
- * a village: the village is searched, and the name looked up in it.
+ * a village: the village is searched by its name, and the house looked up in it.
  */
 
+import type { StreetHit } from '../StreetIndex'
 import type { Hypothesis, HypothesisContext } from './hypotheses'
 import { foldWords } from '../normalize'
 import { profileFor } from '../profiles'
@@ -49,10 +50,33 @@ export function namedHouses(q: string, reading: Hypothesis | undefined, context:
   if (reading.houseNumber && !q.includes(','))
     return []
   return splits(q.trim()).filter(({ name }) => isHouseName(name)).flatMap(({ name, village, nameLast }) => {
+    const read = (text: string): Hypothesis | undefined => buildHypotheses(text, { ...context, countries: [profile.code] })[0]
     // With the name last, or a space after it, the village is typed in full.
-    const [place] = buildHypotheses(nameLast || /[\s,]$/.test(q) ? `${village} ` : village, { ...context, countries: [profile.code] })
-    if (!place || place.houseNumber || !place.search.text)
+    const whole = nameLast || /[\s,]$/.test(q)
+    const place = read(whole ? `${village} ` : village)
+    // The village by its own name: every street of a parish matches the parish's (`Stopiņu pag.`).
+    const [own, ...around] = village.split(',')
+    const near = read(whole || around.length ? `${own} ` : own!)
+    const text = near?.search.text.split(' ').filter(word => word !== near.postcodeWord).join(' ')
+    if (!place || !near || !text || near.houseNumber)
       return []
-    return [{ ...place, reason: 'named-house' as const, houseNumber: { number: '', suffix: name }, search: { ...place.search, kinds: ['street' as const], dropTokens: false } }]
+    return [{ ...place, reason: 'named-house' as const, houseNumber: { number: '', suffix: name }, search: { ...near.search, text, kinds: ['street' as const], fields: ['name' as const, 'name_alt' as const], dropTokens: false } }]
   })
+}
+
+/** Below a full text match by more than one of the bands the rank cuts it into (`RankWeights.buckets`). */
+const ELSEWHERE = 0.75
+
+/**
+ * The villages found for such a reading, scored for when the house is in one:
+ * then every word typed is in the address. Several villages have one name, so
+ * one in the municipality, region or postcode typed after it goes first.
+ */
+export function villagesTyped(hits: readonly StreetHit[], reading: Hypothesis): StreetHit[] {
+  const words = ` ${reading.words} `
+  const isAround = ({ document }: StreetHit): boolean =>
+    (!!reading.postcode && !!document.postcodes?.includes(reading.postcode))
+    || [...(document.locality ?? []), ...(document.region ?? [])].some(place => place !== document.name && words.includes(` ${place} `))
+  const anyAround = hits.some(isAround)
+  return hits.map(hit => ({ ...hit, textScore: anyAround && !isAround(hit) ? ELSEWHERE : 1 }))
 }

@@ -32,6 +32,10 @@ beforeAll(async () => {
     street('3', 'EE', 'maksa kula', ['maksa kula', 'kastre vald'], 'tartu maakond', { street: 'Mäksa küla', locality: 'Mäksa küla' }),
     street('4', 'EE', 'ulase vaikekoht', ['kulitse alevik', 'kambja vald'], 'tartu maakond', { street: 'Ülase väikekoht', locality: 'Külitse alevik' }),
     street('5', 'LV', 'stopinu pag', ['stopinu pag'], 'ropazu nov', { street: 'Stopiņu pag.', locality: 'Stopiņu pag.', postcode: 'LV-2130' }),
+    // More streets of the parish than are looked up, each with its name as the region.
+    ...Array.from({ length: 30 }, (_, i) => street(`6${i}`, 'LV', `ozolu ${i} iela`, ['ulbroka'], 'stopinu pag', { street: `Ozolu ${i} iela`, locality: 'Ulbroka', postcode: 'LV-2130' }, 60)),
+    // Another village of one name, in another parish.
+    street('7', 'EE', 'laeva kula', ['laeva kula', 'kastre vald'], 'voru maakond', { street: 'Laeva küla', locality: 'Laeva küla' }, 90),
     street('6', 'LV', 'ezermalas iela', ['ulbroka', 'stopinu pag'], 'ropazu nov', { street: 'Ezermalas iela', locality: 'Ulbroka', postcode: 'LV-2130' }, 50),
   ])
   await index.activate('named')
@@ -43,6 +47,7 @@ beforeAll(async () => {
     ['4', blob('5', 'Kivi')],
     ['5', blob('Ezermalas', 'Vecstārasti')],
     ['6', blob('1', '3')],
+    ['7', blob('Lepiku', 'Sepa')],
   ])
   deps = {
     index: Object.assign(Object.create(index), { search: (list: unknown[], options: never) => { searches += list.length; return index.search(list as never, options) } }),
@@ -73,6 +78,11 @@ describe('a house with a name', () => {
       expect([q, first?.id, first?.text]).toEqual([q, 'mhq:address:1:Tohvri', 'Tohvri, Laeva küla'])
     }
     expect((await ask('Vana Tohvri, Laeva küla'))[0]!.id).toBe('mhq:address:1:Vana%20Tohvri')
+    // Two villages of one name: the one that has the house, or the one in the municipality typed.
+    expect((await ask('Lepiku, Laeva küla'))[0]!.id).toBe('mhq:address:7:Lepiku')
+    expect((await ask('Sepa, Laeva küla, Tartu vald'))[0]!.id).toBe('mhq:address:1:Sepa')
+    expect((await ask('Sepa, Laeva küla, Kastre vald'))[0]!.id).toBe('mhq:address:7:Sepa')
+    expect((await ask('Tohvri, 60608 Laeva küla'))[0]!.id).toBe('mhq:address:1:Tohvri')
     expect((await ask('Kalda 2, Laeva küla'))[0]!.text).toBe('Kalda 2, Laeva küla')
   })
 
