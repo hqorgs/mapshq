@@ -149,3 +149,7 @@
 {"q":"233 s wacker dr chicago","class":"clean","country":"US","expectText":"233 South Wacker Drive, Chicago","pinned":true,"asWritten":true}
 {"q":"1 apple park way cupertino","class":"clean","country":"US","expectText":"1 Apple Park Way, Cupertino","pinned":true,"asWritten":true}
 {"q":"new york","class":"clean","country":"US","types":["place"],"expectText":"New York City, New York","pinned":true,"asWritten":true}
+{"q":"manchester xing","class":"clean","country":"US","countries":["US"],"expectText":"Manchester Crossing","asWritten":true}
+{"q":"regency rdg","class":"clean","country":"US","countries":["US"],"expectText":"Regency Ridge","asWritten":true}
+{"q":"caddis bnd","class":"clean","country":"US","countries":["US"],"expectText":"Caddis Bend","asWritten":true}
+{"q":"laurel crst","class":"clean","country":"US","countries":["US"],"expectText":"Laurel Crest","asWritten":true}

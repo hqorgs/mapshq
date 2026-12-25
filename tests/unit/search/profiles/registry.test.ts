@@ -121,6 +121,17 @@ describe('reference queries from the architecture ADR', () => {
       expect(reachable.some(text => text.startsWith(canonicalText(partial, de, { keepLast: true })))).toBe(true)
   })
 
+  it('lists a US street under its official short ending written out, and leaves other words alone (#301)', () => {
+    const us = profileFor('US')!
+    expect(canonicalStreet('Manchester Xing', us)).toEqual({ name: 'manchester xing', alt: ['manchester crossing'] })
+    expect(canonicalStreet('Regency Rdg', us).alt).toContain('regency ridge')
+    // First in a name it is another word: Crst is no crest there, and Point Pleasant is `Pt`.
+    expect(canonicalStreet('Pt Pleasant Road', us).alt).not.toContain('point pleasant rd')
+    for (const name of ['Joan of Arc', 'W Fry Boulevard', 'La Via Drive', 'Ave Sta Maria', 'Old KY 80'])
+      expect([name, canonicalStreet(name, us).alt.filter(alt => /arcade|ferry|viaduct|station|key/.test(alt))]).toEqual([name, []])
+    expect(profileFor('GB')!.shortEndings.size).toBe(0)
+  })
+
   it('gives a US Plaza one name, however the address register and the Census shorten it', () => {
     const us = profileFor('US')!
     expect(canonicalStreet('South 68th Plz', us).name).toBe(canonicalStreet('South 68th Plaza', us).name)

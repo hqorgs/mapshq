@@ -49,6 +49,24 @@ describe('suggest pipeline (#53)', () => {
     expect(top.properties!.confidence).toBe('rooftop')
   })
 
+  it('manchester xing: finds Manchester Crossing, and a street registered as Xing (#301)', async () => {
+    const streets = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const street = (id: string, display: string, town: string) => {
+      const { name, alt } = canonicalStreet(display, profileFor('US')!)
+      return { ...base, id, name, name_alt: alt, locality: [town.toLowerCase()], region: ['wi'], country: 'US', display: { street: display, locality: town, region: 'WI' } }
+    }
+    await streets.createRelease('endings')
+    await streets.import('endings', [street('1', 'Manchester Crossing', 'Waunakee'), street('2', 'Regency Xing', 'Madison'), street('3', 'Manchester Road', 'Waunakee'), street('4', 'Regency Ridge', 'Madison')])
+    await streets.activate('endings')
+    const first = async (q: string): Promise<string | undefined> => (await suggest({ q, params: params() }, { index: streets, store: null, attribution }, CONFIG)).body.results[0]?.text
+    expect(await first('manchester xing')).toStartWith('Manchester Crossing')
+    expect(await first('manchester xing waunakee')).toStartWith('Manchester Crossing')
+    expect(await first('regency xing madison')).toStartWith('Regency Xing')
+    expect(await first('regency crossing madison')).toStartWith('Regency Xing')
+    expect(await first('regency rdg')).toStartWith('Regency Ridge')
+  })
+
   it('answers the town of an address whose street the index does not have (#264)', async () => {
     const towns = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street')!

@@ -16,7 +16,7 @@ import type { Language } from '../profiles/languages'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
 import type { UnitTail } from './unitTail'
-import { canonicalText } from '../CountryProfile'
+import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
 import { COMPOUND_SUFFIXES, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
@@ -731,6 +731,14 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
       if (namesStreet(rest, primary!.profile))
         add({ ...first, search: { ...search, text: rest }, reason: 'without-postcode' })
     }
+  }
+
+  // `manchester xing`: most registers write Crossing, some the short form (#301).
+  if (out.length < MAX_HYPOTHESES) {
+    const first = out[0]!
+    const writtenOut = withoutShortEndings(first.search.text.split(' '), primary!.profile)
+    if (writtenOut)
+      add({ ...first, search: { ...first.search, text: writtenOut.join(' ') }, reason: 'other-spelling' })
   }
 
   if (

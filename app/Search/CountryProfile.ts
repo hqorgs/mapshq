@@ -43,6 +43,12 @@ export interface CountryProfile {
   readonly streetTypes: ReadonlyMap<string, string>
   /** Canonical street type to its written-out word, for the expanded `name_alt`. */
   readonly expansions: ReadonlyMap<string, string>
+  /**
+   * Official short forms of words that close a street name but are no street
+   * type here (`xing` for crossing, #301). The index has a street under both,
+   * and a query is searched as typed and written out.
+   */
+  readonly shortEndings: ReadonlyMap<string, string>
   /** Street-type forms written glued to the name, longest first. */
   readonly compoundSuffixes: readonly string[]
   /** Other shortened words (`saint` to `st`, `north` to `n`). */
@@ -201,6 +207,8 @@ export interface ProfileDefinition {
   districtIsPlace?: boolean
   /** See `CountryProfile.townName`. */
   townName?: (name: string, within?: TownWithin) => string
+  /** See `CountryProfile.shortEndings`. */
+  shortEndings?: ReadonlyMap<string, string>
   /** Extra shortened words for this country only. */
   words?: Record<string, string>
   /** See `CountryProfile.codeFollowsCity`. */
@@ -281,6 +289,8 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     postcode,
     streetTypes,
     expansions,
+    // A state's code after a street is the state: `ky` is Kentucky, not Key.
+    shortEndings: new Map([...def.shortEndings ?? []].filter(([form]) => !streetTypes.has(form) && !words.has(form) && !regionCodes.has(form))),
     compoundSuffixes,
     words,
     units: new Set(gather(UNIT_DESIGNATORS)),
@@ -381,6 +391,13 @@ export function canonicalText(text: string, profile: CountryProfile, options: Ca
   return canonicalWords(foldWords(text), profile, options).join(' ')
 }
 
+/** Folded words with their official short forms written out (`manchester xing`), or undefined where there are none. */
+export function withoutShortEndings(words: readonly string[], profile: CountryProfile): string[] | undefined {
+  if (!profile.shortEndings.size || !words.some((word, i) => i > 0 && profile.shortEndings.has(word)))
+    return undefined
+  return words.map((word, i) => i > 0 ? profile.shortEndings.get(word) ?? word : word)
+}
+
 export interface CanonicalStreet {
   /** The indexed `name`. */
   name: string
@@ -439,6 +456,9 @@ export function canonicalStreet(raw: string, profile: CountryProfile): Canonical
     expanded.push(...expandWord(word, profile))
   }
   const alt = new Set<string>([folded.join(' '), expanded.join(' ')])
+  const writtenOut = withoutShortEndings(canonical, profile)
+  if (writtenOut)
+    alt.add(writtenOut.join(' '))
 
   const lastCanonical = canonical.at(-1)
   const lastExpanded = expanded.at(-1)

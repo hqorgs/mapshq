@@ -241,6 +241,11 @@ describe('query-side canonicalization', () => {
     expect(second('US', 'mlk dr atlanta')).toMatchObject({ reason: 'other-spelling', search: { text: 'martin luther king dr atlanta' } })
     expect(second('US', 'martin luther king jr blvd lubbock')!.search.text).toBe('mlk jr blvd lubbock')
     expect(second('US', '100 jfk blvd philadelphia')).toMatchObject({ search: { text: 'john f kennedy blvd philadelphia' }, houseNumber: { number: '100' } })
+    // An official short ending (#301), before the reading for Great Britain.
+    expect(second('US', '12 manchester xing waunakee')).toMatchObject({ reason: 'other-spelling', search: { text: 'manchester crossing waunakee' }, houseNumber: { number: '12' } })
+    expect(buildHypotheses('regency rdg east')[1]).toMatchObject({ reason: 'other-spelling' })
+    expect(second('US', '100 main st louisville ky')).toBeUndefined()
+    expect(second('GB', 'manchester xing')).toBeUndefined()
     // A possessive, whether its apostrophe is typed or not.
     expect(second('GB', 'kings road london')!.search).toMatchObject({ text: 'king s rd london', typos: false })
     expect(second('GB', "king's road london")!.search.text).toBe('kings rd london')

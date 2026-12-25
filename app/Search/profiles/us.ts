@@ -1,5 +1,9 @@
 import { defineProfile } from '../CountryProfile'
 import { NORTH_AMERICAN_DIRECTIONALS } from './languages'
+import { US_TYPES_AFTER } from './usStreetTypes'
+
+/** Short forms that are words of their own inside a name: Joan of Arc, Fry Boulevard, La Via, Sta (Santa) Maria. */
+const WORDS_TOO = new Set(['arc', 'fry', 'is', 'sta', 'un', 'via'])
 
 /** United States. Street types follow USPS Publication 28 abbreviations. */
 export default defineProfile({
@@ -11,6 +15,7 @@ export default defineProfile({
   unitMark: '#',
   districtIsPlace: false,
   words: NORTH_AMERICAN_DIRECTIONALS,
+  shortEndings: new Map([...US_TYPES_AFTER].filter(([form]) => !WORDS_TOO.has(form))),
   regions: {
     AL: 'Alabama',
     AK: 'Alaska',
