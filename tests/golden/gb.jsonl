@@ -380,3 +380,5 @@
 {"q":"ip3 0ab","class":"clean","country":"GB","expectId":"mhq:postcode:1220019659045283577:IP30AB"}
 {"q":"dh7 8xl","class":"clean","country":"GB","expectId":"mhq:postcode:4186879192930284373:DH78XL"}
 {"q":"dn14 8lf","class":"clean","country":"GB","expectId":"mhq:postcode:5087056338421706646:DN148LF"}
+{"q":"sw1a 2aa 10 downing street","class":"clean","country":"GB","countries":["GB"],"expectText":"Downing Street, City of Westminster","pinned":true,"asWritten":true}
+{"q":"10 downing street sw1a 2aa","class":"clean","country":"GB","countries":["GB"],"expectText":"Downing Street, City of Westminster","pinned":true,"asWritten":true}

@@ -181,9 +181,17 @@ function missed(hits: readonly StreetHit[], text: string): boolean {
   return hits.every(hit => (hit.droppedTokens ?? 0) * 2 >= words)
 }
 
+/** A hit of a reading without its postcode, as one that had to leave that word out, unless its street has it. */
+function missingPostcode(hit: StreetHit, reading: Hypothesis): StreetHit {
+  if (hit.document.postcodes?.includes(reading.postcodeWord!))
+    return hit
+  const words = reading.search.text.split(' ').length
+  return { ...hit, droppedTokens: (hit.droppedTokens ?? 0) + 1, textScore: hit.textScore * words / (words + 1) }
+}
+
 /** The words of a reading that may name its street and town: all but its postcode. */
 function addressWords(reading: Hypothesis, search: StreetHypothesis): string[] {
-  return search.text.split(' ').filter(word => word !== reading.postcode)
+  return search.text.split(' ').filter(word => word !== reading.postcodeWord)
 }
 
 /** Shortest last word that is looked for as a town: `b` would offer every town that starts with it. */
@@ -466,7 +474,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const remaining = (): number => Math.max(1, config.deadlineMs - (now() - start))
   const signal = AbortSignal.timeout(remaining())
   const tier1Result = await searchTier1(deps, searches, { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-  let hitLists = tier1Result.hitLists
+  let hitLists = tier1Result.hitLists.map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : list)
   let townsDegraded = false
   // "grafton street dublin ireland": a hit that had to leave out `ireland` is
   // no sign that it is a word of the address, so the country decides (#264).

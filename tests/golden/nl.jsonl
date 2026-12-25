@@ -150,3 +150,4 @@
 {"q":"24 handboogstraat amsterdam","class":"clean","country":"NL","expectId":"mhq:address:341387177738740399:24"}
 {"q":"3 korte niezel amsterdam","class":"clean","country":"NL","expectId":"mhq:address:1727196469770233310:3","countries":["NL"]}
 {"q":"8 waalsteeg amsterdam","class":"clean","country":"NL","expectId":"mhq:address:938005420695163903:8","countries":["NL"]}
+{"q":"1012 lg 1","class":"clean","country":"NL","countries":["NL"],"expectText":"Damrak 1, 1012 LG Amsterdam","pinned":true,"asWritten":true}

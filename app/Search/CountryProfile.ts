@@ -110,6 +110,12 @@ export interface CountryProfile {
   readonly unitMark?: string
   /** How a bare unit is written with the house number, where not simply after it (`UnitStyle`). */
   readonly unitStyle?: UnitStyle
+  /**
+   * Streets are asked for by the area of a full postcode (`sw1a` for
+   * `SW1A 2AA`). Britain's street register has no more than that, and Canada
+   * has a code per block face, which a neighbour's address does not share.
+   */
+  readonly streetPostcodeArea: boolean
   /** Houses have a registry number and a street number, written `677/10` (#241, `registryNumber.ts`). */
   readonly registryNumbers: boolean
 }
@@ -156,6 +162,8 @@ export interface ProfileDefinition {
   codeFollowsCity?: boolean
   /** See `CountryProfile.unitMark`. */
   unitMark?: string
+  /** See `CountryProfile.streetPostcodeArea`. */
+  streetPostcodeArea?: boolean
   /** See `CountryProfile.unitStyle`. */
   unitStyle?: UnitStyle
   /** Words that extend a house number in this country only, folded. */
@@ -232,6 +240,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
     townNames: new Map(Object.entries(def.townNames ?? {}).flatMap(([town, others]) => others.map(other => [foldText(other), foldText(town)] as const))),
     blockStreets: def.blockStreets ?? false,
+    streetPostcodeArea: def.streetPostcodeArea ?? false,
     openingTypes: new Map(Object.entries(def.openingTypes ?? {})),
     optionalWords: { between: new Set(def.optionalWords?.between ?? []), articles: new Set(def.optionalWords?.articles ?? []), ...(def.optionalWords?.openingType ? { openingType: def.optionalWords.openingType } : {}) },
     cityRegions: def.cityRegions ?? {},

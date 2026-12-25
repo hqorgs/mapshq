@@ -252,6 +252,32 @@ describe('suggest pipeline (#53)', () => {
     expect(asked.filter(Boolean)).toEqual([])
   })
 
+  it('finds the street of an address that opens with its postcode (#286)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const street = (id: string, raw: string, country: string, locality: string, postcodes: string[], importance = 500_000) => {
+      const { name, alt } = canonicalStreet(raw, profileFor(country)!)
+      return { ...base, id, name, name_alt: alt, country, locality: [locality], region: [], postcodes, importance, display: { street: raw, locality } }
+    }
+    const streets = new MemoryStreetIndex()
+    await streets.createRelease('postcodes')
+    await streets.import('postcodes', [
+      street('9401', 'Downing Street', 'GB', 'city of westminster', ['sw1a']),
+      street('9402', 'Downing Street', 'GB', 'manchester', ['m1'], 900_000),
+      street('9403', 'Via del Corso', 'IT', 'roma', []),
+      street('9404', 'Damrak', 'NL', 'amsterdam', ['1012lg', '1012']),
+      { ...street('9405', 'street', 'GB', 'somerset', []), kind: 'place' as const },
+    ])
+    await streets.activate('postcodes')
+    const find = async (q: string, country?: string) => (await suggest({ q, params: params(country ? { countries: [country] } : {}) }, { index: streets, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('sw1a 2aa 10 downing street', 'GB'))[0]).toBe('mhq:street:9401')
+    expect((await find('10 downing street sw1a 2aa', 'GB'))[0]).toBe('mhq:street:9401')
+    expect((await find('10 downing street sw1a 2aa'))[0]).toBe('mhq:street:9401')
+    // A postcode no street has: the street all the same.
+    expect((await find('m2 5aa 10 downing street manchester', 'GB'))[0]).toBe('mhq:street:9402')
+    expect((await find('00186 roma via del corso 10', 'IT'))[0]).toBe('mhq:street:9403')
+    expect((await find('1012 lg 1', 'NL'))[0]).toBe('mhq:street:9404')
+  })
+
   it('plein den haag: the square called just Plein, among all that end in plein (#267)', async () => {
     const squares = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street')!

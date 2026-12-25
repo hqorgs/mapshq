@@ -236,10 +236,34 @@ describe('query-side canonicalization', () => {
   it('keeps postcodes in the query in compact form and removes units', () => {
     const [h] = buildHypotheses('10 downing st, london sw1a 2aa', { countries: ['GB'] })
     expect(h!.postcode).toBe('sw1a2aa')
-    expect(h!.search.text).toBe('downing st london sw1a2aa')
+    // Britain's street register has the first half only (#286).
+    expect(h!.search.text).toBe('downing st london sw1a')
     const [unit] = buildHypotheses('350 5th ave apt 5 ', { countries: ['US'] })
     expect(unit!.unit).toEqual({ designator: 'apt', value: '5' })
     expect(unit!.search.text).toBe('5th ave')
+  })
+
+  it('reads the house number after a postcode that opens the query (#286)', () => {
+    const read = (q: string, country?: string) => buildHypotheses(q, country ? { countries: [country] } : {}).map(h => [h.postcode, h.houseNumber?.number, h.search.text])
+    expect(read('1012 lg 1', 'NL')).toEqual([['1012lg', '1', '1012lg']])
+    expect(read('3511 ce 5 utrecht', 'NL')).toEqual([['3511ce', '5', '3511ce utrecht']])
+    expect(read('sw1a 2aa 10 downing street', 'GB')).toEqual([['sw1a2aa', '10', 'sw1a downing street'], ['sw1a2aa', '10', 'downing street']])
+    expect(read('m5h 2n2 100 queen st w ', 'CA')[0]).toEqual(['m5h2n2', '100', 'm5h queen st w'])
+    expect(read('00186 roma via del corso 10', 'IT').map(r => r[2])).toEqual(['00186 roma via del corso', 'roma via del corso'])
+    expect(read('10118 350 5th ave ', 'US')).toEqual([['10118', '350', '10118 5th ave'], ['10118', '350', '5th ave']])
+    // One number before a numbered street stays the house's.
+    expect(read('10118 42 st', 'US')[0]![1]).toBe('10118')
+    expect(read('sw1a 2aa', 'GB')).toEqual([['sw1a2aa', undefined, 'sw1a2aa']])
+  })
+
+  it('takes the country from a full British or Canadian postcode (#286)', () => {
+    const country = (q: string, context = {}) => buildHypotheses(q, context)[0]!.country
+    expect(country('221b baker street nw1 6xe')).toBe('GB')
+    expect(country('10 downing street sw1a2aa', { ipCountry: 'FR' })).toBe('GB')
+    expect(country('100 queen st w m5h 2n2')).toBe('CA')
+    expect(country('10 downing street sw1a 2aa', { countries: ['US'] })).toBe('US')
+    for (const q of ['10 main st b2 2nd floor', '1200 nw 23rd st', '350 5th ave', 'apt e4 1st ave'])
+      expect(country(q)).toBe('US')
   })
 
   it('drops house-number markers', () => {

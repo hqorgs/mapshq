@@ -46,7 +46,7 @@ export interface HypothesisContext {
 }
 
 /** How the profile was chosen, strongest first. */
-export type ProfileSource = 'countries' | 'unit' | 'proximity' | 'ip' | 'language' | 'default'
+export type ProfileSource = 'countries' | 'unit' | 'postcode' | 'proximity' | 'ip' | 'language' | 'default'
 
 export interface ProfileChoice {
   profile: CountryProfile
@@ -62,8 +62,10 @@ export interface Hypothesis {
   /** The words of `search.text` with the ones the search may do without (`CountryProfile.optionalWords`): the line's own name, for `/v1/verify`. */
   words: string
   houseNumber?: HouseNumber
-  /** Compact postcode; it also stays in `search.text`. */
+  /** Compact postcode; it also stays in `search.text`, as `postcodeWord`. */
   postcode?: string
+  /** The word `search.text` asks for the postcode by: the code itself, or its area (`CountryProfile.streetPostcodeArea`). */
+  postcodeWord?: string
   unit?: { designator: string, value: string }
   /** The unit as it was typed (`Top 5`, `3º B`), to show when the register does not know it. */
   unitText?: string
@@ -74,9 +76,10 @@ export interface Hypothesis {
    * a postcode instead (`postcode-not-number`), a second profile that reads
    * the query differently (`other-profile`), or a mistyped street type
    * corrected (`street-type-typo`), or a name in its other spelling
-   * (`other-spelling`).
+   * (`other-spelling`), or the query without the postcode it opens with
+   * (`without-postcode`).
    */
-  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling'
+  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode'
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
   classified: ClassifiedQuery
@@ -200,9 +203,31 @@ function profileForLanguage(language: Language): CountryProfile | undefined {
   return PROFILE_BY_LANGUAGE.get(language)
 }
 
+/** Countries whose full postcodes no other country writes. A Dutch `1200 NW` is also a house on an American street. */
+const TELLING_POSTCODES = ['GB', 'CA'] as const
+
+/**
+ * The country of a full British or Canadian postcode in the query, in one
+ * word or two (`nw1 6xe`). `b2 2nd` is a flat and a numbered street.
+ */
+function countryOfPostcode({ tokens }: TokenizedQuery): string | undefined {
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
+    const next = tokens[i + 1]
+    for (const code of TELLING_POSTCODES) {
+      const { full, parts } = profileFor(code)!.postcode
+      if (full.test(token.text))
+        return code
+      if (next && next.segment === token.segment && !/^\d(?:st|nd|rd|th)$/.test(next.text) && parts?.[0].test(token.text) && parts[1].test(next.text) && full.test(token.text + next.text))
+        return code
+    }
+  }
+  return undefined
+}
+
 /**
  * Candidate profiles, best first, at most two. Order of authority:
- * explicit `countries`, a flat only one country writes so, the country
+ * explicit `countries`, a flat or a postcode only one country writes so, the country
  * containing the proximity point,
  * `CF-IPCountry`, then the language implied by a street-type word. A
  * language that the chosen country does not speak adds its own profile as
@@ -236,6 +261,9 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
   const unitProfile = profileFor(countryOfUnit(query) ?? '')
   if (unitProfile)
     return [{ profile: unitProfile, source: 'unit' }]
+  const postcodeProfile = profileFor(countryOfPostcode(query) ?? '')
+  if (postcodeProfile)
+    return [{ profile: postcodeProfile, source: 'postcode' }]
   const near = context.proximity ? countryAt(context.proximity) : null
   const nearProfile = near ? profileFor(near) : undefined
   const ipProfile = context.ipCountry ? profileFor(context.ipCountry) : undefined
@@ -287,6 +315,10 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
       if (postcode && first.text.length >= 5 && profile.code !== 'US') {
         reading.postcode = firstIndex
       }
+      // `10118 350 5th ave`: of two numbers before a street, the second is the house's.
+      else if (postcode && next && next.segment === first.segment && top(next) === 'number' && ['word', 'streetType'].includes(tokens[firstIndex + 2] ? top(tokens[firstIndex + 2]!) : '') && tokens.length > firstIndex + 3) {
+        reading.postcode = firstIndex
+      }
       else {
         reading.houseNumber = { token: firstIndex, value: numberOf(first)! }
         if (postcode)
@@ -297,6 +329,10 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
       reading.postcode = firstIndex
     }
   }
+
+  // A postcode with letters opens the query as well: `sw1a 2aa 10 downing street`.
+  if (first && !reading.houseNumber && top(first) === 'postcode' && isFullPostcode(first, profile))
+    reading.postcode = firstIndex
 
   // A house number after the street words: the last one in the street's segment.
   if (!reading.houseNumber) {
@@ -311,8 +347,11 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
       else if (seenWord && top(token) === 'number' && numberOf(token))
         chosen = i
     })
-    if (chosen === undefined && first && reading.postcode === undefined && top(first) === 'number' && numberOf(first) && !dated(firstIndex))
-      chosen = firstIndex
+    // Or the first word, but for the postcode: `1012 LG 1`, `1012 LG, 1 Damrak`.
+    const leadIndex = reading.postcode === firstIndex ? firstIndex + 1 : firstIndex
+    const lead = tokens[leadIndex]
+    if (chosen === undefined && lead && top(lead) === 'number' && numberOf(lead) && !dated(leadIndex))
+      chosen = leadIndex
     if (chosen !== undefined)
       reading.houseNumber = { token: chosen, value: numberOf(tokens[chosen]!)! }
   }
@@ -355,6 +394,7 @@ function hypothesisFrom(
   const unitWords: string[] = []
   let regionCode: string | undefined
   let postcode: string | undefined
+  let postcodeWord: string | undefined
 
   const tokens = classified.tokens
   for (let i = 0; i < tokens.length; i++) {
@@ -382,7 +422,9 @@ function hypothesisFrom(
     }
     else if (i === reading.postcode) {
       postcode = token.candidates.find(c => c.class === 'postcode')!.value!
-      words.push(postcode)
+      // Alone it is what is looked for, so it stays whole.
+      postcodeWord = profile.streetPostcodeArea && profile.postcode.coarse && tokens.length > 1 ? profile.postcode.coarse(postcode) : postcode
+      words.push(postcodeWord)
     }
     else if (best.class === 'regionCode') {
       regionCode = best.value
@@ -434,8 +476,10 @@ function hypothesisFrom(
   const hypothesis: Hypothesis = { country: profile.code, source: choice.source, search, words: words.join(' '), reason, classified }
   if (reading.houseNumber)
     hypothesis.houseNumber = reading.houseNumber.value
-  if (postcode)
+  if (postcode) {
     hypothesis.postcode = postcode
+    hypothesis.postcodeWord = postcodeWord
+  }
   if (unit) {
     hypothesis.unit = unit
     if (unit.value)
@@ -566,6 +610,13 @@ function withOtherName(text: string, profile: CountryProfile): string | undefine
   return undefined
 }
 
+/** Whether words can be a street, with its type or its town: two, and not only small ones. `berlin` and `rue de` are not. */
+function namesStreet(text: string, profile: CountryProfile): boolean {
+  const words = text.split(' ')
+  const { between, articles } = profile.optionalWords
+  return words.length > 1 && words.some(word => word.length > 2 && /[a-z]/.test(word) && !profile.streetTypes.has(word) && !profile.expansions.has(word) && !between.has(word) && !articles.has(word))
+}
+
 function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {
   if (a.search.text !== b.search.text || a.postcode !== b.postcode)
     return false
@@ -623,8 +674,21 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     const other = classify(tail.query, secondary.profile)
     add(withUnit(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context), tail.unit))
   }
-  else if (
-    out.length < MAX_HYPOTHESES
+  // The engine drops words from the end when nothing has them all, so a
+  // postcode in front that no street has would cost the street (#286).
+  if (reading.postcode !== undefined && out.length < MAX_HYPOTHESES) {
+    const first = out[0]!
+    const { search, postcodeWord } = first
+    if (postcodeWord && search.text.startsWith(`${postcodeWord} `)) {
+      const rest = search.text.slice(postcodeWord.length + 1)
+      if (namesStreet(rest, primary!.profile))
+        add({ ...first, search: { ...search, text: rest }, reason: 'without-postcode' })
+    }
+  }
+
+  if (
+    !secondary
+    && out.length < MAX_HYPOTHESES
     && primary!.profile.code === DEFAULT_COUNTRY
     && (primary!.source === 'default' || primary!.source === 'language')
   ) {

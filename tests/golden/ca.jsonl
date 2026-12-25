@@ -149,3 +149,4 @@
 {"q":"64 edward st toronto","class":"clean","country":"CA","expectId":"mhq:address:4271484372856540954:64","countries":["CA"]}
 {"q":"160 rue du shannon montréal","class":"clean","country":"CA","expectId":"mhq:address:1153251379892017074:160","countries":["CA"]}
 {"q":"1000 rue sainte-catherine ouest montréal","class":"clean","country":"CA","expectText":"1000 rue Sainte-Catherine O","pinned":true,"asWritten":true}
+{"q":"m5h 2n2 100 queen st w","class":"clean","country":"CA","countries":["CA"],"expectText":"100 Queen ST W, Toronto","pinned":true,"asWritten":true}
