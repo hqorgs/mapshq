@@ -24,7 +24,12 @@
  * ZIP), the one whose points are nearest the range's midpoint wins. Many
  * address points carry no ZIP code, or the one across the road, so a range
  * that finds no street that way takes the one of its name with a point within
- * `SAME_STREET_M` of it (`by_place`). An edge listed under several names keeps
+ * `SAME_STREET_M` of it (`by_place`). Failing that, a compass word in front may
+ * be missing on one side: Utah's registers have `North Timpview Drive` for the
+ * Census' `Timpview Dr`, and Nebraska's `Old Potash Highway` for `W Old Potash
+ * Hwy`. Two different ones never meet: `N Main St` is not `S Main St`. A register
+ * that calls both halves of a street `4th Street` has every number twice: a
+ * number both `E 4th St` and `W 4th St` claim is not served. An edge listed under several names keeps
  * the name that joins, so each edge side appears once.
  *
  * **Conflicts.** A range conflicts with the address points it covers (same
@@ -43,6 +48,7 @@ import { config } from '@stacksjs/config'
 import { canonicalText } from '../Search/CountryProfile'
 import { numberedKey } from '../Search/numberedStreets'
 import { profileFor } from '../Search/profiles/index'
+import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
 import { MAX_NUMERIC_HOUSE_NUMBER, MAX_RANGE_SPAN } from '../Search/tier2/codec'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
@@ -51,7 +57,7 @@ import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 5
+export const TIGER_RANGES_VERSION = 6
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -249,6 +255,14 @@ export function usStreetMatcher(): (street: string) => string {
   }
 }
 
+const LEADING_DIRECTION = new RegExp(`^(?:${[...new Set(Object.values(NORTH_AMERICAN_DIRECTIONALS))].join('|')}) (.+)$`)
+
+/** A match key without the compass word in front: `n timpview dr` as `timpview dr`. `n st` is North Street and keeps it. */
+export function undirectedKey(key: string, streetTypes: Pick<ReadonlySet<string>, 'has'>): string {
+  const rest = LEADING_DIRECTION.exec(key)?.[1]
+  return rest && !streetTypes.has(rest) ? rest : key
+}
+
 export interface TigerReport {
   tigerRangesVersion: number
   vintage: string
@@ -353,7 +367,7 @@ const CELL_LNG = 0.01
  * (`streetOnlyFile`): an edge one of them was made from is its range, whatever
  * its name or ZIP code; any other range finds them like an address street.
  */
-export function joinRangesSql(input: { staged: string, addresses: string, streetOnly?: string, matches: string, out: string, maxGapMeters: number }): string {
+export function joinRangesSql(input: { staged: string, addresses: string, streetOnly?: string, matches: string, undirected: string, out: string, maxGapMeters: number }): string {
   const deg = (column: string): string => `(${column} / 1e6)`
   const midLat = `((${deg('r.start_lat_e6')} + ${deg('r.end_lat_e6')}) / 2)`
   const midLng = `((${deg('r.start_lng_e6')} + ${deg('r.end_lng_e6')}) / 2)`
@@ -363,6 +377,7 @@ export function joinRangesSql(input: { staged: string, addresses: string, street
   const expectedLng = `(${deg('b.start_lng_e6')} + ${t} * (${deg('b.end_lng_e6')} - ${deg('b.start_lng_e6')}))`
   return `
 CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR'});
+CREATE TEMP TABLE u AS SELECT * FROM read_json(${quoteSql(input.undirected)}, format = 'newline_delimited', columns = {street_match: 'VARCHAR', name: 'VARCHAR'});
 CREATE TEMP TABLE a AS
   SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.house_number AS number, c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
   FROM read_parquet(${quoteSql(input.addresses)}) c JOIN m ON m.street = c.street;
@@ -389,29 +404,37 @@ CREATE TEMP TABLE by_zip AS
     )
   ) WHERE rn = 1;
 CREATE TEMP TABLE lost AS
-  SELECT r.tlid, r.side, r.street, r.street_match, ${midLat} AS lat, ${midLng} AS lon
-  FROM read_parquet(${quoteSql(input.staged)}) r
+  SELECT r.tlid, r.side, r.street, r.street_match, u.name, ${midLat} AS lat, ${midLng} AS lon
+  FROM read_parquet(${quoteSql(input.staged)}) r JOIN u ON u.street_match = r.street_match
   ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side;
 -- The points of the streets those could be, one for each 50 metres or so.
 CREATE TEMP TABLE near AS
-  SELECT street_id, street_match, avg(lat) AS lat, avg(lon) AS lon, CAST(floor(avg(lat) / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(avg(lon) / ${CELL_LNG}) AS INTEGER) AS cx
+  SELECT q.street_id, q.street_match, u.name, avg(q.lat) AS lat, avg(q.lon) AS lon, CAST(floor(avg(q.lat) / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(avg(q.lon) / ${CELL_LNG}) AS INTEGER) AS cx
   FROM (SELECT street_id, street_match, lat, lon FROM a UNION ALL SELECT street_id, street_match, lat, lon FROM o) q
-  SEMI JOIN (SELECT DISTINCT street_match FROM lost) l ON l.street_match = q.street_match
-  GROUP BY street_id, street_match, floor(lat * 2000), floor(lon * 2000);
+  JOIN u ON u.street_match = q.street_match
+  SEMI JOIN (SELECT DISTINCT name FROM lost) l ON l.name = u.name
+  GROUP BY q.street_id, q.street_match, u.name, floor(q.lat * 2000), floor(q.lon * 2000);
 CREATE TEMP TABLE found AS
-  SELECT tlid, side, street, street_id FROM (
-    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY d, street_id, street) AS rn
+  SELECT tlid, side, street, street_match, street_id, NOT same AS undirected FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY NOT same, d, street_id, street) AS rn
     FROM (
-      SELECT c.tlid, c.side, c.street, near.street_id, ${metresSql('c.lat', 'c.lon', 'near.lat', 'near.lon')} AS d
+      SELECT c.tlid, c.side, c.street, c.street_match, near.street_id, near.street_match = c.street_match AS same, ${metresSql('c.lat', 'c.lon', 'near.lat', 'near.lon')} AS d
       FROM (
         SELECT * EXCLUDE (cell), CAST(floor(lat / ${CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
         FROM (SELECT *, unnest(range(9)) AS cell FROM lost)
-      ) c JOIN near ON near.street_match = c.street_match AND near.cy = c.cy AND near.cx = c.cx
+      ) c JOIN near ON near.name = c.name AND near.cy = c.cy AND near.cx = c.cx
+      -- Two compass words that differ are two streets.
+      WHERE near.street_match = c.street_match OR near.street_match = near.name OR c.street_match = c.name
     ) WHERE d <= ${SAME_STREET_M}
   ) WHERE rn = 1;
 CREATE TEMP TABLE best AS
-  SELECT b.* REPLACE (coalesce(b.street_id, f.street_id) AS street_id, coalesce(f.street, b.street) AS street), f.street_id IS NOT NULL AS by_place
+  SELECT b.* REPLACE (coalesce(b.street_id, f.street_id) AS street_id, coalesce(f.street, b.street) AS street, coalesce(f.street_match, b.street_match) AS street_match),
+    f.street_id IS NOT NULL AS by_place, coalesce(f.undirected, false) AS undirected
   FROM by_zip b LEFT JOIN found f ON f.tlid = b.tlid AND f.side = b.side;
+CREATE TEMP TABLE twice AS
+  SELECT DISTINCT b.tlid, b.side FROM best b JOIN best o ON o.street_id = b.street_id
+  WHERE b.undirected AND o.street_match <> b.street_match
+    AND b.from_hn <= o.to_hn AND b.to_hn >= o.from_hn AND (b.parity = 'all' OR o.parity = 'all' OR b.parity = o.parity);
 CREATE TEMP TABLE conf AS
   SELECT b.tlid, b.side, count(*) AS points,
     count(*) FILTER (WHERE ${metresSql(expectedLat, expectedLng, 'a.lat', 'a.lon')} > ${CONFLICT_RADIUS_M}) AS conflicts
@@ -443,11 +466,11 @@ CREATE TEMP TABLE fills AS
   WHERE b.street_id IS NOT NULL
     AND (g.street_id IS NULL OR (b.from_hn < coalesce(g.hi, b.from_hn + 1) AND b.to_hn > coalesce(g.lo, -1)));
 COPY (
-  SELECT b.* EXCLUDE (street_match), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict,
-    f.tlid IS NOT NULL AND coalesce(c.conflicts, 0) = 0
+  SELECT b.* EXCLUDE (street_match, undirected), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict,
+    f.tlid IS NOT NULL AND twice.tlid IS NULL AND coalesce(c.conflicts, 0) = 0
       AND b.from_hn > 0 AND b.to_hn > b.from_hn AND b.to_hn - b.from_hn <= ${MAX_RANGE_SPAN}
       AND ${metresSql(deg('b.start_lat_e6'), deg('b.start_lng_e6'), deg('b.end_lat_e6'), deg('b.end_lng_e6'))} <= ${input.maxGapMeters} AS served
-  FROM best b LEFT JOIN conf c USING (tlid, side) LEFT JOIN fills f USING (tlid, side)
+  FROM best b LEFT JOIN conf c USING (tlid, side) LEFT JOIN fills f USING (tlid, side) LEFT JOIN twice USING (tlid, side)
   ORDER BY b.street_id NULLS LAST, b.from_hn, b.tlid, b.side
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
 }
@@ -474,20 +497,37 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
   const matches = join(dir, 'street-matches.ndjson')
   const matchKey = usStreetMatcher()
   const writer = freshWriter(matches)
+  const keys = new Set<string>()
   try {
-    for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet([${[addresses, ...streetOnly ? [streetOnly] : []].map(quoteSql).join(', ')}], union_by_name = true) WHERE street IS NOT NULL AND street <> ''`))
-      writer.write(`${JSON.stringify({ street: row.street, street_match: matchKey(row.street) })}\n`)
+    for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet([${[addresses, ...streetOnly ? [streetOnly] : []].map(quoteSql).join(', ')}], union_by_name = true) WHERE street IS NOT NULL AND street <> ''`)) {
+      const key = matchKey(row.street)
+      keys.add(key)
+      writer.write(`${JSON.stringify({ street: row.street, street_match: key })}\n`)
+    }
   }
   finally {
     await writer.end()
+  }
+  for await (const row of duckdbRows<{ street_match: string }>(`SELECT DISTINCT street_match FROM read_parquet(${quoteSql(staged)})`))
+    keys.add(row.street_match)
+  const undirected = join(dir, 'street-undirected.ndjson')
+  const { streetTypes } = profileFor('US')!
+  const undirectedWriter = freshWriter(undirected)
+  try {
+    for (const key of keys)
+      undirectedWriter.write(`${JSON.stringify({ street_match: key, name: undirectedKey(key, streetTypes) })}\n`)
+  }
+  finally {
+    await undirectedWriter.end()
   }
 
   const out = rangesFile(buildDir)
   const tmp = `${out}.tmp`
   rmSync(tmp, { force: true })
-  await duckdbExec(joinRangesSql({ staged, addresses, ...streetOnly ? { streetOnly } : {}, matches, out: tmp, maxGapMeters }))
+  await duckdbExec(joinRangesSql({ staged, addresses, ...streetOnly ? { streetOnly } : {}, matches, undirected, out: tmp, maxGapMeters }))
   renameSync(tmp, out)
   rmSync(matches, { force: true })
+  rmSync(undirected, { force: true })
 
   let counts: { ranges: number, joinable: number, joined: number, with_points: number, conflicted: number, served: number, place: number, place_points: number, place_conflicts: number } | undefined
   for await (const row of duckdbRows<typeof counts>(`SELECT count(*) AS ranges, count(*) FILTER (WHERE zip IS NOT NULL) AS joinable, count(street_id) FILTER (WHERE zip IS NOT NULL) AS joined, count(*) FILTER (WHERE points > 0) AS with_points, count(*) FILTER (WHERE conflict) AS conflicted, count(*) FILTER (WHERE served) AS served, count(*) FILTER (WHERE by_place) AS place, count(*) FILTER (WHERE by_place AND points > 0) AS place_points, count(*) FILTER (WHERE by_place AND conflict) AS place_conflicts FROM read_parquet(${quoteSql(out)})`))
