@@ -85,6 +85,10 @@ describe('reading a business address (#323)', () => {
     ['MT', '30 Triq Il Palma', 'Triq il-Palma | 30'],
     ['MT', '151 Fortress St', 'Fortress Street | 151'],
     ['MT', '135, St Georges Road', 'St Georges Road | 135'],
+    ['MT', '71 triq il-Lunzjata(annunciation street)', 'Triq il-Lunzjata | 71'],
+    ['MT', '430 Triq Fleur - De - Lys', 'Triq Fleur-De-Lys | 430'],
+    ['MT', '12 VLT 1171', null],
+    ['CY', 'Avcılar sokak 27', 'Avcılar Sokak | 27'],
     ['MT', 'Triq il-Qatta', null],
     ['MT', 'Marsa Industrial Estate, A22', null],
   ])('%s: %s', (country, line, expected) => {
@@ -98,6 +102,8 @@ describe('reading a business address (#323)', () => {
     }
     expect(inTown('CY', 'Democratias 21 Ayia Napa', 'Αγία Νάπα')).toBe('Democratias | 21')
     expect(inTown('MT', '187, High Street Hamrun', 'Ħamrun')).toBe('High Street | 187')
+    expect(inTown('MT', '228 Triq is-Santwarju Ħaż-Żabbar', 'Żabbar')).toBe('Triq is-Santwarju | 228')
+    expect(inTown('MT', '97 Triq Ħal Tarxien', 'Tarxien')).toBe('Triq Ħal Tarxien | 97')
     expect(inTown('MT', '192 Triq Birzebbuga', 'Birżebbuġa')).toBe('Triq Birzebbuga | 192')
     expect(inTown('MT', '5 Triq il-Belt Valletta', 'Żurrieq')).toBe('Triq il-Belt Valletta | 5')
   })
@@ -175,7 +181,7 @@ describe('streets from business addresses (#323)', () => {
     ['BG', 'Булевард Витоша 14', 'София', '1000', SOF[0] + 0.0003, SOF[1]],
     ['CY', 'Λεωφόρος Αρχιεπισκόπου Μακαρίου Γ 10', 'Λεμεσός', '3025', LIM[0], LIM[1]],
     ['CY', 'Arch. Makariou III Avenue 12', 'Limassol', '3025', LIM[0] + 0.0002, LIM[1]],
-    ['CY', 'Arch. Makariou III Avenue 14', 'Λεμεσός', '3025', LIM[0] + 0.0003, LIM[1]],
+    ['CY', 'Arch. Makarios III Avenue 14', 'Λεμεσός', '3025', LIM[0] + 0.0003, LIM[1]],
     ['MT', '96 Triq Il-Kbira Mosta', 'Mosta', 'MST 4000', 35.909, 14.425],
     ['MT', '98 Triq il Kbira', 'Mosta', 'MST4000', 35.9091, 14.425],
     ['MT', '100 Triq il-Kbira', 'Mosta', 'MST4000', 35.9092, 14.425],
@@ -205,7 +211,7 @@ describe('streets from business addresses (#323)', () => {
     expect(new Set(rows.filter(r => r.country === 'CY').map(r => r.locality))).toEqual(new Set(['Λεμεσός']))
     expect(of('MT').every(row => /^Triq il-Kbira \| (?:96|98|100) \| Mosta \| MST 4000$/.test(row))).toBe(true)
     expect(of('MT').length).toBeGreaterThan(1)
-    expect(rows.filter(r => r.country === 'CY').map(r => [r.street, r.street_alt, r.locality, r.postal_city].join(' | '))).toContain('Λεωφόρος Αρχιεπισκόπου Μακαρίου Γ | Arch. Makariou III Avenue | Λεμεσός | Limassol')
+    expect(rows.filter(r => r.country === 'CY').map(r => [r.street, r.street_alt, r.locality, r.postal_city].join(' | '))).toContain('Λεωφόρος Αρχιεπισκόπου Μακαρίου Γ | Arch. Makarios III Avenue | Λεμεσός | Limassol')
 
     const mapping = mappingForSource({ slug: businessStreetSlug('HU'), provider: 'overture' })!
     expect(mapping.name).toBe('business-streets')

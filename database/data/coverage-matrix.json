@@ -2017,7 +2017,7 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about NNN houses, at approximate positions. Most side streets are missing.",
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 12,000 houses, at approximate positions. Most side streets are missing.",
         "#27 looks for an approved national source; the OSM gap layer decision does not cover Cyprus."
       ],
       "owners": [
@@ -2247,7 +2247,7 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about NNN houses, at approximate positions. Most side streets are missing.",
+        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 4,000 houses, at approximate positions. Most side streets are missing.",
         "#27 looks for an approved national source; the OSM gap layer decision does not cover Malta."
       ],
       "owners": [

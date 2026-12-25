@@ -128,13 +128,16 @@ const greekKey = (text: string): string => foldText(text)
 
 /** Most Cypriots leave the word for a street out, and write Archbishop Makarios III in many ways. */
 const cypriotStreetKey = (street: string): string => greekKey(foldText(street)
-  .replace(/\b(?:odos|leoforos|leof|street|str|st|avenue|ave|av|road|rd)\b/g, ' ').replace(/\barch(?:iep)?\b/g, 'archiepiskopou').replace(/\biii\b/g, 'g').replace(/\bii\b/g, 'b').replace(/\s+/g, ' ').trim())
+  .replace(/\b(?:odos|leoforos|leof|street|str|st|avenue|ave|av|road|rd)\b/g, ' ').replace(/\barch(?:iep|bishop)?\b/g, 'archiepiskopou').replace(/\bmakarios\b/g, 'makariou').replace(/\bfragklinou\b/g, 'franklin').replace(/\broosevelt\b/g, 'rousvelt').replace(/\biii\b/g, 'g').replace(/\bii\b/g, 'b').replace(/\s+/g, ' ').trim())
 
 /** Names in English that are more than the Greek one in Latin letters. */
 const CYPRIOT_TOWNS: Readonly<Record<string, string>> = { 'Λευκωσία': 'Nicosia', 'Λεμεσός': 'Limassol', 'Λάρνακα': 'Larnaca', 'Πάφος': 'Paphos', 'Αμμόχωστος': 'Famagusta', 'Κερύνεια': 'Kyrenia', 'Αγία Νάπα': 'Ayia Napa' }
 const CYPRIOT_KEYS = new Map(Object.entries(CYPRIOT_TOWNS).map(([greek, english]) => [greekKey(english), greekKey(greek)]))
 const cypriotTownKey = (town: string): string => CYPRIOT_KEYS.get(greekKey(town)) ?? greekKey(town)
 const MALTESE_TOWNS: Readonly<Record<string, string>> = { 'San Ġiljan': 'St Julian\'s', 'San Pawl il-Baħar': 'St Paul\'s Bay', 'Birgu': 'Vittoriosa', 'Bormla': 'Cospicua', 'Isla': 'Senglea' }
+
+/** Many Maltese towns are written with an article or `Ħal`: `Ħaż-Żabbar`, `Il-Ħamrun`, `Tal-Pietà`. */
+const malteseTownKey = (town: string): string => foldText(town).replace(/^(?:ha[lzstd]|h|i?[lzsnxrtd]|tal)\s(?=[a-z]{3})/, '')
 
 const RULES: Readonly<Record<string, StreetRules>> = {
   SE: {
@@ -178,7 +181,7 @@ const RULES: Readonly<Record<string, StreetRules>> = {
     never: words('[abeαβε]\\d+|shops?|floor|block|flat|office|ofis|cent(?:er|re)|building|house|complex|court|plaza|mall|apt|apartments?|apartmanı|sitesi|bölgesi|industrial|km|no|nu|box|διαμ|όροφος|κατάστημα|κτίριο|βιομηχανική|περιοχή'),
     writtenOut: [
       [/^(?:οδος|οδ\.)\s+/iu, 'Οδός '], [/^(?:λεοφώρος|λεωφορος|λεωφ\.?),?\s+/iu, 'Λεωφόρος '], [/(?<=\s)(?:str?|street)\.?$/iu, 'Street'], [/(?<=\s)(?:ave?|avenue)\.?$/iu, 'Avenue'], [/(?<=\s)(?:rd|road)\.?$/iu, 'Road'],
-      [/(?<=\s)(?:cad|cd)\.?$/iu, 'Caddesi'], [/(?<=\s)(?:sok|sk)\.?$/iu, 'Sokak'], [/^Οδός\s+(?=\S)/u, ''],
+      [/(?<=\s)(?:cad|cd|caddesi)\.?$/iu, 'Caddesi'], [/(?<=\s)(?:sok|sk|sokak)\.?$/iu, 'Sokak'], [/^Οδός\s+(?=\S)/u, ''],
     ],
     postcode: /^\d{4}$/,
     streetKey: cypriotStreetKey,
@@ -189,10 +192,11 @@ const RULES: Readonly<Record<string, StreetRules>> = {
     numberFirst: true,
     townAfter: true,
     street: /^(?:triq|sqaq|pjazza|misraħ|vjal|dawret|ix-xatt|xatt|telgħet|daħlet)[\s-]|\s(?:street|road|avenue|square|lane|strand|hill|promenade|terrace|steps|wharf|waterfront)$/u,
-    never: words('no|unit|floor|level|suite|shops?|block|blk|flat|cent(?:er|re)|business|industrial|complex|estate|building|house|court|apartments?|hotel|zone|park|snc|l/o'),
+    never: new RegExp(`${words('no|unit|floor|level|suite|shops?|block|blk|flat|cent(?:er|re)|business|industrial|complex|estate|building|house|court|apartments?|hotel|zone|park|snc|l/o').source}|^[a-z]{3}$`, 'u'),
     // `Triq Ix - Xatt`, `Triq Il Kbira`: the article is a small word tied to the next.
-    writtenOut: [[/(?<=\s)(?:il|ix|is|it|iz|iż|iċ|ic|id|in|ir|l)(?:\s*-\s*|\s+)(?=\p{L})/giu, found => `${found.replace(/[\s-]/g, '').toLowerCase()}-`], ...IRISH_TYPES],
+    writtenOut: [[/^triq\s/iu, 'Triq '], [/(?<=\s)(?:il|ix|is|it|iz|iż|iċ|ic|id|in|ir|l)(?:\s*-\s*|\s+)(?=\p{L})/giu, found => `${found.replace(/[\s-]/g, '').toLowerCase()}-`], [/\s*-\s*(?=\p{L})/gu, '-'], ...IRISH_TYPES],
     postcode: /^[A-Z]{3}\d{4}$/,
+    townKey: malteseTownKey,
     otherTownName: town => MALTESE_TOWNS[town] ?? null,
   },
   IE: {
@@ -251,7 +255,7 @@ export function readBusinessLine(country: string, line: string, town?: string): 
   const rules = RULES[country]
   if (!rules)
     return null
-  const text = line.normalize('NFC').replace(/(?:\\n|\n)+/g, ', ').replace(QUOTES, ' ').replace(country === 'CY' ? /['΄´’‘]/g : /$^/, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim().replace(TOWN_BEFORE, '')
+  const text = line.normalize('NFC').replace(/(?:\\n|\n)+/g, ', ').replace(QUOTES, ' ').replace(rules.townAfter ? /\([^)]*\)/g : /$^/, ' ').replace(country === 'CY' ? /['΄´’‘]/g : /$^/, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim().replace(TOWN_BEFORE, '')
   const whole = (rules.townAfter && town && readLine(country, withoutTown(country, text, town))) || readLine(country, text)
   if (whole)
     return whole
@@ -420,7 +424,7 @@ CREATE TEMP TABLE same_town AS
       (s.shared >= ${OTHER_NAME.postcodes} AND own.spread >= big.spread * ${OTHER_NAME.spread} AND ${metres('own.mid_', 'big.mid_')} <= big.spread)
       OR (big.n >= own.n * ${MISSPELT_TIMES} AND length(own.town_key) > 5 AND damerau_levenshtein(own.town_key, big.town_key) = 1)) THEN s.main ELSE s.town_key END AS main
   FROM spelled s JOIN sizes own USING (country, town_key) JOIN sizes big ON big.country = s.country AND big.town_key = s.main;
-CREATE TEMP TABLE town_names AS SELECT country, town_key, mode(town ORDER BY town) AS shown, mode(latin ORDER BY latin) AS latin FROM b GROUP BY ALL;
+CREATE TEMP TABLE town_names AS SELECT country, town_key, coalesce(mode(town ORDER BY town) FILTER (WHERE regexp_matches(town, '[\\p{Cyrillic}\\p{Greek}]')), mode(town ORDER BY town)) AS shown, mode(latin ORDER BY latin) AS latin FROM b GROUP BY ALL;
 CREATE TEMP TABLE placed AS
   SELECT b.*, coalesce(s.main, b.town_key) AS main, median(b.lat) OVER w AS town_lat, median(b.lon) OVER w AS town_lon
   FROM b LEFT JOIN same_town s USING (country, town_key) WINDOW w AS (PARTITION BY b.country, coalesce(s.main, b.town_key));
