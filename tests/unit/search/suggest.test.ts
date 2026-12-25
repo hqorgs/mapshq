@@ -341,6 +341,8 @@ describe('suggest pipeline (#53)', () => {
       doc('9509', 'street', 'LV', 'roberta hirsa iela', 'Riga', 500_000),
       doc('9510', 'place', 'LV', 'riga', 'Riga', 900_000),
       doc('9511', 'street', 'FR', 'r jean roberta hira', 'Le Moule', 500_000),
+      doc('9512', 'street', 'US', 'calle real', 'Santa Barbara', 500_000),
+      doc('9513', 'street', 'ES', 'c real', 'Santa Cruz', 600_000),
       doc('9507', 'street', 'PL', 'polna', 'Warszawa', 500_000),
       doc('9508', 'place', 'PL', 'warszawa', 'Warszawa', 930_000),
     ])
@@ -355,8 +357,11 @@ describe('suggest pipeline (#53)', () => {
     const towns = (await loadBigTowns(index))!
     const find = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution, towns }, CONFIG)).body.results.map(r => r.id)
     expect((await find('via di mone tarpeo roma'))[0]).toBe('mhq:street:9505')
-    // More of its words are in a street elsewhere, but not the town.
-    expect((await find('roberta hira iela riga'))[0]).toBe('mhq:street:9509')
+    // A street elsewhere has more of its words, but not the town.
+    expect(await find('roberta hira iela riga')).toEqual(['mhq:street:9509'])
+    expect(await find('roberta hira iela')).toEqual(['mhq:street:9509'])
+    // The town typed is in a country that speaks another language.
+    expect((await find('calle real xyzzy santa barbara'))[0]).toBe('mhq:street:9512')
     asked.length = 0
     expect(await find('via pontida mil')).toContain('mhq:street:9503')
     expect(asked.filter(Boolean)[0]).toBe('milano')
