@@ -72,6 +72,8 @@ export interface Hypothesis {
    * (`other-spelling`).
    */
   reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling'
+  /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
+  countryAsWord?: true
   classified: ClassifiedQuery
 }
 
@@ -568,7 +570,7 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
   if (!named)
     return readings(query, context)
   const inCountry = readings(named.rest, { ...context, countries: [named.country] })
-  return named.sure ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile' }]
+  return named.sure ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile', countryAsWord: true }]
 }
 
 function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis[] {

@@ -12,6 +12,19 @@ const res = (numberHit: Resolution['numberHit'], houseNumber = '1600'): Resoluti
   ({ confidence: numberHit === 'exact' ? 'rooftop' : numberHit === 'none' ? 'street' : 'interpolated', accuracy: 'rooftop', numberHit, location: null, sources: [], houseNumber })
 
 describe('ranking (#51)', () => {
+  it('counts London for a street filed under one of its boroughs (#268)', () => {
+    const london = (id: string, name: string, town: string, importance: number): RankCandidate =>
+      ({ hit: hit(id, 0.9, { name, country: 'GB', locality: [town.toLowerCase()], region: ['london'], display: { locality: town }, importance }) })
+    const order = (q: string, candidates: RankCandidate[]): string[] =>
+      rank(candidates, { hasNumber: false, hasProximity: false, queryText: q, limit: 5 }).map(r => r.id)
+    const oxford = [london('new-oxford', 'new oxford st', 'London', 260_000), london('oxford', 'oxford st', 'City of Westminster', 190_000)]
+    expect(order('oxford st london', oxford)).toEqual(['oxford', 'new-oxford'])
+    // A state is not one city: naming New York does not name Albany.
+    const state = (locality: string[], town: string) => agreementOf(['main', 'st', 'new', 'york'], { name: 'main st', locality, region: ['new york'], display: { locality: town }, country: 'US' })
+    expect([state(['new york'], 'New York'), state(['albany'], 'Albany')]).toEqual([1, 0.5])
+    expect(agreementOf(['kurfurstendamm', 'berlin'], { name: 'kurfurstendamm', locality: ['halensee', 'berlin'], region: ['be'], display: { locality: 'Halensee' }, country: 'DE' })).toBe(1)
+  })
+
   it('puts a street named exactly as typed before a busier one whose type was left out (#267)', () => {
     const street = (id: string, name: string, alt: string[], importance: number, numberHit: Resolution['numberHit']): RankCandidate =>
       ({ hit: hit(id, 0.9, { name, name_alt: alt, country: 'NL', locality: ['amsterdam'], display: { locality: 'Amsterdam' }, importance }), resolution: res(numberHit, '20') })

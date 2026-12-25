@@ -37,6 +37,10 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   release has no landmark data to tell them apart), so that row lists both in `expectIds`.
   Below them are addresses as people type them (#239), New York City's included: its register writes
   `5 Avenue`, so a sampled row never asks for `5th ave`.
+- `gb.jsonl`, `nl.jsonl`, `ie.jsonl`: hand-pinned rows from production: Downing Street asked from
+  London, where no house numbers are open (#266), Oxford Street in the City of Westminster (#268),
+  the one-word streets Dam and Plein (#267), and a street Ireland's index does not have, which
+  answers its town (#264).
 - `de.jsonl`: hand-pinned rows from the full release (#51): a Berlin street found by the city's
   name, since Berlin is a city-state and its streets list a district; and Munich and Cologne by
   their German and English names (#239). Below them, 150 sampled addresses like the ones that follow.

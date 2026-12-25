@@ -1,3 +1,5 @@
+{"q":"dam 20 amsterdam","class":"clean","country":"NL","countries":["NL"],"expectText":"Dam 20","pinned":true,"asWritten":true}
+{"q":"plein 2 den haag","class":"clean","country":"NL","countries":["NL"],"expectText":"Plein 2, 2511","pinned":true,"asWritten":true}
 {"q":"9 sint pieterspoortsteeg amsterdam","class":"clean","country":"NL","expectId":"mhq:address:1578029867681002943:9","countries":["NL"]}
 {"q":"173 marnixstraat amsterdam","class":"clean","country":"NL","expectId":"mhq:address:8940501310177193263:173"}
 {"q":"4 enge lombardsteeg amsterdam","class":"clean","country":"NL","expectId":"mhq:address:4393618697598660508:4","countries":["NL"]}

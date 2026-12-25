@@ -255,6 +255,14 @@ function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document']
   return phraseInQuery(words, doc.name) || !!doc.name_alt?.some(n => phraseInQuery(words, n))
 }
 
+/** The city a document's region is (`CountryProfile.cityRegions`), folded: `london` for the region London, `berlin` for BE. */
+function cityOfRegion(doc: { region?: string[], country?: string }): string[] {
+  const cities = doc.country ? profileFor(doc.country)?.cityRegions : undefined
+  if (!cities || !doc.region?.length)
+    return []
+  return doc.region.map(region => cities[region.toUpperCase()]).filter(city => !!city).map(city => foldText(city!))
+}
+
 /** What a name counts for with its street type left out, against 0.5 for the name as written. */
 const TYPE_LEFT_OUT = 0.4
 
@@ -265,11 +273,13 @@ const TYPE_LEFT_OUT = 0.4
  * street type was left out (`typeLeftOut`): "dam amsterdam" is Dam before
  * Damstraat (#267). The other half for the query naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
+ * A region that is one city counts as the town of every street in it: Oxford
+ * Street is filed under the City of Westminster, in London (#268).
  * A place is its own locality, by any of its names: "new york" names New York
  * City as fully as York, Nebraska, which is also listed as New York, and
  * importance decides between them (#239).
  */
-export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display'> & { country?: string, kind?: StreetHit['document']['kind'] }): number {
+export function agreementOf(words: readonly string[], doc: Pick<StreetHit['document'], 'name' | 'name_alt' | 'locality' | 'display' | 'region'> & { country?: string, kind?: StreetHit['document']['kind'] }): number {
   let score = 0
   if (nameInQuery(words, doc.name) || doc.name_alt?.some(n => nameInQuery(words, n))) {
     if (doc.kind === 'place')
@@ -286,7 +296,7 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]
-  if (own && phraseInQuery(words, own))
+  if ((own && phraseInQuery(words, own)) || cityOfRegion(doc).some(city => phraseInQuery(words, city)))
     score += 0.5
   else if (localities.some(l => l !== own && phraseInQuery(words, l)))
     score += 0.25

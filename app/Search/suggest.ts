@@ -394,7 +394,10 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const signal = AbortSignal.timeout(remaining())
   const tier1Result = await searchTier1(deps, searches, { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
   let hitLists = tier1Result.hitLists
-  if (!tier1Result.degraded && (!kinds || kinds.includes('place')) && hitLists.every((list, i) => missed(list, searches[i]!.text))) {
+  // "grafton street dublin ireland": a hit that had to leave out `ireland` is
+  // no sign that it is a word of the address, so the country decides (#264).
+  const found = (list: StreetHit[], i: number): StreetHit[] => hypotheses[i]!.countryAsWord ? list.filter(hit => !hit.droppedTokens) : list
+  if (!tier1Result.degraded && (!kinds || kinds.includes('place')) && hitLists.every((list, i) => missed(found(list, i), searches[i]!.text))) {
     const towns = await townOf(hypotheses[0]!, searches[0]!, deps, remaining())
     if (towns.length)
       hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])

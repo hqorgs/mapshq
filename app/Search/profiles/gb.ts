@@ -7,4 +7,6 @@ export default defineProfile({
   languages: ['en'],
   numberPosition: 'first',
   template: '{unit}, {number} {street}, {city} {postcode}',
+  // The register names the borough (`City of Westminster`) for much of the city.
+  cityRegions: { LONDON: 'London' },
 })

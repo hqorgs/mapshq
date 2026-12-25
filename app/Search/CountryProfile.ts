@@ -77,7 +77,7 @@ export interface CountryProfile {
    */
   readonly optionalWords: { readonly between: ReadonlySet<string>, readonly openingType?: string }
   /**
-   * Regions that are one municipality, a city-state: region code (upper case)
+   * Regions that are one city, such as a city-state: region code or name (upper case)
    * to the city's name. Every street in such a region lies in that city, so
    * clustering lists the city among its localities even where the address
    * source names only the district (Berlin's give `Mitte`, never `Berlin`).

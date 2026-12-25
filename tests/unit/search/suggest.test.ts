@@ -65,6 +65,8 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('andrassy ut 60 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
     expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 2])
     expect((await find('grafton street dublin, ireland'))[0]).toBe('mhq:place:2')
+    // Without the comma too: only without its last word does a street in Texas match.
+    expect((await find('grafton street dublin ireland'))[0]).toBe('mhq:place:2')
     // Found at the first try: no second search. One or two letters are no town yet.
     expect(await find('grafton street dublin', ['US'])).toEqual(['mhq:street:3', 'address', 1])
     expect((await find('andrassy ut bu', ['HU']))[2]).toBe(1)

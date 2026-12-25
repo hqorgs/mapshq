@@ -1,3 +1,5 @@
+{"q":"10 downing st","class":"clean","country":"GB","proximity":{"lat":51.5,"lng":-0.12},"expectText":"Downing Street, City of Westminster","pinned":true,"asWritten":true}
+{"q":"oxford street london","class":"clean","country":"GB","countries":["GB"],"expectText":"Oxford Street, City of Westminster","pinned":true,"asWritten":true}
 {"q":"pirniefield place edinburgh","class":"clean","country":"GB","expectId":"mhq:street:8844109348316202882","countries":["GB"]}
 {"q":"elgar crescent cardiff / caerdydd","class":"clean","country":"GB","expectId":"mhq:street:5672706379276910896","countries":["GB"]}
 {"q":"black loch place dunfermline","class":"clean","country":"GB","expectId":"mhq:street:2069205843631021524","countries":["GB"]}
