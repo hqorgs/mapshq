@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { idStability } from '../../../app/Search/idStability'
-import { computeRedirects, openRedirects, readRedirects, REDIRECTS_FILE, writeRedirects } from '../../../app/Search/redirects'
+import { computeRedirects, computeRedirectsTwoPass, openRedirects, readRedirects, readStreetIdCounts, REDIRECTS_FILE, writeRedirects } from '../../../app/Search/redirects'
 
 const doc = (id: string, name: string, lat: number, lng: number, extra: Partial<StreetDocument> = {}): StreetDocument => ({
   id,
@@ -44,12 +44,76 @@ describe('id redirects (#58)', () => {
     const { redirects, counts } = computeRedirects(before, after, new Map(), options)
     expect(successors(redirects)).toEqual({ 1: '10', 3: null, 4: null, 5: '12' })
     expect(redirects.get('3')!.since).toBe(TODAY)
-    expect(counts).toEqual({ kept: 1, moved: 2, gone: 2, carried: 0, expired: 0, rows: 4 })
+    expect(counts).toEqual({ kept: 1, moved: 2, corrected: 0, gone: 2, carried: 0, expired: 0, rows: 4, countries: { FR: { kept: 1, moved: 1, gone: 2 } } })
   })
 
   it('does not merge across the radius', () => {
     const { redirects } = computeRedirects([doc('1', 'rue longue', 48.8, 2.3)], [doc('2', 'rue longue', 48.82, 2.3)], new Map(), options)
     expect(redirects.get('1')!.successor).toBeNull()
+  })
+
+  describe('a street whose town or name was corrected (#289)', () => {
+    const box = (west: number, south: number, east: number, north: number) => ({ bbox: [west, south, east, north] as [number, number, number, number] })
+    const us = (id: string, name: string, town: string, lat: number, lng: number, bounds: [number, number, number, number], extra: Partial<StreetDocument> = {}) =>
+      doc(id, name, lat, lng, { country: 'US', locality: [town], ...box(...bounds), ...extra })
+    const successorOf = (before: StreetDocument, ...after: StreetDocument[]) => computeRedirects([before], after, new Map(), options)
+
+    const old = us('1', 'main street', 'unincorporated', 39.5005, -104.7005, [-104.702, 39.5, -104.699, 39.501])
+
+    it('is followed to its corrected town', () => {
+      const { redirects, counts } = successorOf(old, us('10', 'main street', 'parker', 39.5006, -104.7004, [-104.702, 39.5, -104.699, 39.501]))
+      expect(redirects.get('1')!.successor).toBe('10')
+      expect(counts).toMatchObject({ moved: 1, corrected: 1, gone: 0 })
+    })
+
+    it('is followed into a longer street it is now a part of', () => {
+      // The position of the whole is 5 km from that of the part.
+      const whole = us('10', 'main street', 'parker', 39.55, -104.7, [-104.71, 39.49, -104.69, 39.6])
+      expect(successorOf(old, whole).redirects.get('1')!.successor).toBe('10')
+    })
+
+    it('is not taken for the street of that name in the next town', () => {
+      const next = us('10', 'main street', 'franktown', 39.509, -104.7005, [-104.702, 39.5025, -104.699, 39.515])
+      expect(successorOf(old, next).redirects.get('1')!.successor).toBeNull()
+    })
+
+    it('is followed to its corrected name, when the old one is still a name of it and it covers the same ground', () => {
+      const before = us('1', 'ulica marszalkowska', 'warszawa', 52.23, 21.01, [21.008, 52.22, 21.012, 52.24])
+      const after = us('10', 'marszalkowska', 'warszawa', 52.23, 21.01, [21.008, 52.22, 21.012, 52.24], { name_alt: ['ul marszalkowska', 'ulica marszalkowska'] })
+      expect(successorOf(before, after).redirects.get('1')!.successor).toBe('10')
+    })
+
+    it('is not taken for a street that only crosses it and shares one of its names', () => {
+      const before = us('1', 'east 5th street', 'austin', 30.265, -97.74, [-97.76, 30.264, -97.72, 30.266], { name_alt: ['5th'] })
+      const crossing = us('10', '5th avenue', 'austin', 30.265, -97.74, [-97.741, 30.25, -97.739, 30.28], { name_alt: ['5th'] })
+      expect(successorOf(before, crossing).redirects.get('1')!.successor).toBeNull()
+    })
+
+    it('prefers the street of its own name, then the one on the same ground', () => {
+      const ground: [number, number, number, number] = [-104.702, 39.5, -104.699, 39.501]
+      const other = us('9', 'old main street', 'parker', 39.5005, -104.7005, ground, { name_alt: ['main street'] })
+      const long = us('10', 'main street', 'parker', 39.55, -104.7, [-104.71, 39.49, -104.69, 39.6])
+      const same = us('11', 'main street', 'lone tree', 39.5005, -104.7005, ground)
+      expect(successorOf(old, other, long, same).redirects.get('1')!.successor).toBe('11')
+      expect(successorOf(old, other, long).redirects.get('1')!.successor).toBe('10')
+    })
+
+    it('leads to nothing in another country, and a town never leads to the one around it', () => {
+      const abroad = us('10', 'main street', 'parker', 39.5005, -104.7005, [-104.702, 39.5, -104.699, 39.501], { country: 'CA' })
+      expect(successorOf(old, abroad).redirects.get('1')!.successor).toBeNull()
+      const town = doc('1', 'saint denis', 48.93, 2.35, { kind: 'place', locality: ['saint denis'] })
+      const around = doc('10', 'saint denis', 48.93, 2.35, { kind: 'place', locality: ['seine saint denis'], ...box(2, 48, 3, 49) })
+      expect(successorOf(town, around).redirects.get('1')!.successor).toBeNull()
+    })
+
+    it('comes out the same from a release read in two passes', async () => {
+      const before = [old, us('2', 'gone road', 'parker', 39.6, -104.6, [-104.61, 39.59, -104.59, 39.61])]
+      const after = [us('10', 'main street', 'parker', 39.5006, -104.7004, [-104.702, 39.5, -104.699, 39.501])]
+      const whole = computeRedirects(before, after, new Map(), options)
+      const streamed = await computeRedirectsTwoPass(() => before, () => after, new Map(), options)
+      expect(streamed).toEqual(whole)
+      expect(successors(streamed.redirects)).toEqual({ 1: '10', 2: null })
+    })
   })
 
   it('carries the previous table forward, resolving chains, dropping ids that came back', () => {
@@ -80,6 +144,10 @@ describe('id redirects (#58)', () => {
     const big = (2n ** 64n - 5n).toString()
     const map = new Map([['1', { successor: '10', since: TODAY }], ['3', { successor: null, since: TODAY }], [big, { successor: '2', since: TODAY }]])
     writeRedirects(root, map, { release: 'b', previous: 'a' })
+    expect(readRedirects(root)).toEqual(map)
+    expect(readStreetIdCounts(root)).toBeNull()
+    writeRedirects(root, map, { release: 'b', previous: 'a', countries: { FR: { kept: 5, moved: 2, gone: 1 } } })
+    expect(readStreetIdCounts(root)).toEqual({ previous: 'a', countries: { FR: { kept: 5, moved: 2, gone: 1 } } })
     expect(readRedirects(root)).toEqual(map)
     const file = openRedirects(join(root, REDIRECTS_FILE))
     try {

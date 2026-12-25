@@ -86,7 +86,7 @@ export async function buildRedirects(fromDir: string, toDir: string, meta: { rel
   const options = { today: meta.today ?? new Date().toISOString().slice(0, 10), tombstoneDays: config.mapshq.ids.tombstoneDays }
   // Streamed: a full release's largest street file is past the longest string a JS engine holds.
   const { redirects, counts } = await computeRedirectsTwoPass(() => streamStreetDocuments(fromDir), () => streamStreetDocuments(toDir), readRedirects(fromDir), options)
-  writeRedirects(toDir, redirects, meta)
+  writeRedirects(toDir, redirects, { ...meta, countries: counts.countries })
   return counts
 }
 

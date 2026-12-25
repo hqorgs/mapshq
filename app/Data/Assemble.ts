@@ -61,7 +61,7 @@ export interface AssembleResult {
   dir: string
   shards: string[]
   parts: string[]
-  redirects: { previous: string, kept: number, moved: number, gone: number } | null
+  redirects: { previous: string, kept: number, moved: number, corrected: number, gone: number } | null
 }
 
 const sourcesCache = (name: string): string => join(buildConfig().dir, 'sources', name)
@@ -205,7 +205,7 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
   const previous = await previousReleaseDir(build, work)
   if (previous) {
     const counts = await buildRedirects(previous.dir, out, { release, previous: previous.release })
-    redirects = { previous: previous.release, kept: counts.kept, moved: counts.moved, gone: counts.gone }
+    redirects = { previous: previous.release, kept: counts.kept, moved: counts.moved, corrected: counts.corrected, gone: counts.gone }
   }
 
   await progress(100, 'done')

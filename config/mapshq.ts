@@ -768,6 +768,8 @@ const mapshq = {
     maxDrop: 0.02,
     /** A country gaining more than this share is reported as a warning. */
     warnRise: 0.25,
+    /** A country where more than this share of the last release's street ids lead nowhere is reported as a warning (#33, #289). */
+    maxIdsGone: 0.01,
     /** The counts compared. */
     metrics: ['addressPoints', 'streets', 'places', 'postcodes'] as const,
   },

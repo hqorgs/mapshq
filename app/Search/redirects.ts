@@ -3,10 +3,18 @@
  * means in this one, for ids this release no longer serves.
  *
  * Built by comparing a release with the one before it. A street, place or
- * postcode document whose id is gone either merged into another document
- * (same kind, country, folded name and first locality, within
- * `MERGE_RADIUS_METERS`; the nearest wins) or was removed. Merges redirect
- * to the successor's id; removals are tombstones. Rows from the previous
+ * postcode document whose id is gone has one of three stories:
+ *
+ * - it merged into another document: same kind, country, folded name and first
+ *   locality, within `MERGE_RADIUS_METERS`; the nearest wins;
+ * - it is a street whose town or name was corrected, which changes its id, a
+ *   hash of both (#289). The successor is then the street that covers the
+ *   place where the old one was and has its name, whatever its town. Under
+ *   another of its names it must also cover the same ground
+ *   (`RENAMED_OVERLAP`), since streets that only cross share a name's words;
+ * - it was removed.
+ *
+ * The first two redirect to the successor's id; removals are tombstones. Rows from the previous
  * release's table are carried forward and their chains resolved, so an id
  * from any earlier release resolves in one lookup, and an id that comes back
  * is dropped from the table. A tombstone is kept for the grace period
@@ -23,7 +31,7 @@
  * way the Tier 2 store keys streets.
  */
 
-import type { StreetDocument } from './StreetIndex'
+import type { LatLng, StreetDocument } from './StreetIndex'
 import { Database } from 'bun:sqlite'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,6 +42,12 @@ export const REDIRECTS_FILE = 'redirects.sqlite'
 
 /** How far a merged document's successor may be: the distance at which clustering splits a street (#34). */
 export const MERGE_RADIUS_METERS = 1500
+
+/** How far outside a street's box the old street's place may lie: positions move a little between releases. */
+export const SAME_PLACE_METERS = 60
+
+/** The share of ground (intersection over union of the two boxes) a street found by another of its names must have in common. */
+export const RENAMED_OVERLAP = 0.5
 
 /** What an old id became: its successor, or `null` when it was removed, and the date it left the data (YYYY-MM-DD). */
 export interface RedirectRow {
@@ -51,11 +65,16 @@ export interface RedirectOptions {
   tombstoneDays: number
 }
 
+/** Of the streets one country had in the older release: ids still served, ids that lead to another, ids that lead nowhere. */
+export interface StreetIdCounts { kept: number, moved: number, gone: number }
+
 export interface RedirectCounts {
   /** Ids of the older release this one still serves. */
   kept: number
-  /** Ids of the older release that merged into another document. */
+  /** Ids of the older release that lead to another document. */
   moved: number
+  /** Of those, the streets found by their place, because their town or name was corrected (#289). */
+  corrected: number
   /** Ids of the older release with no successor. */
   gone: number
   /** Rows carried from the older release's own table. */
@@ -64,11 +83,155 @@ export interface RedirectCounts {
   expired: number
   /** Rows in the new table. */
   rows: number
+  /** What became of the older release's streets, by country. */
+  countries: Record<string, StreetIdCounts>
 }
 
 /** The identity two documents share when one merged into the other. */
 export function successorKey(doc: Pick<StreetDocument, 'kind' | 'country' | 'name' | 'locality'>): string {
   return [doc.kind, doc.country.toUpperCase(), foldText(doc.name), foldText(doc.locality[0] ?? '')].join('\u0000')
+}
+
+type SuccessorDocument = Pick<StreetDocument, 'id' | 'kind' | 'country' | 'name' | 'name_alt' | 'locality' | 'location' | 'bbox'>
+type Box = readonly [number, number, number, number]
+interface Dropped { id: string, kind: StreetDocument['kind'], country: string, key: string, location: LatLng, box: Box, names: string[] }
+interface StandIn { id: string, location: LatLng, box: Box, name: string }
+
+const METERS_PER_DEGREE = 111_320
+
+/** The box a document covers, `meters` larger on every side; around its position alone when it has none. */
+function boxOf(doc: Pick<StreetDocument, 'location' | 'bbox'>, meters: number): Box {
+  const { lat, lng } = doc.location
+  const [west, south, east, north] = doc.bbox ?? [lng, lat, lng, lat]
+  const dLat = meters / METERS_PER_DEGREE
+  const dLng = dLat / Math.max(0.05, Math.cos(lat * Math.PI / 180))
+  return [west - dLng, south - dLat, east + dLng, north + dLat]
+}
+
+const contains = (box: Box, p: LatLng): boolean => p.lng >= box[0] && p.lng <= box[2] && p.lat >= box[1] && p.lat <= box[3]
+
+/** Intersection over union. */
+function overlap(a: Box, b: Box): number {
+  const width = Math.min(a[2], b[2]) - Math.max(a[0], b[0])
+  const height = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
+  if (width <= 0 || height <= 0)
+    return 0
+  const area = (box: Box): number => (box[2] - box[0]) * (box[3] - box[1])
+  return width * height / (area(a) + area(b) - width * height)
+}
+
+/** Grid cells about 2 km high, so a street is compared with those near it and not with every one of its name. */
+const CELL_DEGREES = 0.02
+/** A box over more cells than this is not a street anybody could tell by its place. */
+const MAX_CELLS = 10_000
+const cellOf = (degrees: number): number => Math.floor(degrees / CELL_DEGREES)
+
+/**
+ * Finds what became of the documents a release dropped. Tell it all of them
+ * first (`drop`), then show it the new release (`offer`): it keeps only the
+ * documents one of them may lead to, 1 to 12% of a release instead of all.
+ */
+class SuccessorSearch {
+  private readonly dropped: Dropped[] = []
+  private readonly mergeKeys = new Set<string>()
+  private readonly nameKeys = new Set<string>()
+  private readonly placeKeys = new Set<string>()
+  private readonly byMergeKey = new Map<string, Array<{ id: string, location: LatLng }>>()
+  private readonly byPlace = new Map<string, StandIn[]>()
+
+  drop(doc: SuccessorDocument): void {
+    const key = successorKey(doc)
+    this.mergeKeys.add(key)
+    // Only streets are told by their place: a town that is gone lies inside others.
+    const names = doc.kind === 'street' ? this.names(doc) : []
+    for (const name of names) {
+      this.nameKeys.add(name)
+      this.placeKeys.add(`${name}\u0000${cellOf(doc.location.lng)}:${cellOf(doc.location.lat)}`)
+    }
+    this.dropped.push({ id: doc.id, kind: doc.kind, country: doc.country, key, location: doc.location, box: boxOf(doc, SAME_PLACE_METERS), names })
+  }
+
+  get size(): number {
+    return this.dropped.length
+  }
+
+  offer(doc: SuccessorDocument): void {
+    const key = successorKey(doc)
+    if (this.mergeKeys.has(key))
+      push(this.byMergeKey, key, { id: doc.id, location: doc.location })
+    if (doc.kind !== 'street')
+      return
+    const names = this.names(doc).filter(name => this.nameKeys.has(name))
+    if (!names.length)
+      return
+    const box = boxOf(doc, SAME_PLACE_METERS)
+    const [west, south, east, north] = box.map(cellOf) as [number, number, number, number]
+    if ((east - west + 1) * (north - south + 1) > MAX_CELLS)
+      return
+    const standIn: StandIn = { id: doc.id, location: doc.location, box, name: this.names(doc)[0]! }
+    for (const name of names) {
+      for (let x = west; x <= east; x++) {
+        for (let y = south; y <= north; y++) {
+          const place = `${name}\u0000${x}:${y}`
+          if (this.placeKeys.has(place))
+            push(this.byPlace, place, standIn)
+        }
+      }
+    }
+  }
+
+  /** Each dropped document with its successor, and whether that was found by its place. */
+  * results(): Generator<{ doc: Dropped, successor: string | null, corrected: boolean }> {
+    for (const doc of this.dropped) {
+      const merged = nearest(doc.location, this.byMergeKey.get(doc.key) ?? [], MERGE_RADIUS_METERS)
+      const successor = merged ?? this.samePlace(doc)
+      yield { doc, successor, corrected: merged === null && successor !== null }
+    }
+  }
+
+  private samePlace(doc: Dropped): string | null {
+    const cell = `${cellOf(doc.location.lng)}:${cellOf(doc.location.lat)}`
+    const found = new Map<string, StandIn>()
+    for (const name of doc.names) {
+      for (const standIn of this.byPlace.get(`${name}\u0000${cell}`) ?? []) {
+        if (contains(standIn.box, doc.location))
+          found.set(standIn.id, standIn)
+      }
+    }
+    // Its own name first. Of several, the one on the same ground.
+    const ranked = [...found.values()]
+      .map(standIn => ({ id: standIn.id, sameName: standIn.name === doc.names[0], shared: overlap(standIn.box, doc.box) }))
+      .filter(c => c.sameName || c.shared >= RENAMED_OVERLAP)
+      .sort((a, b) => Number(b.sameName) - Number(a.sameName) || b.shared - a.shared || (a.id < b.id ? -1 : 1))
+    return ranked[0]?.id ?? null
+  }
+
+  /** Every name of a street within its country, its own first. */
+  private names(doc: SuccessorDocument): string[] {
+    const country = doc.country.toUpperCase()
+    return [...new Set([doc.name, ...doc.name_alt ?? []].map(foldText).filter(Boolean))].map(name => `${country}\u0000${name}`)
+  }
+}
+
+function push<T>(map: Map<string, T[]>, key: string, value: T): void {
+  const list = map.get(key)
+  if (list)
+    list.push(value)
+  else
+    map.set(key, [value])
+}
+
+function nearest(origin: LatLng, candidates: ReadonlyArray<{ id: string, location: LatLng }>, radius: number): string | null {
+  let best: string | null = null
+  let bestMeters = radius
+  for (const candidate of candidates) {
+    const meters = haversineMeters(origin, candidate.location)
+    if (meters <= bestMeters) {
+      best = candidate.id
+      bestMeters = meters
+    }
+  }
+  return best
 }
 
 const DAY_MS = 86_400_000
@@ -180,6 +343,22 @@ export class CompactIdSet {
   }
 }
 
+function count(counts: RedirectCounts, doc: Pick<StreetDocument, 'kind' | 'country'>, what: keyof StreetIdCounts): void {
+  counts[what]++
+  if (doc.kind === 'street')
+    (counts.countries[doc.country.toUpperCase()] ??= { kept: 0, moved: 0, gone: 0 })[what]++
+}
+
+/** Puts what `search` found into the table. */
+function record(search: SuccessorSearch, redirects: RedirectMap, counts: RedirectCounts, options: RedirectOptions): void {
+  for (const { doc, successor, corrected } of search.results()) {
+    redirects.set(doc.id, { successor, since: options.today })
+    count(counts, doc, successor === null ? 'gone' : 'moved')
+    if (corrected)
+      counts.corrected++
+  }
+}
+
 function finalizeRedirects(
   redirects: RedirectMap,
   afterIds: { has: (id: string) => boolean },
@@ -218,9 +397,8 @@ function finalizeRedirects(
 
 /**
  * Two-pass redirect builder for large releases: keeps only a compact sorted
- * `BigUint64Array` of `after` ids (~8 B/doc) and indexes candidate successors
- * ONLY for the `successorKey`s of dropped `before` documents (~1–2% of the
- * corpus instead of 100%), cutting 20M-street peak RAM from ~15 GB to ~200 MB.
+ * `BigUint64Array` of `after` ids (~8 B/doc) and, of the documents, only the dropped
+ * ones and those one of them may lead to (`SuccessorSearch`).
  */
 export async function computeRedirectsTwoPass(
   readBefore: () => Iterable<StreetDocument> | AsyncIterable<StreetDocument>,
@@ -234,7 +412,7 @@ export async function computeRedirectsTwoPass(
   afterIds.freeze()
 
   const redirects: RedirectMap = new Map()
-  const counts: RedirectCounts = { kept: 0, moved: 0, gone: 0, carried: 0, expired: 0, rows: 0 }
+  const counts: RedirectCounts = { kept: 0, moved: 0, corrected: 0, gone: 0, carried: 0, expired: 0, rows: 0, countries: {} }
   for (const [id, row] of previous) {
     if (afterIds.has(id))
       continue
@@ -242,52 +420,18 @@ export async function computeRedirectsTwoPass(
     counts.carried++
   }
 
-  const dropped: Array<{ id: string, key: string, lat: number, lng: number }> = []
-  const neededKeys = new Set<string>()
+  const search = new SuccessorSearch()
   for await (const doc of readBefore()) {
-    if (afterIds.has(doc.id)) {
-      counts.kept++
-      continue
-    }
-    const key = successorKey(doc)
-    neededKeys.add(key)
-    dropped.push({ id: doc.id, key, lat: doc.location.lat, lng: doc.location.lng })
+    if (afterIds.has(doc.id))
+      count(counts, doc, 'kept')
+    else
+      search.drop(doc)
   }
-
-  if (dropped.length > 0) {
-    const byKey = new Map<string, Array<{ id: string, location: { lat: number, lng: number } }>>()
-    for await (const doc of readAfter()) {
-      const key = successorKey(doc)
-      if (!neededKeys.has(key))
-        continue
-      const list = byKey.get(key)
-      if (list)
-        list.push({ id: doc.id, location: doc.location })
-      else
-        byKey.set(key, [{ id: doc.id, location: doc.location }])
-    }
-
-    for (const doc of dropped) {
-      let best: string | null = null
-      let bestMeters = MERGE_RADIUS_METERS
-      const candidates = byKey.get(doc.key)
-      if (candidates) {
-        const origin = { lat: doc.lat, lng: doc.lng }
-        for (const candidate of candidates) {
-          const meters = haversineMeters(origin, candidate.location)
-          if (meters <= bestMeters) {
-            best = candidate.id
-            bestMeters = meters
-          }
-        }
-      }
-      redirects.set(doc.id, { successor: best, since: options.today })
-      if (best)
-        counts.moved++
-      else
-        counts.gone++
-    }
+  if (search.size > 0) {
+    for await (const doc of readAfter())
+      search.offer(doc)
   }
+  record(search, redirects, counts, options)
 
   return finalizeRedirects(redirects, afterIds, counts, options)
 }
@@ -298,53 +442,36 @@ export function computeRedirects(
   previous: ReadonlyMap<string, RedirectRow>,
   options: RedirectOptions,
 ): { redirects: RedirectMap, counts: RedirectCounts } {
+  const newer = [...after]
   const afterIds = new CompactIdSet()
-  const byKey = new Map<string, Array<Pick<StreetDocument, 'id' | 'location'>>>()
-  for (const doc of after) {
+  for (const doc of newer)
     afterIds.add(doc.id)
-    const key = successorKey(doc)
-    const list = byKey.get(key)
-    if (list)
-      list.push({ id: doc.id, location: doc.location })
-    else
-      byKey.set(key, [{ id: doc.id, location: doc.location }])
-  }
   afterIds.freeze()
 
   const redirects: RedirectMap = new Map()
-  const counts: RedirectCounts = { kept: 0, moved: 0, gone: 0, carried: 0, expired: 0, rows: 0 }
+  const counts: RedirectCounts = { kept: 0, moved: 0, corrected: 0, gone: 0, carried: 0, expired: 0, rows: 0, countries: {} }
   for (const [id, row] of previous) {
     if (afterIds.has(id))
       continue
     redirects.set(id, row)
     counts.carried++
   }
+  const search = new SuccessorSearch()
   for (const doc of before) {
-    if (afterIds.has(doc.id)) {
-      counts.kept++
-      continue
-    }
-    let best: string | null = null
-    let bestMeters = MERGE_RADIUS_METERS
-    for (const candidate of byKey.get(successorKey(doc)) ?? []) {
-      const meters = haversineMeters(doc.location, candidate.location)
-      if (meters <= bestMeters) {
-        best = candidate.id
-        bestMeters = meters
-      }
-    }
-    redirects.set(doc.id, { successor: best, since: options.today })
-    if (best)
-      counts.moved++
+    if (afterIds.has(doc.id))
+      count(counts, doc, 'kept')
     else
-      counts.gone++
+      search.drop(doc)
   }
+  for (const doc of newer)
+    search.offer(doc)
+  record(search, redirects, counts, options)
 
   return finalizeRedirects(redirects, afterIds, counts, options)
 }
 
 /** Write the table into `dir`, replacing any there. */
-export function writeRedirects(dir: string, redirects: ReadonlyMap<string, RedirectRow>, meta: { release: string, previous: string }): string {
+export function writeRedirects(dir: string, redirects: ReadonlyMap<string, RedirectRow>, meta: { release: string, previous: string, countries?: RedirectCounts['countries'] }): string {
   const file = join(dir, REDIRECTS_FILE)
   const partial = `${file}.partial`
   rmSync(partial, { force: true })
@@ -360,6 +487,8 @@ export function writeRedirects(dir: string, redirects: ReadonlyMap<string, Redir
       addMeta.run('release', meta.release)
       addMeta.run('previous', meta.previous)
       addMeta.run('rows', String(redirects.size))
+      if (meta.countries)
+        addMeta.run('countries', JSON.stringify(meta.countries))
     })()
     insert.finalize()
     addMeta.finalize()
@@ -386,6 +515,22 @@ export function readRedirects(dir: string): RedirectMap {
     db.close()
   }
   return redirects
+}
+
+/** What became of the previous release's streets, as the build that wrote `dir`'s table counted them; null when it did not. */
+export function readStreetIdCounts(dir: string): { previous: string, countries: RedirectCounts['countries'] } | null {
+  const file = join(dir, REDIRECTS_FILE)
+  if (!existsSync(file))
+    return null
+  const db = new Database(file, { readonly: true })
+  try {
+    const meta = new Map((db.query('SELECT key, value FROM meta').all() as Array<{ key: string, value: string }>).map(row => [row.key, row.value]))
+    const countries = meta.get('countries')
+    return countries ? { previous: meta.get('previous') ?? '', countries: JSON.parse(countries) as RedirectCounts['countries'] } : null
+  }
+  finally {
+    db.close()
+  }
 }
 
 /** A read handle for serving: one prepared point query. */

@@ -23,6 +23,7 @@
 
 import type { CoverageQaInput, CoverageQaReport, RoundTripSettings, TrendPoint } from '../Coverage/qa'
 import type { GoldenReport, GoldenRow, GoldenSearch, GoldenThresholds, GoldenVerdict } from '../Search/golden'
+import type { StreetIdCounts } from '../Search/redirects'
 import type { StreetIndex } from '../Search/StreetIndex'
 import type { CountryCounts, ReleaseManifest } from './Manifest'
 import { existsSync, writeFileSync } from 'node:fs'
@@ -32,6 +33,7 @@ import { AddressStore } from '../Search/AddressStore'
 import { loadBigTowns } from '../Search/BigTowns'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { goldenRowsFor } from '../Search/goldenSearch'
+import { readStreetIdCounts } from '../Search/redirects'
 import { loadRelease } from '../Search/release'
 import { suggestConfig } from '../Search/runtime'
 import { suggest } from '../Search/suggest'
@@ -73,6 +75,8 @@ export interface GateReport {
   counts: CountCheck[]
   structure: string[]
   golden: { reports: GoldenReport[], verdict: GoldenVerdict, countriesWithoutQueries: string[] } | null
+  /** What became of the street ids of the release before (#33); null for the first release. */
+  ids?: { previous: string, countries: Record<string, StreetIdCounts> } | null
   /** The round-trip coverage QA (#43); written separately as `coverage.json`. */
   coverage: CoverageQaReport | null
   /** How long the gate's searches took against the loaded release (suggest end to end); absent when none ran. */
@@ -162,6 +166,16 @@ export function compareCounts(current: Record<string, CountryCounts>, previous: 
     }
   }
   return { checks, failures, warnings }
+}
+
+/** The countries that lost more than `maxGone` of their street ids, in words. An id with a redirect is not lost. */
+export function lostIds(countries: Record<string, StreetIdCounts>, maxGone: number): string[] {
+  return Object.entries(countries).sort(([a], [b]) => a < b ? -1 : 1).flatMap(([country, { kept, moved, gone }]) => {
+    const share = gone / (kept + moved + gone)
+    return share > maxGone
+      ? [`${countryName(country)}: ${percent(share)} of the last release's street ids lead nowhere now (${gone.toLocaleString('en')}), more than ${percent(maxGone)}. Whoever saved one gets "gone".`]
+      : []
+  })
 }
 
 /** The manifest, the files against it, and what each expected country needs. */
@@ -275,6 +289,8 @@ export interface GateInput {
   /** The countries the build was asked for. */
   expected: readonly string[]
   counts: CountThresholds
+  /** The share of a country's street ids that may lead nowhere before the report warns. */
+  maxIdsGone?: number
   golden: Omit<GoldenGateInput, 'dir' | 'release' | 'countries'> | null
   /** Round-trip coverage QA (#43). */
   coverage?: CoverageGateInput | null
@@ -301,7 +317,8 @@ export async function runGate(input: GateInput): Promise<GateReport> {
   const counts = compareCounts(input.manifest.countries, input.previous?.countries ?? null, input.expected, input.counts)
   const structure = [...await checkStructure(input.dir, input.manifest, input.expected), ...(input.structure ?? [])]
   const failures = [...counts.failures, ...structure]
-  const warnings = [...counts.warnings]
+  const ids = readStreetIdCounts(input.dir)
+  const warnings = [...counts.warnings, ...(ids ? lostIds(ids.countries, input.maxIdsGone ?? 0.01) : [])]
   let golden: GateReport['golden'] = null
   let coverage: CoverageQaReport | null = null
   const timings: Array<{ q: string, ms: number }> = []
@@ -357,6 +374,7 @@ export async function runGate(input: GateInput): Promise<GateReport> {
     warnings,
     counts: counts.checks,
     structure,
+    ids,
     golden,
     coverage,
     ...(timings.length ? { latency: summariseLatency((input.golden?.index ?? input.coverage!.index).engine, timings) } : {}),
@@ -392,6 +410,12 @@ export function renderGateMarkdown(report: GateReport): string {
     lines.push('## Counts', '', '| Country | Count | Previous | This release | Change | |', '|---|---|---:|---:|---:|---|')
     for (const c of report.counts)
       lines.push(`| ${countryName(c.country)} | ${METRIC_NAMES[c.metric]} | ${c.previous?.toLocaleString('en') ?? '-'} | ${c.current.toLocaleString('en')} | ${c.change === null ? '-' : percent(c.change)} | ${c.verdict === 'ok' ? '' : c.verdict} |`)
+    lines.push('')
+  }
+  if (report.ids && Object.keys(report.ids.countries).length) {
+    lines.push('## Street ids', '', `What became of the street ids of ${report.ids.previous}.`, '', '| Country | Kept | Lead to another street | Lead nowhere | Share lost |', '|---|---:|---:|---:|---:|')
+    for (const [country, c] of Object.entries(report.ids.countries).sort(([a], [b]) => a < b ? -1 : 1))
+      lines.push(`| ${countryName(country)} | ${c.kept.toLocaleString('en')} | ${c.moved.toLocaleString('en')} | ${c.gone.toLocaleString('en')} | ${percent(c.gone / (c.kept + c.moved + c.gone))} |`)
     lines.push('')
   }
   if (report.golden?.reports.length) {

@@ -159,6 +159,7 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
       previous,
       expected: options.countries,
       counts: { maxDrop: config.mapshq.gate.maxDrop, warnRise: config.mapshq.gate.warnRise, metrics: config.mapshq.gate.metrics },
+      maxIdsGone: config.mapshq.gate.maxIdsGone,
       golden: options.golden === false ? null : { index, thresholds: config.mapshq.golden.thresholds, baseline, tolerance: config.mapshq.golden.tolerance },
       coverage: options.coverage === false ? null : { index, settings: config.mapshq.coverage.roundTrip, history: await coverageHistory(buildId, Object.keys(manifest.countries)), regions: await buildRegions(buildId) },
       structure,

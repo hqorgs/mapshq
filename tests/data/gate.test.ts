@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { shardOf } from '../../app/Data/Clustering'
-import { checkStructure, compareCounts, countryName, gateAccepts, goldenCountries, renderGateMarkdown, runGate, summariseLatency } from '../../app/Data/Gate'
+import { checkStructure, compareCounts, countryName, gateAccepts, goldenCountries, lostIds, renderGateMarkdown, runGate, summariseLatency } from '../../app/Data/Gate'
 import { buildManifest } from '../../app/Data/Manifest'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
 import { buildAddressStore } from '../../app/Search/tier2/build'
@@ -43,6 +43,13 @@ describe('release gate: counts (#40)', () => {
   it('names countries in plain language', () => {
     expect(countryName('DE')).toBe('Germany (DE)')
     expect(countryName('XX')).toBe('XX')
+  })
+})
+
+describe('release gate: street ids (#33, #289)', () => {
+  it('names each country where too many ids of the last release lead nowhere', () => {
+    expect(lostIds({ US: { kept: 850, moved: 50, gone: 100 }, FR: { kept: 995, moved: 0, gone: 5 }, DE: { kept: 0, moved: 1000, gone: 0 } }, 0.01))
+      .toEqual(['United States (US): 10.0% of the last release\'s street ids lead nowhere now (100), more than 1.0%. Whoever saved one gets "gone".'])
   })
 })
 

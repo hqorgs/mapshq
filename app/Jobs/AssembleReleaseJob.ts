@@ -67,7 +67,7 @@ export default new Job({
     try {
       await enterStatus(build, 'emitting')
       const result = await assembleRelease(payload.indexBuildId, { countries, overture: payload.overture, without: payload.without })
-      const redirects = result.redirects ? `; redirects from ${result.redirects.previous}: ${result.redirects.kept.toLocaleString()} kept, ${result.redirects.moved.toLocaleString()} merged, ${result.redirects.gone.toLocaleString()} removed` : '; first release, no redirects'
+      const redirects = result.redirects ? `; redirects from ${result.redirects.previous}: ${result.redirects.kept.toLocaleString()} kept, ${(result.redirects.moved - result.redirects.corrected).toLocaleString()} merged, ${result.redirects.corrected.toLocaleString()} under a corrected town or name, ${result.redirects.gone.toLocaleString()} removed` : '; first release, no redirects'
       log.info(`[job] AssembleReleaseJob ${build.release}: ${result.dir} with shards ${result.shards.join(', ')}${result.parts.length ? `, ${result.parts.join(', ')}` : ''}${payload.without?.length ? ` (without ${payload.without.join(', ')})` : ''}${redirects}`)
     }
     catch (error) {
