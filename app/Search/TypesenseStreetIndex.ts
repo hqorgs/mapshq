@@ -157,6 +157,11 @@ const QUERY_FIELDS: readonly StreetField[] = ['name', 'name_alt', 'locality', 'p
 
 const COLLECTION_PREFIX = 'streets_'
 
+/** How long creating or dropping a whole release may take. Nobody is waiting at a search box for it. */
+const UPKEEP_TIMEOUT_MS = 600_000
+/** How often a drop the engine is still working on is looked at. */
+const DROP_POLL_MS = 1_000
+
 const ESCAPE: Record<string, string> = { '_': '_u', '.': '_d', '-': '_h' }
 const UNESCAPE: Record<string, string> = { u: '_', d: '.', h: '-' }
 
@@ -400,13 +405,15 @@ export class TypesenseStreetIndex implements StreetIndex {
    * already running is answered soon and costs the same if nobody waits. Five unreachable answers
    * running open the circuit for five seconds, failing fast. Timeouts never
    * open it: they come from a queue of costly queries, and opening it would
-   * shed the cheap ones too.
+   * shed the cheap ones too. Creating and dropping a release pass a
+   * `limitMs` of their own: `timeoutMs` is a search's patience.
    */
-  private async guarded<T>(what: string, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal): Promise<T> {
+  private async guarded<T>(what: string, run: (signal: AbortSignal) => Promise<T>, outer?: AbortSignal, limitMs?: number): Promise<T> {
     const now = Date.now()
     if (this.circuitOpenUntil > now)
       throw new IndexUnavailableError(`Typesense ${what} skipped: circuit open`)
-    const { timeoutMs, queueTimeoutMs } = this.settings
+    const { queueTimeoutMs } = this.settings
+    const timeoutMs = limitMs ?? this.settings.timeoutMs
     const within = (ms: number): AbortSignal => AbortSignal.any([AbortSignal.timeout(ms), ...(outer ? [outer] : [])])
     let queued = true
     try {
@@ -877,9 +884,9 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   async createRelease(release: string): Promise<void> {
     const name = collectionName(release)
-    if (await this.guarded('createRelease', () => this.exists(name)))
+    if (await this.guarded('createRelease', () => this.exists(name), undefined, UPKEEP_TIMEOUT_MS))
       throw new Error(`Release ${release} already exists`)
-    await this.guarded('createRelease', async () => { await this.driver.createIndex(name, { schema: STREET_COLLECTION_SCHEMA }) })
+    await this.guarded('createRelease', async () => { await this.driver.createIndex(name, { schema: STREET_COLLECTION_SCHEMA }) }, undefined, UPKEEP_TIMEOUT_MS)
   }
 
   async import(release: string, documents: AsyncIterable<StreetDocument> | Iterable<StreetDocument>): Promise<ImportResult> {
@@ -896,13 +903,39 @@ export class TypesenseStreetIndex implements StreetIndex {
     this.active = release
   }
 
+  /**
+   * Resolves once the engine no longer holds the release. Typesense works on
+   * a full release for longer than the driver waits for the answer, and
+   * carries on after the connection is gone, so a drop that got no answer is
+   * watched until the collection has left the engine's list.
+   */
   async drop(release: string): Promise<void> {
     if (release === this.active) throw new Error(`Release ${release} is active and cannot be dropped`)
-    await this.guarded('drop', async () => {
+    await this.guarded('drop', async (signal) => {
       const name = collectionName(release)
       const legacy = legacyCollection(release)
-      await this.driver.deleteIndex(!(await this.exists(name)) && await this.exists(legacy) ? legacy : name)
-    })
+      const target = !(await this.exists(name)) && await this.exists(legacy) ? legacy : name
+      try {
+        await this.driver.deleteIndex(target)
+      }
+      catch (error) {
+        if ((error as Error)?.name !== 'TimeoutError') throw error
+        while (await this.holds(target)) {
+          signal.throwIfAborted()
+          await Bun.sleep(DROP_POLL_MS)
+        }
+      }
+    }, undefined, UPKEEP_TIMEOUT_MS)
+  }
+
+  /** Whether the engine lists the collection. No answer means it may: a busy engine is not an empty one. */
+  private async holds(name: string): Promise<boolean> {
+    try {
+      return ((await this.driver.metrics()).indexes ?? []).some(index => index.name === name)
+    }
+    catch {
+      return true
+    }
   }
 
   /** Reads `release`'s collection; whether it exists is checked by whoever pins it (the release swap checks first). */

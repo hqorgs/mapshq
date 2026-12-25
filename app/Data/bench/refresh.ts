@@ -24,6 +24,8 @@ export interface B4CycleSample {
   peakBytes: number
   afterDropBytes: number
   settledBytes: number
+  /** The longest a collection of this cycle took to drop. */
+  dropMs: number
   durationMs: number
 }
 
@@ -103,14 +105,18 @@ export async function runRefreshCycles(options: {
     const started = performance.now()
     const beforeBytes = await options.driver.readMemoryBytes()
     let peakBytes = beforeBytes
+    let dropMs = 0
 
     for (let s = 0; s < shardCount; s++) {
       const nextCol = `${prefix}_s${s}_c${cycle}`
       const prevCol = active.get(s)
       peakBytes = Math.max(peakBytes, await peakDuring(options.driver.readMemoryBytes, () => options.driver.createAndImport(nextCol, s)))
       await options.driver.swapAlias(`${prefix}_s${s}`, nextCol)
-      if (prevCol)
+      if (prevCol) {
+        const dropping = performance.now()
         await options.driver.dropCollection(prevCol)
+        dropMs = Math.max(dropMs, Math.round(performance.now() - dropping))
+      }
       active.set(s, nextCol)
     }
 
@@ -127,6 +133,7 @@ export async function runRefreshCycles(options: {
       peakBytes,
       afterDropBytes,
       settledBytes,
+      dropMs,
       durationMs: Math.round(performance.now() - started),
     })
     options.onCycle?.(samples)
@@ -174,12 +181,12 @@ export function judgeB4(
 export function formatB4Markdown(samples: readonly B4CycleSample[], verdict: B4Verdict, restarts: readonly B4RestartSample[] = []): string {
   const mb = (b: number): string => `${(b / 1_000_000).toFixed(1)}`
   const lines = [
-    '| Cycle | Mode | Shards | Before (MB) | Peak (MB) | After drop (MB) | Settled (MB) | Ratio | Duration (ms) |',
-    '|---:|---|---:|---:|---:|---:|---:|---:|---:|',
+    '| Cycle | Mode | Shards | Before (MB) | Peak (MB) | After drop (MB) | Settled (MB) | Ratio | Longest drop (ms) | Duration (ms) |',
+    '|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|',
   ]
   for (const s of samples) {
     const ratio = verdict.baselineBytes > 0 ? (s.settledBytes / verdict.baselineBytes).toFixed(3) : '1.000'
-    lines.push(`| ${s.cycle} | ${s.mode} | ${s.shards} | ${mb(s.beforeBytes)} | ${mb(s.peakBytes)} | ${mb(s.afterDropBytes)} | ${mb(s.settledBytes)} | ${ratio}x | ${s.durationMs} |`)
+    lines.push(`| ${s.cycle} | ${s.mode} | ${s.shards} | ${mb(s.beforeBytes)} | ${mb(s.peakBytes)} | ${mb(s.afterDropBytes)} | ${mb(s.settledBytes)} | ${ratio}x | ${s.dropMs} | ${s.durationMs} |`)
   }
   lines.push('')
   lines.push(`Verdict: **${verdict.passed ? 'PASS' : 'FAIL'}** (peak ${(verdict.maxPeakBytes / 1e9).toFixed(2)} GB, max post-drop ${verdict.maxSettledRatio.toFixed(3)}x baseline)`)

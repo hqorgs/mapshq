@@ -67,6 +67,32 @@ describe('Typesense adapter (#46)', () => {
     expect(performance.now() - started).toBeLessThan(1000)
   })
 
+  it('waits for a release to be gone, however long a full one takes to drop (#7, #41)', async () => {
+    config.mapshq.typesense.timeoutMs = 20
+    // As on a full release: the driver gives up waiting, the engine is too busy to list what it holds, then the collection is gone.
+    const listings: Array<string[] | Error> = [new Error('busy'), [collectionName('r1'), collectionName('r2')], [collectionName('r2')]]
+    let asked = 0
+    const driver = {
+      getIndex: async () => ({}),
+      deleteIndex: async () => {
+        await Bun.sleep(60)
+        throw new DOMException('The operation timed out.', 'TimeoutError')
+      },
+      metrics: async () => {
+        const listing = listings[asked++]!
+        if (listing instanceof Error) throw listing
+        return { indexes: listing.map(name => ({ name, documents: 1 })) }
+      },
+    } as unknown as SearchEngineDriver
+    await new TypesenseStreetIndex(driver, { release: 'r2' }).drop('r1')
+    expect(asked).toBe(3)
+  })
+
+  it('does not call a release dropped when the engine refused', async () => {
+    const driver = { getIndex: async () => ({}), deleteIndex: async () => { throw new Error('401 Forbidden') } } as unknown as SearchEngineDriver
+    await expect(new TypesenseStreetIndex(driver, { release: 'r2' }).drop('r1')).rejects.toThrow('401')
+  })
+
   it('reports an engine it cannot reach as unavailable, for degraded mode (ADR 0002)', async () => {
     const { driver } = fakeDriver({ refuse: true })
     await expect(new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'pennsy' }])).rejects.toBeInstanceOf(IndexUnavailableError)
