@@ -1,5 +1,5 @@
 import { defineProfile } from '../CountryProfile'
-import { NORTH_AMERICAN_DIRECTIONALS } from './languages'
+import { FRENCH_DIRECTIONALS, NORTH_AMERICAN_DIRECTIONALS } from './languages'
 
 /**
  * Canada. English street types are canonical and French forms resolve to
@@ -14,7 +14,7 @@ export default defineProfile({
   numberPosition: 'first',
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   // Quebec's register writes `rue Sherbrooke O`.
-  words: { ...NORTH_AMERICAN_DIRECTIONALS, nord: 'n', sud: 's', est: 'e', ouest: 'o' },
+  words: { ...NORTH_AMERICAN_DIRECTIONALS, ...FRENCH_DIRECTIONALS },
   regions: {
     AB: 'Alberta',
     BC: 'British Columbia',

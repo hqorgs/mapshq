@@ -240,6 +240,9 @@ export const WORD_FORMS: Partial<Record<Language, Readonly<Record<string, string
   nl: { sint: 'st' },
 }
 
+/** Quebec's compass words, which end a street's name: `rue Sherbrooke O`. */
+export const FRENCH_DIRECTIONALS: Readonly<Record<string, string>> = { nord: 'n', sud: 's', est: 'e', ouest: 'o' }
+
 /** Compass words that the United States and Canada abbreviate in street names. */
 export const NORTH_AMERICAN_DIRECTIONALS: Readonly<Record<string, string>> = {
   north: 'n',

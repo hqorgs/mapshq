@@ -32,6 +32,13 @@ describe('ranking (#51)', () => {
     expect(agreementOf(['10', 'downing', 'st', 'st'], missouri)).toBe(0.75)
     expect(agreementOf(['10', 'downing', 'st', 'stockton'], missouri)).toBe(0.75)
     // Written out, it still names the town of the same name.
+    // Quebec's compass word, read under Canada's profile or another's (#283).
+    for (const ouest of ['ouest', 'o']) {
+      const catherine = (name: string) => agreementOf(['rue', 'ste', 'catherine', ouest, 'montreal'], { name, locality: ['montreal'], country: 'CA' })
+      expect(catherine('rue ste catherine o')).toBe(1)
+      expect(catherine('rue ste catherine e')).toBe(0.5)
+    }
+    expect(agreementOf(['rue', 'ste', 'catherine', 'montreal'], { name: 'rue ste catherine e', locality: ['montreal'], country: 'CA' })).toBe(1)
     // One word misspelled still names the street, for less than the name as written (#282).
     const rambla = (name: string) => agreementOf(['ramblas', 'barcelona'], { name, locality: ['barcelona'], country: 'ES' })
     expect(rambla('rambla')).toBeCloseTo(0.9)
@@ -213,7 +220,7 @@ describe('agreement with what was typed (#40, the full US gate)', () => {
 
   it('on a tie, puts the name typed as it is above one read without its compass word (durham road edinburgh, the full GB gate)', () => {
     const street = (id: string, name: string): RankCandidate =>
-      ({ hit: hit(id, 0.9, { name, locality: ['edinburgh', 'city of edinburgh'], display: { locality: 'Edinburgh' }, importance: 220859 }) })
+      ({ hit: hit(id, 0.9, { name, country: 'GB', locality: ['edinburgh', 'city of edinburgh'], display: { locality: 'Edinburgh' }, importance: 220859 }) })
     const noNumber = { hasNumber: false, hasProximity: false, limit: 10, queryText: 'durham road edinburgh' }
     // "durham-rd-south" sorts first by id, as the production ids did.
     expect(rank([street('a-durham-rd-south', 'durham road south'), street('b-durham-rd', 'durham road')], noNumber).map(r => r.hit.document.id))

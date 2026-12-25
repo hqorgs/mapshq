@@ -29,7 +29,7 @@ import type { StreetHit } from './StreetIndex'
 import { editDistance } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
-import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
+import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 
 export interface RankWeights {
   /** Weight of the house-number hit inside a tier. */
@@ -187,6 +187,8 @@ export function phraseInQuery(words: readonly string[], phrase: string, wholeWor
 
 /** Compass words, written out and shortened, that a street name carries before or after it (`N Main St`, `Pennsylvania Ave NW`). */
 const COMPASS_WORDS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
+/** Those that end a name, with Quebec's (`rue Sherbrooke O`). */
+const CLOSING_COMPASS_WORDS: ReadonlySet<string> = new Set([...COMPASS_WORDS, ...Object.entries(FRENCH_DIRECTIONALS).flat()])
 
 /**
  * Whether the name is a phrase of the query, also when the query leaves out
@@ -210,7 +212,7 @@ export function nameMatch(words: readonly string[], name: string): 'exact' | 'co
   const parts = name.split(' ')
   let from = 0
   let to = parts.length
-  if (to - from > 2 && COMPASS_WORDS.has(parts[to - 1]!))
+  if (to - from > 2 && CLOSING_COMPASS_WORDS.has(parts[to - 1]!))
     to--
   if (to - from > 2 && COMPASS_WORDS.has(parts[from]!))
     from++
@@ -218,7 +220,7 @@ export function nameMatch(words: readonly string[], name: string): 'exact' | 'co
     return 'none'
   const core = parts.slice(from, to)
   // A compass word the query names outside the rest of the name is another street's.
-  if (words.some(w => COMPASS_WORDS.has(w) && !core.includes(w)))
+  if (words.some(w => CLOSING_COMPASS_WORDS.has(w) && !core.includes(w)))
     return 'none'
   // Its first word typed out: "chandler street bos" is not (West) Boston Street.
   return phraseInQuery(words, core.join(' '), 1) ? 'compass' : 'none'
@@ -343,6 +345,15 @@ function spelledAs(words: readonly string[], name: string): string[] | null {
   return null
 }
 
+/**
+ * The words as the index of `country` spells them: `ouest` is `o` in Canada,
+ * also when the query was read under another country's profile (#283).
+ */
+function spelledIn(country: string | undefined, words: readonly string[]): readonly string[] {
+  const spelling = country ? profileFor(country)?.words : undefined
+  return spelling && words.some(word => spelling.has(word)) ? words.map(word => spelling.get(word) ?? word) : words
+}
+
 /** What the names count for as a phrase of the query, 0 to 0.5 (`agreementOf`). */
 function nameAgreement(words: readonly string[], names: readonly string[], doc: { country?: string, locality?: string[] }): number {
   if (names.some(n => nameInQuery(words, n)))
@@ -381,10 +392,11 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
       return 1
   }
   else {
-    score = nameAgreement(words, names, doc)
+    const spelledHere = spelledIn(doc.country, words)
+    score = nameAgreement(spelledHere, names, doc)
     if (score === 0) {
       for (const name of names) {
-        const spelled = spelledAs(words, name)
+        const spelled = spelledAs(spelledHere, name)
         if (spelled)
           score = Math.max(score, MISSPELLED * nameAgreement(spelled, [name], doc))
       }
