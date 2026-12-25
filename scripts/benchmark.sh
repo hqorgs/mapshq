@@ -117,7 +117,8 @@ case "$MAPS_BENCH_RUN" in
     ;;
   answers)
     # The whole release: the gate's golden queries and coverage round trip, one engine after the other.
-    ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$release_dir"
+    # MAPS_BENCH_REFUSED=1 takes a trial build, which the gate refused.
+    ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$release_dir" ${MAPS_BENCH_REFUSED:+--refused}
     for engine in typesense disk-first; do
       step "answers on $engine"
       MAPS_TYPESENSE_TIMEOUT_MS=10000 bun scripts/bench-street-engines.ts --engine "$engine" --dir "$release_dir" --start-engine "$WORKDIR/engine-$engine" --out "$JOB_ARTIFACT_DIR/answers-$engine.json" || status=1

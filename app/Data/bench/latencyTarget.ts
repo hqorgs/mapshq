@@ -150,17 +150,23 @@ function shippedPrefixFile(source: B2Source): string | null {
   }
 }
 
-/** The index on disk in its own workers, as the API opens it: the file the release ships, or one built here. */
+/** The index on disk to measure: the file the release ships, or one built in `dir` when it ships none or one in the old layout. */
+export async function benchPrefixFile(source: B2Source, dir: string): Promise<string> {
+  const shipped = shippedPrefixFile(source)
+  if (shipped)
+    return shipped
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, prefixIndexFileName(RELEASE))
+  await buildPrefixIndex(file, benchDocuments(source), RELEASE)
+  return file
+}
+
+/** The index on disk in its own workers, as the API opens it. */
 async function openPrefix(source: B2Source, options: { dir: string }): Promise<BenchEngine> {
   const { prefixTimeoutMs, prefixWorkers } = config.mapshq.store
-  let file = shippedPrefixFile(source)
-  if (!file) {
-    mkdirSync(options.dir, { recursive: true })
-    file = join(options.dir, prefixIndexFileName(RELEASE))
-    await buildPrefixIndex(file, benchDocuments(source), RELEASE)
-  }
+  const file = await benchPrefixFile(source, options.dir)
   const open = async (): Promise<WorkerPrefixStreetIndex> => {
-    const index = new WorkerPrefixStreetIndex(file!, RELEASE, prefixTimeoutMs, prefixWorkers)
+    const index = new WorkerPrefixStreetIndex(file, RELEASE, prefixTimeoutMs, prefixWorkers)
     const health = await index.health()
     if (!health.ready) {
       index.close()
@@ -175,7 +181,7 @@ async function openPrefix(source: B2Source, options: { dir: string }): Promise<B
     documents,
     restart: async () => {
       index.close()
-      evictFile(file!)
+      evictFile(file)
       engine.index = index = await open()
     },
     residentBytes: async () => process.memoryUsage.rss(),

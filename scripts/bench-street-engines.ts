@@ -19,7 +19,8 @@
  * budget (MAPS_TYPESENSE_TIMEOUT_MS=10000), as the gate judges answers, not speed.
  *
  * `--engine disk-first` searches the release's index on disk, and Typesense for the
- * readings that finds nothing for (app/Search/DiskFirstStreetIndex.ts).
+ * readings that finds nothing for (app/Search/DiskFirstStreetIndex.ts). A release
+ * whose index on disk is missing or in the old layout gets one built beside it.
  * `--start-engine` starts a Typesense of its own on that directory.
  *
  * `--reuse` keeps the loaded release between runs (no drop at the end, no
@@ -36,9 +37,9 @@ import { parseArgs } from 'node:util'
 import { config } from '@stacksjs/config'
 import { runGate } from '../app/Data/Gate'
 import { LocalTypesense } from '../app/Data/bench/localTypesense'
-import { pointAtBenchEngine } from '../app/Data/bench/latencyTarget'
+import { benchPrefixFile, pointAtBenchEngine } from '../app/Data/bench/latencyTarget'
 import { DiskFirstStreetIndex } from '../app/Search/DiskFirstStreetIndex'
-import { findPrefixIndexPath, SqlitePrefixStreetIndex } from '../app/Search/SqlitePrefixStreetIndex'
+import { SqlitePrefixStreetIndex } from '../app/Search/SqlitePrefixStreetIndex'
 import { SqliteStreetIndex } from '../app/Search/SqliteStreetIndex'
 import { GOLDEN_BASELINE } from '../app/Search/goldenSearch'
 import { TypesenseStreetIndex } from '../app/Search/TypesenseStreetIndex'
@@ -108,16 +109,14 @@ const sample = (): void => {
 }
 const sampler = setInterval(sample, 1_000)
 
-function makeIndex(engine: string): StreetIndex {
+async function makeIndex(engine: string): Promise<StreetIndex> {
   switch (engine) {
     case 'sqlite':
       return new SqliteStreetIndex({ dir: args['sqlite-dir'] ?? join(dir, '..', 'tier1') })
     case 'typesense':
       return new TypesenseStreetIndex()
     case 'disk-first': {
-      const file = findPrefixIndexPath(dir)
-      if (!file)
-        throw new Error(`${dir} has no index on disk`)
+      const file = await benchPrefixFile({ release: dir }, join(dir, '..', 'prefix'))
       return new DiskFirstStreetIndex(SqlitePrefixStreetIndex.open(file), new TypesenseStreetIndex())
     }
     default:
@@ -131,7 +130,7 @@ if (ownEngine) {
   pointAtBenchEngine(START_PORT)
   await ownEngine.start()
 }
-const base = makeIndex(args.engine)
+const base = await makeIndex(args.engine)
 let importMs: number | null = null
 let imported: number | null = null
 let reused = false
