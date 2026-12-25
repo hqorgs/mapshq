@@ -1,0 +1,145 @@
+// Checks of the issues that wait for a full data build, against any MapsHQ API.
+//   BASE=http://localhost:3008 KEY_FILE=/path/to/key bun scripts/release-checks.ts [--json out.json]
+// KEY_FILE holds a publishable key of that server. Reads only; a request every PAUSE ms (default 350).
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const BASE = process.env.BASE ?? 'https://api.mapshq.org'
+const KEY = process.env.KEY_FILE ? readFileSync(process.env.KEY_FILE, 'utf8').trim() : ''
+const PAUSE = Number(process.env.PAUSE ?? 350)
+
+/** issue, query, countries, what must match, among the first n (default 1), types. */
+type Check = [number, string, string, RegExp, number?, string?]
+const checks: Check[] = [
+  [236, 'elm st st charles MO', 'us', /^(?!.*Unincorporated).*Elm St.*(Saint|St\.?) Charles/],
+  [236, 'main street queens ny', 'us', /^Main Street, (?!Unincorporated)/, 3],
+  [236, 'oak street kansas city MO', 'us', /^(?!.*OAK).*Oak Street, Kansas City/],
+  [239, '350 Fifth Ave New York', '', /^350 (5|5th|Fifth) Ave.*New York/i],
+  [239, '350 5th Ave, New York, NY 10118', '', /^350 (5|5th|Fifth) Ave.*New York/i],
+  [239, '11 Wall Street New York', '', /^11 Wall St.*New York/i],
+  [241, 'vodičkova 17 praha', 'cz', /^Vodičkova 736\/17/],
+  [241, 'vodičkova 736/17 praha', 'cz', /^Vodičkova 736\/17/],
+  [241, 'obchodná 20 bratislava', 'sk', /^Obchodná 503\/20/],
+  [241, 'obchodná 503 bratislava', 'sk', /^Obchodná 503\/20/],
+  [242, 'makedonska 30 beograd', 'rs', /Makedonska 30\b.*(Beograd|Belgrade|Stari Grad)/i],
+  [243, 'knez mihailova 30 beograd', 'rs', /Kneza Mihaila 30\b/i],
+  [243, 'knez miloseva 20 beograd', 'rs', /Kneza Miloša 20\b/i],
+  [245, 'attartu 5 nuuk', 'gl', /^Attartu 5, 3905 Nuuk/],
+  [246, 'pikk 5 tallinn', 'ee', /^Pikk tänav 5, (\d{5} )?Tallinn$/],
+  [246, 'riia 2 tartu', 'ee', /^Riia tänav 2, (\d{5} )?Tartu$/],
+  [246, 'gedimino 9 vilnius', 'lt', /^Gedimino pr\. 9, LT-01103 Vilnius$/],
+  [248, 'london', '', /^London, England/],
+  [248, 'berlin', '', /^Berlin\b(?!.*Highway)/],
+  [248, 'new york', '', /^New York(, New York|$)/],
+  [248, 'madrid', '', /^Madrid(, (Madrid|Community|Comunidad)|$)/],
+  [248, 'stockholm', '', /^Stockholm(, Stockholm|$)/],
+  [248, 'paris', '', /^Paris(, Île|$)/],
+  [248, 'münchen', 'de', /^(München|Munich)\b/],
+  [248, 'cologne', 'de', /^(Köln|Cologne)\b/],
+  [250, 'c/ mayor 10 madrid', 'es', /^Calle Mayor 10, .*Madrid/],
+  [250, 'passeig de gracia 43 barcelona', 'es', /Gr[aà]cia 43, .*Barcelona/i],
+  [250, 'ul. florianska 10 krakow', 'pl', /Floriańska 10, .*Kraków/],
+  [250, 'sherbrooke ouest montreal', 'ca', /^Rue Sherbrooke O\b.*Montr[ée]al(?!-)/i],
+  [252, 'bd st germain 100 paris', 'fr', /^100 Boulevard Saint-Germain, 75005 Paris$/],
+  [252, 'la canebiere 10 marseille', 'fr', /10 .*Canebi[eè]re, 13001 Marseille$/i],
+  [252, 'unter den linden 77 berlin', 'de', /^Unter den Linden 77, 10117 Berlin$/],
+  [252, 'c.so buenos aires 10 milano', 'it', /^Corso Buenos Aires 10, Milano, Lombardia/],
+  [252, 'unter den linden', 'de', /Berlin$/],
+  [252, 'rue de rivoli', 'fr', /Paris$/],
+  [254, 'carrer de mallorca 401 barcelona', 'es', /Mallorca 401, .*Barcelona/i],
+  [255, 'via portici 12 bolzano', 'it', /Portici 12, .*(Bolzano|Bozen)/],
+  [255, 'rue paix paris', 'fr', /^Rue de la Paix, 75002 Paris/],
+  [255, 'rue de la paix 5 bis paris', 'fr', /^5 ?bis Rue de la Paix, 75002 Paris/],
+  [255, 'rue republique lyon', 'fr', /^Rue de la R[ée]publique, 6900\d Lyon/],
+  [255, 'laan meerdervoort 100 den haag', 'nl', /^Laan van Meerdervoort 100\b.*(Den Haag|'s-Gravenhage)/],
+  [257, 'nieuwstraat 10 brussel', 'be', /(Rue Neuve|Nieuwstraat).*(Brussel|Bruxelles)/],
+  [257, 'wetstraat 16 brussel', 'be', /(Rue de la Loi|Wetstraat).*(Brussel|Bruxelles)/],
+  [257, 'elsensesteenweg 20 elsene', 'be', /(Chauss[ée]e d.Ixelles|Elsensesteenweg).*(Ixelles|Elsene)/i],
+  [257, 'mannerheimvägen 10 helsingfors', 'fi', /(Mannerheimintie|Mannerheimvägen) 10/],
+  [257, 'laubengasse 10 bozen', 'it', /(Portici|Laubengasse|Lauben) 10.*(Bolzano|Bozen)/],
+  [261, 'ulica 53 2 korčula', 'hr', /Ulica 53 2, .*Korčula/],
+  [268, 'oxford street london', 'gb', /^Oxford Street, .*W1/],
+  [269, 'marienplatz 1 münchen', 'de', /^(München|Munich)\b/],
+  [269, 'maximilianstrasse münchen', 'de', /^(München|Munich)\b/],
+  [270, 'fremont street las vegas', 'us', /Fremont St.*Las Vegas, NV/i],
+  [270, 'woodward ave detroit', 'us', /Woodward Ave.*Detroit, MI/i],
+  [270, 'capitol street jackson ms', 'us', /Capitol St.*Jackson, MS/i],
+  [270, 'elm street manchester nh', 'us', /Elm St.*Manchester, NH/i],
+  [270, 'kalakaua ave honolulu', 'us', /Kal[aā]kaua Ave.*Honolulu, HI/i],
+  [273, 'via cavour 10 roma', 'it', /Cavour 10, (\d+ )?Roma\b/],
+  [273, 'via cavour 10 firenze', 'it', /Cavour 10, (\d+ )?Firenze\b/],
+  [273, 'via garibaldi 5 genova', 'it', /Garibaldi.* 5, (\d+ )?Genova\b/],
+  [273, 'via garibaldi 10 napoli', 'it', /Garibaldi.* 10, (\d+ )?Napoli\b/],
+  [273, 'via mazzini 5 bologna', 'it', /Mazzini 5, (\d+ )?Bologna\b/],
+  [273, 'via garibaldi 10 torino', 'it', /Garibaldi.* 10, (\d+ )?Torino\b/],
+  [273, 'corso garibaldi 10 milano', 'it', /Garibaldi 10, (\d+ )?Milano\b/],
+  [273, 'via verdi 5 milano', 'it', /Verdi.*, (\d+ )?Milano\b/],
+  [290, '1600 pennsylvania ave washington', 'us', /^1600 Pennsylvania Avenue (Northwest|Southeast), Washington, DC/i],
+  [290, 'pennsylvania ave washington', 'us', /, Washington, DC/i],
+  [25, 'leopoldstraße 12 münchen', 'de', /^Leopoldstraße\b.*München/],
+  [25, 'Leopoldstraße 12, 80802 München', 'de', /^Leopoldstraße\b.*München/],
+  [25, 'karolinenstraße nürnberg', 'de', /^Karolinenstraße, .*Nürnberg/],
+  [25, 'maximilianstraße augsburg', 'de', /^Maximilianstraße, .*Augsburg/],
+  [291, 'rafína att', 'gr', /^Rafína, Attica/],
+  [291, 'kardítsa thes', 'gr', /^Kardítsa, Thessaly/],
+  [291, 'pérama epi', 'gr', /^Pérama, Epirus/],
+  [291, 'ágioi theódoroi pelopo', 'gr', /Peloponnese$/],
+  [292, 'chemin du stade 4.1 lausanne', 'ch', /^Chemin du Stade 4\.1, 1007/],
+  [292, 'Enkura iela 2 k-1, Rīga', 'lv', /^Enkura iela 2 k-1, Rīga/],
+  [292, 'enkura iela 2 k1 riga', 'lv', /^Enkura iela 2 k-1, Rīga/],
+  [292, 'calle inazares s/n molina de segura', 'es', /^Calle Inazares s\/n, 30500/],
+  [293, 'laeva küla tohvri', 'ee', /^Tohvri, (\d{5} )?Laeva küla/],
+  [293, 'Tohvri, Laeva küla', 'ee', /^Tohvri, (\d{5} )?Laeva küla/],
+  [293, 'Stopiņu pag. Ezermalas', 'lv', /^Ezermalas, Stopiņu pag\./],
+  [293, 'Vecstārasti, Amatnieki', 'lv', /^Vecstārasti, Amatnieki/],
+  [293, 'Ülase väikekoht 5, Külitse alevik', 'ee', /^Ülase väikekoht 5, (\d{5} )?Külitse alevik/],
+  [294, 'calle andador 105-a mz 5 lt 9 iztacalco', 'mx', /MZ 5 LOTE 9/],
+  [294, 'Blumenweg 2 - 8, 8073 Feldkirchen', 'at', /^Blumenweg 2 ?- ?8, 8073/],
+  [294, 'r nogueiras 11 braga', 'pt', /^R Nogueiras 11, 4715-064 Braga/],
+  [285, 'marszałkowska war', 'pl', /Warszawa/, 5],
+  [285, 'rue de la république mar', 'fr', /Marseille/, 5],
+  [285, 'mar', 'fr', /^Marseille/, 5, 'place'],
+  [287, 'marszałkowska', 'pl', /Warszawa/],
+  [287, 'długa', 'pl', /Warszawa/, 10],
+  [287, 'długa', 'pl', /Wrocław/, 10],
+  [288, '80331 münchen', 'de', /^(München|Munich)\b/],
+  [288, '1051 budapest', 'hu', /^Budapest\b/],
+  [288, '111 20 stockholm', 'se', /^Stockholm\b/],
+]
+/** issue, lat, lng, types, what must match in the first answer. */
+const reverse: Array<[number, number, number, string, RegExp]> = [
+  [240, 48.871944, 2.316133, 'address', /^8 Rue de Miromesnil/],
+  [275, 51.5033, -0.1270, 'street', /Downing Street/],
+  [275, 53.4808, -2.2426, 'street', /Manchester/],
+]
+
+const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
+  const url = new URL(path, BASE)
+  for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
+  const response = await fetch(url, { headers: { 'X-MapsHQ-Key': KEY, 'Origin': 'https://mapshq.org' }, signal: AbortSignal.timeout(15_000) })
+  await Bun.sleep(PAUSE)
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return ((await response.json()) as { results?: Array<{ text: string }> }).results?.map(r => r.text) ?? []
+}
+
+const rows: Array<{ issue: number, q: string, ok: boolean | null, got: string[] }> = []
+const record = async (issue: number, q: string, n: number, expect: RegExp, run: () => Promise<string[]>): Promise<void> => {
+  let got: string[] = []
+  let ok: boolean | null = null
+  try {
+    got = await run()
+    ok = got.slice(0, n).some(text => expect.test(text))
+  }
+  catch (error) { got = [String(error)] }
+  rows.push({ issue, q, ok, got: got.slice(0, 3) })
+  console.log(`${ok === null ? 'ERROR' : ok ? 'ok   ' : 'MISS '} #${issue} ${q.padEnd(36)} ${got.slice(0, 2).join(' || ').slice(0, 130)}`)
+}
+for (const [issue, q, countries, expect, n = 1, types = ''] of checks)
+  await record(issue, q, n, expect, () => ask('/v1/suggest', { q, countries, types, limit: String(Math.max(5, n)) }))
+for (const [issue, lat, lng, types, expect] of reverse)
+  await record(issue, `reverse ${lat},${lng}`, 1, expect, () => ask('/v1/reverse', { lat: String(lat), lng: String(lng), types }))
+
+console.log(`\n${rows.filter(r => r.ok).length} of ${rows.length} as expected, ${rows.filter(r => r.ok === null).length} not answered`)
+const issues = [...new Set(rows.map(r => r.issue))]
+console.log('Issues with every check met:', issues.filter(i => rows.every(r => r.issue !== i || r.ok)).join(' '))
+const out = process.argv[process.argv.indexOf('--json') + 1]
+if (process.argv.includes('--json') && out) writeFileSync(out, JSON.stringify(rows, null, 1))
