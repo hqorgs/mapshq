@@ -311,6 +311,20 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
   return reading
 }
 
+/**
+ * How many hits to look through when a street opens with a type that other
+ * names end in. "plein den haag" is a square called just Plein, but every
+ * Stationsplein and Pleinweg there has the word too. The engine scores them
+ * alike and takes the most important first, so Plein is around the fiftieth
+ * (#267). The ranking then puts the name as typed on top.
+ */
+const ENDING_TYPE_DEPTH = 150
+
+/** Whether a canonical word is a street type glued to the end of names (`pl` for `plein` in Stationsplein). */
+function isEndingType(word: string, profile: CountryProfile): boolean {
+  return profile.compoundSuffixes.some(suffix => profile.streetTypes.get(suffix) === word)
+}
+
 function hypothesisFrom(
   classified: ClassifiedQuery,
   profile: CountryProfile,
@@ -394,7 +408,7 @@ function hypothesisFrom(
   if (context.proximity)
     search.proximity = context.proximity
   if (context.limit)
-    search.limit = context.limit
+    search.limit = asked.length > 1 && isEndingType(asked[0]!, profile) ? Math.max(context.limit, ENDING_TYPE_DEPTH) : context.limit
 
   const hypothesis: Hypothesis = { country: profile.code, source: choice.source, search, words: words.join(' '), reason, classified }
   if (reading.houseNumber)

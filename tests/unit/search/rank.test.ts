@@ -12,6 +12,19 @@ const res = (numberHit: Resolution['numberHit'], houseNumber = '1600'): Resoluti
   ({ confidence: numberHit === 'exact' ? 'rooftop' : numberHit === 'none' ? 'street' : 'interpolated', accuracy: 'rooftop', numberHit, location: null, sources: [], houseNumber })
 
 describe('ranking (#51)', () => {
+  it('puts a street named exactly as typed before a busier one whose type was left out (#267)', () => {
+    const street = (id: string, name: string, alt: string[], importance: number, numberHit: Resolution['numberHit']): RankCandidate =>
+      ({ hit: hit(id, 0.9, { name, name_alt: alt, country: 'NL', locality: ['amsterdam'], display: { locality: 'Amsterdam' }, importance }), resolution: res(numberHit, '20') })
+    const order = (dam: Resolution['numberHit'], damstraat: Resolution['numberHit']): string => rank([
+      street('damstraat', 'dam str', ['damstraat', 'dam straat'], 200, damstraat),
+      street('dam', 'dam', [], 20, dam),
+    ], { hasNumber: true, hasProximity: false, queryText: 'dam 20 amsterdam', limit: 5 })[0]!.hit.document.id
+    expect(order('exact', 'exact')).toBe('dam')
+    expect(order('none', 'none')).toBe('dam')
+    // Only Damstraat has the number: that is still the better answer.
+    expect(order('none', 'exact')).toBe('damstraat')
+  })
+
   it('counts a street without any known house numbers as unknown, not as a miss (#266)', () => {
     const order = (london: Partial<RankCandidate>): string[] => rank([
       { hit: hit('missouri', 0.9, {}, 6_750_000), resolution: res('exact', '10') },

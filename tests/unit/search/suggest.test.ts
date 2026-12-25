@@ -1,7 +1,9 @@
 import type { GeoParams } from '../../../app/Search/params'
 import type { StreetIndex } from '../../../app/Search/StreetIndex'
 import { beforeAll, describe, expect, it } from 'bun:test'
+import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { DEFAULT_SUGGEST_CONFIG, serverTiming, suggest } from '../../../app/Search/suggest'
 import { ApiError } from '../../../app/Support/ApiError'
@@ -103,6 +105,25 @@ describe('suggest pipeline (#53)', () => {
     expect(near[0]!.properties!.confidence).toBe('street')
     // Asked from nowhere in particular, the house that is known comes first.
     expect((await find({}))[0]!.id).toBe(`mhq:address:${us!.id}:1600`)
+  })
+
+  it('plein den haag: the square called just Plein, among all that end in plein (#267)', async () => {
+    const squares = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const square = (id: string, raw: string, importance: number) => {
+      const { name, alt } = canonicalStreet(raw, profileFor('NL')!)
+      return { ...base, id, name, name_alt: alt, country: 'NL', region: [], postcodes: [], importance, locality: ['s gravenhage'], display: { street: raw, locality: '\'s-Gravenhage' } }
+    }
+    await squares.createRelease('squares')
+    await squares.import('squares', [
+      square('9100', 'Plein', 5),
+      ...Array.from({ length: 60 }, (_, i) => square(String(9200 + i), `${'bdfgklmnprst'[i % 12]}a${'dklmnrst'[i % 8]}e${'lnrst'[i % 5]}plein`, 100 + i)),
+    ])
+    await squares.activate('squares')
+    for (const [q, countries] of [['plein den haag', ['NL']], ['plein 2 den haag', undefined], ["plein 's-gravenhage", ['NL']]] as const) {
+      const { body } = await suggest({ q, params: params(countries ? { countries: [...countries] } : {}) }, { index: squares, store: null, attribution }, CONFIG)
+      expect([q, body.results[0]?.id]).toEqual([q, 'mhq:street:9100'])
+    }
   })
 
   it('75008 rue de: the Paris street by postcode, at street level', async () => {

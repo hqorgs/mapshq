@@ -255,12 +255,15 @@ function nameTypedAsIs(words: readonly string[], doc: Pick<StreetHit['document']
   return phraseInQuery(words, doc.name) || !!doc.name_alt?.some(n => phraseInQuery(words, n))
 }
 
+/** What a name counts for with its street type left out, against 0.5 for the name as written. */
+const TYPE_LEFT_OUT = 0.4
+
 /**
  * How far a document agrees with what was typed, 0..1: half for its name
  * (or an alternative name) as a phrase of the query (`nameInQuery`), its
- * street type or its small words left out or not (`typeLeftOut`,
- * `linkWordsLeftOut`), half for the query
- * naming its own locality (the first in its list), a quarter when the query
+ * small words left out or not (`linkWordsLeftOut`), a little less when its
+ * street type was left out (`typeLeftOut`): "dam amsterdam" is Dam before
+ * Damstraat (#267). The other half for the query naming its own locality (the first in its list), a quarter when the query
  * names only another locality it lists (a postal city, the municipality).
  * A place is its own locality, by any of its names: "new york" names New York
  * City as fully as York, Nebraska, which is also listed as New York, and
@@ -273,8 +276,12 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
       return 1
     score += 0.5
   }
-  else if (doc.country && doc.kind !== 'place' && [doc.name, ...(doc.name_alt ?? [])].some(n => typeLeftOut(words, n, doc.country!) || linkWordsLeftOut(words, n, doc.country!))) {
-    score += 0.5
+  else if (doc.country && doc.kind !== 'place') {
+    const names = [doc.name, ...(doc.name_alt ?? [])]
+    if (names.some(n => linkWordsLeftOut(words, n, doc.country!)))
+      score += 0.5
+    else if (names.some(n => typeLeftOut(words, n, doc.country!)))
+      score += TYPE_LEFT_OUT
   }
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.

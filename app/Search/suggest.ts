@@ -381,8 +381,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const wantsAddress = !params.types || params.types.includes('address')
   const wantsStreet = !params.types || params.types.includes('street')
   const searches: StreetHypothesis[] = hypotheses.map(h => ({
-    ...h.search,
     limit: config.candidatesPerHypothesis,
+    ...h.search,
     ...(kinds ? { kinds } : {}),
     ...(params.categories?.length ? { categories: params.categories } : {}),
     ...(params.proximity ? { proximity: params.proximity } : {}),
