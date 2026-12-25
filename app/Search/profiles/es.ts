@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Spain',
   languages: ['es', 'ca', 'gl', 'eu'],
   numberPosition: 'last',
+  numberParts: 'none',
   // The postal union's sheet for Spain: `Calle Huertas 18, 4º, C`.
   unitStyle: 'comma',
   template: '{street} {number} {unit}, {postcode} {city}',

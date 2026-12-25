@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Switzerland',
   languages: ['de', 'fr', 'it'],
   numberPosition: 'last',
+  numberParts: 'point',
   template: '{street} {number} {unit}, {postcode} {city}',
   openingTypes: { r: 'rue' },
   townNames: {

@@ -718,12 +718,13 @@ function searchTyped(houseNumber: string, search: (target: Target) => HouseNumbe
  * written match each other (#50): `a`, ` A`, `-a`, `/a` and `.a` give `a`;
  * ` bis` and `bis` give `bis`; a fraction written apart (` 1/2`) gives
  * `_1/2`; a compound second number keeps its separator (`-14`, `/3`) so it
- * never collides with a letter suffix. A verbatim value is only lower-cased.
+ * never collides with a letter suffix. Toronto's `624.0 A` is 624A (#292).
+ * A verbatim value is only lower-cased.
  */
 export function canonicalSuffix(suffix: string): string {
   if (suffix.startsWith(VERBATIM))
     return suffix.toLowerCase()
-  const s = suffix.normalize('NFKC').toLowerCase()
+  const s = suffix.normalize('NFKC').toLowerCase().replace(/^\.0(?=\s)/, '')
   let m = /^[\s.\-/]*(\p{L}+)\.?$/u.exec(s)
   if (m)
     return m[1]!

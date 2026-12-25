@@ -6,5 +6,6 @@ export default defineProfile({
   name: 'Latvia',
   languages: ['lv'],
   numberPosition: 'last',
+  numberParts: 'building',
   template: '{street} {number} {unit}, {city}, {postcode}',
 })

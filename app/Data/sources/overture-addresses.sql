@@ -27,6 +27,9 @@
 -- brigade ZNG`, 108., `brigade ZNG 63 Sibinj` is number 63 in Sibinj. `misread` puts the 10,415 rows of
 -- 2026-11-18.0 right: the place must repeat what follows the number in the street, then name a house and a town.
 --
+-- Toronto's numbers with a letter or a fraction were decimals once: `624.0 A` is 624 A, `345.0 1/2` is
+-- 345 1/2 (#292).
+--
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
   SELECT *, CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
@@ -58,7 +61,8 @@ SELECT
   nullif(trim(street), '') AS street,
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
-    THEN trim(number) || '/' || trim(unit) ELSE nullif(trim(number), '') END AS number,
+    THEN trim(number) || '/' || trim(unit)
+    WHEN country = 'CA' THEN nullif(regexp_replace(trim(number), '^(\d+)\.0( |$)', '\1\2'), '') ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,

@@ -124,6 +124,12 @@ export interface CountryProfile {
   readonly streetPostcodeArea: boolean
   /** Houses have a registry number and a street number, written `677/10` (#241, `registryNumber.ts`). */
   readonly registryNumbers: boolean
+  /**
+   * A part some house numbers of the country have (`Query/numberParts.ts`, #292): `point` for
+   * a secondary building (`4.1`), `building` for one of several (`2 k-1`), `none` for an
+   * address without a number (`s/n`).
+   */
+  readonly numberParts?: 'point' | 'building' | 'none'
 }
 
 /**
@@ -178,6 +184,8 @@ export interface ProfileDefinition {
   numberSuffixes?: string[]
   /** See `CountryProfile.registryNumbers`. */
   registryNumbers?: boolean
+  /** See `CountryProfile.numberParts`. */
+  numberParts?: 'point' | 'building' | 'none'
 }
 
 export function defineProfile(def: ProfileDefinition): CountryProfile {
@@ -260,6 +268,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     codeFollowsCity: def.codeFollowsCity ?? false,
     ...(def.unitStyle ? { unitStyle: def.unitStyle } : {}),
     registryNumbers: def.registryNumbers ?? false,
+    ...(def.numberParts ? { numberParts: def.numberParts } : {}),
   }
 }
 
@@ -500,12 +509,19 @@ function opensWithFrenchType(street: string): boolean {
   return STREET_TYPES.some(type => type.forms.fr?.includes(first)) && /\s/.test(street.trim())
 }
 
+/** A house number as people write it: Spain registers `S-N` where they write `s/n` (#292). */
+export function writtenNumber(number: string, profile: CountryProfile): string {
+  return profile.numberParts === 'none' && /^s[/-]?n$/i.test(number) ? 's/n' : number
+}
+
 export function formatAddress(parts: AddressParts, profile: CountryProfile): string {
   const joined = writtenWithUnit(parts, profile)
   if (joined)
     return formatAddress({ ...parts, number: joined, unit: null }, profile)
   const value = (key: keyof AddressParts): string => {
     const v = parts[key]?.trim() ?? ''
+    if (key === 'number')
+      return writtenNumber(v, profile)
     // A valid postcode is shown in its display form; anything else (an outward
     // code, a partial area code) is shown as given.
     if (key === 'postcode' && v && isPostcode(profile.code, v))

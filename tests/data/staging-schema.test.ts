@@ -182,6 +182,14 @@ describe('staging schema (#21)', () => {
     expect(await numbers('AT')).toEqual([{ number: '12', unit: '3' }])
   })
 
+  it('drops the decimal of a Canadian number with a letter or a fraction (#292)', async () => {
+    const file = join(root, 'canada.parquet')
+    await writeOverture(file, ['624.0 A', '345.0 1/2', '97.0', '10', '12.5'].map((number, i) => [`t${i}`, 'CA', 'King St', number, ['ON', 'Toronto'], 'ca/on', -79.4, 43.64]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })
+    const rows = await Array.fromAsync(duckdbRows<{ number: string }>(`SELECT number FROM (${sql}) ORDER BY source_id`))
+    expect(rows.map(row => row.number)).toEqual(['624 A', '345 1/2', '97', '10', '12.5'])
+  })
+
   it('puts a Croatian house number back that was taken from the street name', async () => {
     const file = join(root, 'croatia.parquet')
     await writeOverture(file, [

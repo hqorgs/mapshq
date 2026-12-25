@@ -1,0 +1,74 @@
+/**
+ * House numbers with a part of their own (#292): the secondary buildings of
+ * Switzerland (`4.1`), the building of a Latvian number (`2 k-1`, korpuss) and
+ * the Spanish address without a number (`s/n`, sin número). The fold takes
+ * them apart, and the last part alone would be taken for the house's number:
+ * `Enkura iela 2 k-1` answered number 1.
+ *
+ * Only countries whose profile says so write them (`CountryProfile.numberParts`):
+ * elsewhere `s n` may be South and North, and `k` a street.
+ */
+
+import type { CountryProfile } from '../CountryProfile'
+import type { Token, TokenizedQuery } from './types'
+import { tokenize } from './tokenize'
+
+/** An address without a number, as registers write it and as the store compares it. */
+export const NO_NUMBER = 's-n'
+
+const HOUSE = /^\d+[a-z]?$/
+const BUILDING_WORD = /^(?:k|korp|korpuss)$/
+
+/** How many tokens from `at` are one house number, and that number; undefined when they are not. */
+function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile): { length: number, text: string } | undefined {
+  const token = tokens[at]!
+  // A street comes first in all three countries.
+  if (at === 0)
+    return undefined
+  switch (profile.numberParts) {
+    case 'point':
+      return token.piece && /^\d/.test(token.piece) ? { length: 2, text: token.piece } : undefined
+    case 'none':
+      if (token.text === 'sin' && tokens[at + 1]?.text === 'numero')
+        return { length: 2, text: NO_NUMBER }
+      return token.text === 'sn' ? { length: 1, text: NO_NUMBER } : token.piece?.startsWith('s') ? { length: 2, text: NO_NUMBER } : undefined
+    case 'building': {
+      const glued = /^(\d+[a-z]?)k-(\d{1,3})$/.exec(token.text)
+      if (glued)
+        return { length: 1, text: `${glued[1]} k-${glued[2]}` }
+      const [building, number] = tokens.slice(at + 1, at + 3).filter(next => next.segment === token.segment)
+      if (!building || !HOUSE.test(token.text))
+        return undefined
+      const short = /^k(\d{1,3})$/.exec(building.text)
+      if (short)
+        return { length: 2, text: `${token.text} k-${short[1]}` }
+      return BUILDING_WORD.test(building.text) && number && /^\d{1,3}$/.test(number.text) ? { length: 3, text: `${token.text} k-${number.text}` } : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+/** Such a number in a line as typed (`Enkura iela 2 k-1`), or undefined. */
+export function numberPartsIn(line: string, profile: CountryProfile): string | undefined {
+  const query = tokenize(line)
+  const joined = joinNumberParts(query, profile)
+  return joined === query ? undefined : joined.tokens.find((token, i) => token.text !== query.tokens[i]!.text)?.text
+}
+
+/** The query with such a number as one token. Any other query is returned as it is. */
+export function joinNumberParts(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  if (!profile.numberParts)
+    return query
+  const { tokens } = query
+  for (let i = 1; i < tokens.length; i++) {
+    const number = numberAt(tokens, i, profile)
+    if (!number)
+      continue
+    const taken = tokens.slice(i, i + number.length)
+    const { piece: _piece, ...first } = taken[0]!
+    const joined: Token = { ...first, text: number.text, raw: taken.map(token => token.raw).join(' '), shape: 'compound', partial: taken.at(-1)!.partial }
+    return { ...query, tokens: tokens.toSpliced(i, number.length, joined).map((token, index) => ({ ...token, index })) }
+  }
+  return query
+}

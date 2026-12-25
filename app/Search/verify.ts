@@ -36,6 +36,7 @@ import { profileFor } from './profiles'
 import { houseNumberForms } from './registryNumber'
 import { isDateNumber } from './streetNumerals'
 import { buildHypotheses } from './Query/hypotheses'
+import { NO_NUMBER, numberPartsIn } from './Query/numberParts'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from './suggest'
 import { toDegrees } from './tier2/codec'
@@ -123,11 +124,15 @@ function streetWords(text: string, profile: CountryProfile | undefined): string[
 
 /** One house number folded, its `-` and `/` kept: `37-20` and `677/10` are single numbers. */
 function foldHouseNumber(value: string): string {
-  return value.split(/([-/])/).map(part => part === '-' || part === '/' ? part : foldText(part).replace(/\s+/g, '')).join('')
+  // The point of a secondary building stays: 4.1 is not 41 (#292).
+  return value.split(/([-/]|(?<=\d[a-z]{0,2})\.(?=\d))/i).map(part => /^[-/.]$/.test(part) ? part : foldText(part).replace(/\s+/g, '')).join('')
 }
 
 /** The house number written in a street line (`1600 Pennsylvania Ave`, `Hauptstraße 12a`), folded, or null. */
 function lineHouseNumber(line: string, profile: CountryProfile | undefined): string | null {
+  const parts = profile && numberPartsIn(line, profile)
+  if (parts)
+    return foldHouseNumber(parts)
   const words = line.split(/[\s,]+/).map(foldHouseNumber)
   for (const [i, token] of words.entries()) {
     // The 4 of `Via 4 Novembre 10` is the street's (#279).
@@ -196,7 +201,8 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
     return 'street'
 
   const wantNumber = lineHouseNumber(input.line, profile)
-  const gotNumber = typeof props.housenumber === 'string' ? foldHouseNumber(props.housenumber) : ''
+  // Written `s/n`, asked for as the register's `S-N` (#292).
+  const gotNumber = typeof props.housenumber === 'string' ? foldHouseNumber(props.housenumber === 's/n' ? NO_NUMBER : props.housenumber) : ''
   // Where houses have two numbers, `10` and `677` both ask for `677/10` (#241).
   const gotNumbers = profile?.registryNumbers ? houseNumberForms(gotNumber) : [gotNumber]
   // `2a` and `5-1` are answered as 2 with a unit A, and 5 with a unit 1 (#277).

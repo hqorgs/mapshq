@@ -8,6 +8,9 @@
 import type { Token, TokenizedQuery, TokenShape } from './types'
 import { foldText, foldWords } from '../normalize'
 
+/** A piece as typed that may be one number, though the fold makes two words of it: `4.1`, `s/n` (`numberParts.ts`). */
+const NUMBER_PIECE = /^(?:\d+[a-z]{0,2}\.\d{1,2}|s[/.-]n\.?)$/i
+
 /**
  * Digits (optionally lettered) joined by `/` or `-`, a number with a register's
  * addition (`101B-A`, `10-A12`, #277), or a country prefix on a postcode.
@@ -83,9 +86,10 @@ export function tokenize(raw: string): TokenizedQuery {
         tokens.push({ text: word, raw: chunk, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(OPENS_NAME.test(chunk) ? { opensName: true } : {}) })
       }
       else {
+        const piece = words.length === 2 && NUMBER_PIECE.test(chunk) ? chunk.toLowerCase() : undefined
         for (let wi = 0; wi < words.length; wi++) {
           const word = words[wi]!
-          tokens.push({ text: word, raw: word, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(wi === 0 && OPENS_NAME.test(chunk) ? { opensName: true } : {}) })
+          tokens.push({ text: word, raw: word, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(wi === 0 && OPENS_NAME.test(chunk) ? { opensName: true } : {}), ...(wi === 0 && piece ? { piece } : {}) })
         }
       }
     }

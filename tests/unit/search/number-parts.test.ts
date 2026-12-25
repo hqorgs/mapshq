@@ -1,0 +1,130 @@
+import type { SuggestDeps } from '../../../app/Search/suggest'
+import { beforeAll, describe, expect, it } from 'bun:test'
+import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { buildHypotheses } from '../../../app/Search/Query/hypotheses'
+import { suggest } from '../../../app/Search/suggest'
+import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
+import { assessDeliverability, verifyAddress } from '../../../app/Search/verify'
+import { sampleDocuments } from '../../fixtures/sample'
+
+/**
+ * House numbers with a part of their own (#292): Switzerland's `4.1`, Latvia's
+ * `2 k-1`, Spain's `s/n`. Their last part was once taken for the number.
+ */
+
+const read = (country: string, q: string) => {
+  const h = buildHypotheses(q, { countries: [country] })[0]!
+  return [h.search.text, h.houseNumber ? h.houseNumber.number + h.houseNumber.suffix : null, h.unit?.value ?? null]
+}
+
+const CONFIG = { minLength: 2, deadlineMs: 1500, candidatesPerHypothesis: 20, probeStreets: 10, maxInterpolationGapMeters: 300 }
+let deps: SuggestDeps
+
+beforeAll(async () => {
+  const index = new MemoryStreetIndex()
+  const base = sampleDocuments().find(d => d.kind === 'street')!
+  const street = (id: string, country: string, name: string, display: string, city: string, folded: string, postcode: string) => ({
+    ...base, id, country, name, name_alt: [], locality: [folded], region: [], postcodes: [postcode.toLowerCase()], importance: 1,
+    location: { lat: 46.5, lng: 6.6 }, display: { street: display, locality: city, postcode },
+  })
+  await index.createRelease('parts')
+  await index.import('parts', [
+    street('1', 'CH', 'ch du stade', 'Chemin du Stade', 'Lausanne', 'lausanne', '1007'),
+    street('2', 'LV', 'enkura iela', 'Enkura iela', 'Rīga', 'riga', 'LV-1048'),
+    street('3', 'ES', 'calle inazares', 'Calle Inazares', 'Murcia', 'murcia', '30120'),
+    street('4', 'CA', 'king st', 'King St', 'Toronto', 'toronto', 'M5V1J2'),
+  ])
+  await index.activate('parts')
+  const blob = (postcode: string, ...numbers: string[]) => encodeStreet(numbers.map((houseNumber, i) => ({ houseNumber, unit: null, postcode, placement: 'rooftop' as const, sourceId: 0, latE6: fromDegrees(46.5) + i * 100, lngE6: fromDegrees(6.6) })))
+  const blobs = new Map([
+    ['1', blob('1007', '1', '4', '4.1', '41')],
+    ['2', blob('LV-1048', '1', '2', '2 k-1', '2 k-12', '5')],
+    ['3', blob('30120', 'S-N', '1')],
+    ['4', blob('M5V 1J2', '624', '624.0 A', '345.0 1/2')],
+  ])
+  deps = {
+    index,
+    store: {
+      async lookupStreets(refs) {
+        return {
+          status: 'ok',
+          release: 'parts',
+          streets: refs.map((r) => {
+            const found = blobs.get(String(r.id))
+            if (!found) return { id: String(r.id), found: false }
+            const decoded = decodeStreet(found, ['register'])
+            return { id: String(r.id), found: true, addresses: 1, ...(r.houseNumber ? { match: findHouseNumber(decoded, r.houseNumber) } : { entries: decoded.entries }) }
+          }),
+        }
+      },
+    },
+    attribution: sources => sources.join('; '),
+  } as SuggestDeps
+})
+
+const top = async (q: string, country: string) => (await suggest({ q, params: { limit: 5, countries: [country] } as never }, deps, CONFIG)).body.results[0]!
+
+describe('a house number with a part of its own', () => {
+  it('has a point in Switzerland', () => {
+    expect(read('CH', 'chemin du stade 4.1 lausanne')).toEqual(['ch du stade lausanne', '4.1', null])
+    expect(read('CH', 'Route de Berne 4927a.99, 1010 Lausanne')[1]).toBe('4927a.99')
+    // Only there.
+    expect(read('AT', 'hauptstrasse 4.1 wien')[1]).not.toBe('4.1')
+  })
+
+  it('has a building in Latvia, and may have a flat after it', () => {
+    for (const q of ['Enkura iela 2 k-1, Rīga', 'enkura iela 2 k1 riga', 'enkura iela 2 k 1 riga', 'enkura iela 2k-1 riga', 'enkura iela 2 korpuss 1 riga'])
+      expect(read('LV', q)).toEqual(['enkura iela riga', '2 k-1', null])
+    expect(read('LV', 'enkura iela 9a k-9 riga')[1]).toBe('9a k-9')
+    for (const q of ['Enkura iela 2 k-1-5, Rīga', 'Enkura iela 2 k-1 - 5, Rīga'])
+      expect(read('LV', q)).toEqual(['enkura iela riga', '2 k-1', '5'])
+    // Without a number after it, `k` is a letter of the house.
+    expect(read('LV', 'enkura iela 2 riga')[1]).toBe('2')
+  })
+
+  it('is no number in Spain', () => {
+    for (const q of ['calle inazares s/n murcia', 'Calle Inazares S-N, Murcia', 'calle inazares s/n. murcia', 'calle inazares sn murcia', 'calle inazares sin número murcia'])
+      expect(read('ES', q)).toEqual(['calle inazares murcia', 's-n', null])
+    // South and North elsewhere.
+    expect(read('US', '100 s n st')[1]).toBe('100')
+  })
+})
+
+describe('the address of such a number', () => {
+  it('is the one the register has, and its line finds it again', async () => {
+    for (const [q, country, id, line] of [
+      ['chemin du stade 4.1 lausanne', 'CH', '1:4.1', 'Chemin du Stade 4.1, 1007 Lausanne'],
+      ['enkura iela 2 k-1 riga', 'LV', '2:2%20k-1', 'Enkura iela 2 k-1, Rīga, LV-1048'],
+      ['calle inazares s/n murcia', 'ES', '3:S-N', 'Calle Inazares s/n, 30120 Murcia'],
+      ['624a king st toronto', 'CA', '4:624.0%20A', undefined],
+      ['345 1/2 king st toronto', 'CA', '4:345.0%201%2F2', undefined],
+    ] as const) {
+      const result = await top(q, country)
+      expect(result.id).toBe(`mhq:address:${id}`)
+      expect(result.properties).toMatchObject({ confidence: 'rooftop' })
+      if (line) {
+        expect(result.text).toBe(line)
+        expect((await top(line, country)).id).toBe(result.id)
+      }
+    }
+    expect((await top('calle inazares s/n murcia', 'ES')).properties.house_number).toBe('s/n')
+  })
+
+  it('is never another house when the register lacks it', async () => {
+    expect((await top('chemin du stade 4.2 lausanne', 'CH')).text).not.toContain('Stade 2')
+    expect((await top('enkura iela 2 k-5 riga', 'LV')).text).not.toContain('iela 5')
+    expect((await top('chemin du stade 1.4 lausanne', 'CH')).text).not.toContain('Stade 4,')
+  })
+
+  it('verifies as deliverable', async () => {
+    for (const [line, city, postalCode, country] of [
+      ['Chemin du Stade 4.1', 'Lausanne', '1007', 'CH'],
+      ['Enkura iela 2 k-1', 'Rīga', 'LV-1048', 'LV'],
+      ['Calle Inazares s/n', 'Murcia', '30120', 'ES'],
+    ] as const) {
+      const input = { line, city, postalCode, country }
+      const { result } = await verifyAddress(input, deps)
+      expect([line, assessDeliverability(input, result)]).toEqual([line, { verdict: 'deliverable', corrected_fields: [], missing_components: [], unconfirmed_components: [] }] as never)
+    }
+  })
+})

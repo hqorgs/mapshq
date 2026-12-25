@@ -11,6 +11,7 @@
 import type { CountryProfile } from '../CountryProfile'
 import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, TokenizedQuery } from './types'
 import { canonicalSingleWord } from '../CountryProfile'
+import { NO_NUMBER } from './numberParts'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
 const LETTER = /^[a-z]$/
@@ -19,7 +20,7 @@ const PREFIX_POSTCODE = /^([a-z]{1,3})-(\d+)$/
 const POSTCODE_SEP = /-/g
 const HAS_LETTER = /[a-z]/
 const ALNUM_NUMBER = /^(\d+)([a-z]{1,6})$/
-const COMPOUND_NUMBER = /^(\d+)([a-z]?(?:[/-]\d+[a-z]?)+|[a-z]-[a-z]{1,4}|[a-z]?-[a-z]{1,2}\d{1,4}[a-z]?)$/
+const COMPOUND_NUMBER = /^(\d+)([a-z]?(?:[/-]\d+[a-z]?)+|[a-z]-[a-z]{1,4}|[a-z]?-[a-z]{1,2}\d{1,4}[a-z]?|[a-z]{0,2}\.\d{1,2}|[a-z]? k-\d{1,3})$/
 const ORDINAL_TOKEN = /^\d+(?:st|nd|rd|th)$/
 const UNIT_VALUE = /\d|^[a-z]$/
 
@@ -104,6 +105,8 @@ function numberCandidate(token: Token): Candidate | undefined {
     return undefined
   }
   if (shape === 'compound') {
+    if (text === NO_NUMBER)
+      return { class: 'number', confidence: 0.9, houseNumber: { number: '', suffix: text } }
     const joined = COMPOUND_NUMBER.exec(text)
     if (joined && joined[1]!.charCodeAt(0) !== 48)
       return { class: 'number', confidence: FRACTION.test(text) ? 0.2 : 0.8, houseNumber: { number: joined[1]!, suffix: joined[2]! } }

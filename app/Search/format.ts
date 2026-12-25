@@ -16,7 +16,7 @@ import type { CountryProfile } from './CountryProfile'
 import type { LatLng, StreetDocument } from './StreetIndex'
 import type { MapsHqResult, ResultAccuracy, ResultConfidence, ResultEnvelope, ResultPlaceType } from './types'
 import { formatPostcode, isPostcode } from '../Data/PostcodePatterns'
-import { formatAddress } from './CountryProfile'
+import { formatAddress, writtenNumber } from './CountryProfile'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 
@@ -86,7 +86,7 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
   const isDivision = doc.kind === 'district' || doc.kind === 'region' || doc.kind === 'country'
   const ownName = names.locality ?? doc.display?.locality ?? doc.name
   // A point of interest's address is its own (#145): number and street as the source gave them.
-  const houseNumber = doc.kind === 'street' && candidate.houseNumber ? candidate.houseNumber.trim() : isPoi ? (doc.display?.number ?? '') : ''
+  const houseNumber = writtenNumber(doc.kind === 'street' && candidate.houseNumber ? candidate.houseNumber.trim() : isPoi ? (doc.display?.number ?? '') : '', profile)
   const street = doc.kind === 'street' ? (names.street ?? doc.display?.street ?? doc.name) : isPoi ? (doc.display?.street ?? '') : ''
   const city = isDivision ? '' : names.locality ?? doc.display?.locality ?? doc.locality[0] ?? ''
   const state = doc.kind === 'region' ? ownName : doc.display?.region ?? doc.region?.[0] ?? ''

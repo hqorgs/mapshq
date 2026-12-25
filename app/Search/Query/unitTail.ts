@@ -55,6 +55,10 @@ const READERS: Partial<Record<string, TailReader>> = {
       return 0
     return stairs + (side || (beside && /^(?:[a-z]|\d{1,2}[ao]?)$/.test(beside.text)) ? 2 : 1)
   },
+  // The flat after a building: `2 k-1-5`, `2 k-1 - 5` (#292).
+  LV(house, [flat]) {
+    return house.text.includes(' k-') && flat?.segment === house.segment && /^\d{1,3}[a-z]?$/.test(flat.text) ? 1 : 0
+  },
   FI(house, [stairs, flat]) {
     const isFlat = (token: Token | undefined): boolean => token?.segment === house.segment && /^\d{1,3}$/.test(token.text)
     if (/^\d+[a-z]$/.test(house.text))
@@ -68,7 +72,7 @@ const READERS: Partial<Record<string, TailReader>> = {
 
 /** Whether a token can be the house number its flat follows. */
 function isHouse(tokens: readonly Token[], at: number): boolean {
-  return at > 0 && /^\d+[a-z]?$/.test(tokens[at]!.text) && tokens[at - 1]!.shape === 'word'
+  return at > 0 && /^\d+[a-z]?(?: k-\d+)?$/.test(tokens[at]!.text) && tokens[at - 1]!.shape === 'word'
 }
 
 /**

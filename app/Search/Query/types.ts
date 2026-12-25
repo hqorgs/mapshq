@@ -33,6 +33,8 @@ export interface Token {
   partial: boolean
   /** A letter written as part of the word after it (`'s-Gravenhage`), so never a house number's. */
   opensName?: boolean
+  /** On the first of the words the fold made of one typed piece that may be a house number (`4.1`, `s/n`): that piece, in small letters (`joinNumberParts`). */
+  piece?: string
 }
 
 export interface TokenizedQuery {

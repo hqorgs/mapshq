@@ -25,6 +25,7 @@ import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
 import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
+import { joinNumberParts } from './numberParts'
 import { tokenize } from './tokenize'
 import { countryOfUnit, splitUnitTail } from './unitTail'
 
@@ -664,7 +665,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     out.push(h)
   }
 
-  const { query: joined, unit } = splitUnitTail(joinBlock(query, primary!.profile), primary!.profile)
+  const { query: joined, unit } = splitUnitTail(joinNumberParts(joinBlock(query, primary!.profile), primary!.profile), primary!.profile)
   const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail ? { ...h, unit: { designator: '', value: tail.value }, unitText: tail.typed } : h
   const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
@@ -674,7 +675,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     add(withUnit(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context), unit))
 
   if (secondary) {
-    const tail = splitUnitTail(joinBlock(query, secondary.profile), secondary.profile)
+    const tail = splitUnitTail(joinNumberParts(joinBlock(query, secondary.profile), secondary.profile), secondary.profile)
     const other = classify(tail.query, secondary.profile)
     add(withUnit(hypothesisFrom(other, secondary.profile, read(other, secondary.profile), secondary, 'other-profile', context), tail.unit))
   }
