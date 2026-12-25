@@ -112,7 +112,11 @@ source:
 
 - a source changed its schema (USDOT NAD columns): the staging check names the missing column;
 - an archive the tools cannot read (ZIP64 Deflate64): 7-Zip inflates it;
+- a server that sends a page instead of the file, with status 200 (two Census county files): the
+  downloader checks for a zip and takes the vintage before for that county;
 - data the release format rejects (an empty street name, a range without a span): the assembly
   check names the file, line, country and street.
 
-Fix it, deploy, and start the build again with the same release id once the failed row is deleted.
+Fix it, deploy, and start the build again with a new release id from the same data
+(`maps:build:remote --release 2026-12-16.1 --overture 2026-12-16.0`), or with the same id once the
+failed row is deleted.
