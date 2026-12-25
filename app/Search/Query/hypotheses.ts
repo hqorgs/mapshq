@@ -320,7 +320,7 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
  * alike and takes the most important first, so Plein is around the fiftieth
  * (#267). The ranking then puts the name as typed on top.
  */
-const ENDING_TYPE_DEPTH = 150
+const ENDING_TYPE_DEPTH = 100
 
 /** Whether a canonical word is a street type glued to the end of names (`pl` for `plein` in Stationsplein). */
 function isEndingType(word: string, profile: CountryProfile): boolean {

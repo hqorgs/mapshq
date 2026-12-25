@@ -322,6 +322,12 @@ const mapshq = {
     letterHintPages: 4,
     perPage: 20,
     /**
+     * The most hits the server answers per page, its `max-per-page` flag in
+     * config/cloud.ts: past it a search is refused, so a longer one is asked in
+     * pages.
+     */
+    maxPerPage: 50,
+    /**
      * Typesense's own cutoff; 0 sends none. Typesense 30.2 answers a search that reaches it
      * with HTTP 408 and no results (seen with `highlight_fields: none`), not the partial
      * results it documents, so the latency bound is `timeoutMs` until that changes.

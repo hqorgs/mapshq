@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
+import { tsCloud } from '../../../config/cloud'
 import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
 import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
@@ -21,6 +22,9 @@ function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown
         await new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new Error('The operation timed out.'))))
       }
       return { results: searches.map((s) => {
+        // As the server does: production answered every search for "plein den haag" with an error (#267).
+        if (Number(s.limit) > 50)
+          return { index: s.index, hits: [], query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: 0, error: { status: 422, message: 'Only upto 50 hits can be fetched per page.' } }
         const hits = typeof options.hits === 'function' ? options.hits(s) : options.hits ?? []
         return { index: s.index, hits, query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: options.found ?? hits.length }
       }) }
@@ -49,6 +53,26 @@ describe('Typesense adapter (#46)', () => {
     expect(String(calls[0]![1]!.sort_by)).toBe('_text_match(buckets: 6):desc,importance:desc')
     expect(calls[0]![2]!.filter_by).toBeUndefined()
     expect(String(calls[0]![3]!.sort_by)).toBe('_text_match(buckets: 6):desc,location(48.85, 2.35, precision: 3km):asc,importance:desc')
+  })
+
+  it('asks for more than a page in pages, within one request (#267)', async () => {
+    const at = { country: 'NL', location: [52, 4], importance: 1, locality: ['den haag'], kind: 'street' }
+    const { driver, calls } = fakeDriver({ found: 120, hits: s => Array.from({ length: Math.min(Number(s.limit), 120 - Number(s.offset ?? 0)) }, (_, n) => ({ ...at, id: String(Number(s.offset ?? 0) + n), name: 'plein' })) })
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    const [deep, usual] = await index.search([{ text: 'plein den haag', limit: 110 }, { text: 'plein den haag', limit: 20 }])
+    expect(calls.map(searches => searches.map(s => [s.limit, s.offset]))).toEqual([[[50, 0], [50, 50], [50, 100], [20, undefined]]])
+    expect(deep!.length).toBe(110)
+    expect(new Set(deep!.map(h => h.document.id)).size).toBe(110)
+    expect(usual!.length).toBe(20)
+
+    const wanted = Array.from({ length: 70 }, (_, n) => String(n))
+    expect((await index.get(wanted)).map(d => d.id)).toEqual(wanted)
+    expect((await index.nearest({ point: { lat: 52, lng: 4 }, kinds: ['street'], maxMeters: 1000, limit: 10 })).length).toBe(10)
+  })
+
+  it('knows the page size the server is started with', () => {
+    const { typesense } = (tsCloud.infrastructure!.compute!.managedServices ?? {}) as { typesense?: { flags?: Record<string, unknown> } }
+    expect(typesense?.flags?.['max-per-page']).toBe(config.mapshq.typesense.maxPerPage)
   })
 
   it('takes its parameters from config.mapshq.typesense, with no code change', async () => {

@@ -521,6 +521,37 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
   }
 
+  /**
+   * One request to the engine, a result per search. The server refuses a whole
+   * search that asks for more than a page (`max-per-page`, config/cloud.ts), so
+   * one that does is asked page by page in the same request.
+   */
+  private async askPages(searches: SearchEngineMultiSearchQuery[], signal: AbortSignal): Promise<{ results: SearchEngineMultiSearchResult[] }> {
+    const size = this.settings.maxPerPage
+    const pages = searches.flatMap((search, of) => {
+      const count = Math.max(1, Math.ceil((search.limit ?? 0) / size))
+      return count === 1
+        ? [{ of, search }]
+        : Array.from({ length: count }, (_, page) => ({ of, search: { ...search, limit: size, offset: (search.offset ?? 0) + page * size } }))
+    })
+    const answers = (await this.driver.multiSearch(pages.map(p => p.search), {}, { signal })).results
+    if (pages.length === searches.length)
+      return { results: answers }
+    return {
+      results: searches.map((search, i): SearchEngineMultiSearchResult => {
+        const own = answers.filter((_, n) => pages[n]!.of === i)
+        const first = own[0]!
+        const hits: typeof first.hits = []
+        for (const page of own) {
+          if (page.error)
+            return page
+          hits.push(...page.hits)
+        }
+        return first.error || own.length === 1 ? first : { ...first, hits: hits.slice(0, search.limit) }
+      }),
+    }
+  }
+
   async search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
     const collection = this.requireActive()
     const prepared = hypotheses.map((h) => {
@@ -564,11 +595,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       }
     }
 
-    const results = [...(await this.guarded('search', signal => this.driver.multiSearch(
-      searches,
-      {},
-      { signal },
-    ), options.signal)).results]
+    const results = [...(await this.guarded('search', signal => this.askPages(searches, signal), options.signal)).results]
 
     // The words before a trailing letter matched more than one page: up to
     // `letterHintPages` pages, fetch the rest and look through them all. Past
@@ -657,11 +684,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     let outOfTime: { error: unknown } | undefined
     if (followUps.length) {
       try {
-        const again = await this.guarded('search', signal => this.driver.multiSearch(
-          followUps.map(f => f.search),
-          {},
-          { signal },
-        ), options.signal)
+        const again = await this.guarded('search', signal => this.askPages(followUps.map(f => f.search), signal), options.signal)
         followUps.forEach((f, n) => f.apply(again.results[n]!))
         for (const entry of unsettled)
           entry.namesOnly = entry.indices.some(i => totalHits(results[i]) > depth * this.settings.letterHintPages) && entry.indices.every(i => fillsAnswer(entry, i))
@@ -788,14 +811,14 @@ export class TypesenseStreetIndex implements StreetIndex {
   async get(ids: readonly string[], options: SearchOptions = {}): Promise<StreetDocument[]> {
     const collection = this.requireActive()
     if (!ids.length) return []
-    const { results } = await this.guarded('get', signal => this.driver.multiSearch([{
+    const { results } = await this.guarded('get', signal => this.askPages([{
       index: collection,
       q: '*',
       query_by: 'name',
       exclude_fields: 'cell',
       limit: ids.length,
       filter_by: `id:=[${ids.map(id => `\`${id}\``).join(',')}]`,
-    }], {}, { signal }), options.signal)
+    }], signal), options.signal)
     const result = results[0]
     if (!result || result.error) throw new Error(`Typesense get failed: ${result?.error?.message ?? 'no result'}`)
     const byId = new Map<string, StreetDocument>()
@@ -813,7 +836,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     if (query.categories?.length) filters.push(listFilter('categories', query.categories))
 
     if (usesIndexedLocation(query.kinds)) {
-      const { results } = await this.guarded('nearest', signal => this.driver.multiSearch([{
+      const { results } = await this.guarded('nearest', signal => this.askPages([{
         index: collection,
         q: '*',
         query_by: 'name',
@@ -824,7 +847,7 @@ export class TypesenseStreetIndex implements StreetIndex {
           ...filters,
           ...(query.maxMeters !== undefined ? [`location:(${query.point.lat}, ${query.point.lng}, ${query.maxMeters / 1000} km)`] : []),
         ].join(' && ') || undefined,
-      }], {}, { signal }), options.signal)
+      }], signal), options.signal)
       const result = results[0]
       if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
       return (result.hits as Array<Record<string, any>>).map(hit => ({
@@ -855,7 +878,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       ? cellsInRadius(query.point.lat, query.point.lng, query.maxMeters!)
       : proximityCells(query.point.lat, query.point.lng)
 
-    const { results } = await this.guarded('nearest', signal => this.driver.multiSearch([{
+    const { results } = await this.guarded('nearest', signal => this.askPages([{
       index: collection,
       q: '*',
       query_by: 'name',
@@ -863,14 +886,14 @@ export class TypesenseStreetIndex implements StreetIndex {
       limit: candidateLimit,
       sort_by: 'importance:desc',
       filter_by: [...filters, `cell:=[${cells.join(',')}]`].join(' && '),
-    }], {}, { signal }), options.signal)
+    }], signal), options.signal)
     const result = results[0]
     if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
     const local = rankRaw(result.hits as Array<Record<string, any>>)
     if (bounded || local.length >= limit) return local
 
     // Sparse area with no maxMeters (or > 250 km): fall back to wider scan.
-    const { results: fallbackResults } = await this.guarded('nearest', signal => this.driver.multiSearch([{
+    const { results: fallbackResults } = await this.guarded('nearest', signal => this.askPages([{
       index: collection,
       q: '*',
       query_by: 'name',
@@ -878,7 +901,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       limit: 250,
       sort_by: 'importance:desc',
       ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
-    }], {}, { signal }), options.signal)
+    }], signal), options.signal)
     const fallback = fallbackResults[0]
     if (!fallback || fallback.error) throw new Error(`Typesense nearest failed: ${fallback?.error?.message ?? 'no result'}`)
     return rankRaw(fallback.hits as Array<Record<string, any>>)
