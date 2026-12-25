@@ -124,8 +124,12 @@ there. Otherwise MapsHQ moves to a host of its own:
    `/data/maps/current.json` named on the old host if you can still read it, else the one
    `s3://mapshq-artifacts/releases/latest.json` names (`aws s3 cp s3://mapshq-artifacts/releases/latest.json -`).
    `sudo ./buddy maps:publish --release <id>` fetches it from the bucket, checks every file,
-   imports it into Typesense and points `/data/maps/current.json` at it (#41). Until a release has
-   been published, this step has nothing to do.
+   imports it into Typesense and points `/data/maps/current.json` at it (#41).
+
+   Do step 3 first. The release misses some of the queries pinned since it was built, and what lets
+   it in all the same is the restored database's record that it was live before. Without that
+   record the import runs to its end, is refused (`failed the canary, nothing was switched`) and is
+   dropped again.
 
    A restore host serves one release. Its Typesense is capped for an 8 GiB box (MemoryMax 3800M,
    `RESTORE_HOST_SERVICES` in `config/cloud.ts`), while a full release takes about 3.1 GB. Publishing

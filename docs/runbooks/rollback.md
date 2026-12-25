@@ -15,7 +15,7 @@ switches a site back to one of them and restarts it; nothing is rebuilt.
 
 ```bash
 ./buddy deploy:rollback --all --dry-run       # which release each site would go back to
-./buddy deploy:rollback --all                 # main and api back to their previous release
+./buddy deploy:rollback --all                 # every site back to its previous release
 ./buddy deploy:rollback api --to <release>    # one site, to a named release
 ```
 
@@ -26,6 +26,8 @@ problem that showed up later.
 - **Migrations are not undone.** If the bad deploy ran a migration, check that the previous code
   works with the new schema before rolling back. A migration that only adds tables or columns
   leaves it working; one that renames or drops something does not.
+- **What moves.** Docs, main and api, with main's queue workers and scheduler. The dashboard is a site
+  of its own and stays where it is. In the drill of 2026-12-25 all three took 21 s, one site 8 s.
 - **Stop the next deploy.** Every push to `main` deploys. Revert the bad commit on `main` (a new
   commit, `git revert`), or the next deploy brings it back.
 
