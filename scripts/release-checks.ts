@@ -197,6 +197,10 @@ const checks: Check[] = [
   [338, '350 5th Ave, 34th Floor, New York, NY 10118', 'us', /^350 5th Ave.*New York, NY/i],
   [337, 'Jahnstraße 39 Bernau bei Berlin', 'de', /^Jahnstraße 39, 16321 Bernau/i],
   [337, '2 Gewerbering Frankenberg/Sachsen', 'de', /^Gewerbering 2, 09669 Frankenberg/i],
+  [345, 'Hafenstraße 5, 31582 Nienburg', 'de', /^Hafenstraße 5\b.*Nienburg/i],
+  [345, 'Königstraße 1, 49124 Georgsmarienhütte', 'de', /^Königstraße 1\b.*Georgsmarienhütte/i],
+  [345, 'Pylimo g. 58, 01337 Vilnius', 'lt', /^Pylimo g\. 58\b.*Viln/i],
+  [345, 'ulica Graniczna 26, 40-019 Katowice', 'pl', /Graniczna 26\b.*Katowice/i],
   // Bavaria's streets are not in the data yet: the town is, and not Wangen im Allgäu.
   [337, 'Bahnhofstraße 5 Kempten im Allgäu', 'de', /Kempten/i],
   [337, 'Marktplatz 1 Weiden in der Oberpfalz', 'de', /Weiden/i],

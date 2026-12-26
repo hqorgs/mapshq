@@ -835,6 +835,33 @@ describe('suggest pipeline (#53)', () => {
     expect(isInShorterTown({ ...lindenweg, locality: ['neustadt a d aisch'], display: { locality: 'Neustadt a.d. Aisch' } }, aisch!)).toBe(true)
   })
 
+  it('hafenstraße 5 31582 nienburg: the street in the town typed whose record lacks the postcode (#345)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, shown: string, town: string, postcodes: string[], importance = 500_000) => {
+      const { name, alt } = canonicalStreet(shown, profileFor('DE')!)
+      return { ...base, id, name, name_alt: alt, country: 'DE', locality: [foldText(town)], region: [], postcodes, importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('postcodes')
+    await index.import('postcodes', [
+      street('8601', 'Hafenstraße', 'Nienburg (Weser)', []), street('8602', 'Hafenstraße', 'Hamburg', ['20359'], 900_000),
+      street('8603', 'Graniczna', 'Katowice', ['40018']), street('8604', 'Graniczna', 'Opole', ['45001'], 900_000),
+      street('8605', 'Marktstraße', 'Burgdorf', ['31300']), street('8606', 'Marktstraße', 'Burgdorf', ['38272'], 900_000),
+      { ...street('8607', 'x', 'Nienburg', []), kind: 'place' as const, name: 'nienburg', name_alt: [] },
+      { ...street('8608', 'x', 'Burgdorf', []), kind: 'place' as const, name: 'burgdorf', name_alt: [] },
+    ])
+    await index.activate('postcodes')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('Hafenstraße 5, 31582 Nienburg'))[0]).toBe('mhq:street:8601')
+    expect((await find('Graniczna 26, 40019 Katowice'))[0]).toBe('mhq:street:8603')
+    // The Burgdorf of the postcode typed, not the larger one.
+    const burgdorf = await find('Marktstraße 1, 31303 Burgdorf')
+    expect(burgdorf[0]).toBe('mhq:street:8605')
+    expect(burgdorf).not.toContain('mhq:street:8606')
+    // A street the town does not have is no reason to answer one elsewhere.
+    expect(await find('Hafenstraße 5, 31303 Burgdorf')).not.toContain('mhq:street:8602')
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })

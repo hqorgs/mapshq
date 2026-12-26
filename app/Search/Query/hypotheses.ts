@@ -552,7 +552,10 @@ function hypothesisFrom(
     else if (i === reading.postcode) {
       postcode = token.candidates.find(c => c.class === 'postcode')!.value!
       // Alone it is what is looked for, so it stays whole.
-      postcodeWord = profile.streetPostcodeArea && profile.postcode.coarse && tokens.length > 1 ? profile.postcode.coarse(postcode) : postcode
+      const { coarse, area } = profile.postcode
+      // Streets have the ZIP of a ZIP+4 (#345).
+      const ofStreets = profile.streetPostcodeArea && coarse ? coarse : area
+      postcodeWord = ofStreets && tokens.length > 1 ? ofStreets(postcode) : postcode
       words.push(postcodeWord)
     }
     else if (best.class === 'regionCode') {
@@ -748,6 +751,21 @@ function namesStreet(text: string, profile: CountryProfile): boolean {
   const words = text.split(' ')
   const { between, articles } = profile.optionalWords
   return words.length > 1 && words.some(word => word.length > 2 && /[a-z]/.test(word) && !profile.streetTypes.has(word) && !profile.expansions.has(word) && !between.has(word) && !articles.has(word))
+}
+
+/**
+ * The text of a reading without the postcode that stands inside it, where
+ * what is left names a street and its town (#345): registers lack a postcode
+ * or have a neighbouring one, and the engine would drop the town after it.
+ */
+export function withoutPostcode({ country, postcodeWord }: Hypothesis, text: string): string | undefined {
+  const words = text.split(' ')
+  const at = postcodeWord ? words.lastIndexOf(postcodeWord) : -1
+  const profile = profileFor(country)
+  if (at < 1 || !profile)
+    return undefined
+  const rest = words.toSpliced(at, 1).join(' ')
+  return namesStreet(rest, profile) ? rest : undefined
 }
 
 function sameHypothesis(a: Hypothesis, b: Hypothesis): boolean {

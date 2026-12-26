@@ -397,6 +397,11 @@ describe('query-side canonicalization', () => {
 })
 
 describe('ambiguity rules', () => {
+  it('asks for streets by the ZIP of a ZIP+4 (#345)', () => {
+    const [h] = buildHypotheses(tokenize('10 Main St, Springfield, IL 62701-1234'), { countries: ['US'] })
+    expect([h!.search.text, h!.postcode, h!.postcodeWord]).toEqual(['main st springfield il 62701', '627011234', '62701'])
+  })
+
   it('adds a postcode reading when a leading number could be either', () => {
     const hypotheses = buildHypotheses('20500 pennsylvania', { countries: ['US'] })
     expect(hypotheses).toHaveLength(2)
