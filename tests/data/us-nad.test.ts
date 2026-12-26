@@ -176,7 +176,11 @@ describe('USDOT NAD direct ingest (#23)', () => {
       [{ St_PreDir: 'North', St_Name: 'High', St_PosTyp: 'Street', St_PosDir: 'North', Add_Number: '0054' }, 'North High Street', '54', null],
       [{ St_Name: 'Highway 70 West', St_PosDir: 'West', Add_Number: '1', AddNum_Suf: '1/2' }, 'Highway 70 West', '1 1/2', null],
       [{ St_Name: 'Matawan', St_PosTyp: 'Avenue', St_PosDir: '<Null>', Add_Number: '12', AddNum_Suf: '7', Unit: 'Apt 3' }, 'Matawan Avenue', '12', 'Apt 3'],
+      // The type before the name is in it too (#353).
+      [{ St_PreTyp: 'Highway', St_Name: 'HIGHWAY 946', Add_Number: '1' }, 'Highway 946', '1', null],
       // These are as they should be.
+      [{ St_PreTyp: 'Highway', St_Name: '946', Add_Number: '1' }, 'Highway 946', '1', null],
+      [{ St_Name: 'Fee Fee', St_PosTyp: 'Road', Add_Number: '1' }, 'Fee Fee Road', '1', null],
       [{ St_PreDir: 'East', St_Name: 'E', St_PosTyp: 'Street', Add_Number: '1', AddNum_Suf: 'A' }, 'East E Street', '1A', null],
       [{ St_PreDir: 'East', St_Name: 'E St', Add_Number: '0' }, 'East E St', null, null],
       [{ St_PreDir: 'South', St_Name: 'South Shore', St_PosTyp: 'Drive', Add_Number: '1' }, 'South South Shore Drive', '1', null],

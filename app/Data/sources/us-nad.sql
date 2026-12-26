@@ -32,6 +32,7 @@
 --     `South` and `South Shore` can be two things, and not before a lone letter or type (`E St`).
 --   * The direction before the name is also behind the type: most of Nebraska outside Omaha and
 --     Lincoln has `North` High Street `North` (131,447 addresses). No street has one direction twice.
+--   * The type before the name is also in it: `Highway` and `HIGHWAY 946` (Kentucky, Missouri, #353).
 --   * An empty value reads `<Null>` (74,963 house numbers of release 24, `29860 <Null>`).
 -- A second number in AddNum_Suf is the flat (`1033` and `101`), and 0 there is none.
 WITH filler AS (
@@ -91,7 +92,7 @@ SELECT
     pre_dir,
     nullif(trim(regexp_replace(St_PreTyp, '<null>', '', 'gi')), ''),
     nullif(trim(regexp_replace(St_PreSep, '<null>', '', 'gi')), ''),
-    name,
+    CASE WHEN name LIKE '% %' AND lower(split_part(name, ' ', 1)) = lower(trim(St_PreTyp)) THEN regexp_replace(name, '^\S+ ', '') ELSE name END,
     post_type,
     once_post_dir,
     nullif(trim(regexp_replace(St_PosMod, '<null>', '', 'gi')), '')

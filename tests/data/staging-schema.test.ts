@@ -117,6 +117,21 @@ describe('staging schema (#21)', () => {
     expect(codes).toEqual([{ code: '75001', locality: 'Delicias', region: 'Chihuahua', source_slug: 'overture-mx' }])
   })
 
+  it('says a street\'s name once where a county\'s file says it twice, and only there (#353)', async () => {
+    const file = join(root, 'said-twice.parquet')
+    const cases: Array<[dataset: string, written: string, street: string]> = [
+      ['us/ca/calaveras', 'EGAN EGAN ST', 'EGAN ST'], ['us/ca/calaveras', 'HILLTOP VIEW HILLTOP VIEW RD', 'HILLTOP VIEW RD'], ['us/ca/calaveras', 'HWY 4 HWY 4', 'HWY 4'],
+      ['us/ca/calaveras', 'WEST WEST ST', 'WEST ST'], ['us/ca/calaveras', 'E E ST', 'E ST'], ['us/ca/calaveras', 'EAST WEST EAST WEST ST', 'EAST WEST ST'],
+      ['us/ca/calaveras', 'HIGDON SPINK CUTOFF HIGDON SPINK CUTOFF RD', 'HIGDON SPINK CUTOFF RD'], ['us/ca/lassen', 'CR-A1 CR-A1', 'CR-A1'],
+      ['us/ca/calaveras', 'LUMPY HASKILL LN', 'LUMPY HASKILL LN'], ['us/ca/calaveras', 'BROADWAY', 'BROADWAY'],
+      ['us/ca/tuolumne', 'PAW PAW LN', 'PAW PAW LN'], ['us/wa/statewide', 'WALLA WALLA AVE', 'WALLA WALLA AVE'],
+    ]
+    await writeOverture(file, cases.map(([dataset, street], i) => [`t${String(i).padStart(2, '0')}`, 'US', street, '1', ['CA', 'Murphys'], dataset, -120.46, 38.14]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'US' })
+    const got = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${sql}) ORDER BY source_id`))
+    expect(got.map(row => row.street)).toEqual(cases.map(([, , street]) => street))
+  })
+
   it('takes a postcode of zeros only for none, and keeps one that starts with them', async () => {
     const [made, file] = [join(root, 'postcodes-made.parquet'), join(root, 'postcodes-fi.parquet')]
     await writeOverture(made, ['f1', 'f2', 'f3'].map(id => [id, 'FI', 'Mannerheimintie', '5', ['Helsinki'], 'fi/test', 24.94, 60.17]))

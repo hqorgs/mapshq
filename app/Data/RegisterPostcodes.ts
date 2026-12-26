@@ -12,9 +12,10 @@
  *
  * Every other address stays without. The codes are of single streets and
  * houses, so nothing is taken from a village as a whole. Of the 2.28 million
- * addresses of Overture 2026-12-16.0, 61% stand on an entry and 26% more have
- * its name. Where both answers exist they are the same, and three neighbours
- * who agree are right for 99.1% of addresses.
+ * addresses of Overture 2026-12-16.0, 61% stand on an entry, 37% have the name
+ * of one and 1% three neighbours who agree: 99.3% get a postcode. Point and
+ * name give the same one for 99.99% of the addresses that have both, and
+ * neighbours who agree are right for 99.1%.
  *
  * As in app/Data/MissingPostcodes.ts, this runs on the conflated rows, and a
  * postcode the rows already have is never changed.

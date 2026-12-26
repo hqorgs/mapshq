@@ -191,12 +191,19 @@ WITH source AS (
   FROM american
 ), worded AS (
   SELECT *, str_split(coalesce(nullif(flat.street, ''), us_line), ' ') AS w FROM housed
+), once_named AS (
+  -- Two counties of California write the whole name twice: `EGAN EGAN ST`, `HWY 4 HWY 4` (99% of Calaveras, #353). Elsewhere
+  -- a name said twice is the name: Fee Fee Road, Paw Paw Pike.
+  SELECT * REPLACE (CASE WHEN country = 'US' AND len(w) >= 2 AND list_has_any(list_transform(sources, lambda s: s.dataset), ['us/ca/calaveras', 'us/ca/lassen'])
+      AND lower(array_to_string(w[1:len(w) // 2], ' ')) = lower(array_to_string(w[len(w) // 2 + 1:len(w) // 2 * 2], ' '))
+    THEN w[len(w) // 2 + 1:] ELSE w END AS w)
+  FROM worded
 ), once_directed AS (
   SELECT * REPLACE (CASE WHEN len(w) >= 5 AND lower(w[1]) IN ('n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw') AND lower(w[1]) = lower(w[-1]) AND lower(w[-2]) = lower(w[-3])
       THEN w[1:len(w) - 2]
     WHEN len(w) >= 4 AND lower(w[1]) IN ('n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw') AND lower(w[1]) = lower(w[2]) THEN w[2:]
     ELSE w END AS w)
-  FROM worded
+  FROM once_named
 ), once_typed AS (
   SELECT *, CASE WHEN len(w) >= 3 AND ((lower(w[-1]) = lower(w[-2]) AND list_contains(['avenue', 'ave', 'av', 'street', 'st', 'road', 'rd', 'drive', 'dr', 'lane', 'ln', 'court', 'ct', 'circle', 'cir', 'place', 'pl', 'boulevard', 'blvd', 'trail', 'trl', 'terrace', 'ter', 'highway', 'hwy', 'parkway', 'pkwy', 'loop', 'way'], lower(w[-1])))
       OR list_contains(['ave avenue', 'av avenue', 'st street', 'rd road', 'dr drive', 'ln lane', 'ct court', 'cir circle', 'pl place', 'blvd boulevard', 'trl trail', 'ter terrace', 'hwy highway', 'pkwy parkway', 'lp loop', 'aly alley'], lower(w[-2] || ' ' || w[-1])))
