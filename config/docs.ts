@@ -120,9 +120,10 @@ const config: BunPressOptions = {
 
   // The site's icons, so a docs tab looks like the rest of MapsHQ.
   head: [
-    ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
-    ['link', { rel: 'icon', href: '/favicon-32x32.png', type: 'image/png', sizes: '32x32' }],
-    ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+    // The site's own icons and logo. A path alone would get `/docs` in front, where nothing serves them.
+    ['link', { rel: 'icon', href: `${siteUrl}/favicon.svg`, type: 'image/svg+xml' }],
+    ['link', { rel: 'icon', href: `${siteUrl}/favicon-32x32.png`, type: 'image/png', sizes: '32x32' }],
+    ['link', { rel: 'apple-touch-icon', href: `${siteUrl}/apple-touch-icon.png` }],
     ['meta', { name: 'theme-color', content: '#0d7377' }],
   ],
 
@@ -170,7 +171,8 @@ const config: BunPressOptions = {
     },
     sidebar: { '/': sidebar },
     themeConfig: {
-      logo: '/images/brand/mapshq-mark.svg',
+      logo: `${siteUrl}/images/brand/mapshq-mark.svg`,
+      socialLinks: [{ icon: 'github', link: 'https://github.com/hqorgs/mapshq' }],
       // The site's accent (resources/assets/styles/tokens.css): teal, lighter
       // on dark so links keep their contrast.
       colors: {
