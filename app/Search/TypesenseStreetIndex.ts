@@ -23,6 +23,7 @@ import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
 import { foldText } from './normalize'
+import { PROFILE_COUNTRIES } from './profiles'
 import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, MIN_SHORT_TYPO_LETTERS, ownTowns, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
@@ -37,9 +38,14 @@ export function geoCell(lat: number, lng: number): number {
   return (latIdx << 10) | lngIdx
 }
 
-/** A town's folded name as a positive int32: a number filters in a few bytes a street, a string in many. Two towns may share one, so hits are checked by name. */
-export function townKey(town: string): number {
-  return Bun.hash.xxHash32(town) & 0x7FFFFFFF
+/**
+ * A town of a country, by its folded name, as a positive int32: a number
+ * filters in a few bytes a street, a string in many. Two towns may share one,
+ * so hits are checked by name. The country is part of it because a filter of
+ * its own beside the town's takes the engine 80 to 500 ms (#343).
+ */
+export function townKey(country: string, town: string): number {
+  return Bun.hash.xxHash32(`${country}|${town}`) & 0x7FFFFFFF
 }
 
 /** 3×3 neighborhood of 0.5° cells (~165 km span) for quantized proximity search. */
@@ -207,7 +213,7 @@ export function toEngine(doc: StreetDocument): Record<string, unknown> {
       ? { lat: doc.location.lat, lng: doc.location.lng }
       : { location: [doc.location.lat, doc.location.lng] }),
     cell: geoCell(doc.location.lat, doc.location.lng),
-    ...(isStreet && doc.locality?.length ? { town: ownTowns(doc).map(townKey) } : {}),
+    ...(isStreet && doc.locality?.length ? { town: ownTowns(doc).map(town => townKey(doc.country, town)) } : {}),
     importance: doc.importance,
     ...(doc.display?.name !== undefined ? { d_name: doc.display.name } : {}),
     ...(doc.display?.number !== undefined ? { d_number: doc.display.number } : {}),
@@ -450,17 +456,30 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
   }
 
+  /**
+   * Whether a search for streets alone asks for every kind and leaves the
+   * others out afterwards. Nearly every record is a street, and Typesense
+   * takes 1.3 s for two filters when one fits most records and the words few:
+   * `klek` in Slovenia, 4 ms with either filter (#343).
+   */
+  private leavesOthersOut(h: StreetHypothesis, cells?: readonly number[]): boolean {
+    const streetsOnly = !!h.kinds?.length && h.kinds.every(kind => kind === 'street')
+    return streetsOnly && h.town === undefined && !!(h.countries?.length || cells?.length)
+  }
+
   private searchParams(h: StreetHypothesis, tokens: string[], cells?: readonly number[], cutoffMs?: number): SearchEngineSearchParams {
     const s = this.settings
     const fields = QUERY_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const weights = fields.map(f => s.queryByWeights[QUERY_FIELDS.indexOf(f)])
     const prefix = h.prefix ?? true
     const filters: string[] = []
-    if (h.countries?.length) filters.push(listFilter('country', h.countries))
-    // Only streets have a town, and `toHits` checks them. A filter for streets
-    // beside it fits nearly every record and takes the engine a second (#343).
-    if (h.town !== undefined) filters.push(`town:=${townKey(h.town)}`)
-    else if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
+    const { town } = h
+    // Only streets have a town, and its key has the country, so it is all
+    // there is to ask: any filter beside it costs, one for streets a second (#343).
+    if (town !== undefined) filters.push(`town:=[${(h.countries?.length ? h.countries : PROFILE_COUNTRIES).map(country => townKey(country, town)).join(',')}]`)
+    else if (h.countries?.length) filters.push(listFilter('country', h.countries))
+    const streetsLater = this.leavesOthersOut(h, cells)
+    if (town === undefined && h.kinds?.length && !streetsLater) filters.push(listFilter('kind', h.kinds))
     if (h.categories?.length) filters.push(listFilter('categories', h.categories))
     if (cells?.length) filters.push(`cell:=[${cells.join(',')}]`)
     const isWildcard = tokens.length === 0 && Boolean(h.categories?.length)
@@ -505,7 +524,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       prioritize_token_position: true,
       text_match_type: s.textMatchType,
       max_candidates: s.maxCandidates,
-      limit: h.limit ?? s.perPage,
+      limit: streetsLater ? Math.max(h.limit ?? s.perPage, s.maxPerPage) : h.limit ?? s.perPage,
       ...(effectiveCutoff > 0 ? { search_cutoff_ms: effectiveCutoff } : {}),
       highlight_fields: 'none',
       exclude_fields: 'cell,town',
@@ -578,12 +597,19 @@ export class TypesenseStreetIndex implements StreetIndex {
     const searches: SearchEngineMultiSearchQuery[] = []
     const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean }> = []
     const { cutoffMs } = options
+    const streetsLater = new Set<number>()
     const push = (p: typeof searchable[number], cells: readonly number[] | undefined): number => {
       const idx = searches.length
+      if (this.leavesOthersOut(p.engine.h, cells)) streetsLater.add(idx)
       searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, cells, cutoffMs) })
       return idx
     }
     for (const p of searchable) {
+      // A town is smaller than any cell.
+      if (p.h.town !== undefined) {
+        plan.push({ p, indices: [push(p, undefined)], rerankProximity: !!p.h.proximity, hinted: !!p.hint })
+        continue
+      }
       // A bbox narrows every sub-query to the cells it overlaps; the exact
       // edge is the caller's filter, since streets have no indexed geopoint.
       const boxCells = p.h.bbox ? cellsInBbox(p.h.bbox) : undefined
@@ -601,6 +627,28 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
 
     const results = [...(await this.guarded('search', signal => this.askPages(searches, signal), options.signal)).results]
+
+    // Other kinds took places of streets on a full page (`starbucks`): ask for
+    // streets after all. With this many hits the second filter costs little.
+    let outOfTime: { error: unknown } | undefined
+    const crowded = plan.flatMap(({ p, indices }) => indices.filter((i) => {
+      const hits = (results[i]?.hits ?? []) as Array<Record<string, any>>
+      const streets = hits.filter(hit => hit.kind === 'street').length
+      return streetsLater.has(i) && totalHits(results[i]) > hits.length && streets < Math.min(hits.length, p.engine.h.limit ?? this.settings.perPage)
+    }))
+    if (crowded.length) {
+      for (const i of crowded)
+        searches[i] = { ...searches[i]!, filter_by: and(searches[i]!.filter_by, listFilter('kind', ['street'])) }
+      try {
+        const streets = await this.guarded('search', signal => this.askPages(crowded.map(i => searches[i]!), signal), options.signal)
+        crowded.forEach((i, n) => { results[i] = streets.results[n]! })
+      }
+      catch (error) {
+        // The streets on the first page are still an answer, only not one to keep.
+        if (!(error instanceof IndexTimeoutError) && !options.signal?.aborted) throw error
+        outOfTime = { error }
+      }
+    }
 
     // The words before a trailing letter matched more than one page: up to
     // `letterHintPages` pages, fetch the rest and look through them all. Past
@@ -686,7 +734,6 @@ export class TypesenseStreetIndex implements StreetIndex {
         }
       }
     }
-    let outOfTime: { error: unknown } | undefined
     if (followUps.length) {
       try {
         const again = await this.guarded('search', signal => this.askPages(followUps.map(f => f.search), signal), options.signal)
@@ -750,7 +797,8 @@ export class TypesenseStreetIndex implements StreetIndex {
         hits.sort((a, b) => compareHits(a, b, this.settings.buckets))
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
-      byHypothesis.set(entry.p.h, hits)
+      const { limit = this.settings.perPage } = entry.p.h
+      byHypothesis.set(entry.p.h, entry.indices.some(i => streetsLater.has(i)) ? hits.slice(0, limit) : hits)
     }
     if (outOfTime) {
       if (![...byHypothesis.values()].some(hits => hits.length)) throw outOfTime.error
@@ -766,7 +814,9 @@ export class TypesenseStreetIndex implements StreetIndex {
     for (const hit of hits) {
       const _meta = hit._meta
       const document = fromEngine(hit)
-      if (h.town !== undefined && !isInTown(document, h.town)) continue
+      if (h.town !== undefined && (!isInTown(document, h.town) || (h.countries?.length && !h.countries.includes(document.country)))) continue
+      // Streets alone are asked for among all kinds (`leavesOthersOut`).
+      if (h.kinds?.length && !h.kinds.includes(document.kind)) continue
       // Fast path: Typesense's `text_match_info` tells us when every token
       // matched with zero typos (typo_prefix_score === 0 for exact, or <= 1
       // when prefix is enabled and all tokens matched). Otherwise compute the

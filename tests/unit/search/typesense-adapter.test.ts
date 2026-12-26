@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { tsCloud } from '../../../config/cloud'
+import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
 import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
 import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, townKey, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
@@ -60,11 +61,42 @@ describe('Typesense adapter (#46)', () => {
     Object.assign(driver, { getIndex: async () => ({ fields: [{ name: 'town' }] }) })
     const index = new TypesenseStreetIndex(driver, { release: 'r1' })
     await index.search([
-      { text: 'kong rings gata', countries: ['NO'], town: 'honefoss' },
-      { text: 'kong rings gata', countries: ['NO'], kinds: ['street'], town: 'honefoss' },
+      { text: 'kong rings gata', prefix: false, countries: ['NO'], town: 'honefoss' },
+      { text: 'kong rings gata', prefix: false, countries: ['NO'], kinds: ['street'], town: 'honefoss' },
     ])
-    const filter = `country:=[\`NO\`] && town:=${townKey('honefoss')}`
+    const filter = `town:=[${townKey('NO', 'honefoss')}]`
     expect(calls[0]!.map(s => s.filter_by)).toEqual([filter, filter])
+
+    // Nor the cells round a point; without a country, the town of that name in any.
+    await index.search([
+      { text: 'kong rings gata', prefix: false, countries: ['NO', 'SE'], town: 'honefoss', proximity: { lat: 60.2, lng: 10.3 } },
+      { text: 'main st', prefix: false, town: 'springfield' },
+    ])
+    expect(calls[1]!.length).toBe(2)
+    expect(calls[1]![0]!.filter_by).toBe(`town:=[${townKey('NO', 'honefoss')},${townKey('SE', 'honefoss')}]`)
+    expect(String(calls[1]![1]!.filter_by).split(',').length).toBe(PROFILE_COUNTRIES.length)
+    expect(townKey('US', 'springfield')).not.toBe(townKey('CA', 'springfield'))
+  })
+
+  it('leaves out what is no street itself, for a second filter costs the engine a second (#343)', async () => {
+    const at = { country: 'SI', location: [46, 14], importance: 1, locality: ['ljubljana'] }
+    const hit = (id: string, kind: string, country = 'SI') => ({ ...at, id, kind, country, name: 'klek' })
+    const few = fakeDriver({ hits: [hit('1', 'place'), hit('2', 'street'), hit('3', 'poi')] })
+    const index = new TypesenseStreetIndex(few.driver, { release: 'r1' })
+    const [streets] = await index.search([{ text: 'klek', countries: ['SI'], kinds: ['street'], limit: 20 }])
+    expect(few.calls.map(searches => searches.map(s => [s.filter_by, s.limit]))).toEqual([[['country:=[`SI`]', 50]]])
+    expect(streets!.map(h => h.document.id)).toEqual(['2'])
+    // One filter alone is free, and other kinds are few.
+    await index.search([{ text: 'klek', kinds: ['street'] }, { text: 'klek', countries: ['SI'], kinds: ['place'] }])
+    expect(few.calls[1]!.map(s => s.filter_by)).toEqual(['kind:=[`street`]', 'country:=[`SI`] && kind:=[`place`]'])
+
+    // A page full of other kinds: the streets are asked for after all.
+    const page = (kind: string) => Array.from({ length: 50 }, (_, n) => hit(`${kind}${n}`, kind))
+    const many = fakeDriver({ found: 5000, hits: s => page(String(s.filter_by).includes('kind') ? 'street' : 'poi') })
+    const [found] = await new TypesenseStreetIndex(many.driver, { release: 'r1' }).search([{ text: 'klek', countries: ['SI'], kinds: ['street'], limit: 20 }])
+    expect(many.calls.map(searches => searches.map(s => s.filter_by))).toEqual([['country:=[`SI`]'], ['country:=[`SI`] && kind:=[`street`]']])
+    expect(found!.length).toBe(20)
+    expect(found!.every(h => h.document.kind === 'street')).toBe(true)
   })
 
   it('asks for more than a page in pages, within one request (#267)', async () => {
