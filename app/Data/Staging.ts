@@ -40,9 +40,11 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * American towns without their state, ZIP code or remarks and no house number before a street, French units out of the number, no leading zeros in Spain and Portugal, #307;
  * 14: a Czech village without street names as the street of its houses, #347;
  * 15: a Mexican street by its own type, not as a `CALLE AVENIDA`, #352, no postcode of zeros only,
- * no street name twice in two counties of California, #353, a Mexican street's second name as its other name, #354, and no American town called `COUNTY` or `03`, nor a county for the town of the mail, #366).
+ * no street name twice in two counties of California, #353, a Mexican street's second name as its other name, #354, and no American town called `COUNTY` or `03`, nor a county for the town of the mail, #366;
+ * 16: no American town called by a post office's building, a code or with its state behind it, #374,
+ * and no German street called a made-up number or by its district's letters, #375).
  */
-export const STAGING_VERSION = 15
+export const STAGING_VERSION = 16
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
@@ -103,7 +105,12 @@ const NAME_COLUMNS = ['street', 'street_alt', 'locality', 'postal_city'] as cons
  * document whose name folded to the empty string. Modifier letters (Lm, such
  * as U+02BB `ʻ`) do not count: folding drops them too.
  */
-const named = (col: string): string => `CASE WHEN regexp_matches(${col}, '[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\pN]') THEN CASE WHEN regexp_matches(${col}, '  |_') THEN trim(regexp_replace(${col}, '[ _]{2,}|_', ' ', 'g')) ELSE ${col} END END AS ${col}`
+const letters = (col: string): string => `CASE WHEN regexp_matches(${col}, '[\\p{Lu}\\p{Ll}\\p{Lt}\\p{Lo}\\pN]') THEN CASE WHEN regexp_matches(${col}, '  |_') THEN trim(regexp_replace(${col}, '[ _]{2,}|_', ' ', 'g')) ELSE ${col} END END`
+
+/** A street with a stray mark behind it: `chemin de fabre a gavet *`, `Cole Ave,` (#375). */
+const unmarked = (col: string): string => `CASE WHEN regexp_matches(${col}, '[,*] *$') THEN nullif(rtrim(${col}, ' ,*'), '') ELSE ${col} END`
+
+const named = (col: string): string => col.startsWith('street') ? `${unmarked(`(${letters(col)})`)} AS ${col}` : `${letters(col)} AS ${col}`
 
 /** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
 export function classifiedSql(mappingSql: string, country: string, nameless?: string): string {

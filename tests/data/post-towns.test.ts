@@ -117,6 +117,11 @@ describe('US post towns (#314)', () => {
     // A name of the register's own, then the outline the house lies in, before the ZIP code's.
     expect(shownTown({ country: 'US', locality: 'Fairfax County', postalCity: 'Vienna', municipality: 'Tysons', postTown: 'Mc Lean' })).toBe('Vienna')
     expect(shownTown({ country: 'US', municipality: 'Lakewood', postTown: 'Denver' })).toBe('Lakewood')
+    // A register's `City` that the post does not write (#375).
+    expect(shown('SCRANTON City', 'Scranton')).toBe('Scranton')
+    expect(shown('Boise City', 'Boise')).toBe('Boise')
+    expect(shown('Dodge City', 'Dodge City')).toBe('Dodge City')
+    expect(shown('Lake City', 'Seattle')).toBe('Lake City')
     expect(shownTown({ country: 'US', locality: 'Fairfax County', municipality: 'Tysons', postTown: 'Mc Lean' })).toBe('Mc Lean')
     expect(shownTown({ country: 'FR', postalCity: 'Paris', municipality: 'Paris 2e' })).toBe('Paris')
   })

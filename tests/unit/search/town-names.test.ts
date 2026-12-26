@@ -42,6 +42,13 @@ describe('the town names people write (#246)', () => {
     expect(street('EE', 'Metsa tänav', 'Tabasalu alevik', ['Harku vald'])).toEqual({ shown: 'Tabasalu alevik', found: ['tabasalu alevik', 'harku', 'harku vald'] })
   })
 
+  it('names a Slovak town without its numbered part (#375)', () => {
+    const prievidza = street('SK', 'Bojnická cesta', 'Prievidza II. Píly')
+    expect(prievidza.shown).toBe('Prievidza')
+    expect(prievidza.found).toEqual(expect.arrayContaining(['prievidza', 'prievidza ii pily']))
+    expect(street('SK', 'Hlavná', 'Bratislava-Ružinov').shown).toBe('Bratislava-Ružinov')
+  })
+
   it('finds an American town typed without its apostrophe (#374)', () => {
     const ofallon = street('US', 'Main St', 'O\'FALLON', null, 'MO')
     expect(ofallon.shown).toBe('O\'Fallon')

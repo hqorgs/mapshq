@@ -145,7 +145,7 @@ export const keyTownSql = (row: string): string =>
 
 /** The town an address is written with, for a ZIP code's own towns. */
 export const writtenTownSql = (row: string): string =>
-  `CASE WHEN ${writesPostalCity(row)} THEN coalesce(regexp_replace(${row}.postal_city, '${PART_LETTER}', ''), ${row}.locality) WHEN ${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i')) THEN coalesce(${row}.postal_city, ${row}.post_town, ${row}.locality) ELSE ${row}.locality END`
+  `CASE WHEN ${writesPostalCity(row)} THEN coalesce(regexp_replace(${row}.postal_city, '${PART_LETTER}', ''), ${row}.locality) WHEN ${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i') OR lower(${row}.locality) = lower(coalesce(${row}.postal_city, ${row}.post_town)) || ' city') THEN coalesce(${row}.postal_city, ${row}.post_town, ${row}.locality) ELSE ${row}.locality END`
 
 const division = new RegExp(DIVISION, 'i')
 const partLetter = new RegExp(PART_LETTER)
@@ -170,6 +170,10 @@ export function shownTown({ country, locality, postalCity, municipality, postTow
     return postalCity.replace(partLetter, '')
   if (!showsPostTown(country))
     return locality ?? postalCity ?? municipality ?? undefined
+  // Scranton's register calls it `SCRANTON City`, and Idaho's capital is Boise City on paper (#375).
+  const post = postalCity ?? postTown
+  if (post && locality?.toLowerCase() === `${post.toLowerCase()} city`)
+    return post
   const written = (town?: string | null): string | undefined => town && !division.test(town) ? town : undefined
   return written(locality) ?? postalCity ?? (locality ? undefined : written(municipality)) ?? postTown ?? locality ?? municipality ?? undefined
 }
