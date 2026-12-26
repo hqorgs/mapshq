@@ -298,9 +298,10 @@ const NOT_EXACT = { prioritize_exact_match: false } as const
 const NEAR_PAGES = 2
 
 /**
- * Pages read there at most, in a second request, when the first ones have some
- * of the streets asked for and too few: near Lyon the most important hundred
- * are avenues, routes and boulevards, and a page costs some 20 ms where the
+ * Pages read there at most, the rest in a second request, when the first ones
+ * have too few of the streets asked for. How few says nothing of the next: an
+ * avenue, a route or a boulevard counts for more than a rue (`Importance.ts`),
+ * so near Lyon or Paris they come first. A page costs some 20 ms where the
  * search for every `rue` costs a second (#343).
  */
 const MAX_NEAR_PAGES = 10
@@ -700,9 +701,10 @@ export class TypesenseStreetIndex implements StreetIndex {
    * most important streets near the point are read, and those with it kept.
    * Letters after it are searched for alone, near the point: as a filter they
    * gather every word they begin in the whole index first (`via ro`: each
-   * `road`). The towns with that name are asked for beside it. Where the first
-   * pages have too few, as many more are read as their share of them says are
-   * needed. Where too few are near after all, the search goes on as typed.
+   * `road`). Not where they are such a word already: `de` is in millions of
+   * names as well. The towns with that name are asked for beside it. Where the
+   * first pages have too few, the next ones are read (`MAX_NEAR_PAGES`), and
+   * where too few are near after all, the search goes on as typed.
    */
   private async nearFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<Map<StreetHypothesis, StreetHit[]>> {
     const answered = new Map<StreetHypothesis, StreetHit[]>()
@@ -716,7 +718,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (!common || !near.length) return []
       const { words, start } = common
       const names = this.namesPage(h, words, near, options.cutoffMs)
-      const streets = { ...names, q: start ?? '*', prefix: fields.map(() => 'true').join(','), sort_by: STREETS_FIRST }
+      const streets = { ...names, q: start && !COMMON_WORDS.has(start) ? start : '*', prefix: fields.map(() => 'true').join(','), sort_by: STREETS_FIRST }
       const largest = this.townsPage(h, words, boxCells, options.cutoffMs)
       return [{
         h,
@@ -756,11 +758,9 @@ export class TypesenseStreetIndex implements StreetIndex {
         answer(entry, near)
         continue
       }
-      // One page more than their share says, for the less important ones are not spread evenly.
-      const pages = near.length ? Math.ceil(enough / near.length * NEAR_PAGES) + 1 : Number.POSITIVE_INFINITY
       const last = Math.ceil(totalHits(read[0]) / depth)
-      if (read.some(result => !result || result.error) || pages > MAX_NEAR_PAGES || last <= NEAR_PAGES) continue
-      further.push({ entry, read, searches: Array.from({ length: Math.min(pages, last) - NEAR_PAGES }, (_, page) => ({ index: collection, ...entry.streets, offset: (NEAR_PAGES + page) * depth })) })
+      if (read.some(result => !result || result.error) || last <= NEAR_PAGES) continue
+      further.push({ entry, read, searches: Array.from({ length: Math.min(MAX_NEAR_PAGES, last) - NEAR_PAGES }, (_, page) => ({ index: collection, ...entry.streets, offset: (NEAR_PAGES + page) * depth })) })
     }
     if (further.length) {
       const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal), options.signal)

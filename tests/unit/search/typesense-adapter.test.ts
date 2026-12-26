@@ -420,21 +420,25 @@ describe('Typesense adapter (#46)', () => {
     expect(rue.names).toEqual(new Set(['Rue', 'Rue de Rivoli']))
 
     // Letters are searched for alone, and never as a filter, which reads the whole index.
+    const ma = await asked('rue ma', s => s.offset ? page('Avenue Marceau', 50) : page('Rue Mazarine', 50))
+    expect(ma.calls).toEqual([[['ma', 'true,true', 'cell'], ['ma', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
+    expect(String(ma.first[0]!.filter_by)).not.toContain('name')
+    expect(ma.names).toEqual(new Set(['Rue Mazarine']))
+    // `de` is a word of millions of names itself.
     const de = await asked('rue de', s => s.offset ? page('Avenue de Paris', 50) : page('Rue de Rivoli', 50))
-    expect(de.calls).toEqual([[['de', 'true,true', 'cell'], ['de', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
-    expect(String(de.first[0]!.filter_by)).not.toContain('name')
+    expect(de.calls).toEqual([[['*', 'true,true', 'cell'], ['*', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
     expect(de.names).toEqual(new Set(['Rue de Rivoli']))
 
-    // Too few near, or none of the country asked for: the search as typed, near and everywhere.
-    expect((await asked('rue', () => page('Avenue Foch', 50))).calls[1]!.map(s => s[2])).toEqual(['cell', 'undefined'])
-    // Some on the first pages, and the next ones have the rest: as many as their share says, and no other search.
-    const lyon = await asked('rue', s => Number(s.offset) >= 100 ? page(`Rue ${s.offset}`, 3) : s.offset ? page('Avenue Foch', 50) : [...page('Rue de Lyon', 4), ...page('Cours Vitton', 46)])
-    expect(lyon.calls.slice(1)).toEqual([Array.from({ length: 4 }, () => ['*', 'true,true', 'cell'])])
-    expect(lyon.names).toContain('Rue 250')
-    // One in a hundred is too few to go on, and where the next pages have none after all, the search as typed follows.
-    expect((await asked('rue', s => s.offset ? page('Avenue Foch', 50) : page('Rue de Rivoli', 1))).calls[1]!.map(s => s[2])).toEqual(['cell', 'undefined'])
-    expect((await asked('rue', s => s.offset ? page('Avenue Foch', 50) : page('Rue de Rivoli', 5))).calls.slice(1).map(c => c.map(s => s[2]))).toEqual([['cell', 'cell', 'cell'], ['cell', 'undefined']])
-    expect((await asked('rue', () => page('Rue de Rivoli', 50), { countries: ['BE'] })).calls[1]!.map(s => s[2])).toEqual(['cell', 'country'])
+    // The first pages have few or none, for avenues come first there: the next ones have them, and no other search is needed.
+    const next = Array.from({ length: 8 }, () => ['*', 'true,true', 'cell'])
+    for (const first of [[...page('Rue de Lyon', 4), ...page('Cours Vitton', 46)], page('Avenue Foch', 50)]) {
+      const lyon = await asked('rue', s => Number(s.offset) >= 100 ? page(`Rue ${s.offset}`, 3) : s.offset ? page('Avenue Foch', 50) : first)
+      expect(lyon.calls.slice(1)).toEqual([next])
+      expect(lyon.names).toContain('Rue 250')
+    }
+    // Too few near after all, or none of the country asked for: the search as typed, near and everywhere.
+    expect((await asked('rue', () => page('Avenue Foch', 50))).calls.slice(1)).toEqual([next, [['rue', 'true,true,true,true,false', 'cell'], ['rue', 'true,true,true,true,false', 'undefined']]])
+    expect((await asked('rue', () => page('Rue de Rivoli', 50), { countries: ['BE'] })).calls[2]!.map(s => s[2])).toEqual(['cell', 'country'])
     // Without a point nothing is near.
     const nowhere = await asked('rue', () => [], { proximity: undefined })
     expect(nowhere.calls).toHaveLength(1)
