@@ -23,6 +23,7 @@ describe('the place build with its divisions (#29)', () => {
   beforeAll(async () => {
     await refreshDatabase()
     await DataSource.create({ slug: 'geonames-de', name: 'GeoNames: Germany', country: 'DE', provider: 'geonames', tier: 'place', status: 'approved' })
+    await DataSource.create({ slug: 'geonames-gb', name: 'GeoNames: United Kingdom', country: 'GB', provider: 'geonames', tier: 'place', status: 'approved' })
     dir = mkdtempSync(join(tmpdir(), 'mapshq-places-'))
     // The three downloads, as the build caches them.
     writeFileSync(join(dir, 'cities500.json'), JSON.stringify({
@@ -30,12 +31,13 @@ describe('the place build with its divisions (#29)', () => {
         city(1, 'Munich', 'PPLA', 'DE', '02', '091', 1_500_000, 48.14, 11.58),
         city(2, 'Nuremberg', 'PPLA2', 'DE', '02', '095', 520_000, 49.45, 11.08),
         city(3, 'Berlin', 'PPLC', 'DE', '16', '00', 3_400_000, 52.52, 13.41),
+        city(9, 'Exeter', 'PPLA2', 'GB', 'ENG', 'D4', 113_507, 50.7236, -3.52751),
         city(4, 'Oslo', 'PPLC', 'NO', '12', '', 700_000, 59.91, 10.75),
       ].join('\n'),
-      admin1: 'DE.02\tBavaria\tBavaria\t2951839\nDE.16\tBerlin\tBerlin\t2950157\nNO.12\tOslo\tOslo\t3143242',
+      admin1: 'DE.02\tBavaria\tBavaria\t2951839\nDE.16\tBerlin\tBerlin\t2950157\nNO.12\tOslo\tOslo\t3143242\nGB.ENG\tEngland\tEngland\t6269131',
       countries: [info('DE', 'Germany', 82_927_922, 2921044), info('NO', 'Norway', 5_314_336, 3144096)].join('\n'),
     }))
-    writeFileSync(join(dir, 'admin2Codes.txt'), 'DE.02.091\tUpper Bavaria\tUpper Bavaria\t2861322\nDE.02.095\tMiddle Franconia\tMiddle Franconia\t2870736')
+    writeFileSync(join(dir, 'admin2Codes.txt'), 'DE.02.091\tUpper Bavaria\tUpper Bavaria\t2861322\nDE.02.095\tMiddle Franconia\tMiddle Franconia\t2870736\nGB.ENG.D4\tDevon\tDevon\t2651292')
     writeFileSync(join(dir, 'DE.zip'), zipBytes([{
       name: 'DE.txt',
       text: [
@@ -46,6 +48,7 @@ describe('the place build with its divisions (#29)', () => {
         city(8, 'Gnötzheimer Bach', 'STM', 'DE', '02', '095', 0, 49.6, 10.2).replace('\tP\t', '\tH\t'),
       ].join('\n'),
     }]))
+    writeFileSync(join(dir, 'GB.zip'), zipBytes([{ name: 'GB.txt', text: city(10, 'Clovelly', 'PPL', 'GB', 'ENG', 'D4', 0, 50.99929, -4.39845) }]))
     writeFileSync(join(dir, 'alternateNamesV2.zip'), zipBytes([{
       name: 'alternateNamesV2.txt',
       text: [
@@ -76,6 +79,15 @@ describe('the place build with its divisions (#29)', () => {
     expect(named('Bavaria').d_names?.de?.locality).toBe('Bayern')
     expect(named('Upper Bavaria').name_alt).toEqual(['oberbayern'])
   })
+  it('lets a village answer to its county', async () => {
+    const report = await buildPlaces({ countries: ['GB'], outDir: join(dir, 'gb'), cacheDir: dir })
+    const docs = zstdDecompressSync(readFileSync(report.file)).toString().trim().split('\n').map(l => JSON.parse(l) as StreetImportDocument)
+    expect(docs.filter(d => d.kind === 'place').map(d => [d.d_street, d.region, d.d_region]).sort()).toEqual([
+      ['Clovelly', ['england', 'devon'], 'England'],
+      ['Exeter', ['england', 'devon'], 'England'],
+    ])
+  })
+
   it('leaves the villages out when told to', async () => {
     const report = await buildPlaces({ countries: ['DE'], outDir: join(dir, 'towns'), cacheDir: dir, villages: false })
     expect(report.counts).toEqual({ DE: 3 })

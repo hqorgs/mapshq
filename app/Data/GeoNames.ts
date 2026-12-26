@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { downloadGeoNames, parseGeoNamesCities } from 'ts-maps/gazetteer'
+import { parsePlaceDistricts } from './Divisions'
 import { findZipEntry, zipEntryStream } from './ZipEntry'
 
 export type GeoNamesTables = Awaited<ReturnType<typeof downloadGeoNames>>
@@ -49,8 +50,14 @@ export function isLivingPlace(place: Pick<GeoNamesPlace, 'name' | 'feature' | 'c
     && place.population >= (MIN_PEOPLE[place.country] ?? 0)
 }
 
+export interface CountryPlaces {
+  places: GeoNamesPlace[]
+  /** Each place's second-level division (`GB.ENG.D4`), by GeoNames id. */
+  districts: Map<number, string>
+}
+
 /** The populated places of `country`, of any size (#356), its table downloaded once into `cacheDir`. */
-export async function countryPlaces(cacheDir: string, country: string, fetchImpl: typeof fetch = fetch): Promise<GeoNamesPlace[]> {
+export async function countryPlaces(cacheDir: string, country: string, fetchImpl: typeof fetch = fetch): Promise<CountryPlaces> {
   const code = country.toUpperCase()
   const file = join(cacheDir, `${code}.zip`)
   if (!existsSync(file)) {
@@ -67,11 +74,18 @@ export async function countryPlaces(cacheDir: string, country: string, fetchImpl
   if (!entry)
     throw new Error(`${file} holds no ${code}.txt`)
   const places: GeoNamesPlace[] = []
+  const districts = new Map<number, string>()
   // Most lines are streams, hills and farms: only class P is parsed.
   const take = (lines: string[]): void => {
-    for (const place of parseGeoNamesCities(lines.filter(line => line.split('\t', 7)[6] === 'P').join('\n'))) {
-      if (isLivingPlace(place))
-        places.push(place)
+    const populated = lines.filter(line => line.split('\t', 7)[6] === 'P').join('\n')
+    const codes = parsePlaceDistricts(populated)
+    for (const place of parseGeoNamesCities(populated)) {
+      if (!isLivingPlace(place))
+        continue
+      places.push(place)
+      const code = codes.get(place.id)
+      if (code)
+        districts.set(place.id, code)
     }
   }
   let rest = ''
@@ -81,7 +95,7 @@ export async function countryPlaces(cacheDir: string, country: string, fetchImpl
     take(lines)
   }
   take([rest])
-  return places
+  return { places, districts }
 }
 
 /** The approved GeoNames `DataSource` slug a country's records count under; undefined when none may be ingested. */

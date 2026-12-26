@@ -141,6 +141,10 @@ time:
 | `release.json` (#44) | the staged sources and their dates | `app/Search/release.ts` |
 | `redirects.sqlite` (#58) | the previous release's ids: its local copy, or fetched from the artifacts bucket and checked against its manifest | `app/Search/idStability.ts` |
 
+A place answers to its county as well as its region where that is the one people write (`clovelly
+devon`, `ballymacarbry waterford`): `app/Data/CountyNames.ts` holds the countries and the words left
+out of a county's name.
+
 The release-wide steps also run on their own with `--only timezones`, `--only boundaries` and
 `--only pois`.
 

@@ -19,6 +19,7 @@
  */
 
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
+import type { County } from './CountyNames'
 import type { AdminLevel } from './Importance'
 import type { PlaceNames } from './PlaceNames'
 import type { StreetImportDocument } from './StreetDocument'
@@ -69,12 +70,13 @@ export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'a
   return [...new Set([...known, ...foldedAlternates(place)])].slice(0, MAX_ALTERNATES)
 }
 
-/** One place as a Tier 1 document. `region` is the display name of its first-level division. */
+/** One place as a Tier 1 document. `region` is the display name of its first-level division, `county` its second where that one is written. */
 export function toPlaceDocument(
   place: GeoNamesPlace,
   region: string | undefined,
   source: string,
   names?: PlaceNames,
+  county?: County,
 ): StreetImportDocument {
   // The canonical form the query side searches for (`saint etienne` as `st etienne`), with the rest as alternates.
   const profile = profileFor(place.country)
@@ -83,13 +85,15 @@ export function toPlaceDocument(
   const lat = Math.round(place.lat * 1e6) / 1e6
   const lng = Math.round(place.lng * 1e6) / 1e6
   const regionFolded = region ? foldText(region) : ''
+  // Dublin stays `Dublin, Leinster`, not `Dublin, Dublin`.
+  const shown = county?.shown && foldText(county.shown) !== foldText(place.name) ? county.shown : region
   const doc: StreetImportDocument = {
     id: placeId(place.id),
     kind: 'place',
     name,
     name_alt: [...new Set([...forms.slice(1), ...placeAlternates(place, names?.names)])].filter(a => a !== name),
     locality: forms.length ? forms : [name],
-    region: regionFolded ? [regionFolded] : [],
+    region: [...new Set([...(regionFolded ? [regionFolded] : []), ...(county?.names ?? [])])],
     postcodes: [],
     country: place.country,
     location: [lat, lng],
@@ -98,7 +102,7 @@ export function toPlaceDocument(
     n_addr: 0,
     d_street: place.name,
     d_locality: place.name,
-    d_region: region ?? '',
+    d_region: shown ?? '',
     d_postcode: '',
     source,
   }
@@ -173,6 +177,7 @@ export function placeDocuments(
   countries: readonly string[],
   sourceFor: (country: string) => string | undefined,
   names?: ReadonlyMap<number, PlaceNames>,
+  countyOf: (place: GeoNamesPlace) => County | undefined = () => undefined,
 ): PlacesResult {
   const documents: StreetImportDocument[] = []
   const counts: Record<string, number> = {}
@@ -181,7 +186,7 @@ export function placeDocuments(
   for (const place of placesOf(places, countries)) {
     const source = sourceFor(place.country)
     if (!source) continue
-    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, names?.get(place.id))
+    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, names?.get(place.id), countyOf(place))
     if (!doc.name || seen.has(doc.id)) continue
     seen.add(doc.id)
     documents.push(doc)

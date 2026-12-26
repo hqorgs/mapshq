@@ -5,6 +5,7 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { writeZstdLines } from '../Data/Clustering'
+import { countyOf } from '../Data/CountyNames'
 import { countryPlaces, GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
 import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, parsePlaceDistricts } from '../Data/Divisions'
@@ -58,8 +59,12 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const sourceFor = (country: string): string | undefined => geonamesSourceFor(country, approved)
   const villages: typeof wanted = []
   // The countries whose addresses are searched; elsewhere the towns are enough.
-  for (const country of payload.villages === false ? [] : [...inScope].filter(code => profileFor(code) && sourceFor(code)).sort())
-    villages.push(...await countryPlaces(payload.cacheDir, country))
+  const placeDistricts = parsePlaceDistricts(tables.cities)
+  for (const country of payload.villages === false ? [] : [...inScope].filter(code => profileFor(code) && sourceFor(code)).sort()) {
+    const { places, districts } = await countryPlaces(payload.cacheDir, country)
+    villages.push(...places)
+    for (const [id, code] of districts) placeDistricts.set(id, code)
+  }
   const settled = withVillages(wanted, villages)
   const divisions = {
     countries: parseCountries(tables.countries ?? '').filter(d => inScope.has(d.country)),
@@ -70,18 +75,20 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const names = payload.languageNames === false
     ? undefined
     : await readPlaceNames(await downloadAlternateNames(payload.cacheDir), new Map(named.map(place => [place.id, placeLanguages(place.country)])))
+  const counties = new Map(divisions.districts.map(district => [district.code, countyOf(district, names?.get(district.id))]))
   const { documents: places, counts, sourcesByCountry } = placeDocuments(
     settled,
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
     payload.countries,
     sourceFor,
     names,
+    place => counties.get(placeDistricts.get(place.id) ?? ''),
   )
   const importance = new Map(places.map(doc => [doc.id, doc.importance]))
   const { documents: above, counts: divisionCounts } = divisionDocuments({
     ...divisions,
     places: wanted,
-    placeDistricts: parsePlaceDistricts(tables.cities),
+    placeDistricts,
     importance: place => importance.get(placeId(place.id)) ?? 0,
     sourceFor,
     names,
