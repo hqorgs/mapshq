@@ -242,7 +242,7 @@ describe('the former towns of Canadian cities (production: "boulevard saint-jose
   })
 })
 
-describe('the municipality of a postcode (#319)', () => {
+describe('the municipality of a postcode (#319, #357)', () => {
   let dir: string
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-municipalities-')) })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -254,12 +254,24 @@ describe('the municipality of a postcode (#319)', () => {
     CH: [line('CH', '8804', 'Au ZH', 'Bezirk Horgen', 'Wädenswil'), line('CH', '4147', 'Aesch BL', 'Bezirk Arlesheim', 'Aesch (BL)'), line('CH', '1000', 'Two', 'Bezirk', 'One'), line('CH', '1000', 'Two', 'Bezirk', 'Another')],
     LU: [line('LU', 'L-3762', 'Tétange', 'Kayl'), line('LU', 'L-1111', 'Luxembourg', 'Ville de Luxembourg')],
     DK: [line('DK', '8520', 'Lystrup', 'Aarhus Kommune'), line('DK', '2300', 'København S', 'Copenhagen')],
+    PT: [line('PT', '3850-401', 'Angeja', 'Albergaria-a-Velha', 'Angeja'), line('PT', '8400-303', 'Lagoa', 'Lagoa (Algarve)', 'Lagoa')],
+    HR: [
+      line('HR', '44250', 'Moščenica', '', 'Petrinja'),
+      line('HR', '52440', 'Poreč (Parenzo)', '', 'Poreč (Parenzo)'),
+      line('HR', '21238', 'Otok', '', 'Otok (Dalmacija)'),
+      line('HR', '10040', 'Dubrava', '', 'Zagreb-Dubrava'),
+      // One post office, written in two ways.
+      line('HR', '23210', 'Turanj', '', 'Biograd na Moru'),
+      line('HR', '23210', 'Biograd na Moru', '', 'Biograd na moru '),
+    ],
   }
   const TOWNS_OF: Record<string, Record<string, string>> = {
     FI: { 60510: 'Seinäjoki', 62185: 'Lapua' },
     CH: { 8804: 'Wädenswil', 4147: 'Aesch' },
     LU: { 3762: 'Kayl', 1111: 'Luxembourg' },
     DK: { 8520: 'Aarhus', 2300: 'København' },
+    PT: { '3850-401': 'Albergaria-a-Velha', '8400-303': 'Lagoa' },
+    HR: { 44250: 'Petrinja', 52440: 'Poreč', 21238: 'Otok', 10040: 'Zagreb', 23210: 'Biograd na Moru' },
   }
 
   for (const country of Object.keys(LINES)) {

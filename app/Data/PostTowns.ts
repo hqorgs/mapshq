@@ -31,6 +31,12 @@
  * businesses give and a search missed, that was the reason for 35 of 53 in
  * Finland and 41 of 67 in Luxembourg (#319). GeoNames has the municipality of
  * each postcode, and a street is found by it too.
+ *
+ * Portugal's register names the parish or the place of the post office, 53% of
+ * its addresses in a municipality of another name: Angeja is in Albergaria-a-Velha.
+ * Croatia's names the settlement, and its people write the municipality or the
+ * post office: Palit 230 is written 51280 Rab. A Croatian settlement's
+ * municipality (app/Data/Settlements.ts) goes before its post office (#357).
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
@@ -79,6 +85,10 @@ function canadianTown(name: string): string {
 const municipality = (name: string): string =>
   `nullif(regexp_replace(CASE ${name} WHEN 'Copenhagen' THEN 'København' ELSE trim(${name}) END, '^Ville de | \\([^)]*\\)$| (Kommune|Municipality)$', '', 'g'), '')`
 
+/** A Croatian post office without the Italian name, the region or the part of the city behind it: `Poreč (Parenzo)`, `Zagreb-Dubrava`. */
+const croatianTown = (name: string): string =>
+  `nullif(regexp_replace(trim(${name}), ' \\([^)]*\\)$|-(Novi Zagreb|Sloboština|Dubrava|Susedgrad|Caprag|Cittanova)$', ''), '')`
+
 /**
  * New York City's ZIP codes. The post calls Queens by its neighbourhoods
  * (`Flushing`), and results name the borough and city (#236, #239), so their
@@ -94,6 +104,8 @@ const POST_TOWN_COUNTRIES: Readonly<Record<string, PostTownCountry>> = {
   CH: { minCodes: 2_800, codeLength: 4, column: 'column07', shown: false, town: municipality },
   LU: { minCodes: 4_000, codeLength: 4, codePrefix: 'L-', column: 'column05', shown: false, town: municipality },
   DK: { minCodes: 1_000, codeLength: 4, column: 'column05', shown: false, town: municipality },
+  PT: { minCodes: 180_000, codeLength: 8, column: 'column05', shown: false, town: municipality },
+  HR: { minCodes: 290, codeLength: 5, column: 'column07', shown: false, town: croatianTown },
 }
 const SHOWN_IN = Object.keys(POST_TOWN_COUNTRIES).filter(code => POST_TOWN_COUNTRIES[code]!.shown)
 
@@ -187,7 +199,7 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
   SELECT code AS postcode, any_value(region) AS region, min(town) AS town
   FROM (SELECT ${code} AS code, ${known.regionCodes ? 'column04' : 'CAST(NULL AS VARCHAR)'} AS region, ${known.town?.(column) ?? `nullif(trim(${column}), '')`} AS town FROM ${rows})
   WHERE ${['town IS NOT NULL', `NOT regexp_matches(town, ${quoteSql(NO_TOWN)})`, ...wanted].join(' AND ')}
-  GROUP BY code HAVING count(DISTINCT town) = 1
+  GROUP BY code HAVING count(DISTINCT lower(town)) = 1
   ORDER BY code
 ) TO ${quoteSql(partial)} (FORMAT parquet)`))
     const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*)::INTEGER AS n FROM read_parquet(${quoteSql(partial)})`))
@@ -229,15 +241,17 @@ export async function withPostalFile(options: Pick<PostTownOptions, 'country' | 
 }
 
 /**
- * `rows` (a FROM clause) with a `post_town` column: the town of its code, where it is shown only for
- * a row that names no postal city. The file has a code once. The join has an equality only: with any other condition in
+ * `rows` (a FROM clause) with a `post_town` column: the municipality of its settlement from
+ * `settlementTowns` (app/Data/Settlements.ts), else the town of its code, where it is shown only for
+ * a row that names no postal city. Each file has a key once. The joins have equalities only: with any other condition in
  * a left join DuckDB compares every row with every code, which 100M rows never get through.
  */
-export function postTownRowsSql(rows: string, postTowns?: string): string {
+export function postTownRowsSql(rows: string, postTowns?: string, settlementTowns?: string): string {
   const length = `CASE s.country ${Object.entries(POST_TOWN_COUNTRIES).map(([code, { codeLength }]) => `WHEN '${code}' THEN ${codeLength}`).join(' ')} END`
   const code = `regexp_replace(trim(s.postcode), ${quoteSql(`^(${Object.values(POST_TOWN_COUNTRIES).flatMap(({ codePrefix }) => codePrefix ?? []).join('|')})`)}, '')`
-  if (!postTowns)
-    return `(SELECT s.*, CAST(NULL AS VARCHAR) AS post_town FROM ${rows} s)`
-  return `(SELECT s.*, CASE WHEN (s.postal_city IS NULL OR NOT ${inPostTownCountry('s')}) AND (s.region IS NULL OR coalesce(t.region, s.region) = s.region) THEN t.town END AS post_town FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(postTowns)}) t
-    ON t.postcode = left(${code}, ${length}))`
+  const ofCode = postTowns && `CASE WHEN (s.postal_city IS NULL OR NOT ${inPostTownCountry('s')}) AND (s.region IS NULL OR coalesce(t.region, s.region) = s.region) THEN t.town END`
+  const towns = [settlementTowns && 'm.town', ofCode].filter(Boolean)
+  return `(SELECT s.*, ${towns.length ? `coalesce(${[...towns, 'NULL'].join(', ')})` : 'CAST(NULL AS VARCHAR)'} AS post_town FROM ${rows} s${settlementTowns
+    ? ` LEFT JOIN read_parquet(${quoteSql(settlementTowns)}) m ON m.locality = s.locality AND m.postcode = coalesce(s.postcode, '')`
+    : ''}${postTowns ? ` LEFT JOIN read_parquet(${quoteSql(postTowns)}) t ON t.postcode = left(${code}, ${length})` : ''})`
 }

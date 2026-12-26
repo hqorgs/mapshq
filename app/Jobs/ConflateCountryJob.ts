@@ -8,6 +8,7 @@ import { POSTCODE_COUNTRIES, type PostcodeFiles, postcodeFiles } from '../Data/M
 import { attachSourceReleases } from '../Data/Orchestration'
 import { overturePlacesPath } from '../Data/Pois'
 import { postTownsFile } from '../Data/PostTowns'
+import { settlementsOf } from '../Data/Settlements'
 import { POSTCODE_REGISTERS, type RegisterPostcodeFile, registerPostcodeFile } from '../Data/RegisterPostcodes'
 import { sourceTable } from '../Data/SourcePriority'
 import DataSource from '../Models/DataSource'
@@ -56,6 +57,7 @@ export default new Job({
     await markStep(build, country, 'conflating', 'running')
     try {
       const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
+      const settlements = await settlementsOf({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
       const register = await registerPostcodeFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'postcodes'), approved })
       if (register)
         await attachSourceReleases(build.id as number, [await registerRelease(register)])
@@ -72,6 +74,7 @@ export default new Job({
         country,
         sources,
         postTowns,
+        settlements,
         postcodes,
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `conflating ${message}`),
       })

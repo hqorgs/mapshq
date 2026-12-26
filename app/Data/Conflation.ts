@@ -48,6 +48,7 @@ import { findMissingPlaces, placedRowsSql, type PlaceColumn } from './MissingPla
 import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type PostcodeFiles } from './MissingPostcodes'
 import { keyTownSql, postTownRowsSql, showsPostTown } from './PostTowns'
 import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
+import { type Settlement, writeSettlementTowns } from './Settlements'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -66,7 +67,7 @@ import { freshWriter } from './sink'
  * 8: a house without a postcode takes the one another source gives it, and two sources' spellings of a street share its key, #331;
  * 9: `post_town` is a postcode's municipality in Finland, Switzerland, Luxembourg and Denmark, #319;
  * 10: Germany's, Italy's and Serbia's addresses without a postcode take one from their town and the businesses around,
- * and Estonia's from its register's own file, #348).
+ * and Estonia's from its register's own file, #348; `post_town` is the municipality in Portugal and Croatia too, #357).
  */
 export const CONFLATION_VERSION = 10
 
@@ -89,14 +90,14 @@ export function stagedGlob(buildDir: string, country: string): string {
 /** A neighbour lends its post town where that is what an address is written with, else its municipality. */
 const placeColumn = (country: string, postTowns?: string): PlaceColumn => postTowns && showsPostTown(country) ? 'post_town' : 'locality'
 
-/** What fills in a row's town: `places` found for rows that name none (#242), as the column `lent`, and the `postTowns` of postcodes (#314). */
-export interface TownFiles { places?: string, lent?: PlaceColumn, postTowns?: string }
+/** What fills in a row's town: `places` found for rows that name none (#242), as the column `lent`, the `postTowns` of postcodes (#314) and the `settlementTowns` of settlements (#357). */
+export interface TownFiles { places?: string, lent?: PlaceColumn, postTowns?: string, settlementTowns?: string }
 
 /** The staged rows conflation reads: every file, without the `superseded` sources, with the towns filled in. */
-export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, lent = 'locality', postTowns }: TownFiles = {}): string {
+export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, lent = 'locality', postTowns, settlementTowns }: TownFiles = {}): string {
   const files = `read_parquet(${quoteSql(staged)})`
   const rows = superseded.length ? `(SELECT * FROM ${files} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : files
-  const placed = postTownRowsSql(rows, postTowns)
+  const placed = postTownRowsSql(rows, postTowns, settlementTowns)
   return places ? placedRowsSql(placed, places, lent) : placed
 }
 
@@ -293,6 +294,8 @@ export interface ConflateReport {
   superseded?: Record<string, number>
   /** Staged rows that name no place, and how many took a neighbour's (#242). Absent for a country with a municipality source and no post towns, and before conflation version 5. */
   placeless?: { missing: number, placed: number }
+  /** Settlements told apart by their postcode that lie in a municipality of another name (#357). Absent for other countries. */
+  settlementTowns?: number
   /** Rows without a postcode and how many were given one (#348). Absent for the other countries, and before conflation version 10. */
   postcodes?: FilledPostcodes
   /** Streets of a town that took another source's spelling of them (#331). Absent in reports before conflation version 8. */
@@ -322,6 +325,8 @@ export interface ConflateOptions {
   sources: SourceTable
   /** `postTownsFile` of a country that writes the post town (#314). */
   postTowns?: string
+  /** `settlementsOf` a country whose register names the settlement and not its municipality (#357). */
+  settlements?: readonly Settlement[]
   /** `postcodeFiles` of a country whose register leaves postcodes out, or `registerPostcodeFile` of one that publishes them apart (#348). */
   postcodes?: PostcodeFiles | RegisterPostcodeFile
   /** Ids of other countries already keyed in this build; collisions across countries fail too. */
@@ -359,6 +364,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   const keysTmp = `${keysOut}.tmp`
   const keyText = join(dir, 'street-keys.tmp.ndjson')
   const placesFile = join(dir, 'places.tmp.parquet')
+  const settlementsFile = join(dir, 'settlements.tmp.parquet')
   const postcodesFound = join(dir, 'postcodes.tmp.parquet')
   const filledTmp = `${out}.filled.tmp`
 
@@ -377,13 +383,15 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
 
   let respelledStreets = 0
   let missingPlaces: { missing: number, placed: number } | undefined
+  let settlementTowns: number | undefined
   let filledPostcodes: FilledPostcodes | undefined
   try {
     await progress(2, `${country}: naming places`)
     const { postTowns } = options
     // A country with municipality polygons (#29) reads the place from them at clustering, which is exact, but not its post town.
     missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns }), placesFile, placeColumn(country, postTowns))
-    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns }
+    settlementTowns = options.settlements && await writeSettlementTowns(stagedRowsSql(staged, copies), options.settlements, settlementsFile)
+    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns, settlementTowns: settlementTowns ? settlementsFile : undefined }
 
     await progress(5, `${country}: listing street keys`)
     await duckdbExec(`${keyTuplesSql(staged, keys, order[0]!, copies, towns)};`)
@@ -463,7 +471,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     renameSync(tmp, out)
   }
   finally {
-    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
+    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, settlementsFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
   }
 
   await progress(85, `${country}: counting`)
@@ -482,6 +490,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     rowsIn,
     superseded,
     ...(missingPlaces ? { placeless: missingPlaces } : {}),
+    ...(settlementTowns === undefined ? {} : { settlementTowns }),
     ...(filledPostcodes ? { postcodes: filledPostcodes } : {}),
     respelled: respelledStreets,
     duplicatesRemoved,

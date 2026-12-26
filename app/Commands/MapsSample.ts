@@ -24,6 +24,7 @@ import { duckdbExec, duckdbRows } from '../Data/duckdb'
 import { buildLocalityTable, conflatedRegions, municipalitySourceOf } from '../Data/LocalityTable'
 import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
 import { postTownsFile } from '../Data/PostTowns'
+import { settlementsOf } from '../Data/Settlements'
 import { sourceTable } from '../Data/SourcePriority'
 import { resolveSourceSlug, SOURCE_MAPPINGS } from '../Data/sources'
 import { OVERTURE_DATASETS } from '../Data/sources/overture'
@@ -268,7 +269,8 @@ export default defineCommand((cli) => {
           // 2. The build steps, as maps:build runs them.
           await stageCountry({ buildDir, mapping, country, version, input, blockedSlugs, knownSlugs })
           const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved: approvedSlugs })
-          const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable, postTowns })
+          const settlements = await settlementsOf({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved: approvedSlugs })
+          const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable, postTowns, settlements })
           const municipal = municipalitySourceOf(country)
           let municipalities: { slug: string, version: string } | undefined
           if (municipal) {
@@ -420,7 +422,8 @@ export default defineCommand((cli) => {
                 continue
               }
               const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved: approvedSlugs })
-              const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable, postTowns })
+              const settlements = await settlementsOf({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved: approvedSlugs })
+              const { report: conflated } = await conflateCountry({ buildDir, country, sources: priorityTable, postTowns, settlements })
               const streetNames = await streetNamesFor(country, approvedSlugs, streetNamesCache)
               await clusterCountry({ buildDir, country, streetNames })
               const { report: postcodes } = await buildCountryPostcodes({ buildDir, country })
