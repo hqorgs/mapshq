@@ -185,6 +185,10 @@ describe('streets from business addresses (#323)', () => {
     ['MT', '96 Triq Il-Kbira Mosta', 'Mosta', 'MST 4000', 35.909, 14.425],
     ['MT', '98 Triq il Kbira', 'Mosta', 'MST4000', 35.9091, 14.425],
     ['MT', '100 Triq il-Kbira', 'Mosta', 'MST4000', 35.9092, 14.425],
+    // A town given as its own street, and a village that has no others.
+    ...['Morii', 'Turnului', 'Ocnei', 'Avram Iancu', 'Cetății', 'Tribunei', 'Dealului', 'Lungă', 'Viilor', 'Rusciorului', 'Hipodromului', 'Semaforului', 'Rahovei', 'Livezii', 'Fagului', 'Teilor', 'Zorilor', 'Gării', 'Frigoriferului', 'Oțelarilor', 'Măgheranului', 'Dorobanților'].map((name, n): Place => ['RO', `Strada ${name} 4`, 'Sibiu', '550001', 45.79 + n / 1000, 24.15]),
+    ...[3, 5, 7, 9, 11].map((n): Place => ['RO', `Sibiu ${n}`, 'Sibiu', '550001', 45.79 + n / 1000, 24.151]),
+    ...[510, 512, 514, 516, 518].map((n): Place => ['RO', `Moisei ${n}`, 'Moisei', '437195', 47.65 + n / 100_000, 24.54]),
   ]
 
   it('gives one clean row per house, and stages it as an approximate one', async () => {
@@ -192,7 +196,7 @@ describe('streets from business addresses (#323)', () => {
     const places = join(dir, 'places.parquet')
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${PLACES.map(([country, line, town, postcode, lat, lon, odd], i) =>
       `(${lit(`ff${String(i).padStart(4, '0')}`)}, [{'country': ${lit(country)}, 'freeform': ${lit(line)}, 'locality': ${lit(town)}, 'postcode': ${lit(postcode)}, 'region': NULL::VARCHAR}], {'xmin': ${lon}::DOUBLE, 'xmax': ${lon}::DOUBLE, 'ymin': ${lat}::DOUBLE, 'ymax': ${lat}::DOUBLE}, ${lit(odd?.status ?? 'open')}, ${odd?.confidence ?? 0.9}::DOUBLE, [{'dataset': ${lit(odd?.source ?? 'meta')}}])`).join(', ')}) t(id, addresses, bbox, operating_status, confidence, sources)) TO '${places}' (FORMAT parquet)`)
-    const inputs = await Promise.all(['SE', 'HU', 'BG', 'CY', 'MT'].map(country => prepareBusinessStreets({ version: 'r1', dir, country, places, minConfidence: 0.5 })))
+    const inputs = await Promise.all(['SE', 'HU', 'BG', 'CY', 'MT', 'RO'].map(country => prepareBusinessStreets({ version: 'r1', dir, country, places, minConfidence: 0.5 })))
     const input = inputs[1]!
     const rows = await Array.fromAsync(duckdbRows<Record<string, any>>(`SELECT country, street, number, locality, postal_city, postcode, street_alt FROM read_parquet([${inputs.map(lit).join(', ')}]) ORDER BY country, street, number`))
     const towns = (street: string): string[] => [...new Set(rows.filter(r => r.street === street).map(r => r.locality))].sort()
@@ -211,6 +215,10 @@ describe('streets from business addresses (#323)', () => {
     expect(new Set(rows.filter(r => r.country === 'CY').map(r => r.locality))).toEqual(new Set(['Λεμεσός']))
     expect(of('MT').every(row => /^Triq il-Kbira \| (?:96|98|100) \| Mosta \| MST 4000$/.test(row))).toBe(true)
     expect(of('MT').length).toBeGreaterThan(1)
+    const romanian = new Set(rows.filter(r => r.country === 'RO').map(r => `${r.street}, ${r.locality}`))
+    expect(romanian).toContain('Strada Turnului, Sibiu')
+    expect(romanian).toContain('Moisei, Moisei')
+    expect(romanian).not.toContain('Sibiu, Sibiu')
     expect(rows.filter(r => r.country === 'CY').map(r => [r.street, r.street_alt, r.locality, r.postal_city].join(' | '))).toContain('Λεωφόρος Αρχιεπισκόπου Μακαρίου Γ | Arch. Makarios III Avenue | Λεμεσός | Limassol')
 
     const mapping = mappingForSource({ slug: businessStreetSlug('HU'), provider: 'overture' })!
