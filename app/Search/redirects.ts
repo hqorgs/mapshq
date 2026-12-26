@@ -17,9 +17,13 @@
  *   in another order (`calle robles de los`, `calle de los robles`), or with words
  *   before the name that did not belong to it (`puerto manacor`, `manacor`), on
  *   the same ground;
+ * - it is a street whose name says the same in other letters (#376): a short form written
+ *   out (`landng ne`, `landing ne`), a type said twice, the letters of a district or a
+ *   flat behind it. Or one of the very same name that shares its ground, though the old
+ *   one's middle lies outside;
  * - it was removed.
  *
- * The first two redirect to the successor's id; removals are tombstones. Rows from the previous
+ * All but the last redirect to the successor's id; removals are tombstones. Rows from the previous
  * release's table are carried forward and their chains resolved, so an id
  * from any earlier release resolves in one lookup, and an id that comes back
  * is dropped from the table. A tombstone is kept for the grace period
@@ -100,6 +104,12 @@ export function successorKey(doc: Pick<StreetDocument, 'kind' | 'country' | 'nam
 type SuccessorDocument = Pick<StreetDocument, 'id' | 'kind' | 'country' | 'name' | 'name_alt' | 'locality' | 'location' | 'bbox'>
 type Box = readonly [number, number, number, number]
 interface Dropped { id: string, kind: StreetDocument['kind'], country: string, key: string, location: LatLng, box: Box, names: string[] }
+/** The share of the smaller of two boxes that two streets of the very same name must have in common to be one (#376). */
+export const SAME_NAME_OVERLAP = 0.25
+
+/** The share of an old street's ground, or of the new one's, that is enough when its name says the same but is not the same. */
+const INSIDE_OVERLAP = 0.8
+
 interface StandIn { id: string, location: LatLng, box: Box, name: string }
 
 const METERS_PER_DEGREE = 111_320
@@ -123,6 +133,16 @@ function overlap(a: Box, b: Box): number {
     return 0
   const area = (box: Box): number => (box[2] - box[0]) * (box[3] - box[1])
   return width * height / (area(a) + area(b) - width * height)
+}
+
+/** The ground two boxes share, as a part of the smaller one. */
+function sharedGround(a: Box, b: Box): number {
+  const width = Math.min(a[2], b[2]) - Math.max(a[0], b[0])
+  const height = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
+  if (width <= 0 || height <= 0)
+    return 0
+  const area = (box: Box): number => (box[2] - box[0]) * (box[3] - box[1])
+  return width * height / Math.min(area(a), area(b))
 }
 
 /** Grid cells about 2 km high, so a street is compared with those near it and not with every one of its name. */
@@ -226,6 +246,131 @@ const MAX_LEADING_WORDS = 3
 /** The words of a folded name in an order of their own, so two orders of them are one key. */
 const bagOf = (words: readonly string[]): string => [...words].sort().join(' ')
 
+const DIRECTIONS: Readonly<Record<string, string>> = {
+  n: 'n', s: 's', e: 'e', w: 'w', ne: 'ne', nw: 'nw', se: 'se', sw: 'sw', north: 'n', south: 's', east: 'e', west: 'w',
+  northeast: 'ne', northwest: 'nw', southeast: 'se', southwest: 'sw', nord: 'n', sud: 's', est: 'e', ouest: 'w',
+}
+const UNIT_WORDS = new Set(['apt', 'apartment', 'unit', 'ste', 'suite', 'bldg', 'building', 'spc', 'space', 'trlr', 'rm', 'room', 'lot'])
+/** The types a flat's bare number follows in a US register: `Buchanan Rd #228`. */
+const FLAT_AFTER = /^(?:street|st|avenue|ave|av|road|rd|drive|dr|lane|ln|way|wy|court|ct|circle|cir|place|pl|boulevard|blvd|bl|parkway|pkwy|terrace|ter)$/
+/** Roads whose number is their name: `County Road 228`. */
+const NUMBERED_ROAD = /^(?:county|co|cr|state|us|forest|fs|farm|ranch|private|township|twp|old|reservation|indian|bia)$/
+
+/** `landng` for `landing`, `hts` for `heights`: the same first letter, and the rest in order. */
+function shortens(short: string, long: string): boolean {
+  if (short.length < 2 || short.length >= long.length || short[0] !== long[0] || /\d/.test(long))
+    return false
+  let at = 0
+  for (const letter of long) {
+    if (letter === short[at])
+      at++
+  }
+  return at === short.length
+}
+
+/**
+ * Whether two folded names of the streets on one piece of ground say the same (#376). `part`: they do, but the old one was a
+ * flat or suite on the other, or what lay in one district. Numbers, directions and the words of the name itself must be equal; only the type, the last
+ * word but for a direction, may be a short form.
+ */
+export function saysTheSame(old: string, now: string, country: string): 'same' | 'part' | null {
+  // Canada's `16 hwy w` is `highway 16 w` now.
+  const was = old.replace(/^(\d+[a-z]?) (hwy|highway|rte|route)(?= |$)/, '$2 $1').replace(/ frrte$/, ' fire route').split(' ')
+  const is = now.split(' ')
+  const typeAt = is.length - (is.length > 2 && is.at(-1)! in DIRECTIONS ? 2 : 1)
+  const numbered = /^\d/.test(is[1] ?? '') && /^(?:highway|route)$/.test(is[0]!)
+  const equal = (a: string, b: string, at: number): boolean => a === b
+    || (numbered && at === 0 && shortens(a, b))
+    || (a in DIRECTIONS && DIRECTIONS[a] === DIRECTIONS[b])
+    || (at === typeAt && at > 0 && !(a in DIRECTIONS) && !(b in DIRECTIONS) && (shortens(a, b) || shortens(b, a)))
+  let i = 0
+  let j = 0
+  while (i < was.length) {
+    if (j < is.length && equal(was[i]!, is[j]!, j)) {
+      i++
+      j++
+    }
+    // The same word once more, or its short form beside it: `presley dr drive`, `east e garnet ave avenue`.
+    else if (j > 0 && !/\d/.test(was[i]!) && equal(was[i]!, is[j - 1]!, j - 1)) {
+      i++
+    }
+    else {
+      break
+    }
+  }
+  if (j < is.length)
+    return null
+  const rest = was.slice(i)
+  if (!rest.length)
+    return 'same'
+  if (is.length > 1 && rest.length <= 3 && UNIT_WORDS.has(rest[0]!))
+    return 'part'
+  if (country === 'US' && rest.length === 1 && is.length > 1 && /^[a-z]?\d+[a-z]?$/.test(rest[0]!) && FLAT_AFTER.test(is.at(-1)!) && !is.some(word => NUMBERED_ROAD.test(word)))
+    return 'part'
+  // `sw egret cir cir sw`: the direction is there already.
+  if (rest.length === 1 && rest[0]! in DIRECTIONS)
+    return DIRECTIONS[rest[0]!] === DIRECTIONS[is[0]!] ? 'same' : null
+  // In North America a last `Ct` or `Pl` is a street of its own.
+  return rest.length === 1 && now.length >= 5 && /^[a-z]{2}$/.test(rest[0]!) && !['US', 'CA'].includes(country) ? 'part' : null
+}
+
+interface Alike { doc: Dropped, country: string, name: string, best: { id: string, exact: boolean, shared: number } | null }
+
+/** Compares the streets left over with every street on their ground, and keeps the best of each. */
+class AlikeSearch {
+  private readonly byCell = new Map<string, Alike[]>()
+  private readonly byId = new Map<string, Alike>()
+
+  drop(doc: Dropped): void {
+    const [country, name] = doc.names[0]!.split('\u0000') as [string, string]
+    const alike: Alike = { doc, country, name, best: null }
+    this.byId.set(doc.id, alike)
+    const [west, south, east, north] = doc.box.map(cellOf) as [number, number, number, number]
+    if ((east - west + 1) * (north - south + 1) > MAX_CELLS)
+      return
+    for (let x = west; x <= east; x++) {
+      for (let y = south; y <= north; y++)
+        push(this.byCell, `${x}:${y}`, alike)
+    }
+  }
+
+  offer(doc: SuccessorDocument, box: Box, cells: Box): void {
+    let near: Set<Alike> | null = null
+    for (let x = cells[0]; x <= cells[2]; x++) {
+      for (let y = cells[1]; y <= cells[3]; y++) {
+        for (const alike of this.byCell.get(`${x}:${y}`) ?? []) (near ??= new Set()).add(alike)
+      }
+    }
+    if (!near)
+      return
+    const country = doc.country.toUpperCase()
+    let names: string[] | null = null
+    for (const alike of near) {
+      const ground = alike.country === country ? sharedGround(box, alike.doc.box) : 0
+      if (ground === 0)
+        continue
+      names ??= [...new Set([doc.name, ...doc.name_alt ?? []].map(foldText).filter(Boolean))]
+      const shared = overlap(box, alike.doc.box)
+      const exact = names[0] === alike.name && ground >= SAME_NAME_OVERLAP
+      if (!exact) {
+        // Its other names too: Canada's `Monks Passage` is kept as `monks pass` with the full one beside it.
+        const says = names.map(name => saysTheSame(alike.name, name, country)).find(found => found !== null)
+        // One that is part of a longer street now lies inside it.
+        const inside = contains(box, alike.doc.location) && (says === 'part' || ground >= INSIDE_OVERLAP)
+        if (!says || (!inside && shared < RENAMED_OVERLAP))
+          continue
+      }
+      const { best } = alike
+      if (!best || (exact === best.exact ? shared > best.shared || (shared === best.shared && doc.id < best.id) : exact))
+        alike.best = { id: doc.id, exact, shared }
+    }
+  }
+
+  find(id: string): string | null {
+    return this.byId.get(id)?.best?.id ?? null
+  }
+}
+
 /**
  * Finds the streets `SuccessorSearch` did not: those a source used to write in
  * another way. Its keys are many, so it is only told of the streets left over.
@@ -234,8 +379,10 @@ class RewordedSearch {
   private readonly dropped: Array<{ doc: Dropped, bags: string[] }> = []
   private readonly bags = new Set<string>()
   private readonly byPlace = new Map<string, Array<{ id: string, box: Box }>>()
+  private readonly alike = new AlikeSearch()
 
   drop(doc: Dropped): void {
+    this.alike.drop(doc)
     const [country, name] = doc.names[0]!.split('\u0000') as [string, string]
     const words = name.split(' ')
     const bags = words.slice(0, MAX_LEADING_WORDS + 1).map((_, leading) => `${country}\u0000${bagOf(words.slice(leading))}`)
@@ -253,14 +400,13 @@ class RewordedSearch {
   offer(doc: SuccessorDocument): void {
     if (doc.kind !== 'street')
       return
-    const country = doc.country.toUpperCase()
-    const bags = [...new Set([doc.name, ...doc.name_alt ?? []].map(name => `${country}\u0000${bagOf(foldText(name).split(' '))}`))].filter(bag => this.bags.has(bag))
-    if (!bags.length)
-      return
     const box = boxOf(doc, SAME_PLACE_METERS)
     const [west, south, east, north] = box.map(cellOf) as [number, number, number, number]
     if ((east - west + 1) * (north - south + 1) > MAX_CELLS)
       return
+    this.alike.offer(doc, box, [west, south, east, north])
+    const country = doc.country.toUpperCase()
+    const bags = [...new Set([doc.name, ...doc.name_alt ?? []].map(name => `${country}\u0000${bagOf(foldText(name).split(' '))}`))].filter(bag => this.bags.has(bag))
     for (const bag of bags) {
       for (let x = west; x <= east; x++) {
         for (let y = south; y <= north; y++)
@@ -271,7 +417,7 @@ class RewordedSearch {
 
   * results(): Generator<{ doc: Dropped, successor: string | null }> {
     for (const { doc, bags } of this.dropped)
-      yield { doc, successor: this.find(doc, bags) }
+      yield { doc, successor: this.find(doc, bags) ?? this.alike.find(doc.id) }
   }
 
   /** The fewest words left out first, then the most ground in common. */

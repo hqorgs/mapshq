@@ -96,6 +96,37 @@ describe('id redirects (#58)', () => {
       expect(successorOf(at('1', 'puerto de la mar', 'ES'), at('10', 'la mar', 'ES'), at('11', 'de la mar', 'ES')).redirects.get('1')!.successor).toBe('11')
     })
 
+    it('is followed when its name says the same in other letters (#376)', () => {
+      const here: [number, number, number, number] = [2.65, 39.57, 2.66, 39.575]
+      const at = (id: string, name: string, country: string, bounds = here) => doc(id, name, 39.572, 2.655, { country, ...box(...bounds) })
+      for (const [country, was, now] of [
+        ['CA', 'saddlecrest landng ne', 'saddlecrest landing northeast'], ['CA', 'mahogany ctr se', 'mahogany centre se'], ['CA', 'hill ave exten', 'hill ave extension'], ['CA', '220 siderd', '220 sideroad'],
+        ['CA', '16 hwy w', 'highway 16 w'], ['CA', '95a hwy', 'highway 95a'], ['CA', 'monks pssge', 'monks passage'], ['CA', '104 a frrte', '104 a fire route'], ['US', 'buchanan rd 228', 'buchanan road'], ['US', 'gulf breeze pkwy lot 7', 'gulf breeze parkway'], ['US', 'sw egret cir cir sw', 'sw egret cir'], ['US', 'east e riverview av avenue', 'east riverview avenue'],
+        ['US', 'presley dr drive', 'presley drive'], ['US', 'hickory st street', 'hickory street'], ['US', 'woodruff 411 rd road', 'woodruff 411 road'],
+        ['BE', 'rue de la paix mt', 'rue de la paix'], ['DE', 'germaniastr po', 'germaniastr'], ['US', 'foothills bl ste 111', 'foothills boulevard'],
+      ] as const) expect(successorOf(at('1', was, country), at('10', now, country)).redirects.get('1')!.successor).toBe('10')
+      for (const [country, was, now] of [
+        ['US', '1st street', '2nd street'], ['US', 'main street n', 'main street s'], ['US', 'elm st ct', 'elm st'], ['US', 'main street n', 'main street'], ['US', 'road 41', 'road 411'],
+        ['US', 'pine ct', 'pinecrest ct'], ['CA', '16 hwy w', 'highway 17 w'], ['CA', '16 hwy w', 'highway 16 e'], ['US', 'east e street', 'east f street'], ['US', 'egret cir sw', 'egret cir'], ['US', 'county road 228', 'county road'], ['US', 'old state rd 228', 'old state rd'], ['US', 'avenue 12', 'avenue'], ['CA', 'range road 12', 'range road'], ['US', 'magnolia ct', 'magnolia dr'], ['CA', 'lake se', 'lake street'], ['DE', 'germaniastr po', 'germaniaplatz'], ['US', 'main street', 'main street north'], ['MX', 'privada ninguno', 'privada'],
+      ] as const) expect(successorOf(at('1', was, country), at('10', now, country)).redirects.get('1')!.successor).toBeNull()
+      const passage = doc('10', 'monks pass', 39.572, 2.655, { country: 'CA', name_alt: ['monks passage'], ...box(...here) })
+      expect(successorOf(at('1', 'monks pssge', 'CA'), passage).redirects.get('1')!.successor).toBe('10')
+      // On other ground a name written out is another street, and the one with more ground in common wins.
+      const beside: [number, number, number, number] = [2.658, 39.57, 2.7, 39.6]
+      expect(successorOf(at('1', 'drayton pvt', 'CA'), at('10', 'drayton private', 'CA', beside)).redirects.get('1')!.successor).toBeNull()
+      // The part of one district, in the whole street of now.
+      const whole: [number, number, number, number] = [2.6, 39.55, 2.7, 39.6]
+      expect(successorOf(at('1', 'chaussee de chatelet gy', 'BE'), at('10', 'chaussee de chatelet', 'BE', whole)).redirects.get('1')!.successor).toBe('10')
+      expect(successorOf(at('1', 'queenston hts se', 'CA'), at('10', 'queenston heights se', 'CA', whole)).redirects.get('1')!.successor).toBe('10')
+      expect(successorOf(at('1', 'drayton pvt', 'CA'), at('10', 'drayton private', 'CA', [2.65, 39.57, 2.665, 39.576]), at('11', 'drayton private', 'CA')).redirects.get('1')!.successor).toBe('11')
+    })
+
+    it('is followed to the street of its very name on shared ground, though its middle lies outside (#376)', () => {
+      const curry = us('1', 'curry road', 'nc', 39.5, -104.7, [-104.71, 39.49, -104.69, 39.51])
+      expect(successorOf(curry, us('10', 'curry road', 'burlington', 39.495, -104.705, [-104.71, 39.49, -104.702, 39.4985])).redirects.get('1')!.successor).toBe('10')
+      expect(successorOf(curry, us('10', 'curry road', 'burlington', 39.48, -104.72, [-104.73, 39.47, -104.708, 39.4905])).redirects.get('1')!.successor).toBeNull()
+    })
+
     it('is not taken for the street of that name in the next town', () => {
       const next = us('10', 'main street', 'franktown', 39.509, -104.7005, [-104.702, 39.5025, -104.699, 39.515])
       expect(successorOf(old, next).redirects.get('1')!.successor).toBeNull()
