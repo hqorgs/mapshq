@@ -435,6 +435,24 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
       return found
     }
     let chosen = numberIn(streetSegment, reading.postcode === firstIndex ? firstIndex + 1 : firstIndex)
+    // `Viale Santuario, 10, 26012 Castelleone`: the number opens the part after the street's (#335).
+    if (chosen === undefined) {
+      const typed = tokens.findLast(t => top(t) === 'streetType' && !t.partial)?.segment
+      const opens = [streetSegment, typed].flatMap((segment) => {
+        const at = segment === undefined ? -1 : tokens.findIndex(t => t.segment === segment + 1)
+        if (at < 0)
+          return []
+        const marked = tokens[at]!.candidates[0]!.role === 'marker' && tokens[at + 1]?.segment === tokens[at]!.segment
+        return [marked ? at + 1 : at]
+      })
+      chosen = opens.find((i) => {
+        const token = tokens[i]!
+        const after = tokens[i + 1]
+        // `Hotel Sol, 5th Avenue` and `Centro, 5 de Mayo 10` open with a street's own number.
+        return i !== reading.postcode && top(token) === 'number' && !!numberOf(token) && token.shape !== 'word' && !dated(i)
+          && !(profile.numberPosition === 'last' && after?.segment === token.segment && top(after) === 'streetType')
+      })
+    }
     // `Avenida Colón, Calle 21 200`: the numbered street beside the named one, and the number after both (#298).
     const second = chosen === undefined && profile.numberedStreets ? tokens.findIndex(t => streetSegment !== undefined && t.segment === streetSegment + 1) : -1
     if (second > 0 && top(tokens[second]!) === 'streetType')

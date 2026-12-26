@@ -499,3 +499,32 @@ describe('a country named at the end (#264)', () => {
     expect(read('oxford street, london, uk', { countries: ['CA', 'GB'] })).toEqual([['oxford st london', 'GB']])
   })
 })
+
+describe('a house number in a part of its own between commas (#335)', () => {
+  const read = (q: string, country: string) => {
+    const { search, houseNumber } = buildHypotheses(q, { countries: [country] })[0]!
+    return [search.text, houseNumber && Number(houseNumber.number)]
+  }
+
+  it('is the number of the street before it', () => {
+    for (const [q, country, text, number] of [
+      ['Viale Santuario, 10, 26012 Castelleone', 'IT', 'viale santuario 26012 castelleone', 10],
+      ['Via Roma, n. 10, Torino', 'IT', 'via roma torino', 10],
+      ['Via Roma, 10 Torino', 'IT', 'via roma torino', 10],
+      ['Calle Mayor, nº 5, 28013 Madrid', 'ES', 'calle mayor 28013 madrid', 5],
+      ['Edificio Sol, Calle Mayor, 5, Madrid', 'ES', 'edificio sol calle mayor madrid', 5],
+      ['Av. Insurgentes Sur, 1602, 03940 Ciudad de México', 'MX', 'ave insurgentes sur 03940 ciudad de mexico', 1602],
+      ['Calle 60, 491, Mérida', 'MX', 'calle 60 merida', 491],
+      ['Gedimino pr., 10, Vilnius', 'LT', 'gedimino pr vilnius', 10],
+      ['Nørrebrogade, 20, 2200 København', 'DK', 'norrebro gata 2200 kobenhavn', 20],
+      ['Kalverstraat, 5, 1012 NX Amsterdam', 'NL', 'kalver str 1012nx amsterdam', 5],
+      ['Main Street, 10, Springfield', 'US', 'main st springfield', 10],
+    ] as const)
+      expect([q, ...read(q, country)]).toEqual([q, text, number])
+  })
+
+  it('is not a postcode, a date or a street\'s own number', () => {
+    for (const [q, country] of [['Via Roma, 10121 Torino', 'IT'], ['Rue de Rivoli, 75001 Paris', 'FR'], ['Nørrebrogade, 2200 København', 'DK'], ['Laugavegur, 101 Reykjavík', 'IS'], ['Hotel Sol, 5th Avenue, New York', 'US'], ['Centro, 5 de Mayo 10, Puebla', 'MX'], ['Vodičkova, Praha 1', 'CZ']] as const)
+      expect([q, read(q, country)[1]]).toEqual([q, undefined])
+  })
+})
