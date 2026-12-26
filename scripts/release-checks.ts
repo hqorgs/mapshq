@@ -103,6 +103,7 @@ const checks: Check[] = [
   [301, 'kennedy hts madison', 'us', /^Kennedy Heights.*Madison/i],
   [302, 'unnamed road', 'us', /^(?!Unnamed Road)/i],
   [302, 'calle ninguno 5 delicias', 'mx', /^(?!.*Ninguno)/],
+  [300, 'brickell plaza miami', 'us', /^Brickell (Plz|Plaza), Miami/i],
   [300, 'wright plz omaha', 'us', /^Wright Plaza, Omaha/],
   [299, 'avenida tulum cancún', 'mx', /^Avenida Tulum.*Cancún/],
   [299, 'avenida 27 de febrero villahermosa', 'mx', /^Avenida 27 de Febrero.*Villahermosa/],
