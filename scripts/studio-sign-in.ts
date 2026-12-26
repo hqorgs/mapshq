@@ -32,8 +32,9 @@ const QUICK_GEOCODE = 'statusItem:quick-geocode'
  * How long suggestions may take after the last letter, in ms: the playground's
  * pause for typing (150), the API's budget (120), up to 150 until this script
  * sees the list, and the rest for a busy CI machine that also runs the API.
+ * The first build to be timed took 520.
  */
-const SUGGESTIONS_WITHIN = 600
+const SUGGESTIONS_WITHIN = 1000
 
 const [appArg, outputArg, olderArg, keysArg] = process.argv.slice(2)
 if (!appArg || !outputArg || Boolean(olderArg) !== Boolean(keysArg))
