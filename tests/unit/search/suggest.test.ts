@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'bun:test'
 import { loadBigTowns } from '../../../app/Search/BigTowns'
 import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { isInShorterTown, shorterTowns } from '../../../app/Search/longerTowns'
 import { foldText } from '../../../app/Search/normalize'
 import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
@@ -743,6 +744,32 @@ describe('suggest pipeline (#53)', () => {
     // A register's own short form is found at once.
     expect(await first('gl. landevej herning', 'DK')).toBe('mhq:street:8403')
     expect(searches).toBe(1)
+  })
+
+  it('bernau bei berlin: the street in a town typed with more of its name than the register has (#337)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, shown: string, town: string, importance = 500_000) => {
+      const { name, alt } = canonicalStreet(shown, profileFor('DE')!)
+      return { ...base, id, name, name_alt: alt, country: 'DE', locality: [foldText(town)], region: [], postcodes: [], importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('longer')
+    await index.import('longer', [
+      street('8501', 'Jahnstraße', 'Bernau'), street('8502', 'Jahnstraße', 'Berlin', 900_000), street('8503', 'Jahnstraße', 'Nauen', 800_000),
+      street('8504', 'Bahnhofstraße', 'Kempten (Allgäu)'), street('8505', 'Bahnhofstraße', 'Wangen im Allgäu', 900_000),
+      street('8506', 'Marktplatz', 'Weiden i.d. OPf.'), street('8507', 'Marktplatz', 'Neumarkt in der Oberpfalz', 900_000),
+      street('8508', 'Gewerbering', 'Frankenberg'), street('8509', 'Gewerbering', 'Sachsen bei Ansbach', 900_000),
+      street('8510', 'Lindenweg', 'Neustadt an der Weinstraße', 900_000),
+    ])
+    await index.activate('longer')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, id] of [['Jahnstraße Bernau bei Berlin', '8501'], ['Bahnhofstraße Kempten im Allgäu', '8504'], ['Marktplatz Weiden in der Oberpfalz', '8506'], ['Gewerbering Frankenberg/Sachsen', '8508'], ['Jahnstraße Berlin', '8502']] as const)
+      expect([q, (await find(q))[0]]).toEqual([q, `mhq:street:${id}`])
+    // What follows the name in the register has to be what was typed.
+    const lindenweg = { kind: 'street' as const, country: 'DE', locality: ['neustadt an der weinstrasse'], display: { locality: 'Neustadt an der Weinstraße' } }
+    const [aisch] = shorterTowns('linden weg neustadt an der aisch', 'DE')
+    expect(isInShorterTown(lindenweg, aisch!)).toBe(false)
+    expect(isInShorterTown({ ...lindenweg, locality: ['neustadt a d aisch'], display: { locality: 'Neustadt a.d. Aisch' } }, aisch!)).toBe(true)
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {

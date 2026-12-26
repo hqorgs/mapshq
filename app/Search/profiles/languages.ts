@@ -377,6 +377,11 @@ const TOWN_SITE_ARTICLES: Readonly<Partial<Record<Language, readonly string[]>>>
   en: ['the'],
 }
 
+/** Whether `word` is an article after such a word. */
+export function isTownArticle(word: string, languages: readonly Language[]): boolean {
+  return languages.some(language => !!TOWN_SITE_ARTICLES[language]?.includes(word))
+}
+
 /**
  * A town's name, or a query, with only the words that tell it apart (#332):
  * `krems donau` for `krems an der donau`, `newcastle tyne` for `newcastle upon
@@ -384,7 +389,7 @@ const TOWN_SITE_ARTICLES: Readonly<Partial<Record<Language, readonly string[]>>>
  */
 export function tellingTownName(name: string, languages: readonly Language[]): string {
   const words = name.split(' ')
-  const telling = words.filter((word, i) => i === 0 || !languages.some(language => TOWN_SITE_WORDS[language]?.includes(word) || TOWN_SITE_ARTICLES[language]?.includes(word)))
+  const telling = words.filter((word, i) => i === 0 || !(saysWhereTownLies(word, languages) || isTownArticle(word, languages)))
   return telling.length > 1 ? telling.join(' ') : name
 }
 

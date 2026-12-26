@@ -31,6 +31,8 @@ import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { resolveLocation } from './location'
+import type { ShorterTown } from './longerTowns'
+import { isInShorterTown, shorterTowns } from './longerTowns'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { linkWordsOf, tellingTownName } from './profiles/languages'
@@ -724,20 +726,26 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // Hira, while Santa Barbara has a Calle Real. And ask without the small words:
   // `avenida de los insurgentes sur` is Avenida Insurgentes Sur (#325). This
   // time a word of four letters may have a typo too: `mian street` (#326), and
-  // a shortened word is asked for in its other form: `gl. kongevej` (#333).
+  // a shortened word is asked for in its other form: `gl. kongevej` (#333). Nor
+  // may the register have all of the town's name: `bernau bei berlin` (#337).
   const { spokenIn } = hypotheses[0]!
   const again = !tier1Result.degraded && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
-    ? searches.flatMap((typed, i) => {
+    ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown }> => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
         const spellings = otherSpellings(typed.text, hypotheses[i]!.country, typed.prefix !== false)
-        return [...spellings.map(text => ({ i, search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
+        const towns = shorterTowns(typed.text, hypotheses[i]!.country)
+        return [...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : []
   if (again.length) {
     try {
       const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-      const lists = marked(hypotheses.map((_, i) => distinctHits(there.hitLists.filter((_, n) => again[n]!.i === i).flat())))
+      const known = there.hitLists.map((list, n) => {
+        const { shorter } = again[n]!
+        return shorter ? list.filter(hit => isInShorterTown(hit.document, shorter)) : list
+      })
+      const lists = marked(hypotheses.map((_, i) => distinctHits(known.filter((_, n) => again[n]!.i === i).flat())))
       hitLists = hitLists.map((before, i) => {
         const list = lists[i]!
         const words = addressWords(hypotheses[i]!, searches[i]!)

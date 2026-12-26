@@ -1,0 +1,74 @@
+/**
+ * Towns typed with more of their name than the register has (#337): people
+ * write `Bernau bei Berlin`, `Kempten im Allgäu` and `Frankenberg/Sachsen`,
+ * the registers Bernau, Kempten (Allgäu) and Frankenberg.
+ */
+
+import type { StreetDocument } from './StreetIndex'
+import { foldText } from './normalize'
+import { profileFor } from './profiles'
+import { isTownArticle, saysWhereTownLies } from './profiles/languages'
+import { ownTowns } from './StreetIndex'
+
+/** Words before the town's site, at least: a street's name or its type, and the town. */
+const MIN_WORDS_BEFORE = 2
+
+export interface ShorterTown {
+  /** The query's text up to the town's own name. */
+  text: string
+  /** What was typed after it: `bei berlin`, `sachsen`. Empty when only its small words are left out of `text`. */
+  site: readonly string[]
+}
+
+/** The text with less of its town's name, the likeliest first; empty when nothing in it says where a town lies. */
+export function shorterTowns(text: string, country: string): ShorterTown[] {
+  const profile = profileFor(country)
+  if (!profile)
+    return []
+  const words = text.split(' ')
+  const at = words.findLastIndex((word, i) => i >= MIN_WORDS_BEFORE && i < words.length - 1 && saysWhereTownLies(word, profile.languages))
+  if (at >= 0) {
+    const telling = words.filter((word, i) => i < at || !(saysWhereTownLies(word, profile.languages) || isTownArticle(word, profile.languages)))
+    return [{ text: words.slice(0, at).join(' '), site: words.slice(at) }, { text: telling.join(' '), site: [] }]
+  }
+  const region = Object.values(profile.regionNames).flat().map(name => foldText(name)).filter(name => text.endsWith(` ${name}`)).sort((a, b) => b.length - a.length)[0]
+  const rest = region ? text.slice(0, -region.length - 1) : ''
+  return region && rest.split(' ').length > MIN_WORDS_BEFORE - 1 ? [{ text: rest, site: region.split(' ') }] : []
+}
+
+/** Whether `short` stands for `word`: its first letter, and the others in their order (`opf` for `oberpfalz`). */
+function abbreviates(short: string, word: string): boolean {
+  if (short[0] !== word[0])
+    return false
+  let at = 0
+  for (const letter of word) {
+    if (letter === short[at])
+      at++
+  }
+  return at === short.length
+}
+
+/**
+ * Whether a street lies in the town `shorter.text` ends with. The register may
+ * have the rest shortened, `Weiden i.d. OPf.`, but nothing else after the name:
+ * Neustadt an der Weinstraße is not Neustadt an der Aisch.
+ */
+export function isInShorterTown(doc: Pick<StreetDocument, 'kind' | 'locality' | 'country' | 'display'>, { text, site }: ShorterTown): boolean {
+  if (!site.length)
+    return true
+  return doc.kind === 'street' && ownTowns(doc).some((town) => {
+    const parts = town.split(' ')
+    for (let n = parts.length; n > 0; n--) {
+      if (!text.endsWith(` ${parts.slice(0, n).join(' ')}`))
+        continue
+      const rest = parts.slice(n)
+      let from = 0
+      return rest.every((part) => {
+        const next = site.findIndex((word, i) => i >= from && abbreviates(part, word))
+        from = next + 1
+        return next >= 0
+      })
+    }
+    return false
+  })
+}
