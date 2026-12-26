@@ -25,6 +25,23 @@ describe('what American registers write into the wrong column (#307)', () => {
     expect((await cleaned('US', [['520 -1/2', 'Main St', 'X'], ['13759 -A', 'Main St', 'X'], ['721-781', 'Main St', 'X']])).map(row => row[0])).toEqual(['520 1/2', '13759 A', '721-781'])
   })
 
+  it('takes a word that says there is no town for none (#366)', async () => {
+    const none = ['COUNTY', 'RURAL', 'unknown', 'N/A', 'None', 'US', 'UNINC DOUG', 'UNINCORPORTATED', 'Unorganized Territory 2', 'UNORGANIZED TERRITORY 145-28', 'DISTRICT 10', '03', '2', 'NO TOWN', 'PL']
+    expect((await cleaned('US', none.map(town => ['5', 'Main St', town]))).map(row => row[2])).toEqual(none.map(() => null))
+    const towns = ['Rural Hall', 'Rural Retreat', 'County Line', 'Union', 'Unity', 'Nonesuch', 'Usk', 'Ai', 'Okay', 'Orange County', 'Ninety Six']
+    expect((await cleaned('US', towns.map(town => ['5', 'Main St', town]))).map(row => row[2])).toEqual(towns)
+    expect((await cleaned('US', [['5', 'Main St', 'Unincorporated Summit County'], ['5', 'Main St', 'Wheatland, Mo'], ['5', 'Main St', 'City and Borough of Juneau'], ['5', 'Main St', 'BRAZOS CO']])).map(row => row[2])).toEqual(['Summit County', 'Wheatland', 'Juneau', 'BRAZOS COUNTY'])
+  })
+
+  it('takes no county for the town of the mail (#366)', async () => {
+    const offices = ['DENTON COUNTY', 'Brazos Co', 'Northern Piscataquis CNT', 'Caddo Parish', 'Unincorporated Community', 'Denton', 'Parish', 'Monroe Township', 'County Line', 'Waco']
+    const rows = offices.map((office, i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'Orange County', ${lit(office)}, -98.0, 40.0, false)`).join(', ')
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT locality, postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, lon, lat, retired)`, 'US')}) ORDER BY seq`))
+    expect(out.map(row => row.postal_city)).toEqual([null, null, null, null, null, 'Denton', 'Parish', 'Monroe Township', 'County Line', 'Waco'])
+    // The county stays what it is: the municipality, by which the street is still found.
+    expect(new Set(out.map(row => row.locality))).toEqual(new Set(['Orange County']))
+  })
+
   it('names a town without its state, ZIP code, remarks and stray marks', async () => {
     const towns: Array<[string, string | null]> = [
       ['SILVER CITY, NM', 'SILVER CITY'], ['MIDKIFF 79755', 'MIDKIFF'], ['DRAPER CITY (SL CO)', 'DRAPER CITY'], ['Rockport ( Lamar)', 'Rockport'], ['HOLLISTER,', 'HOLLISTER'],

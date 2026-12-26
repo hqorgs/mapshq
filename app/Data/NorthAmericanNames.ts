@@ -13,6 +13,13 @@
  *     A town that is only a ZIP code or a survey code (`1-WS-2`) is none, and
  *     the row takes the post town of its ZIP code. `BR0WNSBORO` has a zero for
  *     its letter.
+ *   - A word that says there is no town (#366): `COUNTY` on 16,293 rows of
+ *     Wyoming, `RURAL` on 7,521 of Mississippi, `unknown`, `N/A`, `UNINC DOUG`,
+ *     `Unorganized Territory 2`, `District 10`, and a county's own number for
+ *     its towns: `03` is Carroll, Iowa.
+ *   - A county where the town of the mail belongs: `DENTON COUNTY` on 67,942
+ *     rows, `TARRANT COUNTY` on 23,948. No post office is called so, and the
+ *     row takes the one of its ZIP code. Juneau is the `City and Borough of Juneau`.
  */
 
 /** Words that belong to a number before them, so the two are the street's name. */
@@ -27,19 +34,29 @@ const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || 
 
 const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
 
+/** What stands in a town's column for an address outside of any, or for a town the register knows by a code. */
+const NO_TOWN = '^(unknown|none|n/?a|usa?|county|rural|no town|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,2}|pl|ok|pg|tx)$'
+
+const COUNTY = '\\S (county|co|cnty|cnt|parish)\\.?$'
+
 /** `col` as the name of a town in the United States, or NULL. */
-function town(col: string): string {
+function town(col: 'locality' | 'postal_city'): string {
+  const none = col === 'postal_city' ? `${NO_TOWN}|${COUNTY}` : NO_TOWN
   const steps: Array<[pattern: string, replacement: string]> = [
     ['^\\d{5}(-\\d{4})?$|^\\d-[A-Z]{2}-\\d+$', ''],
     ['^([^(]+?) *\\(.*$', '\\1'],
     [' ESTAT\\*$', ' ESTATES'],
-    ['(\\p{L}), ?[A-Z]{2}$', '\\1'],
+    ['(\\p{L}), ?[A-Z][A-Za-z]$', '\\1'],
+    ['^Unincorporated (.+ County)$', '\\1'],
+    ['^(?:CITY AND BOROUGH OF|City and Borough of) (.+)$', '\\1'],
+    ['(\\S) (?:CO|CNTY|CNT)$', '\\1 COUNTY'],
+    ['(\\S) (?:Co|Cnty|Cnt)$', '\\1 County'],
     ['(\\p{L})( \\d{5}|,)$', '\\1'],
     ['(\\p{Lu})0(\\p{Lu}|$)', '\\1O\\2'],
     ['(\\p{Ll})0(\\p{Ll}|$)', '\\1o\\2'],
   ]
   const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `trim(${col})`)
-  return `CASE WHEN regexp_matches(${col}, '[\\d(,*]') THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
+  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt)$', 'i') THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
 }
 
 /** The columns of a staged row to replace, for `SELECT * REPLACE (…)`; empty for every other country. */
