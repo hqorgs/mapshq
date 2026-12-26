@@ -426,7 +426,14 @@ describe('Typesense adapter (#46)', () => {
     expect(de.names).toEqual(new Set(['Rue de Rivoli']))
 
     // Too few near, or none of the country asked for: the search as typed, near and everywhere.
-    expect((await asked('rue', () => page('Rue de Rivoli', 3))).calls[1]!.map(s => s[2])).toEqual(['cell', 'undefined'])
+    expect((await asked('rue', () => page('Avenue Foch', 50))).calls[1]!.map(s => s[2])).toEqual(['cell', 'undefined'])
+    // Some on the first pages, and the next ones have the rest: as many as their share says, and no other search.
+    const lyon = await asked('rue', s => Number(s.offset) >= 100 ? page(`Rue ${s.offset}`, 3) : s.offset ? page('Avenue Foch', 50) : [...page('Rue de Lyon', 4), ...page('Cours Vitton', 46)])
+    expect(lyon.calls.slice(1)).toEqual([Array.from({ length: 4 }, () => ['*', 'true,true', 'cell'])])
+    expect(lyon.names).toContain('Rue 250')
+    // One in a hundred is too few to go on, and where the next pages have none after all, the search as typed follows.
+    expect((await asked('rue', s => s.offset ? page('Avenue Foch', 50) : page('Rue de Rivoli', 1))).calls[1]!.map(s => s[2])).toEqual(['cell', 'undefined'])
+    expect((await asked('rue', s => s.offset ? page('Avenue Foch', 50) : page('Rue de Rivoli', 5))).calls.slice(1).map(c => c.map(s => s[2]))).toEqual([['cell', 'cell', 'cell'], ['cell', 'undefined']])
     expect((await asked('rue', () => page('Rue de Rivoli', 50), { countries: ['BE'] })).calls[1]!.map(s => s[2])).toEqual(['cell', 'country'])
     // Without a point nothing is near.
     const nowhere = await asked('rue', () => [], { proximity: undefined })

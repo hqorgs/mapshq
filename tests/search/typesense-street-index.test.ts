@@ -96,6 +96,7 @@ if (reachable) {
         if (index.name === collectionName('common-words')) await driver.deleteIndex(index.name)
       }
       const paris = { lat: 48.86, lng: 2.35 }
+      const lyon = { lat: 45.76, lng: 4.84 }
       const doc = (id: number, kind: 'street' | 'place', name: string, importance: number, location = paris): StreetDocument => ({ id: String(id), kind, name, locality: kind === 'street' ? ['paris'] : [], country: 'FR', location, importance })
       await adapter.createRelease('common-words')
       await adapter.import('common-words', [
@@ -105,6 +106,9 @@ if (reachable) {
         ...Array.from({ length: 12 }, (_, n) => doc(n + 301, 'street', `rue rivoli ${n}`, 400_000 + n)),
         ...Array.from({ length: 80 }, (_, n) => doc(n + 401, 'street', 'rue de lyon', 800_000 + n, { lat: 45.76, lng: 4.84 })),
         doc(501, 'place', 'rue', 300_000, { lat: 50.27, lng: 1.67 }),
+        ...Array.from({ length: 4 }, (_, n) => doc(n + 601, 'street', `via roma ${n}`, 990_000 + n, lyon)),
+        ...Array.from({ length: 160 }, (_, n) => doc(n + 701, 'street', `avenue du lac ${n}`, 950_000 + n, lyon)),
+        ...Array.from({ length: 90 }, (_, n) => doc(n + 901, 'street', `via lattea ${n}`, 940_000 + n, lyon)),
       ])
       await adapter.activate('common-words')
       const names = async (text: string): Promise<string[]> => (await adapter.search([{ text, countries: ['FR'], proximity: paris, dropTokens: true, limit: 12 }]))[0]!.map(h => h.document.name)
@@ -117,6 +121,12 @@ if (reachable) {
       expect(de.every(name => name.startsWith('rue de parc'))).toBe(true)
       expect((await names('rue ri')).every(name => name.startsWith('rue rivoli'))).toBe(true)
       expect(asked).toEqual([['*', '*', 'rue'], ['de', 'de', 'rue'], ['ri', 'ri', 'rue']])
+      // Near Lyon the first hundred have four of them: the next pages are read, not every `rue` searched for.
+      asked.length = 0
+      const via = (await adapter.search([{ text: 'via', countries: ['FR'], proximity: lyon, dropTokens: true, limit: 12 }]))[0]!.map(h => h.document.name)
+      expect(via).toHaveLength(12)
+      expect(via.every(name => name.startsWith('via '))).toBe(true)
+      expect(asked).toEqual([['*', '*', 'via'], ['*', '*', '*', '*']])
       await adapter.drop('common-words').catch(() => {})
     })
 

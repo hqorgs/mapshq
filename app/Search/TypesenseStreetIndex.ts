@@ -297,6 +297,14 @@ const NOT_EXACT = { prioritize_exact_match: false } as const
 /** Pages of streets read near the point for a query of only common words (`nearFirst`). */
 const NEAR_PAGES = 2
 
+/**
+ * Pages read there at most, in a second request, when the first ones have some
+ * of the streets asked for and too few: near Lyon the most important hundred
+ * are avenues, routes and boulevards, and a page costs some 20 ms where the
+ * search for every `rue` costs a second (#343).
+ */
+const MAX_NEAR_PAGES = 10
+
 /** The most important first, streets before anything else: near Paris the first page would be its suburbs. */
 const STREETS_FIRST = `_eval(kind:=[${STREET_KINDS.filter(kind => kind !== 'street').join(',')}]):asc,importance:desc`
 
@@ -692,8 +700,9 @@ export class TypesenseStreetIndex implements StreetIndex {
    * most important streets near the point are read, and those with it kept.
    * Letters after it are searched for alone, near the point: as a filter they
    * gather every word they begin in the whole index first (`via ro`: each
-   * `road`). The towns with that name are asked for beside it. Where too few
-   * are near, the search goes on as typed.
+   * `road`). The towns with that name are asked for beside it. Where the first
+   * pages have too few, as many more are read as their share of them says are
+   * needed. Where too few are near after all, the search goes on as typed.
    */
   private async nearFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<Map<StreetHypothesis, StreetHit[]>> {
     const answered = new Map<StreetHypothesis, StreetHit[]>()
@@ -714,25 +723,51 @@ export class TypesenseStreetIndex implements StreetIndex {
         tokens,
         start,
         fields,
+        streets,
         pages: Array.from({ length: NEAR_PAGES }, (_, page) => searches.push({ index: collection, ...streets, offset: page * this.settings.letterHintDepth }) - 1),
         ...(largest ? { towns: searches.push({ index: collection, ...largest }) - 1 } : {}),
       }]
     })
     if (!plan.length) return answered
     const { results } = await this.guarded('search', signal => this.askPages(searches, signal), options.signal)
-    for (const { h, tokens, start, fields, pages, towns } of plan) {
-      // Each has the words as typed, so none matches better than another.
-      const named = (page: number | undefined): StreetHit[] => page === undefined || !results[page] || results[page].error
-        ? []
-        : this.toHits((results[page].hits ?? []) as Array<Record<string, any>>, { ...h, fields, dropTokens: false }, tokens, 1, true)
-            .filter(hit => hit.matchedFields !== undefined && (!start || startsAWord(hit.document, fields, start)))
-            .map(hit => ({ ...hit, textScore: 1 }))
-      const limit = h.limit ?? this.settings.perPage
-      const largest = named(towns).slice(0, MAX_TOWNS_BEGUN)
-      const ids = new Set(largest.map(hit => hit.document.id))
-      const near = pages.flatMap(named).filter(hit => !ids.has(hit.document.id))
-      if (near.length < Math.min(limit, this.settings.letterHintEnough)) continue
-      answered.set(h, [...largest, ...near.sort((a, b) => compareHits(a, b, this.settings.buckets))].slice(0, limit))
+    const { letterHintDepth: depth, letterHintEnough, perPage, buckets } = this.settings
+    type Plan = typeof plan[number]
+    // Each has the words as typed, so none matches better than another.
+    const named = ({ h, tokens, start, fields }: Plan, result: SearchEngineMultiSearchResult | undefined): StreetHit[] => !result || result.error
+      ? []
+      : this.toHits((result.hits ?? []) as Array<Record<string, any>>, { ...h, fields, dropTokens: false }, tokens, 1, true)
+          .filter(hit => hit.matchedFields !== undefined && (!start || startsAWord(hit.document, fields, start)))
+          .map(hit => ({ ...hit, textScore: 1 }))
+    const enoughFor = ({ h }: Plan): number => Math.min(h.limit ?? perPage, letterHintEnough)
+    const largest = (entry: Plan): StreetHit[] => named(entry, entry.towns === undefined ? undefined : results[entry.towns]).slice(0, MAX_TOWNS_BEGUN)
+    const nearOf = (entry: Plan, pages: ReadonlyArray<SearchEngineMultiSearchResult | undefined>): StreetHit[] => {
+      const known = new Set(largest(entry).map(hit => hit.document.id))
+      return pages.flatMap(page => named(entry, page)).filter(({ document }) => !known.has(document.id) && !!known.add(document.id))
+    }
+    const answer = (entry: Plan, near: StreetHit[]): void => {
+      answered.set(entry.h, [...largest(entry), ...near.sort((a, b) => compareHits(a, b, buckets))].slice(0, entry.h.limit ?? perPage))
+    }
+    const further: Array<{ entry: Plan, read: Array<SearchEngineMultiSearchResult | undefined>, searches: SearchEngineMultiSearchQuery[] }> = []
+    for (const entry of plan) {
+      const read = entry.pages.map(i => results[i])
+      const near = nearOf(entry, read)
+      const enough = enoughFor(entry)
+      if (near.length >= enough) {
+        answer(entry, near)
+        continue
+      }
+      // One page more than their share says, for the less important ones are not spread evenly.
+      const pages = near.length ? Math.ceil(enough / near.length * NEAR_PAGES) + 1 : Number.POSITIVE_INFINITY
+      const last = Math.ceil(totalHits(read[0]) / depth)
+      if (read.some(result => !result || result.error) || pages > MAX_NEAR_PAGES || last <= NEAR_PAGES) continue
+      further.push({ entry, read, searches: Array.from({ length: Math.min(pages, last) - NEAR_PAGES }, (_, page) => ({ index: collection, ...entry.streets, offset: (NEAR_PAGES + page) * depth })) })
+    }
+    if (further.length) {
+      const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal), options.signal)
+      for (const { entry, read, searches: asked } of further) {
+        const near = nearOf(entry, [...read, ...again.results.splice(0, asked.length)])
+        if (near.length >= enoughFor(entry)) answer(entry, near)
+      }
     }
     return answered
   }
