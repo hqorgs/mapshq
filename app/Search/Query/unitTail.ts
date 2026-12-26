@@ -28,6 +28,9 @@ const PORTUGUESE_SIDE = 'dto|dt|drt|dir|direito|esq|esqo|esquerdo|fte|frt|frente
 const PORTUGUESE_FLOOR = new RegExp(`^(?:(?:\\d{1,2}o|rc|cv|cave)(?:${PORTUGUESE_SIDE}|andar|[a-h])?|\\d{1,2}(?:${PORTUGUESE_SIDE}|andar))$`)
 const PORTUGUESE_LINK = /^(?:de|do|da|dos|das)$/
 
+/** Stands after the flat's number and is no part of it. */
+const LATVIAN_FLAT = /^(?:dz|dzivoklis|kab|kabinets)$/
+
 /** How many tokens after the house number are its unit, 0 when none. */
 type TailReader = (house: Token, rest: readonly Token[]) => number
 
@@ -71,8 +74,10 @@ const READERS: Partial<Record<string, TailReader>> = {
     const goesOn = side?.segment === floor.segment && PORTUGUESE_LINK.test(side.text)
     return PORTUGUESE_FLOOR.test(floor.text) && !goesOn ? 1 : 0
   },
-  // The flat after a building: `2 k-1-5`, `2 k-1 - 5` (#292).
-  LV(house, [flat]) {
+  // The flat after a building: `2 k-1-5`, `2 k-1 - 5` (#292). Or before the word for one: `4, 222. kab.`.
+  LV(house, [flat, word]) {
+    if (word && flat?.segment === word.segment && /^\d{1,3}[a-z]?$/.test(flat.text) && LATVIAN_FLAT.test(word.text))
+      return 2
     return house.text.includes(' k-') && flat?.segment === house.segment && /^\d{1,3}[a-z]?$/.test(flat.text) ? 1 : 0
   },
   FI(house, [stairs, flat]) {
@@ -145,7 +150,7 @@ export function splitUnitTail(query: TokenizedQuery, profile: CountryProfile): U
     const length = isHouse(tokens, i) ? reader(tokens[i]!, tokens.slice(i + 1)) : 0
     if (!length)
       continue
-    const taken = tokens.slice(i + 1, i + 1 + length)
+    const taken = tokens.slice(i + 1, i + 1 + length).filter(token => profile.code !== 'LV' || !LATVIAN_FLAT.test(token.text))
     const unit = { value: taken.map(token => token.text).join(' '), typed: taken.map(token => token.raw).join(' ') }
     // The `l` of `36 1º l` begins the town, now that it is next to the number.
     const left = tokens.toSpliced(i + 1, length).map((token, index) => ({ ...token, index, ...(index === i + 1 && token.shape === 'word' ? { opensName: true } : {}) }))

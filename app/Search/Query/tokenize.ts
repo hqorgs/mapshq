@@ -29,6 +29,8 @@ const SIGNED_NUMBER = /^(?:n\.?[º°]\.?|№)(?=\d)/i
 const ORDINAL_DOT = /\.(?=[ºª])/g
 /** Portugal's ground floor, `rés-do-chão`. */
 const GROUND_FLOOR = /^r\/c$/i
+/** A house and flat with the word for the flat written to them, as Latvians do: `4-222.kab`. */
+const WORD_AFTER_COMPOUND = /(?<=^\d+[a-z]?-\d+[a-z]?)\.(?=\p{L}{2,}\.?$)/iu
 const ENDS_IN_SEPARATOR = /[\s,]$/u
 const WHITESPACE = /\s+/u
 
@@ -83,7 +85,7 @@ export function tokenize(raw: string): TokenizedQuery {
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
     const segment = joinSpacedRange(segments[segmentIndex]!)
     if (!segment) continue
-    const pieces = segment.split(WHITESPACE)
+    const pieces = segment.split(WHITESPACE).flatMap(piece => piece.includes('-') ? piece.split(WORD_AFTER_COMPOUND) : [piece])
     for (let pi = 0; pi < pieces.length; pi++) {
       const piece = pieces[pi]!
       if (!piece)

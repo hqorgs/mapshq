@@ -29,6 +29,15 @@ describe('the flat after a house number', () => {
     expect(read('DK', 'Nørrebrogade 50, 2200 København N')).toEqual(['norrebro gata 2200 kobenhavn n', '50', null])
   })
 
+  it('is a number before the word for a flat in Latvia', () => {
+    const joined = ['brivibas iela riga', '4-222']
+    expect(read('LV', 'Brīvības iela 4-222.kab Rīga').slice(0, 2)).toEqual(joined)
+    expect(read('LV', 'Brīvības iela 4-222.kab., Rīga').slice(0, 2)).toEqual(joined)
+    expect(read('LV', 'Brīvības iela 4-222 kab. Rīga').slice(0, 2)).toEqual(joined)
+    for (const q of ['Brīvības iela 4, 222. kab., Rīga', 'Brīvības iela 4 222. kab. Rīga', 'Brīvības iela 4, 222 kabinets, Rīga'])
+      expect(read('LV', q)).toEqual(['brivibas iela riga', '4', '222'])
+  })
+
   it('is stairs and a flat in Finland, and a unit number in Norway', () => {
     expect(read('FI', 'Mannerheimintie 5 A 12, Helsinki')).toEqual(['mannerheimin vej helsinki', '5', 'a 12'])
     expect(read('FI', 'Mannerheimintie 5A 12, Helsinki').slice(1)).toEqual(['5a', '12'])
