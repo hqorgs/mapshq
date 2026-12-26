@@ -22,7 +22,8 @@
  *
  * Estonia's register has none either, but its codes are of single streets and
  * houses, which neither source tells well: businesses contradict the listed
- * code of a quarter of its villages' addresses.
+ * code of a quarter of its villages' addresses. It publishes them in a file of
+ * their own, which app/Data/RegisterPostcodes.ts reads.
  *
  * This runs on the conflated rows, after the streets have their keys and the
  * duplicates are found, so no id depends on a code from here. As with the
@@ -150,14 +151,18 @@ export interface FilledPostcodes {
   /** Rows whose register gives no postcode, and how many got one here. */
   missing: number
   filled: number
-  /** Of those, by the one code of their town, and by the businesses in a town without one. */
-  byTown: number
-  byBusinesses: number
-  /** Rows whose town has one code that businesses near them do not confirm, left without one. */
-  disagreeing: number
   /** Rows with a code of the register the rule had an answer for, and how many it gave back. */
   checked: number
   right: number
+  /** Of those filled, by the one code of their town, and by the businesses in a town without one. */
+  byTown?: number
+  byBusinesses?: number
+  /** Rows whose town has one code that businesses near them do not confirm, left without one. */
+  disagreeing?: number
+  /** Of those filled from a register's own postcode file, by its entry at that point, of that name, and by its three nearest (app/Data/RegisterPostcodes.ts). */
+  byPoint?: number
+  byName?: number
+  byNeighbours?: number
 }
 
 /** Whether the rule gives back the register's own codes often enough; with too few to compare, the other countries speak for it. */

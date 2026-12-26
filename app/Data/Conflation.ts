@@ -47,6 +47,7 @@ import { municipalitySourceOf } from './LocalityTable'
 import { findMissingPlaces, placedRowsSql, type PlaceColumn } from './MissingPlaces'
 import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type PostcodeFiles } from './MissingPostcodes'
 import { keyTownSql, postTownRowsSql, showsPostTown } from './PostTowns'
+import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -64,7 +65,8 @@ import { freshWriter } from './sink'
  * which keys a street instead of a county, #314; 7: carries it for Canada too, for finding only, #324;
  * 8: a house without a postcode takes the one another source gives it, and two sources' spellings of a street share its key, #331;
  * 9: `post_town` is a postcode's municipality in Finland, Switzerland, Luxembourg and Denmark, #319;
- * 10: Germany's, Italy's and Serbia's addresses without a postcode take one from their town and the businesses around, #348).
+ * 10: Germany's, Italy's and Serbia's addresses without a postcode take one from their town and the businesses around,
+ * and Estonia's from its register's own file, #348).
  */
 export const CONFLATION_VERSION = 10
 
@@ -320,8 +322,8 @@ export interface ConflateOptions {
   sources: SourceTable
   /** `postTownsFile` of a country that writes the post town (#314). */
   postTowns?: string
-  /** `postcodeFiles` of a country whose register leaves postcodes out (#348). */
-  postcodes?: PostcodeFiles
+  /** `postcodeFiles` of a country whose register leaves postcodes out, or `registerPostcodeFile` of one that publishes them apart (#348). */
+  postcodes?: PostcodeFiles | RegisterPostcodeFile
   /** Ids of other countries already keyed in this build; collisions across countries fail too. */
   registry?: StreetIdRegistry
   onProgress?: (percent: number, message: string) => void | Promise<void>
@@ -448,9 +450,12 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
       // Last, so neither a street's key nor a duplicate depends on it.
       await progress(70, `${country}: finding missing postcodes`)
       const rows = `read_parquet(${quoteSql(tmp)})`
-      filledPostcodes = await findMissingPostcodes(rows, options.postcodes, postcodesFound)
+      const apart = 'register' in options.postcodes
+      filledPostcodes = 'register' in options.postcodes
+        ? await findRegisterPostcodes(rows, options.postcodes, postcodesFound)
+        : await findMissingPostcodes(rows, options.postcodes, postcodesFound)
       if (filledPostcodes.filled) {
-        await duckdbExec(`SET preserve_insertion_order=true; COPY (SELECT * FROM ${filledRowsSql(rows, postcodesFound)} ${CONFLATED_ORDER}) TO ${quoteSql(filledTmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`)
+        await duckdbExec(`SET preserve_insertion_order=true; COPY (SELECT * FROM ${apart ? registerFilledRowsSql(rows, postcodesFound) : filledRowsSql(rows, postcodesFound)} ${CONFLATED_ORDER}) TO ${quoteSql(filledTmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`)
         renameSync(filledTmp, tmp)
       }
     }

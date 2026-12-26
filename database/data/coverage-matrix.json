@@ -612,7 +612,7 @@
       },
       "postcode": {
         "sources": [
-          "overture-ee"
+          "ads-ee-postcodes"
         ]
       },
       "poi": {
@@ -643,7 +643,8 @@
       "licenceRows": [
         "S17",
         "S30",
-        "S48"
+        "S48",
+        "S81"
       ]
     },
     {
@@ -3541,6 +3542,21 @@
       "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "attributionText": "Estonian Land Board (Maa-amet)",
       "notes": "No credit required; courtesy credit."
+    },
+    {
+      "shareAlike": false,
+      "slug": "ads-ee-postcodes",
+      "name": "Estonian address system: postcodes (Land and Spatial Development Board)",
+      "country": "EE",
+      "provider": "national",
+      "tier": "postcode",
+      "licenceRow": "S81",
+      "status": "approved",
+      "licenseSpdx": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionText": "Republic of Estonia Land and Spatial Development Board (Maa- ja Ruumiamet)",
+      "notes": "No credit required; courtesy credit. Only the postcodes: Overture's copy of the register leaves them out (#348)."
     },
     {
       "shareAlike": false,

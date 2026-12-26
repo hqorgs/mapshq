@@ -272,7 +272,8 @@ SELECT
       WHEN 'MS' THEN 'Monceau-sur-Sambre' WHEN 'MM' THEN 'Mont-sur-Marchienne' WHEN 'JT' THEN 'Jumet' WHEN 'GS' THEN 'Gosselies' WHEN 'LT' THEN 'Lodelinsart'
       WHEN 'RT' THEN 'Ransart' WHEN 'RX' THEN 'Roux' WHEN 'GY' THEN 'Gilly' WHEN 'MT' THEN 'Montignies-sur-Sambre' END
     ELSE nullif(trim(postal_city), '') END AS postal_city,
-  nullif(trim(postcode), '') AS postcode,
+  -- Finland's register writes `00000` where it knows no postcode.
+  nullif(regexp_replace(trim(postcode), '^0+$', ''), '') AS postcode,
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
     WHEN country = 'CZ' AND nullif(trim(street), '') IS NULL
     THEN CASE WHEN lower(trim(postal_city)) <> lower(trim(address_levels[len(address_levels)].value)) THEN nullif(trim(postal_city), '') END

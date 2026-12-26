@@ -8,8 +8,10 @@ import { POSTCODE_COUNTRIES, type PostcodeFiles, postcodeFiles } from '../Data/M
 import { attachSourceReleases } from '../Data/Orchestration'
 import { overturePlacesPath } from '../Data/Pois'
 import { postTownsFile } from '../Data/PostTowns'
+import { POSTCODE_REGISTERS, type RegisterPostcodeFile, registerPostcodeFile } from '../Data/RegisterPostcodes'
 import { sourceTable } from '../Data/SourcePriority'
 import DataSource from '../Models/DataSource'
+import SourceRelease from '../Models/SourceRelease'
 import { INGESTED_STATUSES } from './StageSourceJob'
 
 export interface ConflateCountryPayload {
@@ -17,6 +19,15 @@ export interface ConflateCountryPayload {
   country: string
   /** The Overture release whose businesses give postcodes (#348); the pinned one when left out. */
   overtureRelease?: string
+}
+
+/** A register's postcode file as a source release of the build, recorded once. */
+async function registerRelease({ country, version }: RegisterPostcodeFile): Promise<number> {
+  const { slug, url } = POSTCODE_REGISTERS[country]!
+  const source = DataSource.where('slug', slug).first()!
+  const existing = SourceRelease.where('data_source_id', source.id).where('version', version).first()
+  const release = existing ?? await SourceRelease.create({ dataSourceId: source.id, version, url, fetchedAt: new Date().toISOString() })
+  return Number(release.id)
 }
 
 /**
@@ -45,7 +56,10 @@ export default new Job({
     await markStep(build, country, 'conflating', 'running')
     try {
       const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
-      let postcodes: PostcodeFiles | undefined
+      const register = await registerPostcodeFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'postcodes'), approved })
+      if (register)
+        await attachSourceReleases(build.id as number, [await registerRelease(register)])
+      let postcodes: PostcodeFiles | RegisterPostcodeFile | undefined = register
       if (POSTCODE_COUNTRIES[country]) {
         const overtureRelease = payload.overtureRelease ?? buildConfig().overtureRelease
         const businesses = await businessSourceRelease(country, overtureRelease)

@@ -84,7 +84,7 @@ SELECT
       trim(substr(trim(Inc_Muni), instr(trim(Inc_Muni), ',') + 1)), trim(Inc_Muni)), trim(Uninc_Comm), trim(Post_City)],
     lambda c: lower(c) NOT IN ('', 'not stated', 'unincorporated'))[1] AS locality,
   list_filter([trim(Post_City)], lambda c: lower(c) NOT IN ('', 'not stated', 'unincorporated'))[1] AS postal_city,
-  nullif(trim(Zip_Code), '') AS postcode,
+  nullif(regexp_replace(trim(Zip_Code), '^0+$', ''), '') AS postcode,
   nullif(trim(concat_ws(
     ' ',
     nullif(trim(regexp_replace(St_PreMod, '<null>', '', 'gi')), ''),

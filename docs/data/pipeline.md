@@ -184,8 +184,10 @@ The release's manifest, the release gate and publication to the artifacts bucket
   either. Last of all, when keys and duplicates are settled, such an address takes the one code its town
   has in GeoNames' postal file, if most of its three nearest businesses give the same one. In a town with
   several codes all three have to agree. Every other address stays without one
-  (`app/Data/MissingPostcodes.ts`, #348), and Estonia's do, whose codes are of single streets. A
-  register's own code stays. The report's
+  (`app/Data/MissingPostcodes.ts`, #348). Estonia's codes are of single streets and houses, and its
+  register publishes them in a file of their own: an address takes the code of the entry it stands on,
+  of the one with its name in its village, or the one its three nearest entries share
+  (`app/Data/RegisterPostcodes.ts`). A register's own code stays. The report's
   `postcodes` counts them, and says how often the rule gives back a code the register does have: a
   country where that is under 99% takes none.
 - **Copies.** A source that only republishes another staged one is left out first, and the report's

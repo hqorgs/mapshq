@@ -117,6 +117,15 @@ describe('staging schema (#21)', () => {
     expect(codes).toEqual([{ code: '75001', locality: 'Delicias', region: 'Chihuahua', source_slug: 'overture-mx' }])
   })
 
+  it('takes a postcode of zeros only for none, and keeps one that starts with them', async () => {
+    const [made, file] = [join(root, 'postcodes-made.parquet'), join(root, 'postcodes-fi.parquet')]
+    await writeOverture(made, ['f1', 'f2', 'f3'].map(id => [id, 'FI', 'Mannerheimintie', '5', ['Helsinki'], 'fi/test', 24.94, 60.17]))
+    await duckdbExec(`COPY (SELECT * REPLACE (MAP {'f1': '00000', 'f2': '00100', 'f3': ' '}[id] AS postcode) FROM '${made}') TO '${file}' (FORMAT parquet)`)
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'FI' })
+    const got = await Array.fromAsync(duckdbRows<{ postcode: string | null }>(`SELECT postcode FROM (${sql}) ORDER BY source_id`))
+    expect(got.map(row => row.postcode)).toEqual([null, '00100', null])
+  })
+
   it('knows what other registers write for no name, and leaves real names alone (#302)', async () => {
     const said = async (country: string, street: string): Promise<boolean> => {
       const pattern = overture.namelessStreets?.[country]
