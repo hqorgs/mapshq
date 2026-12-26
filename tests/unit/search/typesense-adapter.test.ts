@@ -345,6 +345,7 @@ describe('Typesense adapter (#46)', () => {
       [['westfield', false, 'country:=[`US`]']], [['westfield', true, 'country:=[`US`]']], [['westfield', false, `country:=[\`US\`] && ${letterD}`]]])
     expect(many.calls[2]![0]).toMatchObject({ prefix: 'false,false,false,false,false', max_filter_by_candidates: config.mapshq.typesense.maxCandidates })
     expect(many.calls[0]![0]!.max_filter_by_candidates).toBeUndefined()
+    expect(many.calls.every(c => c[0]!.prioritize_exact_match === false)).toBe(true)
     expect(found!.map(h => h.document.name)).toEqual(['Westfield Drive'])
     const inTown = Array.from({ length: 50 }, (_, n) => ({ ...doc(`t${n}`, 'Elm Street'), locality: ['Westfield'] }))
     const drives = Array.from({ length: 12 }, (_, n) => doc(`d${n}`, 'Westfield Drive'))
@@ -410,6 +411,8 @@ describe('Typesense adapter (#46)', () => {
     const [elms] = await new TypesenseStreetIndex(full.driver, { release: 'r1' }).search([{ text: 'elm st', ...near }])
     expect(full.calls.map(c => c.map(s => [s.q, s.query_by, s.prefix, String(s.filter_by).split(':')[0]]))).toEqual([
       [['elm', 'name,name_alt', 'false,false', 'cell'], ['elm', 'name,name_alt', 'false,false', 'country']]])
+    // Not the streets called only `Elm` first, which would fill the page.
+    expect(full.calls[0]!.every(s => s.prioritize_exact_match === false)).toBe(true)
     expect(new Set(elms!.map(h => h.document.name))).toEqual(new Set(['Elm Street']))
     expect(elms).toHaveLength(10)
 
@@ -418,6 +421,7 @@ describe('Typesense adapter (#46)', () => {
     const [via] = await new TypesenseStreetIndex(few.driver, { release: 'r1' }).search([{ text: 'via po' }])
     expect(few.calls.map(c => c.map(s => [s.q, s.query_by]))).toEqual([[['via', 'name,name_alt']], [['via po', 'name,name_alt,locality,postcodes,region']]])
     expect(via!.map(h => h.document.name)).toEqual(['Via Po'])
+    expect(few.calls[1]![0]!.prioritize_exact_match).toBeUndefined()
 
     // Beside other readings, each gets its own streets.
     const both = fakeDriver({ hits: s => s.q === 'elm' ? page('Elm Street', 12) : [doc(0, 'Main Road')], found: 4000 })

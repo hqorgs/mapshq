@@ -287,6 +287,13 @@ const TOWN_COUNTRIES_AT_ONCE = 10
 
 const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
 
+/**
+ * For a search of the words before a half-typed one. By default Typesense puts
+ * the names that are those words and nothing else first: 50 streets called just
+ * `Elm`, and no `Elm Street`, on the page for `elm st` (#343).
+ */
+const NOT_EXACT = { prioritize_exact_match: false } as const
+
 /** Whether a word of `fields` begins with `letter`, as Typesense matches a one-letter prefix there. */
 function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS)[number][], letter: string): boolean {
   for (const field of fields) {
@@ -625,9 +632,9 @@ export class TypesenseStreetIndex implements StreetIndex {
     return this.townsIn.kept
   }
 
-  /** A page of the names that have all of `words`, as typed. */
+  /** A page of the names that have all of `words`, as typed, and more: `NOT_EXACT`. */
   private namesPage(h: StreetHypothesis, words: string[], cells?: readonly number[], cutoffMs?: number): SearchEngineSearchParams {
-    return this.searchParams({ ...h, fields: nameFields(h), prefix: false, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, words, cells, cutoffMs)
+    return { ...this.searchParams({ ...h, fields: nameFields(h), prefix: false, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, words, cells, cutoffMs), ...NOT_EXACT }
   }
 
   /**
@@ -695,7 +702,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const idx = searches.length
       const leftOut = this.leftOut(p.engine.h, cells)
       if (leftOut.length) later.set(idx, leftOut)
-      searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, cells, cutoffMs) })
+      searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, cells, cutoffMs), ...(p.hint ? NOT_EXACT : {}) })
       return idx
     }
     for (const p of searchable) {
