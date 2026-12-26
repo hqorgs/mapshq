@@ -671,7 +671,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const found = own.map(result => this.toHits(result.hits as Array<Record<string, any>>, h, tokens, 1, false)
         .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, start)))
       const streets = new Set(found.flat().map(hit => hit.document.id))
-      if (streets.size >= enough && own.every((result, i) => found[i]!.length >= enough || totalHits(result) <= result.hits.length))
+      if (streets.size >= enough && own.every((result, i) => found[i]!.length >= enough || totalHits(result) <= (result.hits?.length ?? 0)))
         answered.set(h, own)
     }
     return answered
