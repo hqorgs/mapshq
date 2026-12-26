@@ -90,7 +90,7 @@
     "@stacksjs/components": "0.2.1087",
     "better-dx": "^0.2.44",
     "bun-plugin-stx": "0.2.1087",
-    "craft-native": "^0.0.600",
+    "craft-native": "^0.0.613",
     "ts-maps": "latest"
   },
   "overrides": {

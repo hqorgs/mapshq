@@ -19,7 +19,7 @@
         "@stacksjs/components": "0.2.1087",
         "better-dx": "^0.2.44",
         "bun-plugin-stx": "0.2.1087",
-        "craft-native": "^0.0.600",
+        "craft-native": "^0.0.613",
         "ts-maps": "latest",
       },
     },
@@ -411,7 +411,7 @@
 
     "clone": ["clone@2.1.2", "https://registry.pantry.dev/npm/clone/-/clone-2.1.2.tgz", {}, "sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w=="],
 
-    "craft-native": ["craft-native@0.0.600", "https://registry.pantry.dev/npm/craft-native/-/craft-native-0.0.600.tgz", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-veZIjterf3SM6ild4yi0RQiUuQb/PC1NcJikNI3K8suyhCZJmuwURYwuJyCwScvmnUJSoZ2j87jmwiWq/FD5+Q=="],
+    "craft-native": ["craft-native@0.0.613", "", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-crZ8If7wJBmwrYCCzJPnmz/89kNvZgR3TMSSsbox9yahay4Cr4ak0lKuChdpduZkjYPkt6EDa/l8W/scdgrOIw=="],
 
     "cz-git": ["cz-git@1.14.1", "https://registry.pantry.dev/npm/cz-git/-/cz-git-1.14.1.tgz", {}, "sha512-dc6Bg+CeulQoc9gKRl7KZoZ13ayUBvKkLaAyP5TuY7V/rKsZjz6l3KfpAoTr/drvVfKVLcH9asr/wDjGE1NMBg=="],
 

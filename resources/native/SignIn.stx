@@ -165,6 +165,7 @@ function openWebSignup(): void {
       data-native="Button"
       type="button"
       testID="signin-submit"
+      variant="primary"
       class="h-[38px] rounded-[9px] font-semibold text-sm text-center"
       :style="{ ...theme().primary, ...theme().onPrimary }"
       :disabled="submitting()"
