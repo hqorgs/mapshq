@@ -43,7 +43,10 @@
 -- 345 1/2 (#292).
 --
 -- Statistics Canada puts a street's type after its name, numbered roads included: `6 HWY` is Highway 6 and
--- `19 RTE` Route 19 (about 100,000 rows). `16114 2 HWY` is a rural site, 16114 Highway 2.
+-- `19 RTE` Route 19 (about 100,000 rows). `16114 2 HWY` is a rural site, 16114 Highway 2. So are named ones:
+-- `County 23 RD` is County Road 23, `Perth 72 LINE` Perth Line 72 (#331); not where the number is the name's own
+-- (`No. 5 RD` in Richmond, `Line 6 RD`, `Old Route 5 RD`). Prince Edward Island puts the route in the name,
+-- `Blooming Point - RTE 218 RD`: that is Blooming Point Road, and Route 218 its other name.
 --
 -- Baden-Württemberg gives a building without a house number eight digits of its own (`Alte Straße`,
 -- 49532163; 291,793 rows). It has a street and no number.
@@ -94,8 +97,9 @@
 --
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
-  SELECT *, CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
-  FROM read_parquet({{input}})
+  SELECT * REPLACE (CASE WHEN ca_route.route <> '' THEN ca_route.name || ' ' || ca_route.type ELSE street END AS street),
+    CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
+  FROM (SELECT *, CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route FROM read_parquet({{input}}))
   WHERE country = {{country}}
 ), split AS (
   SELECT *, CASE WHEN number_at > 0 THEN trim(substr(trim(street), number_at + length(trim(number)))) END AS after_number
@@ -227,6 +231,9 @@ SELECT
     WHEN country = 'MX' AND split_part(trim(street), ' ', 1) = split_part(trim(street), ' ', 2) AND split_part(trim(street), ' ', 3) <> ''
     THEN trim(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 1))
     WHEN country = 'MX' THEN nullif(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '')
+    WHEN country = 'CA' AND regexp_matches(trim(street), '^\D*\p{L} \d+[A-Za-z]? (RD|LINE|HWY)( [NSEW]{1,2})?$')
+      AND NOT regexp_matches(trim(street), '\b(No|Number|Line|Road|Rd|Street|St|Route|Rte|Highway|Hwy|Old|Trunk|Rang|Firelane|Fire) \d+[A-Z]? [A-Z]+( [NSEW]{1,2})?$', 'i')
+    THEN regexp_replace(replace(replace(replace(trim(street), ' RD', ' Road'), ' LINE', ' Line'), ' HWY', ' Highway'), '^(\D*\p{L}) (\d+[A-Za-z]?) (Road|Line|Highway)( [NSEW]{1,2})?$', '\1 \3 \2\4')
     WHEN last_word IS NOT NULL THEN tail.name || ' ' || last_word || tail.side
     WHEN country = 'RS' THEN nullif(regexp_replace(trim(street), '^(\d+)\.(\p{L}{3})', '\1. \2'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),
@@ -260,5 +267,5 @@ SELECT
   'unknown' AS placement,
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
-  CASE WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
+  CASE WHEN ca_route.route <> '' THEN 'Route ' || upper(ca_route.route) WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
 FROM in_words

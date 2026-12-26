@@ -318,13 +318,29 @@ describe('staging schema (#21)', () => {
       '500 ROUTE W': 'Route 500 W',
       // These are names as they are.
       'Route 230 E': 'Route 230 E',
-      'Trans Canada - RTE 1 HWY': 'Trans Canada - RTE 1 HWY',
       '53222 Range Road 272': '53222 Range Road 272',
+      // A numbered road with a name in front (#331).
+      'County 23 RD': 'County Road 23',
+      'Norfolk County 19 RD E': 'Norfolk County Road 19 E',
+      'Stephenson 2 RD W': 'Stephenson Road 2 W',
+      'Drummond Concession 4c RD': 'Drummond Concession Road 4c',
+      'Perth 72 LINE': 'Perth Line 72',
+      'Merritt-Spences Bridge 8 HWY': 'Merritt-Spences Bridge Highway 8',
+      // The number is the name's own.
+      'No. 5 RD': 'No. 5 RD',
+      'Line 6 RD': 'Line 6 RD',
+      'Old Route 5 RD': 'Old Route 5 RD',
+      'Range Road 222 RD S': 'Range Road 222 RD S',
+      // Prince Edward Island's route is another name of the road.
+      'Blooming Point - RTE 218 RD': 'Blooming Point RD',
+      'Maple Leaf - RTE 179 LANE': 'Maple Leaf Lane',
+      'Trans Canada - RTE 1 HWY': 'Trans Canada HWY',
     }
     await writeOverture(file, Object.keys(roads).map((street, i) => [`t${String(i).padStart(2, '0')}`, 'CA', street, '12', ['BC', 'Nakusp'], 'ca/countrywide', -117.8, 50.24]))
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })
-    const rows = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${sql}) ORDER BY source_id`))
+    const rows = await Array.fromAsync(duckdbRows<{ street: string, street_alt: string | null }>(`SELECT street, street_alt FROM (${sql}) ORDER BY source_id`))
     expect(rows.map(row => row.street)).toEqual(Object.values(roads))
+    expect(rows.flatMap(row => row.street_alt ?? [])).toEqual(['Route 218', 'Route 179', 'Route 1'])
   })
 
   it('writes out the street types nobody types as they are registered (#317)', async () => {

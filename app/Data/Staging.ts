@@ -34,9 +34,10 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * record id for a house number; Italian accents, US lines taken apart and nothing said twice, #307;
  * New Jersey towns without their county, #314; Canadian street types written out, Serbian dates apart and
  * no doubled spaces or underscores, #317;
- * 12: a Mexican number without the older one, lot or floor behind it, and a US one without its flat, #307).
+ * 12: a Mexican number without the older one, lot or floor behind it, and a US one without its flat, #307;
+ * 13: a Canadian road's number behind its type, and Prince Edward Island's route as its other name, #331).
  */
-export const STAGING_VERSION = 12
+export const STAGING_VERSION = 13
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
