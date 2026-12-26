@@ -48,14 +48,15 @@ const creating = state(false)
 // One-time full key display after creation or rotation; never persisted
 const revealedKey = state('')
 
-// The host matches a row's cell to its column by `key`.
+// The host matches a row's cell to its column by `key`. All six fit the window's default width, 1024 points:
+// macOS adds 17 to each, and the table has about 730.
 const columns = [
-  { key: 'name', title: 'Name', width: 150 },
-  { key: 'kind', title: 'Type', width: 100 },
-  { key: 'hint', title: 'Key', width: 170 },
-  { key: 'restrictions', title: 'Restrictions', width: 170 },
-  { key: 'lastUsed', title: 'Last used', width: 100 },
-  { key: 'created', title: 'Created', width: 100 },
+  { key: 'name', title: 'Name', width: 130 },
+  { key: 'kind', title: 'Type', width: 70 },
+  { key: 'hint', title: 'Key', width: 145 },
+  { key: 'restrictions', title: 'Restrictions', width: 130 },
+  { key: 'lastUsed', title: 'Last used', width: 70 },
+  { key: 'created', title: 'Created', width: 70 },
 ]
 
 const kindOptions = [
@@ -69,11 +70,21 @@ const selectedKeyRow = derived(() => {
   return id ? keys().find(k => k.id === id) ?? null : null
 })
 
+function scopesOf(row: KeyRow): string[] {
+  return row.scopes?.length ? row.scopes : ['geocode']
+}
+
+// The cell has room for two scopes; the pointer shows every scope and origin.
 function summarizeRestrictions(row: KeyRow): string {
   const count = row.allowedOrigins?.length ?? 0
   const origins = count ? `${count} ${count === 1 ? 'origin' : 'origins'}` : 'Any origin'
-  const scopes = row.scopes?.length ? row.scopes.join(', ') : 'geocode'
-  return row.kind === 'publishable' ? `${scopes} · ${origins}` : scopes
+  const scopes = scopesOf(row)
+  const shown = scopes.length > 3 ? `${scopes.slice(0, 2).join(', ')} +${scopes.length - 2}` : scopes.join(', ')
+  return row.kind === 'publishable' ? `${shown} · ${origins}` : shown
+}
+
+function listRestrictions(row: KeyRow): string {
+  return [...scopesOf(row), ...(row.kind === 'publishable' ? row.allowedOrigins ?? [] : [])].join(', ')
 }
 
 function shortDate(iso: string | null): string {
@@ -316,7 +327,7 @@ onMount(() => {
       <span data-native="Text" column="name" class="font-medium text-sm" :style="theme().text" :text="row.name"></span>
       <span data-native="Text" column="kind" class="text-xs" :style="theme().secondary" :text="row.kind"></span>
       <span data-native="Text" column="hint" class="font-mono text-xs" :style="theme().text" :text="row.hint"></span>
-      <span data-native="Text" column="restrictions" class="text-xs" :style="theme().secondary" :text="summarizeRestrictions(row)"></span>
+      <span data-native="Text" column="restrictions" class="text-xs" :style="theme().secondary" :text="summarizeRestrictions(row)" :tooltip="listRestrictions(row)"></span>
       <span data-native="Text" column="lastUsed" class="text-xs" :style="theme().secondary" :text="shortDate(row.lastUsedAt)"></span>
       <span data-native="Text" column="created" class="text-xs" :style="theme().secondary" :text="shortDate(row.createdAt)"></span>
     </div>

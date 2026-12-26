@@ -43,6 +43,17 @@ describe('MapsHQ Studio native API Keys screen (#134)', () => {
         createdAt: '2026-12-01T00:00:00Z',
         revokedAt: null,
       },
+      {
+        id: 'key-0',
+        name: 'Backend',
+        kind: 'secret',
+        hint: 'mapshq_sk_cd34…77yy',
+        scopes: ['geocode', 'verify', 'batch', 'tiles', 'routing'],
+        allowedOrigins: [],
+        lastUsedAt: '2026-12-08T10:00:00Z',
+        createdAt: '2026-12-01T00:00:00Z',
+        revokedAt: null,
+      },
     ]
 
     const screen = mountNativeScreen(bundleCode, 'Keys', {
@@ -100,10 +111,17 @@ describe('MapsHQ Studio native API Keys screen (#134)', () => {
     expect(table.props.selectionMode).toBe('single')
     expect(Array.isArray(table.props.columns)).toBe(true)
     expect(table.props.columns.length).toBe(6)
+    // Studio's window opens 1024 points wide, and macOS adds 17 to each column.
+    expect(table.props.columns.reduce((sum: number, column: { width: number }) => sum + column.width + 17, 0)).toBeLessThanOrEqual(730)
     // The host puts a cell under the column whose `key` its `column` names; any other cell is not drawn.
     const row = screen.byTestID('key-row-key-1')!
     expect(row.children.flatMap(cell => typeof cell === 'string' ? [] : [cell.props.column]))
       .toEqual(table.props.columns.map((column: { key?: string }) => column.key))
+    // A long list of scopes says how many it leaves out; the pointer shows them all.
+    const restrictions = screen.byTestID('key-row-key-0')!.children.flatMap(cell => typeof cell === 'string' || cell.props.column !== 'restrictions' ? [] : [cell])[0]!
+    expect(screen.texts()).toContain('geocode, verify +3')
+    expect(restrictions.props.tooltip).toBe('geocode, verify, batch, tiles, routing')
+    expect(screen.texts()).toContain('geocode · 1 origin')
     expect(screen.byTestID('keys-project-picker')).toBeDefined()
 
     // Create a new key and verify one-time reveal + clipboard copy + disappear on Done
