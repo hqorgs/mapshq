@@ -15,6 +15,7 @@
  * | exact number + suffix, parcel centroid        | `interpolated` | `parcel`       |
  * | suffix that is a unit of the plain number      | as an exact hit | that point's placement |
  * | suffix the data lacks, the plain number found | `interpolated` | that point's placement |
+ * | the number only with another suffix, or as the start of a run | `interpolated` | that point's placement |
  * | a TIGER-style range covering the number       | `interpolated` | `range`        |
  * | same-parity neighbours within the gap         | `interpolated` | `interpolated` |
  * | anything else                                 | `street`       | `centroid`     |
@@ -27,7 +28,7 @@
 import type { HouseNumberEntry, HouseNumberMatch, Placement, UnitEntry } from './tier2/codec'
 import type { LatLng } from './StreetIndex'
 import type { ResultAccuracy, ResultConfidence } from './types'
-import { parseHouseNumber, toDegrees } from './tier2/codec'
+import { canonicalSuffix, parseHouseNumber, toDegrees } from './tier2/codec'
 import { interpolateHouseNumber } from './tier2/Interpolate'
 import { canonicalUnitValue } from './tier2/UnitCodec'
 
@@ -134,6 +135,26 @@ function unitOfSuffix(match: HouseNumberMatch, suffix: string, hyphenedFlats = f
   return undefined
 }
 
+/** Most numbers a run of houses spans (`26 - 28`). */
+const MAX_RUN = 50
+
+/**
+ * The house of the number typed that the street has only written another way
+ * (#340): 6 where it has 6D, 26 where it has `26 - 28`, `38-40` for `38/40`. A
+ * lower number after a hyphen is a house of its own: 37-12 is one of the many
+ * on a block of Queens.
+ */
+function writtenOtherwise(match: HouseNumberMatch, number: number, suffix: string): HouseNumberEntry | undefined {
+  const second = (text: string): string | undefined => /^[-/](\d+)$/.exec(canonicalSuffix(text))?.[1]
+  const typed = second(suffix)
+  const isThere = (e: HouseNumberEntry): boolean => {
+    const end = second(e.suffix)
+    return end === undefined ? /^\p{L}/u.test(canonicalSuffix(e.suffix)) : canonicalSuffix(e.suffix).startsWith('/') || (Number(end) > number && Number(end) - number <= MAX_RUN)
+  }
+  const houses = match.sameNumber.filter(e => e.suffix !== '' && isThere(e)).sort((a, b) => a.suffix.localeCompare(b.suffix, 'en', { numeric: true }))
+  return best(typed === undefined ? [] : houses.filter(e => second(e.suffix) === typed)) ?? best(houses)
+}
+
 export function resolveHouseNumber(input: ResolveInput): Resolution {
   const { match, houseNumber } = input
   if (!match || !houseNumber)
@@ -195,7 +216,21 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     }
   }
 
-  // 4. Same-parity neighbours first, then covering range, following street centreline geometry when available (#146).
+  // 4. The number with another suffix, or as the start of a run.
+  const other = match.target ? undefined : writtenOtherwise(match, number, suffix)
+  if (other) {
+    return {
+      confidence: 'interpolated',
+      accuracy: other.placement as Accuracy,
+      numberHit: 'interpolated',
+      location: point(other),
+      houseNumber,
+      ...(other.postcode ? { postcode: other.postcode } : {}),
+      sources: sourcesOf(other),
+    }
+  }
+
+  // 5. Same-parity neighbours first, then covering range, following street centreline geometry when available (#146).
   // Preserve legacy preference: when a range covers the number and there are no same-parity neighbours, range wins.
   const interpolated = interpolateHouseNumber({
     number,

@@ -111,6 +111,27 @@ describe('house-number resolution (#50)', () => {
     expect(resolve(m({ range }), '150', 50).confidence).toBe('street')
   })
 
+  it('answers a number the street has only with a letter or as a run, as an estimate (#340)', () => {
+    const at = (entries: string[], typed: string) => {
+      const blob = store(entries.map((houseNumber, i) => ({ houseNumber, placement: 'rooftop', lat: 1 + i / 1000, lng: 2 })))
+      const [found, scanned] = [findHouseNumber(decodeStreet(blob, SOURCES), typed), scanHouseNumber(blob, typed, SOURCES)].map((match) => {
+        const r = resolve(match, typed)
+        return [r.numberHit, r.houseNumber, r.location && Math.round((r.location.lat - 1) * 1000)]
+      })
+      expect(scanned).toEqual(found!)
+      return found!
+    }
+    // Before a point between the neighbours 4 and 8.
+    expect(at(['4', '6D', '8'], '6')).toEqual(['interpolated', '6', 1])
+    expect(at(['81F', '81B'], '81')).toEqual(['interpolated', '81', 1])
+    expect(at(['26 - 28'], '26')).toEqual(['interpolated', '26', 0])
+    expect(at(['34/36', '38/42', '38/40'], '38-40')).toEqual(['interpolated', '38-40', 2])
+    expect(at(['12a'], '12b')).toEqual(['interpolated', '12b', 0])
+    // The house itself comes first, and 37-12 is no part of a house 37.
+    expect(at(['6', '6D'], '6')).toEqual(['exact', '6', 0])
+    expect(at(['37-12', '37-14'], '37')[0]).toBe('none')
+  })
+
   it('falls back to the street point when the store has nothing or no number was typed', () => {
     for (const r of [resolve(null, '5'), resolve(m({}), null), resolve(m({}), '5')]) {
       expect([r.confidence, r.numberHit]).toEqual(['street', 'none'])

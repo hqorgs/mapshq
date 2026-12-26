@@ -5,7 +5,7 @@ Each address result says how exactly its point is known, in `properties.confiden
 | Value | Meaning | Typical use |
 |---|---|---|
 | `rooftop` | The typed house number exists in the data, and `center` is that address's point (a building or its entrance). | Deliveries, pins at a door |
-| `interpolated` | The number isn't in the data, but its position was estimated from the numbers either side of it on the same street. | Close enough to route to; check before you deliver |
+| `interpolated` | The number isn't in the data, but its position was estimated: from the same number written another way (6D for 6, `26 - 28` for 26), or from the numbers either side of it on the same street. | Close enough to route to; check before you deliver |
 | `street` | No number was typed or none could be placed, so `center` is a point on the street. | Show the street; ask for the number |
 
 `properties.accuracy` gives the finer detail behind it (`rooftop`, `entrance`, `parcel`, `range`,
