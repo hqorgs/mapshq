@@ -603,6 +603,26 @@ describe('a name before the address (#341)', () => {
       expect([q, read(q, country)]).toEqual([q, [['primary', whole, number, undefined], ['without-name', address, number, words]]])
   })
 
+  it('comes before a street without a type, by its house number, and may be a flat (#350)', () => {
+    for (const [q, country, address, number, words] of [
+      ['Kiosk, Grandagarður 35, 101 Reykjavík', 'IS', 'grandagardur 101 reykjavik', 35, 1],
+      ['Hotel Parc Naziunal, Il Fuorn 560, 7530 Zernez', 'CH', 'il fuorn 7530 zernez', 560, 3],
+      ['4, Strojírenská 396, 591 01 Žďár nad Sázavou', 'CZ', 'strojirenska 59101 zdar nad sazavou', 396, 1],
+      ['Room 410, Kaļķu iela 1, Rīga', 'LV', 'kalku iela riga', 1, 2],
+      ['City syd, Østre Rosten 28-30, 7075 Trondheim', 'NO', 'ostre rosten 7075 trondheim', 28, 2],
+      ['Pizza Roma, 12 Broadway, New York', 'US', 'broadway new york', 12, 2],
+    ] as const)
+      expect([q, read(q, country)[1]]).toEqual([q, ['without-name', address, number, words]])
+    for (const [q, country] of [
+      // The street comes first, with its number; what follows is a district or a postcode.
+      ['Vodičkova 12, Praha 1, Nové Město', 'CZ'],
+      ['Strojírenská 396, 591 01 Žďár nad Sázavou', 'CZ'],
+      ['Herrengasse, Wien 1010, Innere Stadt', 'AT'],
+      ['Budapest, Rákóczi 10', 'HU'],
+    ] as const)
+      expect([q, read(q, country).some(([reason]) => reason === 'without-name')]).toEqual([q, false])
+  })
+
   it('may be the town, which stays', () => {
     expect(read('Budapest, Váci utca 10', 'HU')).toEqual([['primary', 'budapest vaci u', 10, undefined]])
     for (const [q, country] of [['Main Street, Springfield, IL', 'US'], ['Vodičkova, Praha 1', 'CZ'], ['Avenida Colón, Calle 21 200', 'MX'], ['Houston, TX', 'US']] as const)

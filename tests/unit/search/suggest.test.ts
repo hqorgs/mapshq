@@ -801,12 +801,17 @@ describe('suggest pipeline (#53)', () => {
     await index.import('named', [
       doc('8701', 'street', 'Philharmonikerstraße', 'Wien', ['1010']), doc('8702', 'place', 'Wien', 'Wien', [], 900_000), doc('8703', 'place', 'Wiener Neustadt', 'Wiener Neustadt', [], 800_000),
       doc('8704', 'street', 'Hauptstraße', 'Krems', ['3500']), doc('8705', 'street', 'Hauptstraße', 'Mautern', ['3512'], 900_000),
+      doc('8706', 'street', 'Graben', 'Wien', ['1010']), doc('8707', 'street', 'Graben', 'Krems', ['3500'], 900_000),
     ])
     await index.activate('named')
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['AT'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
     expect(await find('Hotel Sacher, Philharmonikerstraße 4, 1010 Wien')).toBe('mhq:street:8701')
     expect(await find('Hotel Sacher, Philharmonikerstraße, Wien')).toBe('mhq:street:8701')
     expect(await find('Krems, Hauptstraße 5')).toBe('mhq:street:8704')
+    // A street without a type is known by its house number (#350).
+    expect(await find('Hotel Sacher, Graben 21, 1010 Wien')).toBe('mhq:street:8706')
+    expect(await find('4, Graben 21, 1010 Wien')).toBe('mhq:street:8706')
+    expect(await find('Krems, Graben 21, Wien')).toBe('mhq:street:8706')
   })
 
   it('bernau bei berlin: the street in a town typed with more of its name than the register has (#337)', async () => {

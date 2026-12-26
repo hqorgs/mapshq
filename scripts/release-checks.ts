@@ -206,6 +206,12 @@ const checks: Check[] = [
   [346, 'trg b. jelačića 5 zagreb', 'hr', /Jelačića 5\b.*Zagreb/i],
   [346, 'corso g. garibaldi 10 milano', 'it', /Garibaldi 10\b.*Milano/i],
   [346, 'Henryka Sienkiewicza 57, 15-002 Białystok', 'pl', /Sienkiewicza 57\b.*Białystok/i],
+  [350, 'Hotel Parc Naziunal, Il Fuorn 560, 7530 Zernez', 'ch', /^Il Fuorn 560\b.*Zernez/i],
+  [350, 'City syd, Østre Rosten 28-30, 7075 Trondheim', 'no', /^Østre Rosten (28|30)\b.*Trondheim/i],
+  [350, 'Restaurace, Strojírenská 396, 591 01 Žďár nad Sázavou', 'cz', /^Strojírenská 396\b.*Žďár/i],
+  [350, '4, Strojírenská 396, 591 01 Žďár nad Sázavou', 'cz', /^Strojírenská 396\b.*Žďár/i],
+  [350, 'Kiosk, Grandagarður 35, 101 Reykjavík', 'is', /^Grandagarður 35\b.*Reykjavík/i],
+  [350, 'Room 410, Kaļķu iela 1, Rīga', 'lv', /^Kaļķu iela 1\b.*Rīga/i],
   // Next data release: the county's own short type (`Mission Bl`) is indexed in its usual form too.
   [349, 'mission blvd fremont', 'us', /^Mission (Bl|Blvd|Boulevard), Fremont/i],
   [349, 'warm springs blvd fremont', 'us', /^Warm Springs (Bl|Blvd|Boulevard), Fremont/i],

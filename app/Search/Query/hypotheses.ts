@@ -816,19 +816,41 @@ function countriesSpeaking(query: TokenizedQuery, context: HypothesisContext): s
 }
 
 /**
+ * Whether a part of the query is words and their house number (`Grandagarður
+ * 35`, `12 Broadway`), on the side the country writes it, and no postcode.
+ */
+function isNumbered(part: readonly ClassifiedToken[], profile: CountryProfile): boolean {
+  const number = profile.numberPosition === 'first' ? part[0] : part.at(-1)
+  // `28-30` are two houses: no country writes a postcode of four digits with a hyphen.
+  const isRange = !!number && /^\d{1,2}-\d{1,3}$/.test(number.text) && number.text.length <= 5
+  return part.length > 1 && !!number && !!numberOf(number) && (isRange || !isFullPostcode(number, profile))
+    && part.some(token => token !== number && token.shape === 'word' && token.text.length > 1)
+}
+
+/**
  * The query from the part that names its street, where a company, a building
- * or anything else without a number comes before it (#341), and how many words
- * that leaves out. A town has to follow: in `Budapest, Váci utca 10` it is what comes before.
+ * or a flat comes before it (#341, #350), and how many words that leaves out.
+ * That part has a house number, or a street type and no number before it. A
+ * town has to follow: in `Budapest, Váci utca 10` it is what comes before.
  */
 function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile: CountryProfile): { query: TokenizedQuery, left: number } | undefined {
-  const street = classified.tokens.find(token => endsInType(token, profile))
-  if (!street || street.segment === classified.tokens[0]!.segment)
+  const parts = Map.groupBy(classified.tokens, token => token.segment)
+  const [first, ...later] = [...parts.keys()]
+  const hasDigit = (segment: number): boolean => parts.get(segment)!.some(token => /\d/.test(token.text))
+  const isTyped = (segment: number): boolean => parts.get(segment)!.some(token => endsInType(token, profile))
+  const townFollows = (segment: number): boolean => later.some(other => other > segment && parts.get(other)!.some(token => token.shape === 'word'))
+  // A flat is a number alone, or a word and a number before a street with its type: `Room 410, Kaļķu iela 1`.
+  const isFlat = (segment: number, street: number): boolean => !hasDigit(segment) || (!isTyped(segment) && (isTyped(street) || parts.get(segment)!.every(token => token.shape !== 'word')))
+  const numbered = later.find(segment => isNumbered(parts.get(segment)!, profile) && townFollows(segment))
+  const street = numbered !== undefined && [first!, ...later].every(segment => segment >= numbered || isFlat(segment, numbered))
+    ? numbered
+    : [first!, ...later].find(isTyped)
+  if (street === undefined || street === first || !townFollows(street))
     return undefined
-  const before = query.tokens.filter(token => token.segment < street.segment)
-  const tokens = query.tokens.filter(token => token.segment >= street.segment)
-  if (!tokens.some(token => token.segment > street.segment && token.shape === 'word') || before.some(token => /\d/.test(token.text)))
+  const before = query.tokens.filter(token => token.segment < street)
+  if (street !== numbered && before.some(token => /\d/.test(token.text)))
     return undefined
-  return { query: { ...query, tokens: tokens.map((token, index) => ({ ...token, index })) }, left: before.length }
+  return { query: { ...query, tokens: query.tokens.filter(token => token.segment >= street).map((token, index) => ({ ...token, index })) }, left: before.length }
 }
 
 /** The query without the unit typed after its house number, or its floor (#281, #338). */
