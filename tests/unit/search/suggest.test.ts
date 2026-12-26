@@ -1087,6 +1087,16 @@ describe('suggest pipeline (#53)', () => {
     expect((await run('pennsy')).degraded).toBe(false)
   })
 
+  it('keeps the streets it found when the search for the town runs out of time (#262)', async () => {
+    const forever = (signal?: AbortSignal) => new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)))
+    let towns = 0
+    const slowTowns = { search: (h, o) => h.every(({ kinds }) => kinds?.length === 1 && kinds[0] === 'place') ? (towns++, forever(o?.signal)) : index.search(h, o) } as StreetIndex
+    const outcome = await suggest({ q: 'pennsylvania avenue xqwzv', params: params({ countries: ['US'] }) }, { index: slowTowns, store: null, attribution }, { ...CONFIG, deadlineMs: 300 })
+    expect(towns).toBeGreaterThan(0)
+    expect(outcome.body.results[0]!.text).toMatch(/^Pennsylvania/)
+    expect(outcome.degraded).toBe(true)
+  })
+
   it('answers empty and too-short queries with no results', async () => {
     expect((await run('')).body.results).toEqual([])
     expect((await run(' a ')).body.results).toEqual([])

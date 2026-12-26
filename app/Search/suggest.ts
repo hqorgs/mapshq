@@ -837,7 +837,11 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const words = addressWords(hypotheses[0]!, searches[0]!)
     const hits = hitLists.flatMap((list, i) => found(list, i))
     if (words.length && !hits.some(hit => isWhereTyped(hit, words, searches[0]!.prefix !== false))) {
-      const { towns, degraded: fromDisk } = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing)
+      const { towns, degraded: fromDisk } = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing).catch((error) => {
+        // Out of time: the streets found are still an answer, only not one to keep (#262).
+        if (!hits.length || !(error instanceof ApiError) || error.code !== 'unavailable') throw error
+        return { towns: [], degraded: true }
+      })
       townsDegraded ||= fromDisk
       if (towns.length && !hits.some(hit => isInOneOf(hit, towns, words)))
         hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
