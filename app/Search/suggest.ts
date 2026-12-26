@@ -409,6 +409,16 @@ interface InTown { street: string, town: string }
 /** Most words of a town's name that are split off a query. */
 const MAX_TAIL_WORDS = 3
 
+/** The words of a street that name it, without its type. Undefined where it has no type, or nothing else. */
+function withoutType(words: readonly string[], country: string): string | undefined {
+  const types = profileFor(country)?.streetTypes
+  let telling = tellingWords(words, country)
+  // `crescent street montreal`, rue Crescent: a name that is a type itself, before the type.
+  if (!telling.length && words.length === 2 && words.every(word => types?.has(word)))
+    telling = words.slice(0, 1)
+  return telling.length && words.some(word => types?.has(word)) ? telling.join(' ') : undefined
+}
+
 /**
  * The street a query names with another type than it has, and the town it ends
  * in, when no street has all its words (#311): `lombard avenue san francisco`
@@ -421,18 +431,12 @@ function otherTypeTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
   const words = addressWords(reading, search)
   if (hits.some(hit => hit.document.kind === 'street' && !hit.droppedTokens))
     return []
-  const types = profileFor(reading.country)?.streetTypes
   const splits: InTown[] = []
   for (let n = 1; n <= MAX_TAIL_WORDS && n < words.length; n++) {
-    const before = words.slice(0, -n)
+    const street = withoutType(words.slice(0, -n), reading.country)
     const town = words.slice(-n).join(' ')
-    let telling = tellingWords(before, reading.country)
-    // `crescent street montreal`, rue Crescent: a name that is a type itself, before the type.
-    if (!telling.length && before.length === 2 && before.every(word => types?.has(word)))
-      telling = before.slice(0, 1)
-    // What is left out has to be a type, and what is left has to name something.
-    if (telling.length && town.length >= MIN_TOWN_PREFIX && before.some(word => types?.has(word)))
-      splits.push({ street: telling.join(' '), town })
+    if (street && town.length >= MIN_TOWN_PREFIX)
+      splits.push({ street, town })
   }
   const found = splits.filter(({ town }) => hits.some(({ document }) => document.kind === 'place' && (document.name === town || !!document.name_alt?.includes(town))))
   return found.length ? found : splits
@@ -909,26 +913,39 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (!tier1Result.degraded && !settled) {
     const typedWords = addressWords(hypotheses[0]!, searches[0]!)
     const streetInTown = hitLists.some(list => list.some(hit => hit.document.kind === 'street' && isWhereTyped(hit, typedWords, searches[0]!.prefix !== false)))
-    const inTown = searches.flatMap((search, i) => {
-      if (kinds && !kinds.includes('street')) return []
-      const hits = hitLists[i] ?? []
-      const missed = townMissed(hypotheses[i]!, search, hits)
-      const begun = missed ? undefined : deps.towns && townBeingTyped(hypotheses[i]!, search, hits, deps.towns)
-      const typed: InTown[] = missed ? [missed] : begun ? begun.towns.map(town => ({ street: begun.street, town })) : streetInTown ? [] : otherTypeTyped(hypotheses[i]!, search, hits)
-      return typed.map(({ street, town }) => ({ i, search: { ...search, text: street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false } }))
-    })
-    if (inTown.length) {
+    const wanted = !kinds || kinds.includes('street')
+    /** Looks for the streets, each in its town alone, and returns the readings none was found for. */
+    const look = async (asked: ReadonlyArray<InTown & { i: number }>): Promise<number[]> => {
+      if (!asked.length)
+        return []
       try {
-        const more = await searchTier1(deps, inTown.map(t => t.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-        inTown.forEach(({ i }, n) => { hitLists[i] = [...hitLists[i]!, ...more.hitLists[n]!] })
+        const more = await searchTier1(deps, asked.map(({ i, street, town }) => ({ ...searches[i]!, text: street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false })), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
         townsDegraded ||= more.degraded
+        const without = [...new Set(asked.map(({ i }) => i))].filter(i => asked.every((one, n) => one.i !== i || !more.hitLists[n]!.length))
+        asked.forEach(({ i }, n) => { hitLists[i] = [...hitLists[i]!, ...more.hitLists[n]!] })
+        return without
       }
       catch (error) {
         // The streets around the town are still an answer, only not one to keep.
         if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
         townsDegraded = true
+        return []
       }
     }
+    /** The towns that were begun: a street not found there may have another type. */
+    const begun = new Map<number, InTown[]>()
+    const none = await look(!wanted ? [] : searches.flatMap((search, i) => {
+      const hits = hitLists[i] ?? []
+      const missed = townMissed(hypotheses[i]!, search, hits)
+      const typed = missed ? undefined : deps.towns && townBeingTyped(hypotheses[i]!, search, hits, deps.towns)
+      const others = streetInTown ? [] : otherTypeTyped(hypotheses[i]!, search, hits)
+      const street = typed && others.length ? withoutType(typed.street.split(' '), hypotheses[i]!.country) : undefined
+      if (typed && street)
+        begun.set(i, typed.towns.map(town => ({ street, town })))
+      const asked: InTown[] = missed ? [missed] : typed ? typed.towns.map(town => ({ street: typed.street, town })) : others
+      return asked.map(one => ({ i, ...one }))
+    }))
+    await look(none.flatMap(i => (begun.get(i) ?? []).map(one => ({ i, ...one }))))
   }
   if (!tier1Result.degraded && !settled && (!kinds || kinds.includes('place'))) {
     const asked = searches.flatMap((search, i) => {

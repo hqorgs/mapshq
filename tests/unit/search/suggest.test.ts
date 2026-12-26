@@ -566,8 +566,16 @@ describe('suggest pipeline (#53)', () => {
       doc('8114', 'street', 'ES', 'Calle Vía Palma', 'Manacor', [], 700_000),
     ])
     await index.activate('types')
-    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    // As production runs it, a town typed in full may still be one that is begun.
+    const towns = (await loadBigTowns(index))!
+    const ask = async (q: string, country: string, more: { towns?: BigTowns }) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution, ...more }, CONFIG)).body.results.map(r => r.id)
+    const find = async (q: string, country: string) => {
+      const found = await ask(q, country, { towns })
+      expect([q, (await ask(q, country, {}))[0]]).toEqual([q, found[0]])
+      return found
+    }
     expect((await find('lombard avenue san francisco', 'US'))[0]).toBe('mhq:street:8101')
+    expect((await ask('lombard avenue san fran', 'US', { towns }))[0]).toBe('mhq:street:8101')
     expect((await find('lombard st san francisco', 'US'))[0]).toBe('mhq:street:8101')
     // Where a town has the street typed, that one, and without a town every one.
     expect((await find('lombard avenue oxnard', 'US'))[0]).toBe('mhq:street:8102')
@@ -598,7 +606,8 @@ describe('suggest pipeline (#53)', () => {
       doc('8307', 'place', 'Montréal', 'Montréal', 800_000),
     ])
     await index.activate('montreal')
-    const first = async (q: string) => (await suggest({ q, params: params({ countries: ['CA'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    const towns = (await loadBigTowns(index))!
+    const first = async (q: string) => (await suggest({ q, params: params({ countries: ['CA'] }) }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
     for (const [q, id] of [['sherbrooke street west montreal', '8301'], ['sherbrooke st w montreal', '8301'], ['sherbrooke ouest montreal', '8301'], ['sherbrooke street east montreal', '8302'], ['saint catherine street west montreal', '8303'], ['sainte catherine st e montreal', '8304'], ['crescent street montreal', '8305'], ['crescent street toronto', '8306']] as const)
       expect([q, await first(q)]).toEqual([q, `mhq:street:${id}`])
   })

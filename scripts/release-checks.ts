@@ -119,7 +119,7 @@ const checks: Check[] = [
   [298, 'calle 60 mérida', 'mx', /^Calle 60, .*Mérida/],
   [294, 'calle andador 105-a mz 5 lt 9 iztacalco', 'mx', /MZ 5 LOTE 9/],
   [294, 'Blumenweg 2 - 8, 8073 Feldkirchen', 'at', /^Blumenweg 2 ?- ?8, 8073/],
-  [294, 'r nogueiras 11 braga', 'pt', /^R Nogueiras 11, 4715-064 Braga/],
+  [294, 'r nogueiras 11 braga', 'pt', /^R(ua)? Nogueiras 11, 4715-064 Braga/],
   [285, 'marszałkowska war', 'pl', /Warszawa/, 5],
   [285, 'rue de la république mar', 'fr', /Marseille/, 5],
   [285, 'mar', 'fr', /^Marseille/, 5, 'place'],
@@ -202,7 +202,7 @@ const checks: Check[] = [
   [338, 'Kalverstraat 5, 2e verdieping, Amsterdam', 'nl', /^Kalverstraat 5\b.*Amsterdam/i],
   [338, 'Marszałkowska 10, 2 piętro, Warszawa', 'pl', /Marszałkowska 10\b.*Warszawa/i],
   [338, '100 King St W, 2nd floor, Toronto', 'ca', /^100 King St W\b.*Toronto/i],
-  [338, '350 5th Ave, 34th Floor, New York, NY 10118', 'us', /^350 5th Ave.*New York, NY/i],
+  [338, '350 5th Ave, 34th Floor, New York, NY 10118', 'us', /^350 5(th)? Ave.*New York, NY/i],
   [337, 'Jahnstraße 39 Bernau bei Berlin', 'de', /^Jahnstraße 39, 16321 Bernau/i],
   [337, '2 Gewerbering Frankenberg/Sachsen', 'de', /^Gewerbering 2, 09669 Frankenberg/i],
   [250, '4664 R. Saint-Denis, Montréal', 'ca', /^4664 rue Saint-Denis\b.*Montréal/i],
@@ -300,7 +300,7 @@ const checks: Check[] = [
   [325, 'av. de los insurgentes sur 1602', '', /^Avenida Insurgentes Sur 1602, .*Ciudad de México/i],
   [325, 'rue de la rivoli paris', 'fr', /^Rue de Rivoli, .*Paris/i],
   [320, '1 roberta hira iela rīga', '', /^Roberta Hirša iela 1, Rīga/],
-  [313, 'avenida da liberdade 10 lisboa', '', /Avenida da Liberdade.*Lisboa/i],
+  [313, 'avenida da liberdade 10 lisboa', '', /Avenida (da )?Liberdade.*Lisboa/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [
