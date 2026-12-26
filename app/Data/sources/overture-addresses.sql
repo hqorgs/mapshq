@@ -91,7 +91,9 @@
 -- Charleroi puts the letters of its section behind the name (`Rue de la Paix (MT)`, 20,522 rows). It becomes the
 -- postal city, as the register's own postcodes confirm: MT is 6061, Montignies-sur-Sambre.
 --
--- Mexico's register repeats the type in 158,000 rows (`CALLE CALLE DEL QUINTO SOL`), and says `SIN VALOR`,
+-- Mexico's register repeats the type in 158,000 rows (`CALLE CALLE DEL QUINTO SOL`), also shortened or without its
+-- accent (`AVENIDA AV. HIDALGO`), and calls 430,000 addresses' street a `CALLE` before what it really is
+-- (`CALLE AVENIDA MORELOS`, #352): that is Avenida Morelos, and the register's name stays in `street_alt`. It says `SIN VALOR`,
 -- `* SN` or `LOTE BALDIO` (vacant lot) where there is no number. Behind the number it writes the one before in
 -- brackets (`16(202)`, about 80,000 rows), the block and lot (`8-MZ 11 LOTE 8`) or the floor (`56ALTOS`), and behind
 -- `SN` a lot or a mark of its own (`SN,LOTE10`, `SN,L5`): people type the number, and the rest is no part of it.
@@ -229,6 +231,22 @@ WITH source AS (
       WHEN i = 1 THEN coalesce(MAP {'R': 'RUA', 'AV': 'AVENIDA', 'TV': 'TRAVESSA', 'PCT': 'PRACETA', 'ESTR': 'ESTRADA', 'LG': 'LARGO', 'URB': 'URBANIZAÇÃO', 'BR': 'BAIRRO', 'CAM': 'CAMINHO', 'SIT': 'SÍTIO', 'SITIO': 'SÍTIO', 'PC': 'PRAÇA', 'BC': 'BECO', 'QTA': 'QUINTA', 'CC': 'CALÇADA', 'MTE': 'MONTE', 'AL': 'ALAMEDA', 'CSL': 'CASAL', 'VR': 'VEREDA', 'CAN': 'CANADA', 'LOTEAM': 'LOTEAMENTO', 'AZ': 'AZINHAGA', 'IMP': 'IMPASSE', 'ALDT': 'ALDEAMENTO', 'VLA': 'VIELA', 'LAD': 'LADEIRA', 'PTO': 'PÁTIO', 'RAMP': 'RAMPA', 'CPO': 'CAMPO', 'VL': 'VILA', 'ESCNH': 'ESCADINHAS', 'ZN': 'ZONA', 'HRD': 'HERDADE', 'QLHA': 'QUELHA', 'ROT': 'ROTUNDA', 'ESC': 'ESCADAS', 'PQ': 'PARQUE', 'JRD': 'JARDIM', 'TERR': 'TERREIRO', 'LEV': 'LEVADA', 'PTE': 'PONTE', 'ENT': 'ENTRADA', 'CCNH': 'CALÇADINHA', 'ARRM': 'ARRUAMENTO', 'VAR': 'VARIANTE', 'RAM': 'RAMAL', 'CRC': 'CIRCULAR'}[word], word)
       ELSE coalesce(MAP {'DR': 'DOUTOR', 'DRA': 'DOUTORA', 'PROF': 'PROFESSOR', 'ENG': 'ENGENHEIRO', 'GEN': 'GENERAL', 'INF': 'INFANTE', 'CAP': 'CAPITÃO', 'CMDT': 'COMANDANTE', 'ALM': 'ALMIRANTE', 'FR': 'FREI', 'COR': 'CORONEL', 'CONS': 'CONSELHEIRO', 'TEN': 'TENENTE', 'VISC': 'VISCONDE', 'MQ': 'MARQUÊS', 'DQ': 'DUQUE', 'ARQ': 'ARQUITETO', 'PE': 'PADRE', 'BRIG': 'BRIGADEIRO', 'SARG': 'SARGENTO', 'ALF': 'ALFERES', 'MAJ': 'MAJOR', 'MONS': 'MONSENHOR', 'EMB': 'EMBAIXADOR', 'STA': 'SANTA', 'STO': 'SANTO', 'NSA': 'NOSSA', 'SRA': 'SENHORA', 'SR': 'SENHOR', 'QTA': 'QUINTA', 'BR': 'BAIRRO', 'URB': 'URBANIZAÇÃO'}[word], word) END), ' ') END AS pt_street
   FROM once
+), mexican AS (
+  SELECT *, CASE WHEN country = 'MX'
+    THEN str_split(regexp_replace(regexp_replace(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '^(\S+ \p{L}{1,4}\.)(\p{L}{2})', '\1 \2'), '\s+', ' ', 'g'), ' ') END AS mx
+  FROM in_words
+), mexican_type AS (
+  SELECT *, CASE WHEN len(mx) > 2 THEN coalesce(MAP {'C.': 'CALLE', 'AV': 'AVENIDA', 'AV.': 'AVENIDA', 'AVE': 'AVENIDA', 'AVE.': 'AVENIDA', 'BLVD': 'BOULEVARD', 'BLVD.': 'BOULEVARD', 'CALZ': 'CALZADA', 'CALZ.': 'CALZADA',
+      'CARR': 'CARRETERA', 'CARR.': 'CARRETERA', 'CDA': 'CERRADA', 'CDA.': 'CERRADA', 'CJON': 'CALLEJÓN', 'CJON.': 'CALLEJÓN', 'CTO': 'CIRCUITO', 'CTO.': 'CIRCUITO', 'PRIV': 'PRIVADA', 'PRIV.': 'PRIVADA', 'PROL': 'PROLONGACIÓN', 'PROL.': 'PROLONGACIÓN'}[upper(mx[2])], mx[2]) END AS mx_type
+  FROM mexican
+), mexican_once AS (
+  SELECT *, CASE WHEN strip_accents(upper(mx_type)) = strip_accents(upper(mx[1])) THEN list_concat(mx[1:1], mx[3:]) ELSE mx END AS mx_words FROM mexican_type
+), mexican_name AS (
+  SELECT *, array_to_string(mx_words, ' ') AS mx_register,
+    CASE WHEN len(mx_words) = len(mx) AND upper(mx[1]) = 'CALLE' AND list_contains(['AVENIDA', 'BOULEVARD', 'BULEVAR', 'CALZADA', 'CALLEJON', 'PRIVADA', 'CERRADA', 'PROLONGACION', 'ANDADOR', 'CIRCUITO', 'RETORNO', 'PASEO', 'CAMINO',
+        'CARRETERA', 'LIBRAMIENTO', 'DIAGONAL', 'EJE', 'PASAJE', 'VEREDA', 'BRECHA', 'PERIFERICO', 'VIADUCTO', 'CORREDOR', 'AUTOPISTA'], strip_accents(upper(mx_type)))
+      THEN array_to_string(list_concat([mx_type], mx[3:]), ' ') END AS mx_street
+  FROM mexican_once
 )
 SELECT
   coalesce(
@@ -262,9 +280,7 @@ SELECT
     WHEN it_street <> '' THEN it_street
     WHEN country = 'US' THEN nullif(array_to_string(us_words, ' '), '')
     WHEN country = 'BE' THEN nullif(regexp_replace(trim(street), ' ?\([A-Z]{2}\)$', ''), '')
-    WHEN country = 'MX' AND split_part(trim(street), ' ', 1) = split_part(trim(street), ' ', 2) AND split_part(trim(street), ' ', 3) <> ''
-    THEN trim(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 1))
-    WHEN country = 'MX' THEN nullif(regexp_replace(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '(\p{L})\(', '\1 ('), '')
+    WHEN country = 'MX' THEN nullif(regexp_replace(coalesce(mx_street, mx_register), '(\p{L})\(', '\1 ('), '')
     WHEN country = 'CA' AND regexp_matches(trim(street), '^\D*\p{L} \d+[A-Za-z]? (RD|LINE|HWY)( [NSEW]{1,2})?$')
       AND NOT regexp_matches(trim(street), '\b(No|Number|Line|Road|Rd|Street|St|Route|Rte|Highway|Hwy|Old|Trunk|Rang|Firelane|Fire) \d+[A-Z]? [A-Z]+( [NSEW]{1,2})?$', 'i')
     THEN regexp_replace(replace(replace(replace(trim(street), ' RD', ' Road'), ' LINE', ' Line'), ' HWY', ' Highway'), '^(\D*\p{L}) (\d+[A-Za-z]?) (Road|Line|Highway)( [NSEW]{1,2})?$', '\1 \3 \2\4')
@@ -310,5 +326,5 @@ SELECT
   'unknown' AS placement,
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
-  CASE WHEN ca_route.route <> '' THEN 'Route ' || upper(ca_route.route) WHEN es_other <> '' THEN es_other WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
-FROM in_words
+  CASE WHEN ca_route.route <> '' THEN 'Route ' || upper(ca_route.route) WHEN mx_street IS NOT NULL THEN mx_register WHEN es_other <> '' THEN es_other WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
+FROM mexican_name

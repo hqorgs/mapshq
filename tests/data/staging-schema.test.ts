@@ -457,18 +457,33 @@ describe('staging schema (#21)', () => {
 
   it('writes a Mexican street\'s type once, and knows what its register says for no number (#307)', async () => {
     const file = join(root, 'mexico-types.parquet')
-    const rows: Array<[string, string, string, string]> = [
+    const rows: Array<[string, string, string, string, string?]> = [
       ['CALLE CALLE DEL QUINTO SOL', '09', 'CALLE DEL QUINTO SOL', '9'],
       ['RETORNO RETORNO DE TRUENO', 'SIN VALOR', 'RETORNO DE TRUENO', 'SN'],
       ['CALLE CALLE', '* SN', 'CALLE CALLE', 'SN'],
       ['CALLE JALISCO', 'LOTE BALDIO', 'CALLE JALISCO', 'SN'],
       ['CALLE JALISCO', 'SN', 'CALLE JALISCO', 'SN'],
       ['CALLE JALISCO', '105-A', 'CALLE JALISCO', '105-A'],
+      // The same type shortened, or without its accent (#352).
+      ['AVENIDA AV. HIDALGO', '1', 'AVENIDA HIDALGO', '1'],
+      ['AVENIDA AV.VILLA DEL CARBÓN', '1', 'AVENIDA VILLA DEL CARBÓN', '1'],
+      ['CALLEJÓN CALLEJON FELIPA GARCIA', '1', 'CALLEJÓN FELIPA GARCIA', '1'],
+      ['CALLE C. 102', '1', 'CALLE 102', '1'],
+      // What the street really is, and the register's name for search.
+      ['CALLE AVENIDA MORELOS', '1', 'AVENIDA MORELOS', '1', 'CALLE AVENIDA MORELOS'],
+      ['CALLE BLVD. UNIVERSITARIO', '1', 'BOULEVARD UNIVERSITARIO', '1', 'CALLE BLVD. UNIVERSITARIO'],
+      ['CALLE RETORNO 44 DE AVENIDA DEL TALLER', '1', 'RETORNO 44 DE AVENIDA DEL TALLER', '1', 'CALLE RETORNO 44 DE AVENIDA DEL TALLER'],
+      // A name of its own, a street named by a letter, and a private one off a street.
+      ['CALLE PRIVADA', '1', 'CALLE PRIVADA', '1'],
+      ['CALLE C NORTE', '1', 'CALLE C NORTE', '1'],
+      ['PRIVADA CALLE QUINTA', '1', 'PRIVADA CALLE QUINTA', '1'],
+      ['OTRO CARRETERA NACIONAL', '1', 'CARRETERA NACIONAL', '1'],
+      ['AVENIDA PASEO DE LA REFORMA', '1', 'AVENIDA PASEO DE LA REFORMA', '1'],
     ]
-    await writeOverture(file, rows.map(([street, number], i) => [`t${i}`, 'MX', street, number, ['Chihuahua', 'Delicias'], 'mx/test', -105.47, 28.19]))
+    await writeOverture(file, rows.map(([street, number], i) => [`t${String(i).padStart(2, '0')}`, 'MX', street, number, ['Chihuahua', 'Delicias'], 'mx/test', -105.47, 28.19]))
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'MX' })
-    const got = await Array.fromAsync(duckdbRows<{ street: string, number: string }>(`SELECT street, number FROM (${sql}) ORDER BY source_id`))
-    expect(got.map(row => [row.street, row.number])).toEqual(rows.map(([, , street, number]) => [street, number]))
+    const got = await Array.fromAsync(duckdbRows<{ street: string, number: string, street_alt: string | null }>(`SELECT street, number, street_alt FROM (${sql}) ORDER BY source_id`))
+    expect(got.map(row => [row.street, row.number, row.street_alt])).toEqual(rows.map(([, , street, number, other]) => [street, number, other ?? null]))
   })
 
   it('keeps the number people type of one written with something behind it (#307)', async () => {

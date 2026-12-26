@@ -38,9 +38,10 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * 12: a Mexican number without the older one, lot or floor behind it, and a US one without its flat, #307;
  * 13: a Canadian road's number behind its type, a French one's name behind it, and Prince Edward Island's route as its other name, #331;
  * American towns without their state, ZIP code or remarks and no house number before a street, French units out of the number, no leading zeros in Spain and Portugal, #307;
- * 14: a Czech village without street names as the street of its houses, #347).
+ * 14: a Czech village without street names as the street of its houses, #347;
+ * 15: a Mexican street by its own type, not as a `CALLE AVENIDA`, #352).
  */
-export const STAGING_VERSION = 14
+export const STAGING_VERSION = 15
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
