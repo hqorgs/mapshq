@@ -448,9 +448,12 @@ rows S28 and S42).
 
 ## Importance
 
-Formula version 1, documented at the top of `app/Data/Importance.ts`: capped-log address count,
+Formula version 2, documented at the top of `app/Data/Importance.ts`: capped-log address count,
 locality size and road class for streets, population and admin level for places, scaled to an
 integer in `[0, 1000000]`. A locality's size is its population: the nearest GeoNames place within 30 km
 that goes by one of the street's locality names (`app/Data/Populations.ts`), or its address count times
-two where GeoNames has none. A formula change bumps `IMPORTANCE_VERSION`, which the shard manifests
+two where GeoNames has none. On top come the Wikipedia articles about a street (#328), which tell the
+Unter den Linden people mean from a longer one: `app/Data/KnownStreets.ts` matches the streets of
+`database/data/known-streets.json` by name and place. Refresh the file once or twice a year with
+`bun scripts/known-streets.ts`. A formula change bumps `IMPORTANCE_VERSION`, which the shard manifests
 record.

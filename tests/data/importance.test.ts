@@ -112,16 +112,27 @@ describe('importance (#36)', () => {
     })
   }
 
+  it('puts a street people know before a longer one of the same name (production: "unter den linden", #328)', () => {
+    const duisburg = streetImportance({ addresses: 190, localityAddresses: 0, localityPopulation: 498_000, name: 'unter den linden' })
+    const berlin = { addresses: 40, localityAddresses: 0, localityPopulation: 3_426_000, name: 'unter den linden' }
+    expect(streetImportance(berlin)).toBeLessThan(duisburg)
+    expect(streetImportance({ ...berlin, articles: 50 })).toBeGreaterThan(duisburg)
+    // Nobody wrote about it: the value is what it was.
+    expect(streetImportance({ ...berlin, articles: 0 })).toBe(streetImportance(berlin))
+    expect(streetImportance({ addresses: 1e9, localityAddresses: 1e12, name: 'route nationale 7', articles: 1e6 })).toBe(IMPORTANCE_MAX)
+  })
+
   it('changes output only with a version bump', () => {
-    // Pinned outputs of formula version 1. If these change, bump IMPORTANCE_VERSION and re-pin.
+    // Pinned outputs of formula version 2. If these change, bump IMPORTANCE_VERSION and re-pin.
     const pinned: Record<number, number[]> = {
-      1: [
+      2: [
         streetImportance({ addresses: 10, localityAddresses: 1_000, name: 'rue de la paix' }),
         streetImportance({ addresses: 200, localityAddresses: 150_000, name: 'avenue foch' }),
         placeImportance({ population: 50_000, level: 'town' }),
+        streetImportance({ addresses: 200, localityAddresses: 150_000, name: 'avenue foch', articles: 10 }),
       ],
     }
-    expect(IMPORTANCE_VERSION).toBe(1)
-    expect(pinned[IMPORTANCE_VERSION]).toEqual([341100, 743072, 542770])
+    expect(IMPORTANCE_VERSION).toBe(2)
+    expect(pinned[IMPORTANCE_VERSION]).toEqual([341100, 743072, 542770, 872966])
   })
 })

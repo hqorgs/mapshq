@@ -2,7 +2,7 @@
  * Importance (#36): one integer per street and place document, the final
  * ranking tie-break and the collection's default sort.
  *
- * Formula version 1. Every input is squashed with a capped log so one huge
+ * Formula version 2. Every input is squashed with a capped log so one huge
  * value cannot dominate, then blended with fixed weights and scaled to an
  * integer in `[0, IMPORTANCE_MAX]`, the same scale in every country:
  *
@@ -11,6 +11,7 @@
  *   street = 0.50 L(addresses on the street, 2 000)
  *          + 0.35 L(locality size, 2 000 000)
  *          + 0.15 road class
+ *          + 0.25 L(Wikipedia articles about it, 100)
  *
  *   place  = 0.60 L(population, 10 000 000) + 0.40 admin weight
  *
@@ -22,13 +23,17 @@
  * 0.85 for a region, 0.7 for a district, 0.55 for a city, 0.35 for a town,
  * 0.2 for a village or hamlet.
  *
+ * The articles come on top (#328): a street nobody wrote about keeps the value
+ * version 1 gave it, and a street people know, by `KnownStreets`, stands before a
+ * longer one of the same name. The sum is capped at `IMPORTANCE_MAX`.
+ *
  * More addresses never lower the value (every term is non-decreasing in
  * its input), and the result is always an integer, never null. Changing
  * any constant here changes the output, so it must bump
  * `IMPORTANCE_VERSION`, which every manifest records.
  */
 
-export const IMPORTANCE_VERSION = 1
+export const IMPORTANCE_VERSION = 2
 /** Matches `config.mapshq.rank.importanceCeiling`. */
 export const IMPORTANCE_MAX = 1_000_000
 export const PEOPLE_PER_ADDRESS = 2
@@ -36,6 +41,8 @@ export const PEOPLE_PER_ADDRESS = 2
 const W_ADDRESSES = 0.5
 const W_LOCALITY = 0.35
 const W_ROAD = 0.15
+const W_ARTICLES = 0.25
+const CAP_ARTICLES = 100
 const CAP_ADDRESSES = 2_000
 const CAP_LOCALITY = 2_000_000
 const W_POPULATION = 0.6
@@ -99,6 +106,8 @@ export interface StreetImportanceInput {
   name: string
   /** The source marks the road as major or numbered. */
   markedMajor?: boolean
+  /** Wikipedia articles about the street (`KnownStreets`, #328). */
+  articles?: number
 }
 
 /** Locality size used by the formula: population, else addresses times `PEOPLE_PER_ADDRESS`. */
@@ -110,6 +119,7 @@ export function streetImportance(input: StreetImportanceInput): number {
   const score = W_ADDRESSES * squash(input.addresses, CAP_ADDRESSES)
     + W_LOCALITY * squash(localitySize(input), CAP_LOCALITY)
     + W_ROAD * ROAD_SCORE[roadClass(input.name, input.markedMajor)]
+    + W_ARTICLES * squash(input.articles ?? 0, CAP_ARTICLES)
   return scale(score)
 }
 

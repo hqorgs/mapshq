@@ -50,6 +50,7 @@ import { princelyForms } from '../Search/princelyStreets'
 import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { duckdbExec, duckdbRows } from './duckdb'
+import type { KnownStreets } from './KnownStreets'
 import type { LocalityPopulations } from './Populations'
 import type { Extent, PreviousStreetIds } from './PreviousStreets'
 import type { StreetNames } from './StreetNames'
@@ -502,15 +503,15 @@ function bilingualHalves(raw: string): string[] {
  * A row's document, checked as the release will check it, so a bad one fails
  * here naming its country and street, not at assembly naming a shard line.
  */
-export function checkedDocument(row: DocumentRow, populations?: LocalityPopulations, streetNames?: StreetNames): StreetImportDocument {
-  const doc = toDocument(row, populations, streetNames)
+export function checkedDocument(row: DocumentRow, populations?: LocalityPopulations, streetNames?: StreetNames, knownStreets?: KnownStreets): StreetImportDocument {
+  const doc = toDocument(row, populations, streetNames, knownStreets)
   const problems = streetDocumentProblems(doc)
   if (problems.length)
     throw new Error(`${row.country}: the document for street ${JSON.stringify(row.street)} (locality ${JSON.stringify(row.locality)}) is invalid: ${problems.join('; ')}`)
   return doc
 }
 
-export function toDocument(row: DocumentRow, populations?: LocalityPopulations, streetNames?: StreetNames): StreetImportDocument {
+export function toDocument(row: DocumentRow, populations?: LocalityPopulations, streetNames?: StreetNames, knownStreets?: KnownStreets): StreetImportDocument {
   const profile = profileFor(row.country)
   const display = (row.street ?? '').trim()
   const village = display === ''
@@ -580,6 +581,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
   // Found by its post town too, which is no reason to rank a suburb as high as the city.
   const locality = localityList([...towns, ...(row.post_towns ?? []).map(townName), ...districts], profile, dLocality)
   // Found by its district's name, but as large as its town: Arluno, in the province of Milan, is not a city of 1.3 million (#274).
+  const articles = village ? 0 : knownStreets?.articlesOf([name, ...altSet], [row.min_lat, row.min_lon, row.max_lat, row.max_lon]) ?? 0
   const population = populations?.of(localityList(towns, profile, dLocality), row.lat, row.lon)
 
   return {
@@ -592,7 +594,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     country: row.country,
     location: [round6(row.lat), round6(row.lon)],
     bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
-    importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: population, name: name || foldText(dLocality) }),
+    importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: population, name: name || foldText(dLocality), articles }),
     n_addr: Number(row.n_addr),
     d_street: village ? displayCase(dLocality, profile?.languages) : displayCase(display, profile?.languages, { types: profile?.streetTypes, capitals: row.capitals ?? false }),
     d_locality: displayCase(dLocality, profile?.languages),
@@ -647,6 +649,8 @@ export interface ClusterReport {
   localitiesSha256?: string | null
   /** Hash of the locality populations importance used (#36); null without them. */
   populationsSha256?: string | null
+  /** Hash of the known streets importance used (#328); null without them. */
+  knownStreetsSha256?: string | null
   /** Where street names in a second language came from (#257), credited by the release; null without them. */
   streetNames?: { slug: string, sha256: string, downloaded: string } | null
   /** The release whose street ids were kept (#263); null for a first release. */
@@ -678,6 +682,8 @@ export interface ClusterOptions {
   populations?: LocalityPopulations
   /** The country's street names in its other official language (#257). */
   streetNames?: StreetNames
+  /** The country's streets that Wikipedia writes about (#328); none counts as known without them. */
+  knownStreets?: KnownStreets
   /** The ids the previous release gave this country's streets (#263). */
   previous?: PreviousStreetIds
   onProgress?: (percent: number, message: string) => void | Promise<void>
@@ -699,6 +705,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
   const current = existing?.clusteringVersion === CLUSTERING_VERSION && existing.importanceVersion === IMPORTANCE_VERSION
     && (existing.localitiesSha256 ?? null) === localitiesSha256
     && (existing.populationsSha256 ?? null) === (options.populations?.sha256 ?? null)
+    && (existing.knownStreetsSha256 ?? null) === (options.knownStreets?.sha256 ?? null)
     && (existing.streetNames?.sha256 ?? null) === (options.streetNames?.sha256 ?? null)
     && (existing.previousRelease ?? null) === (options.previous?.release ?? null)
   if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File) && existsSync(streetOnlyFile(buildDir, country)))
@@ -795,7 +802,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     if (isBilingual) {
       const collected: StreetImportDocument[] = []
       for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn)) {
-        const doc = checkedDocument(row, options.populations, options.streetNames)
+        const doc = checkedDocument(row, options.populations, options.streetNames, options.knownStreets)
         if (!(row.street ?? '').trim()) villages++
         collected.push(doc)
       }
@@ -820,7 +827,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     else {
       async function* lines(): AsyncGenerator<string> {
         for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn)) {
-          const doc = checkedDocument(row, options.populations, options.streetNames)
+          const doc = checkedDocument(row, options.populations, options.streetNames, options.knownStreets)
           documents++
           addresses += doc.n_addr
           if (!(row.street ?? '').trim()) villages++
@@ -847,6 +854,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
       conflatedSha256: await sha256File(conflated),
       localitiesSha256,
       populationsSha256: options.populations?.sha256 ?? null,
+      knownStreetsSha256: options.knownStreets?.sha256 ?? null,
       streetNames: options.streetNames ? { slug: options.streetNames.slug, sha256: options.streetNames.sha256, downloaded: options.streetNames.downloaded } : null,
       previousRelease: options.previous?.release ?? null,
       ...(options.previous ? { keptIds } : {}),
