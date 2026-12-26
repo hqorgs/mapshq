@@ -183,6 +183,10 @@ describe('a large town typed at the end (#296)', () => {
       expect(read(q)[0]).toStartWith('US primary')
   })
 
+  it('reads R. before a street of Quebec as rue (#250)', () => {
+    expect(buildHypotheses('4664 R. Saint-Denis, Montréal', { countries: ['CA'] }).map(h => [h.search.text, h.houseNumber?.number])).toEqual([['rue st denis montreal', '4664']])
+  })
+
   it('takes the country of a large town where people shorten one of the words so (#333)', () => {
     const towns = { countriesOf: (name: string) => ({ hamburg: ['DE'], kobenhavn: ['DK'], boston: ['US'], valencia: ['ES', 'VE'], london: ['GB'] } as Record<string, string[]>)[name] ?? [] }
     const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country} ${h.reason}: ${h.search.text}`)

@@ -14,6 +14,7 @@ export default defineProfile({
   numberPosition: 'first',
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   streetPostcodeArea: true,
+  openingTypes: { r: 'rue' },
   // Quebec's register writes `rue Sherbrooke O`.
   words: { ...NORTH_AMERICAN_DIRECTIONALS, ...FRENCH_DIRECTIONALS },
   // The register's symbols are written out while staging (#317); people type these for them.

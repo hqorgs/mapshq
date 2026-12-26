@@ -197,6 +197,7 @@ const checks: Check[] = [
   [338, '350 5th Ave, 34th Floor, New York, NY 10118', 'us', /^350 5th Ave.*New York, NY/i],
   [337, 'Jahnstraße 39 Bernau bei Berlin', 'de', /^Jahnstraße 39, 16321 Bernau/i],
   [337, '2 Gewerbering Frankenberg/Sachsen', 'de', /^Gewerbering 2, 09669 Frankenberg/i],
+  [250, '4664 R. Saint-Denis, Montréal', 'ca', /^4664 rue Saint-Denis\b.*Montréal/i],
   [333, 'gr. bleichen 10 hamburg', '', /^Große Bleichen 10\b.*Hamburg/i],
   [346, 'Jono Dailidės g. 6, 68307 Marijampolė', 'lt', /Dailidės g\. 6\b.*Marijampol/i],
   [346, 'Piazza Giulio Cesare 16, 33050 Gonars', 'it', /Cesare 16\b.*Gonars/i],
