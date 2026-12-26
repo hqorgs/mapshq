@@ -4,13 +4,14 @@ import { Job } from '@stacksjs/queue'
 import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { businessSourceRelease } from '../Data/BusinessHouses'
 import { assertNoBuildCollisions, conflateCountry } from '../Data/Conflation'
-import { POSTCODE_COUNTRIES, type PostcodeFiles, postcodeFiles } from '../Data/MissingPostcodes'
+import { blockPostcodes, POSTCODE_COUNTRIES, type PostcodeFiles, postcodeFiles } from '../Data/MissingPostcodes'
 import { attachSourceReleases } from '../Data/Orchestration'
 import { overturePlacesPath } from '../Data/Pois'
 import { postTownsFile } from '../Data/PostTowns'
 import { settlementsOf } from '../Data/Settlements'
 import { POSTCODE_REGISTERS, type RegisterPostcodeFile, registerPostcodeFile } from '../Data/RegisterPostcodes'
 import { sourceTable } from '../Data/SourcePriority'
+import { stagedRangesFile, tigerDir } from '../Data/TigerRanges'
 import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
 import { INGESTED_STATUSES } from './StageSourceJob'
@@ -69,6 +70,8 @@ export default new Job({
           await attachSourceReleases(build.id as number, [businesses])
         postcodes = await postcodeFiles({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved, ...(businesses === null ? {} : { businesses: { places: overturePlacesPath(overtureRelease), release: overtureRelease } }) })
       }
+      // The United States' ranges are staged before this step, for the streets no address names (#270).
+      postcodes ??= await blockPostcodes(country, stagedRangesFile(dir), join(tigerDir(dir), 'postcodes.parquet'))
       const { report, skipped } = await conflateCountry({
         buildDir: dir,
         country,

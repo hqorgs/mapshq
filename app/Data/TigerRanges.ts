@@ -58,6 +58,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { canonicalText } from '../Search/CountryProfile'
+import { ROAD_NUMBER, roadNumberKey } from '../Search/numberedRoads'
 import { numberedKey } from '../Search/numberedStreets'
 import { profileFor } from '../Search/profiles/index'
 import { foldText } from '../Search/normalize'
@@ -240,36 +241,6 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
     offset: (raw.offset_flag ?? '').trim().toUpperCase() === 'Y',
   }
 }
-
-/** What may stand before a road's kind: `Old US Hwy 70`, `N County Rd 12`. */
-const BEFORE_ROAD = '((?:old )?(?:(?:n|s|e|w|ne|nw|se|sw) )?(?:old )?)'
-/** A road's number, or the letters Wisconsin and Minnesota give theirs (`County Rd MM`, `Co Rd C2 W`), then nothing but a compass word. */
-const ROAD_NUMBER_OR_LETTERS = '(?=\\d|[a-z]{1,2}\\d?(?: (?:n|s|e|w))?$)'
-/** States whose registers or whose Census files name a state road by the state (`Old NC 20 Hwy`), but for codes that are street words (`Ct`, `Co`). */
-const STATE_ROAD_CODES = 'al|az|ar|ca|fl|ga|id|il|ks|ky|md|mi|mn|mo|ms|mt|nc|nd|ne|nh|nj|nm|nv|ny|oh|ok|pa|ri|sc|sd|tn|tx|ut|va|vt|wa|wi|wv|wy'
-
-/** How a road number is written, and the one form it is compared in. */
-const ROAD_NUMBER_FORMS: readonly [RegExp, string][] = [
-  [new RegExp(`^${BEFORE_ROAD}(?:(?:co|county)(?: trunk)? (?:rd|hwy|rte)|cr|c r|cth) ${ROAD_NUMBER_OR_LETTERS}`), '$1county rd '],
-  [new RegExp(`^${BEFORE_ROAD}(?:u s|us|united states)(?: (?:hwy|rte))? (?=\\d)`), '$1us hwy '],
-  [new RegExp(`^${BEFORE_ROAD}(?:(?:(?:state|st)(?: trunk)?|${STATE_ROAD_CODES}) (?:hwy|rte|rd)|${STATE_ROAD_CODES}|sr|sh|sth) (?=\\d)`), '$1state hwy '],
-  [/^()(?:interstate(?: hwy)?|ih|i) (?=\d)/, '$1i '],
-  [/^()(?:farm to market(?: rd)?|fm rd) (?=\d)/, '$1fm '],
-]
-/** The word some write after the number as well: `United States Highway 70 Highway`. */
-const HIGHWAY_AFTER = /((?:us|state) hwy (?:\d+[a-z]? ?)+?) hwy$/
-
-/** `cr 210` and `co rd 210` as `county rd 210`, `us 60` and `us 60 hwy` as `us hwy 60`; any other name as it is. */
-export function roadNumberKey(name: string): string {
-  for (const [form, one] of ROAD_NUMBER_FORMS) {
-    if (form.test(name))
-      return name.replace(form, one).replace(HIGHWAY_AFTER, '$1')
-  }
-  return name
-}
-
-/** A match key that is a road number (`us hwy 60`, `i 95`, `county rd 12`), the number in its group. */
-export const ROAD_NUMBER = /^(?:old |bus |alt )*(?:county rd|us hwy|state hwy|i|fm|rm|m|hwy|rte|loop|spur) (\d+[a-z]?)(?: |$)/
 
 /**
  * The US match key of a street name: folded, street types and directionals

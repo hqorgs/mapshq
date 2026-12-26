@@ -25,6 +25,12 @@
  * code of a quarter of its villages' addresses. It publishes them in a file of
  * their own, which app/Data/RegisterPostcodes.ts reads.
  *
+ * The United States' registers leave 8.3 million addresses without a ZIP code,
+ * so that `190 Center St, New Braunfels 78130` answered another state's Center
+ * Street (#362). There the Census says the ZIP code of each side of a block
+ * that has house numbers (app/Data/TigerRanges.ts), and the `ASKED` nearest
+ * within `BLOCK_M` have to agree.
+ *
  * This runs on the conflated rows, after the streets have their keys and the
  * duplicates are found, so no id depends on a code from here. As with the
  * house numbers (app/Data/BusinessHouses.ts), only a business's code, country
@@ -74,10 +80,40 @@ const cell = (value: string, size: number): string => `CAST(floor(${value} / ${s
 const townKey = (name: string): string => `trim(regexp_replace(lower(strip_accents(regexp_replace(${name}, '[,(/].*$', ''))), '[^\\p{L}\\p{N}]+', ' ', 'g'))`
 
 export interface PostcodeFiles {
-  /** `(code, town, lat, lon)` of GeoNames. */
-  codes: string
-  /** `(code, lat, lon)` of businesses. */
+  /** `(code, town, lat, lon)` of GeoNames; none where every point asked is itself a source for the code. */
+  codes?: string
+  /** `(code, lat, lon)` of what is asked: businesses, or the Census' blocks. */
   businesses: string
+  /** How near, in metres, all that are asked have to be. */
+  within?: number
+  /** The share of known postcodes to give back, where it is not `RIGHT_SHARE`. */
+  rightShare?: number
+  /** Asks about one in so many squares whose addresses all have a postcode; every one when left out. */
+  checkOneIn?: number
+}
+
+/**
+ * How near a block has to be to say an address's ZIP code. Within 200 m the
+ * rule gives back 99.4% of the known codes of twelve counties (Overture
+ * 2026-12-16.0, TIGER 2025), 98.0% in the worst of them (Jefferson, Alabama)
+ * and 99.7% in the best, and 95% between 300 and 500 m. It fills 94% of the
+ * missing ones around Birmingham, Denver, San Antonio and Oakland.
+ */
+export const BLOCK_M = 200
+/** What the rule must give back there: two ZIP codes often meet in the middle of a street, and a neighbour's still leads to the right town. */
+export const BLOCK_RIGHT_SHARE = 0.98
+/** 118 million addresses have a ZIP code: asking about each would take the builder hours, and 2 million tell as much. */
+const BLOCK_CHECK_ONE_IN = 50
+
+/** The ZIP code and middle of every block side of the staged ranges, one per code and 50 metres; undefined without ranges, or in another country. */
+export async function blockPostcodes(country: string, ranges: string, out: string): Promise<PostcodeFiles | undefined> {
+  if (country !== 'US' || !existsSync(ranges))
+    return undefined
+  await duckdbExec(`COPY (
+  SELECT DISTINCT zip AS code, round((start_lat_e6 + end_lat_e6) / 2e6 * 2000) / 2000 AS lat, round((start_lng_e6 + end_lng_e6) / 2e6 * 1400) / 1400 AS lon
+  FROM read_parquet(${quoteSql(ranges)}) WHERE regexp_matches(zip, ${quoteSql(CODE)}) ORDER BY lat, lon, code
+) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`)
+  return { businesses: out, within: BLOCK_M, rightShare: BLOCK_RIGHT_SHARE, checkOneIn: BLOCK_CHECK_ONE_IN }
 }
 
 export interface PostcodeFilesOptions {
@@ -166,27 +202,27 @@ export interface FilledPostcodes {
 }
 
 /** Whether the rule gives back the register's own codes often enough; with too few to compare, the other countries speak for it. */
-export const postcodesAgree = (counts: Pick<FilledPostcodes, 'checked' | 'right'>): boolean =>
-  counts.checked < CHECKED_AT_LEAST || counts.right / counts.checked >= RIGHT_SHARE
+export const postcodesAgree = (counts: Pick<FilledPostcodes, 'checked' | 'right'>, share = RIGHT_SHARE): boolean =>
+  counts.checked < CHECKED_AT_LEAST || counts.right / counts.checked >= share
 
 /** The statements that write `(y, x, code)` for each square of `rows` with a postcode by the rule, and the counts. */
 export function missingPostcodesSql(input: { rows: string, files: PostcodeFiles, out: string, counts: string }): string {
   const { rows, files } = input
-  return `CREATE TEMP TABLE codes AS SELECT * FROM read_parquet(${quoteSql(files.codes)});
+  return `CREATE TEMP TABLE codes AS ${files.codes ? `SELECT * FROM read_parquet(${quoteSql(files.codes)})` : 'SELECT \'\' AS code, \'\' AS town, 0.0 AS lat, 0.0 AS lon WHERE false'};
 CREATE TEMP TABLE spots AS
   SELECT ${cell('lat', SPOT_LAT)} AS y, ${cell('lon', SPOT_LON)} AS x, ${townKey(`coalesce(locality, postal_city, '')`)} AS town, avg(lat) AS lat, avg(lon) AS lon,
-    count(*) FILTER (coalesce(postcode, '') = '') AS missing, mode(nullif(trim(postcode), '')) AS own, count(*) FILTER (coalesce(postcode, '') <> '') AS known
-  FROM ${rows} GROUP BY ALL;
+    count(*) FILTER (coalesce(postcode, '') = '') AS missing, mode(left(nullif(trim(postcode), ''), 5)) AS own, count(*) FILTER (coalesce(postcode, '') <> '') AS known
+  FROM ${rows} GROUP BY ALL${files.checkOneIn ? ` HAVING count(*) FILTER (coalesce(postcode, '') = '') > 0 OR hash(y, x) % ${files.checkOneIn} = 0` : ''};
 CREATE TEMP TABLE by_town AS
   SELECT s.y, s.x, s.town, min(c.code) AS code FROM spots s JOIN codes c ON c.town = s.town AND c.town <> ''
   WHERE ${metres('s', 'c')} <= ${CODE_KM * 1000} GROUP BY ALL HAVING count(DISTINCT c.code) = 1;
 CREATE TEMP TABLE shops AS
   SELECT b.*, ${cell('b.lat', SPOT_LAT * NEAR)} AS ny, ${cell('b.lon', SPOT_LON * NEAR)} AS nx
-  FROM read_parquet(${quoteSql(files.businesses)}) b JOIN (SELECT code, avg(lat) AS lat, avg(lon) AS lon FROM codes GROUP BY code) c USING (code) WHERE ${metres('b', 'c')} <= ${CODE_KM * 1000};
+  FROM read_parquet(${quoteSql(files.businesses)}) b${files.codes ? ` JOIN (SELECT code, avg(lat) AS lat, avg(lon) AS lon FROM codes GROUP BY code) c USING (code) WHERE ${metres('b', 'c')} <= ${CODE_KM * 1000}` : ''};
 CREATE TEMP TABLE by_shops AS
   SELECT s.y, s.x, s.town, arg_min(b.code, ${metres('b', 's')}, ${ASKED}) AS near
   FROM (SELECT *, ${cell('lat', SPOT_LAT * NEAR)} + dy.v AS ny, ${cell('lon', SPOT_LON * NEAR)} + dx.v AS nx FROM spots, (VALUES (-1), (0), (1)) dy(v), (VALUES (-1), (0), (1)) dx(v)) s
-  JOIN shops b ON b.ny = s.ny AND b.nx = s.nx GROUP BY ALL;
+  JOIN shops b ON b.ny = s.ny AND b.nx = s.nx${files.within ? ` WHERE ${metres('b', 's')} <= ${files.within}` : ''} GROUP BY ALL;
 CREATE TEMP TABLE found AS
   SELECT s.*, t.code AS town_code, b.near, CASE WHEN t.code IS NULL THEN if(len(b.near) = ${ASKED} AND list_unique(b.near) = 1, b.near[1], NULL)
     WHEN 2 * len(list_filter(b.near, lambda given: given = t.code)) > len(b.near) THEN t.code END AS code
@@ -211,7 +247,7 @@ export async function findMissingPostcodes(rows: string, files: PostcodeFiles, f
     await duckdbExec(missingPostcodesSql({ rows, files, out: found, counts: countsFile }))
     const c = await Bun.file(countsFile).json() as Record<'missing' | 'filled' | 'by_town' | 'by_businesses' | 'disagreeing' | 'checked' | 'right_ones', number>
     const counts = { missing: Number(c.missing), filled: Number(c.filled), byTown: Number(c.by_town), byBusinesses: Number(c.by_businesses), disagreeing: Number(c.disagreeing), checked: Number(c.checked), right: Number(c.right_ones) }
-    return postcodesAgree(counts) ? counts : { ...counts, filled: 0, byTown: 0, byBusinesses: 0 }
+    return postcodesAgree(counts, files.rightShare) ? counts : { ...counts, filled: 0, byTown: 0, byBusinesses: 0 }
   }
   finally {
     rmSync(countsFile, { force: true })

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { conflateCountry, conflatedFile, streetKeysFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { postcodeFiles, type PostcodeFiles, postcodesAgree } from '../../app/Data/MissingPostcodes'
+import { BLOCK_RIGHT_SHARE, blockPostcodes, postcodeFiles, type PostcodeFiles, postcodesAgree } from '../../app/Data/MissingPostcodes'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { zipBytes } from '../fixtures/ip'
@@ -125,9 +125,41 @@ describe('postcodes for registers without them (#348)', () => {
     expect(await postcodeFiles({ ...options, country: 'IT', approved: new Set(['geonames-global']), businesses: undefined })).toBeUndefined()
   })
 
+  it('takes the ZIP code the three nearest Census blocks agree on, in the United States only', async () => {
+    // (ZIP, lat, lon) of the middle of a block side of 100 m.
+    const sides: [string | null, number, number][] = [
+      ['78130', 29.7030, -98.1240], ['78130', 29.7030, -98.1232], ['78130', 29.7036, -98.1240], [null, 29.7031, -98.1239],
+      // Where two ZIP codes meet, and only two blocks near.
+      ['78130', 29.7200, -98.1240], ['78132', 29.7205, -98.1240], ['78130', 29.7195, -98.1240],
+      ['78130', 29.7400, -98.1240], ['78130', 29.7405, -98.1240], ['78130', 29.7440, -98.1240],
+    ]
+    const ranges = join(dir, 'ranges.parquet')
+    const e6 = (n: number): number => Math.round(n * 1e6)
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${sides.map(([zip, lat, lon]) => `(${lit(zip)}, ${e6(lat)}, ${e6(lon - 0.0005)}, ${e6(lat)}, ${e6(lon + 0.0005)})`).join(', ')}) t(zip, start_lat_e6, start_lng_e6, end_lat_e6, end_lng_e6)) TO '${ranges}' (FORMAT parquet)`)
+    const blocks = (await blockPostcodes('US', ranges, join(dir, 'blocks.parquet')))!
+    const houses: House[] = [
+      { street: 'Center St', number: '190', town: 'New Braunfels', lat: 29.7031, lon: -98.1239 },
+      { street: 'Border Rd', number: '1', town: 'New Braunfels', lat: 29.7201, lon: -98.1240 },
+      { street: 'Ranch Rd', number: '2', town: 'New Braunfels', lat: 29.7402, lon: -98.1240 },
+      { street: 'Center St', number: '194', town: 'New Braunfels', lat: 29.7031, lon: -98.1239, postcode: '78130-4512' },
+    ]
+    const after = await conflate('us', 'US', houses, blocks)
+    expect(after.rows.map(r => r.postcode ?? '')).toEqual(['78130', '', '', '78130-4512'])
+    // The nine-digit code of the register is the same ZIP code.
+    expect(after.report.postcodes).toMatchObject({ missing: 3, filled: 1, byBusinesses: 1, byTown: 0, checked: 1, right: 1 })
+    // A square where every address has one may be left out of the check, and nothing there changes.
+    const known = await conflate('us-known', 'US', houses.slice(3), blocks)
+    expect(known.report.postcodes!.checked).toBeLessThanOrEqual(1)
+    expect(known.rows[0]!.postcode).toBe('78130-4512')
+    expect(await blockPostcodes('PR', ranges, join(dir, 'other.parquet'))).toBeUndefined()
+    expect(await blockPostcodes('US', join(dir, 'none.parquet'), join(dir, 'other.parquet'))).toBeUndefined()
+  })
+
   it('is not used where it gives back too few of the known codes', () => {
     expect(postcodesAgree({ checked: 1000, right: 990 })).toBe(true)
     expect(postcodesAgree({ checked: 1000, right: 989 })).toBe(false)
     expect(postcodesAgree({ checked: 999, right: 0 })).toBe(true)
+    expect(postcodesAgree({ checked: 1000, right: 981 }, BLOCK_RIGHT_SHARE)).toBe(true)
+    expect(postcodesAgree({ checked: 1000, right: 979 }, BLOCK_RIGHT_SHARE)).toBe(false)
   })
 })

@@ -45,6 +45,7 @@ import type { StageReport } from './Staging'
 import type { SourceMapping } from './sources'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { ROAD_NUMBER } from '../Search/numberedRoads'
 import { profileFor } from '../Search/profiles/index'
 import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
 import { duckdbExec, duckdbRows } from './duckdb'
@@ -54,7 +55,7 @@ import { SourceMappingError } from './sources'
 import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { supersededSources } from './SourcePriority'
 import { quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
-import { ROAD_NUMBER, stagedRangesFile, tigerDir, usStreetMatcher } from './TigerRanges'
+import { stagedRangesFile, tigerDir, usStreetMatcher } from './TigerRanges'
 
 /** Bump when the gaps change for the same input. */
 export const STREET_GAPS_VERSION = 1
