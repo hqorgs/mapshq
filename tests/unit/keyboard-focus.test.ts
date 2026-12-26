@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { CSSGenerator, defaultConfig } from '@stacksjs/ts-css/engine'
 
 /**
  * Keyboard use of every page (#225). Each layout has a bar 4rem high stuck to
@@ -28,6 +29,19 @@ describe('keyboard and motion (#225)', () => {
       if (text.includes('<main'))
         expect(text, file).toMatch(/<a href="#main"[^>]*focus:not-sr-only[^>]*>(?:Skip to content|\{\{ tr\.t\(.common\.skip_to_content.\) \}\})<\/a>[\s\S]*<main id="main" tabindex="-1"/)
     }
+  })
+
+  it('shows the way past the navigation where its classes put it, once it has the focus', () => {
+    const link = readFileSync(join(VIEWS, 'layouts/dashboard.stx'), 'utf8').match(/<a href="#main" class="([^"]+)"/)![1]!
+    const generator = new CSSGenerator({ ...defaultConfig, minify: false, preflight: false } as unknown as ConstructorParameters<typeof CSSGenerator>[0])
+    for (const name of link.split(/\s+/).sort())
+      generator.generate(name)
+    const css = generator.toCSS(false)
+    // All these rules weigh the same, so `static` and no padding after them hid the link behind the sidebar.
+    const reset = css.indexOf('not-sr-only')
+    expect(reset).toBeGreaterThan(-1)
+    for (const name of ['fixed', 'px-4', 'top-4'])
+      expect(css.indexOf(`focus\\:${name}`), name).toBeGreaterThan(reset)
   })
 
   it('never scrolls smoothly without asking whether the visitor wants less motion', () => {
