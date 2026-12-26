@@ -118,7 +118,8 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('1051 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
     expect(await find('1051 budapest andrassy ut 60', ['HU'])).toEqual(['mhq:place:1', 'place', 1])
     expect(await find('nowhere', ['HU'])).toEqual([undefined, undefined, 1])
-    expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 3])
+    // Once more for a Grafton of another type in Dublin (#371).
+    expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 4])
     expect((await find('grafton street dublin, ireland'))[0]).toBe('mhq:place:2')
     // Without the comma too: only without its last word does a street in Texas match.
     expect((await find('grafton street dublin ireland'))[0]).toBe('mhq:place:2')

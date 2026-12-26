@@ -1,7 +1,7 @@
 import type { SuggestDeps } from '../../../app/Search/suggest'
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { nameAtPostcode } from '../../../app/Search/nameAtPostcode'
+import { otherTypes } from '../../../app/Search/otherType'
 import { suggest } from '../../../app/Search/suggest'
 import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
 import { sampleDocuments } from '../../fixtures/sample'
@@ -77,6 +77,17 @@ describe('a direction or a type the register leaves out (#371)', () => {
     '12701 Virgo Dr, Willis, TX 77318': '12701 Virgo, Willis, TX 77318',
     '5919 Bicentennial St, San Antonio, TX 78219': '5919 Bicentennial Drive, San Antonio, TX 78219',
     '5919 Bicentennial St San Antonio 78219': '5919 Bicentennial Drive, San Antonio, TX 78219',
+    // The town alone.
+    '7175 W Cermak Rd, Berwyn, IL': '7175 Cermak Road, Berwyn, IL 60402',
+    '190 E Main St, Mt Kisco, NY': '190 Main Street, Mount Kisco, NY 10549',
+    '190 E Main St, Mt Kisco': '190 Main Street, Mount Kisco, NY 10549',
+    '1901 N Cline Ave, Griffith, IN': '1901 Cline Avenue, Griffith, IN 46319',
+    '14645 NE Bel Red Rd, Bellevue, WA': '14645 Bel Red Road, Bellevue, WA 98007',
+    '2800 Broadway St, Mt Vernon, IL': '2800 Broadway, Mount Vernon, IL 62864',
+    '507 E Broadway St, Lenoir City, TN': '507 East Broadway, Lenoir City, TN 37771',
+    '507 E Broadway St, Lenoir City': '507 East Broadway, Lenoir City, TN 37771',
+    '12701 Virgo Dr, Willis, TX': '12701 Virgo, Willis, TX 77318',
+    '5919 Bicentennial St, San Antonio, TX': '5919 Bicentennial Drive, San Antonio, TX 78219',
   }
   for (const [q, answer] of Object.entries(written)) {
     it(`finds ${q}`, async () => {
@@ -91,17 +102,20 @@ describe('a direction or a type the register leaves out (#371)', () => {
     expect((await ask('14 N Main St, Salem, OR 97301'))[0]).toBe('North Main Street, Salem, OR 97301')
   })
 
-  it('asks for the name at the postcode, only where the type tells it from the town', () => {
-    const at = (q: string, postcode: string | undefined, country = 'US') => nameAtPostcode(q.split(' '), postcode, country)?.text
-    expect(at('w cermak rd berwyn il', '60402')).toBe('cermak 60402')
-    expect(at('e broadway st lenoir city tn', '37771')).toBe('broadway 37771')
-    expect(at('broadway mt vernon il', '62864')).toBeUndefined()
-    expect(at('virgo willis tx', '77318')).toBeUndefined()
-    expect(at('virgo dr willis tx', undefined)).toBeUndefined()
-    expect(at('rue de la paix paris', '75002', 'FR')).toBeUndefined()
-    const { lacks } = nameAtPostcode(['n', 'main', 'st', 'salem'], '97301', 'US')!
+  it('asks for the name at the postcode and in the town, only where the type tells it from the town', () => {
+    const at = (q: string, postcode: string | undefined, country = 'US') => otherTypes(q.split(' '), postcode, country).map(one => one.text)
+    expect(at('w cermak rd berwyn il', '60402')).toEqual(['cermak 60402', 'cermak berwyn il'])
+    expect(at('e broadway st lenoir city tn', '37771')).toEqual(['broadway 37771', 'broadway lenoir city tn'])
+    expect(at('broadway mt vernon il', '62864')).toEqual([])
+    expect(at('virgo willis tx', '77318')).toEqual([])
+    expect(at('virgo dr willis tx', undefined)).toEqual(['virgo willis tx'])
+    expect(at('virgo dr tx', undefined)).toEqual([])
+    expect(at('rue de la paix paris', '75002', 'FR')).toEqual([])
+    const { lacks } = otherTypes(['n', 'main', 'st', 'salem'], '97301', 'US')[0]!
+    const southeast = otherTypes(['pennsylvania', 'st', 'se', 'washington'], undefined, 'US')[0]!
     const street = (name: string, postcode = '97301') => ({ name, name_alt: [], postcodes: [postcode], country: 'US' })
     expect([street('n main st'), street('main st'), street('main ave')].map(lacks)).toEqual([0, 1, 2])
+    expect([street('pennsylvania ave se'), street('pennsylvania ave nw')].map(southeast.lacks)).toEqual([1, undefined])
     expect([street('s main st'), street('main hill st'), street('main st', '97302')].map(lacks)).toEqual([undefined, undefined, undefined])
   })
 })

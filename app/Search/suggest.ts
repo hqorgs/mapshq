@@ -34,7 +34,7 @@ import { isAtPostcode } from './atPostcode'
 import { resolveLocation } from './location'
 import { floorAsWritten } from './Query/floors'
 import type { OtherName } from './givenNames'
-import type { NameAtPostcode } from './nameAtPostcode'
+import type { OtherType } from './otherType'
 import type { SpareWord } from './spareWords'
 import type { ShorterTown } from './longerTowns'
 import { otherNameFits, otherNames } from './givenNames'
@@ -53,7 +53,7 @@ import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
 import { goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
-import { nameAtPostcode } from './nameAtPostcode'
+import { otherTypes } from './otherType'
 import { spareWords } from './spareWords'
 import { otherSpellings } from './shortWords'
 import { toDegrees } from './tier2/codec'
@@ -851,7 +851,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const settled = hitLists.some((list, i) => list.some(hit => isAtPostcode(hit, hypotheses[i]!, searches[i]!.prefix !== false, deps.towns)
     || (!!hypotheses[i]!.nameWords && hit.droppedTokens === hypotheses[i]!.nameWords && hit.document.kind === 'street')))
   const again = !tier1Result.degraded && !settled && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
-    ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName, spare?: SpareWord, there?: NameAtPostcode }> => {
+    ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName, spare?: SpareWord, there?: OtherType }> => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
         const { country, alsoIn } = hypotheses[i]!
@@ -861,9 +861,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const spellings = [...new Set([country, ...(alsoIn ? [alsoIn] : [])].flatMap(code => otherSpellings(noPostcode ?? typed.text, code, typed.prefix !== false)))]
         const names = otherNames(typed.text, hypotheses[i]!.country)
         const spare = spareWords(typed.text, hypotheses[i]!.country)
-        // `2800 broadway st mt vernon 62864`: Broadway at that postcode, which has no type or another (#371).
-        const at = nameAtPostcode(addressWords(hypotheses[i]!, typed), hypotheses[i]!.postcodeWord, country)
-        return [...(at ? [{ i, there: at, search: { ...search, text: at.text, kinds: ['street' as const], prefix: false, typos: false, dropTokens: false } }] : []), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
+        // `2800 broadway st mt vernon 62864`: Broadway at that postcode or in that town, which has no type or another (#371).
+        const named = otherTypes(addressWords(hypotheses[i]!, typed), hypotheses[i]!.postcodeWord, country)
+        return [...named.map(there => ({ i, there, search: { ...search, text: there.text, kinds: ['street' as const], prefix: false, typos: false, dropTokens: false } })), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : []
   if (again.length) {
@@ -1055,12 +1055,10 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       if (!reading.houseNumber)
         return []
       const text = underRegisterType(reading, search)
-      const at = nameAtPostcode(addressWords(reading, search), reading.postcodeWord, reading.country)
       const asked: Array<{ text: string, fits?: (street: StreetDocument) => boolean }> = [
         ...(text ? [{ text }] : []),
-        // Griffith has a North Cline Avenue, and 1901 is on Cline Avenue (#371).
-        ...spareWords(search.text, reading.country),
-        ...(at ? [{ text: at.text, fits: (street: StreetDocument) => at.lacks(street) !== undefined }] : []),
+        // Griffith has a North Cline Avenue, and 1901 is on Cline Avenue (#371). Where no street has all the words, they were tried already.
+        ...(again.length ? [] : spareWords(search.text, reading.country)),
       ]
       return asked.map(({ text, fits }) => ({ i, fits, search: { ...search, text, kinds: ['street' as const], ...(fits ? { prefix: false } : {}), typos: false, dropTokens: false } }))
     })
