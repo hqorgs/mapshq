@@ -174,6 +174,12 @@ The release's manifest, the release gate and publication to the artifacts bucket
   (`app/Data/MissingPlaces.ts`, #242). 112,924 Serbian rows name none, and tried on rows that do, the
   neighbour's place is the right one for 99.7%. The report's `placeless` counts them. The United
   States uses its municipality polygons instead.
+- **Spellings.** Statistics Canada writes `Dunlop ST W` and the city `Dunlop Street West`. The second
+  takes the key of the first, the country's larger source, so a street is there once (`joinSpellings`,
+  #331); the report's `respelled` counts them. Names one source itself tells apart in a town (`Royal
+  Oak PL`, `Royal Oak PLAZA`) stay two streets.
+- **Postcodes.** A house without a postcode takes the one another source gives the same house: same
+  street, number and unit within 75 m. Without it the two would share no key below.
 - **Copies.** A source that only republishes another staged one is left out first, and the report's
   `superseded` counts its rows: Overture's `overture-us-nad` where the direct `nad-us` is staged (#23).
 - **Duplicates.** Same `(cut, country, postcode or folded locality, folded street, number, unit)`

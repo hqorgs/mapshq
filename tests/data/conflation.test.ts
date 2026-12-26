@@ -2,10 +2,11 @@ import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bu
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { assertNoBuildCollisions, BuildIdCollisionError, conflateCountry, conflatedFile, streetKeysFile } from '../../app/Data/Conflation'
+import { assertNoBuildCollisions, BuildIdCollisionError, conflateCountry, conflatedFile, joinSpellings, streetKeysFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { COPY_OF, sourceTable, supersededSources } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { profileFor } from '../../app/Search/profiles'
 import { streetId } from '../../app/Data/StreetKey'
 
 // Each case runs several DuckDB processes.
@@ -161,6 +162,65 @@ describe('conflation (#33)', () => {
     const by = Object.fromEntries(rows.map(r => [r.source_id, r]))
     expect(Object.fromEntries(rows.map(r => [r.source_id, r.locality]).sort())).toEqual({ a1: 'STARI GRAD', a2: 'STARI GRAD', b1: 'PALILULA', c1: 'PALILULA', c2: null, d1: null, e1: null })
     expect(by.a2!.street_id).toBe(by.a1!.street_id)
+  })
+
+  it('gives a house without a postcode the one another source gives it, and keeps it once (#331)', async () => {
+    const dir = join(root, 'ca')
+    const stage = join(dir, 'stage', 'country=CA')
+    mkdirSync(stage, { recursive: true })
+    // (slug, id, locality, postcode, number, unit, lat); 0.0001 of latitude is 11 m.
+    const ca: Array<[string, string, string | null, string | null, string, string | null, number]> = [
+      ['reg-ca', 'r10', 'Barrie', 'L4M 1A1', '10', null, 44.3900],
+      ['city-ca', 'c10', 'Barrie', null, '10', null, 44.3902],
+      // The town's name in capitals does not matter.
+      ['reg-ca', 'r12', 'Barrie', 'L4M 1A1', '12', null, 44.3910],
+      ['city-ca', 'c12', 'BARRIE', null, '12', null, 44.3911],
+      // The nearer of two postcodes.
+      ['reg-ca', 'r14a', 'Barrie', 'L4M 2B2', '14', null, 44.3925],
+      ['reg-ca', 'r14b', 'Barrie', 'L4M 3C3', '14', null, 44.3920],
+      ['city-ca', 'c14', 'Barrie', null, '14', null, 44.39205],
+      // Another flat, a house the register lacks, and one of the same number 330 m on.
+      ['city-ca', 'c10b', 'Barrie', null, '10', 'B', 44.3902],
+      ['city-ca', 'c16', 'Barrie', null, '16', null, 44.3930],
+      ['reg-ca', 'r18', 'Barrie', 'L4M 1A1', '18', null, 44.3940],
+      ['city-ca', 'c18', 'Barrie', null, '18', null, 44.3970],
+    ]
+    const values = ca.map(([slug, id, loc, pc, num, unit, lat]) =>
+      `(${lit(slug)}, ${lit(id)}, 'CA', 'ON', NULL::VARCHAR, ${lit(loc)}, NULL::VARCHAR, ${lit(pc)}::VARCHAR, ${lit(slug === 'city-ca' ? 'Dunlop Street West' : 'Dunlop ST W')}, ${lit(num)}, ${lit(unit)}::VARCHAR, ${lat}::DOUBLE, -79.69::DOUBLE, ${lit(slug === 'city-ca' ? 'rooftop' : 'unknown')}, false, NULL::VARCHAR)`).join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+
+    const { report } = await conflateCountry({ buildDir: dir, country: 'CA', sources: sourceTable([{ slug: 'reg-ca', provider: 'national' }, { slug: 'city-ca', provider: 'national' }]) })
+    expect(report.rowsIn).toBe(ca.length)
+    const rows = await Array.fromAsync(duckdbRows<{ source_id: string, postcode: string | null, duplicate: boolean }>(`SELECT source_id, postcode, duplicate FROM '${conflatedFile(dir, 'CA')}'`))
+    expect(Object.fromEntries(rows.map(r => [r.source_id, [r.postcode, r.duplicate]]).sort())).toEqual({
+      c10: ['L4M 1A1', false],
+      c10b: [null, false],
+      c12: ['L4M 1A1', false],
+      c14: ['L4M 3C3', false],
+      c16: [null, false],
+      c18: [null, false],
+      r10: ['L4M 1A1', true],
+      r12: ['L4M 1A1', true],
+      r14a: ['L4M 2B2', false],
+      r14b: ['L4M 3C3', true],
+      r18: ['L4M 1A1', false],
+    })
+    // Two spellings of one street: one key, the one of the larger source.
+    expect(report).toMatchObject({ streets: 1, respelled: 1 })
+    expect(await Array.fromAsync(duckdbRows(`SELECT street_key AS key FROM '${streetKeysFile(dir, 'CA')}'`))).toEqual([{ key: 'CA|on|barrie|dunlop street west' }])
+  })
+
+  it('joins two sources\' spellings of a street, and never two streets of one source (#331)', () => {
+    const joined = (order: string[], ...town: Array<[string, ...string[]]>): string[] => joinSpellings(town.map(([street, ...sources]) => ({ street, sources })), order, profileFor('CA'))
+    expect(joined(['reg', 'city'], ['Dunlop ST W', 'reg'], ['Dunlop Street West', 'city'], ['Dunlop Street East', 'city'])).toEqual(['dunlop st w', 'dunlop st w', 'dunlop street east'])
+    // A place and a plaza have one short name, and are two streets in Calgary.
+    expect(joined(['reg', 'city'], ['Royal Oak PL NW', 'reg'], ['Royal Oak PLAZA NW', 'reg'], ['Royal Oak Place Northwest', 'city'])).toEqual(['royal oak pl nw', 'royal oak plaza nw', 'royal oak place northwest'])
+    expect(joined(['reg', 'city'], ['Royal Oak PL NW', 'reg'], ['Royal Oak Plaza NW', 'city'], ['Royal Oak Place NW', 'city'])).toEqual(['royal oak pl nw', 'royal oak plaza nw', 'royal oak place nw'])
+    // French and English are two names here: which is meant, a register says.
+    expect(joined(['reg', 'city'], ['Carroll RUE', 'reg'], ['Carroll Street', 'city'])).toEqual(['carroll rue', 'carroll street'])
+    expect(joined(['reg', 'city'], ['N Street', 'reg'], ['North Street', 'city'])).toEqual(['n street', 'north street'])
+    // A town with one source is left as it is.
+    expect(joined(['reg', 'city'], ['Main ST', 'reg'], ['Main Street', 'reg'])).toEqual(['main st', 'main street'])
   })
 
   it('refuses a source without a priority', () => {

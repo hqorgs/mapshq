@@ -15,6 +15,11 @@
  * has no locality. A row that names no place at all first takes its nearest
  * neighbour's (app/Data/MissingPlaces.ts, #242).
  *
+ * Spellings. One source writes `Dunlop ST W`, another `Dunlop Street West`.
+ * The second takes the key of the first, the country's largest source of the
+ * two (`joinSpellings`), or the street would be there twice (#331). Names that
+ * one source itself tells apart (`Royal Oak PL`, `Royal Oak PLAZA`) stay apart.
+ *
  * Duplicates. Two rows are the same address when they share
  * `(cut, country, postcode or folded locality, folded street, number, unit)`
  * and lie within `DUPLICATE_RADIUS_M` of the group's best row (the anchor,
@@ -22,7 +27,9 @@
  * Rows of the same key farther away are kept and flagged `ambiguous`, as is
  * their anchor. A street-only row (no number: OS Open Names, #26) is never
  * ambiguous: one named road in a postcode district far apart from itself is
- * two stretches of road, not a doubtful address. `cut` is `merged` for ordinary sources and the slug itself
+ * two stretches of road, not a doubtful address. A house without a postcode
+ * first takes the one another source gives the same house (street, number and
+ * unit within the radius), or the two would never share a key (#331). `cut` is `merged` for ordinary sources and the slug itself
  * for a separate layer (the OSM gap layer), so such a layer never
  * contributes to a merged record.
  *
@@ -30,6 +37,7 @@
  * left out before any of this, and its rows are counted in the report.
  */
 
+import type { CountryProfile } from '../Search/CountryProfile'
 import type { SourceTable } from './SourcePriority'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -40,7 +48,9 @@ import { keyTownSql, postTownRowsSql, showsPostTown } from './PostTowns'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
+import { canonicalStreet } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
+import { profileFor } from '../Search/profiles'
 import { freshWriter } from './sink'
 
 /**
@@ -49,9 +59,10 @@ import { freshWriter } from './sink'
  * source that is staged itself, #23; 4: a row without a city is keyed by its
  * postcode's area or a map cell, #22; 5: a row that names no place takes its
  * nearest neighbour's, #242; 6: carries `post_town`, the town of a US ZIP code,
- * which keys a street instead of a county, #314; 7: carries it for Canada too, for finding only, #324).
+ * which keys a street instead of a county, #314; 7: carries it for Canada too, for finding only, #324;
+ * 8: a house without a postcode takes the one another source gives it, and two sources' spellings of a street share its key, #331).
  */
-export const CONFLATION_VERSION = 7
+export const CONFLATION_VERSION = 8
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -95,16 +106,108 @@ const postcodeArea = (postcode: string): string => `regexp_replace(regexp_replac
  */
 const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${postcodeArea(`${row}.postcode`)}, 'cell ' || CAST(round(${row}.lat * 20) AS INTEGER) || ' ' || CAST(round(${row}.lon * 20) AS INTEGER), '')`
 
-/** Distinct raw key tuples, numbered, for keying in Bun. */
-export function keyTuplesSql(staged: string, out: string, superseded: readonly string[] = [], towns: TownFiles = {}): string {
+/**
+ * Distinct raw key tuples, numbered, for keying in Bun, the spellings of one
+ * town together. `main` says whether the country's largest source has the
+ * tuple, `first` and `last` which others do: a list of them would be state
+ * that DuckDB cannot spill.
+ */
+export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}): string {
   return `COPY (
-  SELECT row_number() OVER (ORDER BY region, locality, street) - 1 AS k, region, locality, street
-  FROM (SELECT DISTINCT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street FROM ${stagedRowsSql(staged, superseded, towns)} s)
+  SELECT row_number() OVER (ORDER BY region, lower(strip_accents(regexp_replace(locality, '[^\\p{L}\\p{N}]+', ' ', 'g'))), locality, street) - 1 AS k, *
+  FROM (
+    SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
+      bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last
+    FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
+  )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
+}
+
+export interface Spelling { street: string, sources: readonly string[] }
+
+/**
+ * The street each spelling of one town is keyed by: itself, or the spelling of
+ * the largest source (`order`, largest first) that means the same street.
+ * Only when each source involved writes the street in one way: a source that
+ * has two such names in a town has two streets.
+ */
+export function joinSpellings(town: readonly Spelling[], order: readonly string[], profile: CountryProfile | undefined): string[] {
+  const keyed = town.map(({ street }) => foldText(street))
+  if (!profile || new Set(town.flatMap(({ sources }) => sources)).size < 2)
+    return keyed
+  const groups = new Map<string, Map<string, Set<string>>>()
+  for (const [i, { street, sources }] of town.entries()) {
+    if (!keyed[i])
+      continue
+    const { name } = canonicalStreet(street, profile)
+    const spellings = groups.get(name) ?? new Map<string, Set<string>>()
+    const by = spellings.get(keyed[i]!) ?? new Set<string>()
+    for (const source of sources) by.add(source)
+    groups.set(name, spellings.set(keyed[i]!, by))
+  }
+  const joined = new Map<string, string>()
+  for (const [name, spellings] of groups) {
+    // `N Street` is a letter where streets are named after them, and no `North Street`.
+    if (spellings.size < 2 || /^[nsew] \S+$/.test(name))
+      continue
+    const ways = new Map<string, string[]>()
+    for (const [spelling, sources] of spellings) {
+      for (const source of sources) ways.set(source, [...ways.get(source) ?? [], spelling])
+    }
+    const largest = ways.get(order.find(source => ways.has(source)) ?? '')
+    if (largest?.length !== 1)
+      continue
+    for (const [spelling, sources] of spellings) {
+      if ([...sources].every(source => ways.get(source)!.length === 1))
+        joined.set(spelling, largest[0]!)
+    }
+  }
+  return keyed.map(spelling => joined.get(spelling) ?? spelling)
 }
 
 /** Compact form of a house number or unit for the duplicate key: lower case, no spaces. */
 const compact = (col: string): string => `lower(replace(coalesce(${col}, ''), ' ', ''))`
+
+/** Grid cells at least twice as wide as the radius up to 70 degrees of latitude, so the same house is in a row's own cell or the one beyond its nearer edge. */
+const LEND_CELL_DEG = 2 * DUPLICATE_RADIUS_M / 111_195 / 0.34
+
+const lendCell = (col: string): string => `CAST(floor(${col} / ${LEND_CELL_DEG}) AS INTEGER)`
+const lendCells = (col: string): string => `(VALUES (${lendCell(col)}), (CAST(round(${col} / ${LEND_CELL_DEG}) AS INTEGER) * 2 - ${lendCell(col)} - 1))`
+
+/** A postcode as it is compared: lower case, no spaces or hyphens. */
+const postcodeKey = (col: string): string => `lower(replace(replace(coalesce(${col}, ''), ' ', ''), '-', ''))`
+
+/**
+ * CTEs that end in `keyed`: `keyed_raw` with the postcode of the same house
+ * filled in where a row has none (#331). Only equalities join, so a country
+ * of 138M rows stays a hash join; the distance is a filter on the matches.
+ */
+const lentPostcodesSql = (): string => `bare AS (
+  SELECT DISTINCT cut, country, street_fold, num, un, lat, lon FROM keyed_raw
+  WHERE pc = '' AND num <> '' AND street_fold <> ''
+),
+around AS (
+  SELECT b.*, cy.v AS y, cx.v AS x
+  FROM bare b, LATERAL ${lendCells('b.lat')} cy(v), LATERAL ${lendCells('b.lon')} cx(v)
+),
+lenders AS (
+  SELECT cut, country, street_fold, num, un, lat, lon, postcode, ${lendCell('lat')} AS y, ${lendCell('lon')} AS x FROM keyed_raw
+  WHERE pc <> '' AND num <> '' AND street_fold <> ''
+),
+met AS (
+  SELECT a.cut, a.country, a.street_fold, a.num, a.un, a.lat, a.lon, l.postcode,
+    6371008.8 * sqrt(power(radians(l.lat - a.lat), 2) + power(radians(l.lon - a.lon) * cos(radians((l.lat + a.lat) / 2)), 2)) AS d
+  FROM around a JOIN lenders l USING (cut, country, street_fold, num, un, y, x)
+),
+lent AS (
+  SELECT cut, country, street_fold, num, un, lat, lon, min({'d': round(d, 1), 'postcode': postcode}).postcode AS postcode
+  FROM met WHERE d <= ${DUPLICATE_RADIUS_M} GROUP BY ALL
+),
+keyed AS (
+  SELECT r.* REPLACE (CASE WHEN r.pc = '' THEN coalesce(l.postcode, r.postcode) ELSE r.postcode END AS postcode)
+  FROM keyed_raw r LEFT JOIN lent l
+    ON l.cut = r.cut AND l.country = r.country AND l.street_fold = r.street_fold AND l.num = r.num AND l.un = r.un AND l.lat = r.lat AND l.lon = r.lon
+)`
 
 /**
  * The conflation query. `keys` is the numbered tuple Parquet, `ids` the
@@ -115,26 +218,25 @@ export function conflateSql(input: { staged: string, keys: string, ids: string, 
   return `COPY (
 WITH src AS (${sourceTableSql(input.sources)}),
 ids AS (SELECT k, CAST(id AS BIGINT) AS street_id, sf AS street_fold, lf AS locality_fold FROM read_json(${quoteSql(input.ids)}, format = 'newline_delimited', columns = {k: 'BIGINT', id: 'VARCHAR', sf: 'VARCHAR', lf: 'VARCHAR'})),
-keyed AS (
-  SELECT s.*, i.street_id, i.street_fold, i.locality_fold, src.source_rank, src.cut
+keyed_raw AS (
+  SELECT s.*, i.street_id, i.street_fold, i.locality_fold, src.source_rank, src.cut,
+    ${postcodeKey('s.postcode')} AS pc, ${compact('s.number')} AS num, ${compact('s.unit')} AS un
   FROM ${stagedRowsSql(input.staged, input.superseded, input.towns)} s
   JOIN read_parquet(${quoteSql(input.keys)}) t
     ON t.region = coalesce(s.region, '') AND t.locality = ${keyLocality('s')} AND t.street = coalesce(s.street, '')
   JOIN ids i ON i.k = t.k
   JOIN src ON src.source_slug = s.source_slug
 ),
+${lentPostcodesSql()},
 ranked AS (
-  SELECT *,
-    lower(replace(replace(coalesce(postcode, ''), ' ', ''), '-', '')) AS pc,
-    ${compact('number')} AS num,
-    ${compact('unit')} AS un,
+  SELECT * REPLACE (${postcodeKey('postcode')} AS pc),
     row_number() OVER w AS pos,
     first_value(lat) OVER w AS a_lat,
     first_value(lon) OVER w AS a_lon,
     first_value(source_slug) OVER w AS a_slug
   FROM keyed
   WINDOW w AS (
-    PARTITION BY cut, country, CASE WHEN coalesce(postcode, '') <> '' THEN lower(replace(replace(postcode, ' ', ''), '-', '')) ELSE locality_fold END, street_fold, ${compact('number')}, ${compact('unit')}
+    PARTITION BY cut, country, CASE WHEN coalesce(postcode, '') <> '' THEN ${postcodeKey('postcode')} ELSE locality_fold END, street_fold, num, un
     ORDER BY ${placementRankSql()}, source_rank, source_slug, source_id
   )
 ),
@@ -170,6 +272,8 @@ export interface ConflateReport {
   superseded?: Record<string, number>
   /** Staged rows that name no place, and how many took a neighbour's (#242). Absent for a country with a municipality source and no post towns, and before conflation version 5. */
   placeless?: { missing: number, placed: number }
+  /** Streets of a town that took another source's spelling of them (#331). Absent in reports before conflation version 8. */
+  respelled?: number
   duplicatesRemoved: number
   duplicateRate: number
   ambiguous: number
@@ -239,8 +343,12 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
 
   const perSource = await Array.fromAsync(duckdbRows<{ slug: string, rows: number }>(`SELECT source_slug AS slug, count(*) AS rows FROM read_parquet(${quoteSql(staged)}) GROUP BY source_slug`))
   const copies = supersededSources(perSource.map(s => s.slug))
+  /** The sources used, largest first. */
+  const order = perSource.filter(s => !copies.includes(s.slug)).sort((a, b) => Number(b.rows) - Number(a.rows) || (a.slug < b.slug ? -1 : 1)).map(s => s.slug)
+  const profile = profileFor(country)
   const superseded = Object.fromEntries(copies.map(slug => [slug, Number(perSource.find(s => s.slug === slug)!.rows)]))
 
+  let respelledStreets = 0
   let missingPlaces: { missing: number, placed: number } | undefined
   try {
     await progress(2, `${country}: naming places`)
@@ -250,30 +358,49 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns }
 
     await progress(5, `${country}: listing street keys`)
-    await duckdbExec(`${keyTuplesSql(staged, keys, copies, towns)};`)
+    await duckdbExec(`${keyTuplesSql(staged, keys, order[0]!, copies, towns)};`)
 
     await progress(15, `${country}: hashing street keys`)
     const registry = options.registry
     const idWriter = freshWriter(ids)
     const keyWriter = freshWriter(keyText)
-    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string }>(`SELECT k, region, locality, street FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
-      const parts = { country, region: row.region, locality: row.locality, street: row.street }
-      const key = canonicalStreetKey(parts)
-      let id: bigint
-      let writeKey = true
-      if (registry) {
-        const before = registry.size
-        id = registry.addKey(key)
-        writeKey = registry.size !== before
+    let town: Array<Spelling & { k: number, region: string, locality: string }> = []
+    let townKey = ''
+    let respelled = 0
+    const writeTown = (): void => {
+      const streets = joinSpellings(town, order, profile)
+      for (const [i, row] of town.entries()) {
+        const street = streets[i]!
+        if (street !== foldText(row.street))
+          respelled++
+        const key = canonicalStreetKey({ country, region: row.region, locality: row.locality, street })
+        let id: bigint
+        let writeKey = true
+        if (registry) {
+          const before = registry.size
+          id = registry.addKey(key)
+          writeKey = registry.size !== before
+        }
+        else {
+          id = streetIdOfKey(key)
+        }
+        const idStr = id.toString()
+        idWriter.write(`${JSON.stringify({ k: row.k, id: idStr, sf: street, lf: foldText(row.locality) })}\n`)
+        if (writeKey)
+          keyWriter.write(`${JSON.stringify({ id: idStr, key })}\n`)
       }
-      else {
-        id = streetIdOfKey(key)
-      }
-      const idStr = id.toString()
-      idWriter.write(`${JSON.stringify({ k: row.k, id: idStr, sf: foldText(row.street), lf: foldText(row.locality) })}\n`)
-      if (writeKey)
-        keyWriter.write(`${JSON.stringify({ id: idStr, key })}\n`)
+      town = []
     }
+    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null }>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
+      const at = `${foldText(row.region)}|${foldText(row.locality)}`
+      if (at !== townKey) {
+        writeTown()
+        townKey = at
+      }
+      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
+    }
+    writeTown()
+    respelledStreets = respelled
     await idWriter.end()
     await keyWriter.end()
 
@@ -314,6 +441,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     rowsIn,
     superseded,
     ...(missingPlaces ? { placeless: missingPlaces } : {}),
+    respelled: respelledStreets,
     duplicatesRemoved,
     duplicateRate: rowsIn ? duplicatesRemoved / rowsIn : 0,
     ambiguous: Number(totals!.amb),
