@@ -81,6 +81,11 @@ function capitalise(word: string): string {
   return first.toUpperCase() + rest.join('')
 }
 
+/** A word with a capital at its start, and a second one in `McDonald`. */
+function named(word: string, languages: readonly Language[]): string {
+  return languages.includes('en') && /^MC\p{Lu}{2,}$/u.test(word) ? `Mc${capitalise(word.slice(2))}` : capitalise(word)
+}
+
 function caseWord(word: string, first: boolean, languages: readonly Language[], joining: ReadonlySet<string>, next = ''): string {
   if (!HAS_LETTER.test(word))
     return word
@@ -98,12 +103,11 @@ function caseWord(word: string, first: boolean, languages: readonly Language[], 
   if (apostrophe) {
     const [, head, mark, tail] = apostrophe as unknown as [string, string, string, string]
     const elided = languages.some(l => ELIDED[l]?.includes(head.toLowerCase()))
-    const headCased = elided && !first ? head.toLowerCase() : capitalise(head)
-    return headCased + mark + capitalise(tail)
+    const headCased = elided && !first ? head.toLowerCase() : named(head, languages)
+    // A letter alone ends the word: `ST JOHN'S` is St John's.
+    return headCased + mark + (tail.length === 1 ? tail.toLowerCase() : named(tail, languages))
   }
-  if (languages.includes('en') && /^MC\p{Lu}{2,}$/u.test(word))
-    return `Mc${capitalise(word.slice(2))}`
-  return capitalise(word)
+  return named(word, languages)
 }
 
 export interface DisplayCaseOptions {

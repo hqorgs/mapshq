@@ -88,6 +88,13 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('RUE JEANNE-D\'ARC', ['fr'])).toBe('Rue Jeanne-d\'Arc')
   })
 
+  it('ends a possessive in a small letter', () => {
+    expect(displayCase('ST JOHN\'S ROAD', en)).toBe('St John\'s Road')
+    expect(displayCase('MCDONALD\'S LANE', en)).toBe('McDonald\'s Lane')
+    expect(displayCase('O\'REILLY\'S WAY', en)).toBe('O\'Reilly\'s Way')
+    expect(displayCase('O\'MCNALLY WAY', en)).toBe('O\'McNally Way')
+  })
+
   it('cases each part of a hyphenated name', () => {
     expect(displayCase('RUE SAINT-GERMAIN-DES-PRÉS', ['fr'])).toBe('Rue Saint-Germain-des-Prés')
     expect(displayCase('WILKES-BARRE', en)).toBe('Wilkes-Barre')
