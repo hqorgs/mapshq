@@ -27,6 +27,7 @@ import { basename, dirname, join } from 'node:path'
 import { assertNormalizationVersion } from './normalize'
 import { lagMonitor } from './EventLoopLag'
 import { REDIRECTS_FILE } from './redirects'
+import { countriesNear } from './Query/countryAt'
 import { TIER2_FORMAT, manifestFileName } from './tier2/build'
 import { TIER2_FORMAT_VERSION } from './tier2/codec'
 
@@ -39,6 +40,8 @@ export interface AddressStoreOptions {
   mmapBytes?: number
   /** Per-request budget before the result is `unavailable`. Default 50 ms. */
   timeoutMs?: number
+  /** The same for a reverse lookup, which reads more of the disk and is no keystroke. Default 500 ms. */
+  reverseTimeoutMs?: number
   /** Require and check each file's manifest. Default true. */
   verifyManifest?: boolean
   /** Run an event-loop lag monitor and report it in `stats()`. Default false. */
@@ -182,8 +185,8 @@ export type WorkerRequest =
   | { type: 'postcodeAddresses', req: number, release: number, code: string, country: string, limit: number, offset: number, deadlineEpochMs?: number }
   | { type: 'redirect', req: number, release: number, id: string, deadlineEpochMs?: number }
   | { type: 'streetKey', req: number, release: number, country: string, postcode: string, name: string, deadlineEpochMs?: number }
-  | { type: 'reverseCells', req: number, release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string, deadlineEpochMs?: number }
-  | { type: 'reverseStreets', req: number, release: number, lat: number, lng: number, radiusMeters: number, limit: number, deadlineEpochMs?: number }
+  | { type: 'reverseCells', req: number, release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string, near?: string[], deadlineEpochMs?: number }
+  | { type: 'reverseStreets', req: number, release: number, lat: number, lng: number, radiusMeters: number, limit: number, near?: string[], deadlineEpochMs?: number }
   | { type: 'pause', req: number, ms: number }
 
 export type WorkerReply =
@@ -285,6 +288,7 @@ export class AddressStore {
       workers: Math.max(1, Math.floor(options.workers ?? 2)),
       mmapBytes: options.mmapBytes ?? 0,
       timeoutMs: options.timeoutMs ?? 50,
+      reverseTimeoutMs: options.reverseTimeoutMs ?? 500,
       verifyManifest: options.verifyManifest ?? true,
       monitorLag: options.monitorLag ?? false,
     })
@@ -435,13 +439,13 @@ export class AddressStore {
   }
 
   /** Send one lookup or postcode request to the least busy worker, on the current release. */
-  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string } | { type: 'streetKey', country: string, postcode: string, name: string } | { type: 'reverseCells', lat: number, lng: number, radiusMeters: number, limit: number, country?: string } | { type: 'reverseStreets', lat: number, lng: number, radiusMeters: number, limit: number }): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
+  private async request(msg: { type: 'lookup', streets: Array<{ id: string, country?: string, houseNumber?: string }> } | { type: 'postcode', code: string, country: string } | { type: 'postcodeAddresses', code: string, country: string, limit: number, offset: number } | { type: 'redirect', id: string } | { type: 'streetKey', country: string, postcode: string, name: string } | { type: 'reverseCells', lat: number, lng: number, radiusMeters: number, limit: number, country?: string, near?: string[] } | { type: 'reverseStreets', lat: number, lng: number, radiusMeters: number, limit: number, near?: string[] }, timeoutMs = this.options.timeoutMs): Promise<{ release: Release, reply: WorkerReply } | Unavailable> {
     if (this.closed || !this.current) return { status: 'unavailable', reason: 'closed' }
     const slot = this.pick()
     if (!slot) return { status: 'unavailable', reason: 'worker-failed' }
     const release = this.current
-    const deadlineEpochMs = Date.now() + this.options.timeoutMs
-    const reply = await this.send(slot, { ...msg, req: 0, release: release.seq, deadlineEpochMs }, this.options.timeoutMs, release)
+    const deadlineEpochMs = Date.now() + timeoutMs
+    const reply = await this.send(slot, { ...msg, req: 0, release: release.seq, deadlineEpochMs }, timeoutMs, release)
     if ('status' in reply) return reply
     if (reply.type === 'error') return { status: 'unavailable', reason: 'error', detail: reply.message }
     return { release, reply }
@@ -516,8 +520,8 @@ export class AddressStore {
       lng: point.lng,
       radiusMeters: options.radiusMeters,
       limit: options.limit,
-      ...(options.country ? { country: options.country } : {}),
-    })
+      ...(options.country ? { country: options.country } : { near: countriesNear(point) }),
+    }, this.options.reverseTimeoutMs)
     if ('status' in result) return result
     if (result.reply.type !== 'reverseCells') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
     return { status: 'ok', release: result.release.label, supported: result.reply.supported, hits: result.reply.hits }
@@ -525,7 +529,7 @@ export class AddressStore {
 
   /** The streets nearest a coordinate, closest first (#275). */
   async lookupReverseStreets(point: LatLng, options: { radiusMeters: number, limit: number }): Promise<ReverseStreetLookup> {
-    const result = await this.request({ type: 'reverseStreets', lat: point.lat, lng: point.lng, radiusMeters: options.radiusMeters, limit: options.limit })
+    const result = await this.request({ type: 'reverseStreets', lat: point.lat, lng: point.lng, radiusMeters: options.radiusMeters, limit: options.limit, near: countriesNear(point) }, this.options.reverseTimeoutMs)
     if ('status' in result) return result
     if (result.reply.type !== 'reverseStreets') return { status: 'unavailable', reason: 'error', detail: `unexpected reply ${result.reply.type}` }
     return { status: 'ok', release: result.release.label, hits: result.reply.hits }

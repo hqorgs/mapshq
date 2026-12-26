@@ -209,3 +209,19 @@ export function countryAt(point: LatLng): string | null {
   }
   return nearest
 }
+
+/**
+ * The countries whose outline contains the point or passes within half a
+ * degree of it, which is farther than the simplified outlines are wrong. An
+ * island the shapes leave out is near none of them, so this says where to look
+ * first, never where not to look.
+ */
+export function countriesNear(point: LatLng): string[] {
+  const { lat, lng } = point
+  if (!Number.isFinite(lat) || !Number.isFinite(lng))
+    return []
+  const scale = Math.cos((lat * Math.PI) / 180)
+  return SNAP_GRID[cellRow(lat) * GRID_COLS + cellCol(lng)]!
+    .filter(shape => inShape(lng, lat, shape) || distanceSqToShape(lng, lat, shape, scale) <= SNAP_DEGREES * SNAP_DEGREES)
+    .map(shape => shape.code)
+}

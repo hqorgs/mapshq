@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { countryAt } from '../../../app/Search/Query/countryAt'
+import { countriesNear, countryAt } from '../../../app/Search/Query/countryAt'
 import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
 import shapes from '../../../resources/data/country-shapes.json'
 
@@ -14,6 +14,19 @@ const POINTS: Record<string, [number, number]> = {
   GB: [51.5, -0.12], IE: [53.35, -6.26], SE: [59.33, 18.07], HU: [47.5, 19.04], RO: [44.43, 26.1], GR: [37.98, 23.73],
   BG: [42.7, 23.32], CY: [35.17, 33.36], MT: [35.9, 14.51],
 }
+
+describe('countriesNear', () => {
+  it('names every country within half a degree of the point, and none for the open sea', () => {
+    for (const code of PROFILE_COUNTRIES) {
+      const [lat, lng] = POINTS[code]!
+      expect([code, countriesNear({ lat, lng }).includes(code)]).toEqual([code, true])
+    }
+    expect(countriesNear({ lat: 47.56, lng: 7.59 }).sort()).toEqual(['CH', 'DE', 'FR'])
+    expect(countriesNear({ lat: 48.86, lng: 2.35 })).toEqual(['FR'])
+    expect(countriesNear({ lat: 40, lng: -40 })).toEqual([])
+    expect(countriesNear({ lat: Number.NaN, lng: 0 })).toEqual([])
+  })
+})
 
 describe('countryAt', () => {
   it('bundles a shape for every launch country', () => {

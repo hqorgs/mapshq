@@ -156,6 +156,44 @@ describe('address store', () => {
     }
   })
 
+  it('gives a reverse lookup longer than one a keystroke waits for (#240)', async () => {
+    const store = await AddressStore.open({ path: A, workers: 1, timeoutMs: 40, reverseTimeoutMs: 5000 })
+    try {
+      const pause = store.pauseWorkers(300)
+      const point = { lat: 48.85, lng: 2.35 }
+      const [addresses, nearest] = await Promise.all([
+        store.lookupReverseCells(point, { radiusMeters: 75, limit: 1 }),
+        store.lookupReverseStreets(point, { radiusMeters: 75, limit: 1 }),
+      ])
+      expect(addresses).toMatchObject({ status: 'ok', hits: [{ streetId: String(ids(1)[0]), houseNumber: '1' }] })
+      expect(nearest).toMatchObject({ status: 'ok', hits: [{ streetId: String(ids(1)[0]) }] })
+      await pause
+    }
+    finally {
+      await store.close()
+    }
+  })
+
+  it('reads the files of the countries around a point first, and the others where those have nothing (#240)', async () => {
+    const dir = join(root, 'release-near')
+    const street = (id: bigint, lat: number, lng: number): StreetAddresses[] => [{ id, addresses: [{ houseNumber: '1', latE6: Math.round(lat * 1e6), lngE6: Math.round(lng * 1e6), postcode: null, source: 'osm', placement: 'rooftop' }] }]
+    const [paris, hierro] = [{ lat: 48.85, lng: 2.35 }, { lat: 27.8, lng: -17.9 }]
+    await buildAddressStore(street(11n, paris.lat, paris.lng), { outDir: dir, shard: 'fr', release: 'near' })
+    // A Polish file with a house in Paris and one on an island that is near no outline: only the island's is looked for there.
+    await buildAddressStore([...street(22n, paris.lat, paris.lng), ...street(33n, hierro.lat, hierro.lng)], { outDir: dir, shard: 'pl', release: 'near' })
+    const store = await AddressStore.open({ path: dir, workers: 1, timeoutMs: 5000, reverseTimeoutMs: 5000 })
+    try {
+      for (const [point, id] of [[paris, '11'], [hierro, '33']] as const) {
+        const options = { radiusMeters: 75, limit: 5 }
+        expect((await store.lookupReverseCells(point, options) as { hits: Array<{ streetId: string }> }).hits.map(h => h.streetId)).toEqual([id])
+        expect((await store.lookupReverseStreets(point, options) as { hits: Array<{ streetId: string }> }).hits.map(h => h.streetId)).toEqual([id])
+      }
+    }
+    finally {
+      await store.close()
+    }
+  })
+
   it('replaces a crashed worker and keeps serving', async () => {
     const store = await AddressStore.open({ path: A, workers: 1, timeoutMs: 5000 })
     try {

@@ -131,18 +131,29 @@ function streetKey(release: number, country: string, postcode: string, name: str
 }
 
 /**
+ * What `read` finds in the files of the countries `near` the point, and only
+ * where that is nothing, in the others. A release has a file for each of some
+ * forty countries, and one not read lately comes from the disk (#240).
+ */
+function nearestFirst<T>(shards: readonly Shard[], near: readonly string[] | undefined, read: (shard: Shard) => T[]): T[] {
+  const names = new Set(near?.map(country => country.toLowerCase()))
+  const first = shards.filter(shard => names.has(shard.name.toLowerCase()))
+  const found = first.flatMap(read)
+  return found.length ? found : shards.filter(shard => !first.includes(shard)).flatMap(read)
+}
+
+/**
  * Nearest address points within `radiusMeters` of `(lat, lng)` from the
  * zoom-16 quadkey `cell` table (#140), resolved against `street.hn` in the
  * same worker turn.
  */
-function reverseCells(release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string): ReverseCellHits {
+function reverseCells(release: number, lat: number, lng: number, radiusMeters: number, limit: number, country?: string, near?: readonly string[]): ReverseCellHits {
   const { all, byName } = shardsFor(release)
   const pool = (country ? byName.get(country.toLowerCase()) : undefined) ?? all
   const candidates = pool.filter(s => s.cell)
   if (!candidates.length) return { supported: false, hits: [] }
 
-  const raw: Array<{ shard: Shard, streetId: string, hnIndex: number, latE6: number, lngE6: number, distanceMeters: number }> = []
-  for (const shard of candidates) {
+  const raw = nearestFirst(candidates, near, (shard) => {
     const found = findNearestInCells(
       (qk) => {
         const row = shard.cell!.get(qk) as { entries: Uint8Array } | null
@@ -152,8 +163,8 @@ function reverseCells(release: number, lat: number, lng: number, radiusMeters: n
       radiusMeters,
       limit,
     )
-    for (const hit of found) raw.push({ shard, ...hit })
-  }
+    return found.map(hit => ({ shard, ...hit }))
+  })
   raw.sort((a, b) =>
     a.distanceMeters - b.distanceMeters
     || a.streetId.localeCompare(b.streetId)
@@ -190,16 +201,15 @@ function reverseCells(release: number, lat: number, lng: number, radiusMeters: n
 }
 
 /** The streets nearest `(lat, lng)`: by their addresses' cells, and by their own points where they have no address (#275). */
-function reverseStreets(release: number, lat: number, lng: number, radiusMeters: number, limit: number): ReverseStreet[] {
+function reverseStreets(release: number, lat: number, lng: number, radiusMeters: number, limit: number, near?: readonly string[]): ReverseStreet[] {
   const nearest = new Map<string, number>()
-  for (const shard of shardsFor(release).all) {
-    for (const cells of [shard.cell, shard.streetCell]) {
-      if (!cells) continue
-      const read = (quadkey: number): Uint8Array | null => (cells.get(quadkey) as { entries: Uint8Array } | null)?.entries ?? null
-      for (const hit of findNearestInCells(read, { lat, lng }, radiusMeters, limit, undefined, true))
-        nearest.set(hit.streetId, Math.min(hit.distanceMeters, nearest.get(hit.streetId) ?? Number.POSITIVE_INFINITY))
-    }
-  }
+  const found = nearestFirst(shardsFor(release).all, near, shard => [shard.cell, shard.streetCell].flatMap((cells) => {
+    if (!cells) return []
+    const read = (quadkey: number): Uint8Array | null => (cells.get(quadkey) as { entries: Uint8Array } | null)?.entries ?? null
+    return findNearestInCells(read, { lat, lng }, radiusMeters, limit, undefined, true)
+  }))
+  for (const hit of found)
+    nearest.set(hit.streetId, Math.min(hit.distanceMeters, nearest.get(hit.streetId) ?? Number.POSITIVE_INFINITY))
   return [...nearest]
     .map(([streetId, distanceMeters]) => ({ streetId, distanceMeters }))
     .sort((a, b) => a.distanceMeters - b.distanceMeters || a.streetId.localeCompare(b.streetId))
@@ -274,14 +284,14 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
           reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
           break
         }
-        reply({ type: 'reverseCells', req: msg.req, ...reverseCells(msg.release, msg.lat, msg.lng, msg.radiusMeters, msg.limit, msg.country) })
+        reply({ type: 'reverseCells', req: msg.req, ...reverseCells(msg.release, msg.lat, msg.lng, msg.radiusMeters, msg.limit, msg.country, msg.near) })
         break
       case 'reverseStreets':
         if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {
           reply({ type: 'error', req: msg.req, message: 'deadline exceeded in worker queue' })
           break
         }
-        reply({ type: 'reverseStreets', req: msg.req, hits: reverseStreets(msg.release, msg.lat, msg.lng, msg.radiusMeters, msg.limit) })
+        reply({ type: 'reverseStreets', req: msg.req, hits: reverseStreets(msg.release, msg.lat, msg.lng, msg.radiusMeters, msg.limit, msg.near) })
         break
       case 'redirect': {
         if (msg.deadlineEpochMs !== undefined && Date.now() > msg.deadlineEpochMs) {

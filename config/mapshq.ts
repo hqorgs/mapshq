@@ -596,6 +596,8 @@ const mapshq = {
     mmapBytes: env.MAPS_STORE_MMAP_BYTES ?? 0,
     /** Budget for one request's lookups before the result is `unavailable`. */
     timeoutMs: env.MAPS_STORE_TIMEOUT_MS ?? 50,
+    /** The same for a reverse lookup: it reads the files of several countries, and nobody is typing (#240). */
+    reverseTimeoutMs: 500,
     /**
      * Budget for one degraded-mode search (ADR 0002), answered by the
      * prefix index's own worker while the engine is down; past it the

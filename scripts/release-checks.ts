@@ -397,7 +397,9 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   apiTime = stages.length ? `${stages.reduce((sum, { ms }) => sum + ms, 0).toFixed(1)} ms${slow.length ? ` (${slow.join(', ')})` : ''}` : ''
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return ((await response.json()) as { results?: Array<{ text: string }> }).results?.map(r => r.text) ?? []
+  const degraded = response.headers.get('x-mapshq-degraded') ? ' (degraded: part of the data could not be read)' : ''
+  const texts = ((await response.json()) as { results?: Array<{ text: string }> }).results?.map(r => r.text + degraded) ?? []
+  return texts.length || !degraded ? texts : [degraded.trim()]
 }
 
 const rows: Array<{ issue: number, q: string, ok: boolean | null, got: string[] }> = []

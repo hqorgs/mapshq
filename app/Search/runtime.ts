@@ -69,14 +69,14 @@ function storePath(): string {
 }
 
 async function openStore(): Promise<Store | null> {
-  const { workers, mmapBytes, timeoutMs } = config.mapshq.store
+  const { workers, mmapBytes, timeoutMs, reverseTimeoutMs } = config.mapshq.store
   const path = storePath()
   if (!existsSync(path)) {
     log.warn(`[search] no Tier 2 release at ${path}; results are street level until one is installed`)
     return null
   }
   try {
-    return await AddressStore.open({ path, workers, mmapBytes, timeoutMs })
+    return await AddressStore.open({ path, workers, mmapBytes, timeoutMs, reverseTimeoutMs })
   }
   catch (error) {
     log.error(`[search] could not open the Tier 2 release at ${path}; results are street level`, error)
@@ -225,8 +225,8 @@ async function swapIfMoved(): Promise<void> {
         throw new Error(`release ${pointer.release} is not loaded into the ${index.engine} engine (buddy maps:publish loads it)`)
       await loadRelease(index, pointer.release, pointer.dir)
     }
-    const { workers, mmapBytes, timeoutMs } = config.mapshq.store
-    const nextStore = await AddressStore.open({ path: pointer.dir, workers, mmapBytes, timeoutMs })
+    const { workers, mmapBytes, timeoutMs, reverseTimeoutMs } = config.mapshq.store
+    const nextStore = await AddressStore.open({ path: pointer.dir, workers, mmapBytes, timeoutMs, reverseTimeoutMs })
     const nextPrefix = openDegradedPrefix(pointer.dir, pointer.release)
     const nextRelease = readActiveRelease(pointer)
 
