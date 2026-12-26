@@ -98,6 +98,22 @@ describe('the town names people write (#246)', () => {
     expect(bruck).toEqual({ shown: 'Bruck an der Mur', found: expect.arrayContaining(['bruck an der mur', 'bruck mur']) })
   })
 
+  it('writes out a Slovenian post office, in Slovenian only (#344)', () => {
+    const si = profileFor('SI')!
+    const names = {
+      'Koper - Capodistria': 'Koper', 'Lendava - Lendva': 'Lendava', 'Prosenjakovci - Pártosfalva': 'Prosenjakovci', 'Hodoš - Hodos': 'Hodoš',
+      'Sv. Ana v Slov. goricah': 'Sveta Ana v Slovenskih goricah', 'Sv. Trojica v Slov. goricah': 'Sveta Trojica v Slovenskih goricah', 'Sv.Tomaž': 'Sveti Tomaž', 'Sv. Duh na Ostrem Vrhu': 'Sveti Duh na Ostrem Vrhu',
+      'Lenart v Slov. goricah': 'Lenart v Slovenskih goricah', 'Ljubljana - Polje': 'Ljubljana - Polje', 'Šmarje - Sap': 'Šmarje - Sap', 'Trbovlje': 'Trbovlje',
+    }
+    for (const [registered, shown] of Object.entries(names))
+      expect(si.townName(registered), registered).toBe(shown)
+  })
+
+  it('writes the Finnish town of Ii as a word', () => {
+    expect(street('FI', 'Asematie', 'II').shown).toBe('Ii')
+    expect(street('FI', 'Asematie', 'OULU').shown).toBe('Oulu')
+  })
+
   it('names a postcode\'s town the same way', () => {
     const totals = new AreaTotals()
     totals.add({ n: 3, points: 3, lat: 54.68, lon: 25.28, min_lon: 25.2, min_lat: 54.6, max_lon: 25.3, max_lat: 54.7, localities: [{ name: 'Vilniaus m.', n: 3 }], region: null, source: 'overture-lt' } as never)

@@ -7,6 +7,8 @@ export default defineProfile({
   languages: ['fi', 'sv'],
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
+  // The town of Ii, which in capitals reads as a numeral.
+  townName: name => name === 'II' ? 'Ii' : name,
   townNames: {
     Espoo: ['Esbo'],
     Helsinki: ['Helsingfors'],
