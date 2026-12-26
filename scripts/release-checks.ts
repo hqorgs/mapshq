@@ -208,6 +208,9 @@ const checks: Check[] = [
   [346, 'Henryka Sienkiewicza 57, 15-002 Białystok', 'pl', /Sienkiewicza 57\b.*Białystok/i],
   [346, 'Janka Kráľa 727, 905 01 Senica', 'sk', /^J\. Kráľa 727\b.*Senica/i],
   [346, 'Hugona Kołłątaja 5, 76-200 Słupsk', 'pl', /Kołłątaja 5\b.*Słupsk/i],
+  // A street the town does not have: the town, and in time.
+  [262, 'spring hill rd boise', 'us', /^(Boise|.*, Boise)\b/i],
+  [262, 'forest hill rd tacoma', 'us', /^(Tacoma|.*, Tacoma)\b/i],
   [351, 'Bajada de san juan nº36, 39012 Santander', 'es', /^Bajada San Juan 36\b.*Santander/i],
   [350, 'Hotel Parc Naziunal, Il Fuorn 560, 7530 Zernez', 'ch', /^Il Fuorn 560\b.*Zernez/i],
   [350, 'City syd, Østre Rosten 28-30, 7075 Trondheim', 'no', /^Østre Rosten (28|30)\b.*Trondheim/i],

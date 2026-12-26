@@ -458,20 +458,34 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   /**
    * The filters a search does without, for its hits to be checked against
-   * afterwards. Typesense takes 1.3 s for two filters when one fits most
-   * records, as streets do: `klek` in Slovenia, 4 ms with either filter
-   * (#343). Beside cells a country costs as well, up to half a second for a
-   * word that many streets there have, and typing takes the most.
+   * afterwards. Typesense takes 0.4 to 1.3 s for two filters when one of them
+   * fits most records and the words few: `klek` for streets in Slovenia, or
+   * `rd shreveport` for towns in the United States, 442 ms, and 22 ms without
+   * the country (#343, #262). So a search gets the one that fits the fewest:
+   * the cells, the kind when it is not streets, or the country.
    */
   private leftOut(h: StreetHypothesis, cells?: readonly number[]): Array<'country' | 'kind'> {
-    if (h.town !== undefined)
+    if (h.town !== undefined || h.categories?.length)
       return []
-    const placesOnly = !!h.kinds?.length && !h.kinds.includes('street')
-    const streetsOnly = !!h.kinds?.length && h.kinds.every(kind => kind === 'street')
+    const byKind = !!h.kinds?.length && !h.kinds.includes('street')
     return [
-      ...(h.countries?.length && cells?.length ? ['country' as const] : []),
-      ...(h.kinds?.length && (cells?.length ? !placesOnly : streetsOnly && h.countries?.length) ? ['kind' as const] : []),
+      ...(h.countries?.length && (cells?.length || byKind) ? ['country' as const] : []),
+      ...(h.kinds?.length && !byKind && (cells?.length || h.countries?.length) ? ['kind' as const] : []),
     ]
+  }
+
+  /**
+   * The search with the filters its hits do not fit, when those filled its
+   * page and there are more: with that many hits a second filter costs little.
+   */
+  private crowdedOut(h: StreetHypothesis, leftOut: ReadonlyArray<'country' | 'kind'>, result: SearchEngineMultiSearchResult | undefined): string[] {
+    const hits = (result?.hits ?? []) as Array<Record<string, any>>
+    if (totalHits(result) <= hits.length)
+      return []
+    const asked = { country: (h.countries ?? []) as readonly string[], kind: (h.kinds ?? []) as readonly string[] }
+    const missed = leftOut.filter(field => hits.some(hit => !asked[field].includes(hit[field])))
+    const fitting = hits.filter(hit => missed.every(field => asked[field].includes(hit[field]))).length
+    return fitting < Math.min(hits.length, h.limit ?? this.settings.perPage) ? missed.map(field => listFilter(field, asked[field])) : []
   }
 
   private searchParams(h: StreetHypothesis, tokens: string[], cells?: readonly number[], cutoffMs?: number): SearchEngineSearchParams {
@@ -641,16 +655,11 @@ export class TypesenseStreetIndex implements StreetIndex {
     let outOfTime: { error: unknown } | undefined
     const crowded: number[] = []
     for (const { p, indices } of plan) {
-      const { countries = [], kinds = [], limit = this.settings.perPage } = p.engine.h
-      const asked = { country: countries as readonly string[], kind: kinds as readonly string[] }
       for (const i of indices) {
-        const hits = (results[i]?.hits ?? []) as Array<Record<string, any>>
-        const fits = (hit: Record<string, any>, field: 'country' | 'kind'): boolean => asked[field].includes(hit[field])
-        const missed = (later.get(i) ?? []).filter(field => hits.some(hit => !fits(hit, field)))
-        if (!missed.length || totalHits(results[i]) <= hits.length || hits.filter(hit => missed.every(field => fits(hit, field))).length >= Math.min(hits.length, limit))
-          continue
+        const missing = this.crowdedOut(p.engine.h, later.get(i) ?? [], results[i])
+        if (!missing.length) continue
         crowded.push(i)
-        searches[i] = { ...searches[i]!, filter_by: missed.reduce((filter, field) => and(filter, listFilter(field, asked[field])), searches[i]!.filter_by) }
+        searches[i] = { ...searches[i]!, filter_by: missing.reduce(and, searches[i]!.filter_by as string) }
       }
     }
     if (crowded.length) {
@@ -685,10 +694,12 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
     const prefixFields = (h: StreetHypothesis): Array<typeof PREFIX_FIELDS[number]> => PREFIX_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const depth = this.settings.letterHintDepth
-    const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void }> = []
-    const add = (i: number, search: SearchEngineMultiSearchQuery): void => {
+    type Asked = { i: number, search: SearchEngineMultiSearchQuery }
+    const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void, more?: (r: (typeof results)[number]) => Asked[] }> = []
+    const add = (i: number, search: SearchEngineMultiSearchQuery, more?: (r: (typeof results)[number]) => Asked[]): void => {
       followUps.push({
         search,
+        ...(more ? { more } : {}),
         apply: (r) => {
           const base = results[i]
           if (!base || base.error || r.error)
@@ -736,23 +747,38 @@ export class TypesenseStreetIndex implements StreetIndex {
         const { h, tokens } = entry.p
         if (h.prefix === false || tokens.length < 2) continue
         entry.completed = true
-        for (const i of entry.indices.filter(i => !h.dropTokens || totalHits(results[i]) > 0)) {
-          const search = searches[i]!
-          add(i, {
-            ...search,
-            q: tokens.slice(0, -1).join(' '),
-            prefix: 'false',
-            drop_tokens_threshold: 0,
-            filter_by: and(search.filter_by, prefixFilter(tokens[tokens.length - 1]!, prefixFields(h))),
-            max_filter_by_candidates: this.settings.maxCandidates,
-          })
+        const indices = entry.indices.filter(i => !h.dropTokens || totalHits(results[i]) > 0)
+        if (!indices.length) continue
+        const word = prefixFilter(tokens[tokens.length - 1]!, prefixFields(h))
+        const completing = (i: number, filter: string): SearchEngineMultiSearchQuery => ({
+          ...searches[i]!,
+          q: tokens.slice(0, -1).join(' '),
+          prefix: 'false',
+          drop_tokens_threshold: 0,
+          filter_by: filter,
+          max_filter_by_candidates: this.settings.maxCandidates,
+        })
+        const all = (i: number): SearchEngineMultiSearchQuery => completing(i, and(searches[i]!.filter_by, word))
+        if (h.categories?.length) {
+          for (const i of indices) add(i, all(i))
+          continue
         }
+        // The word is a filter that fits few, so it is the only one (`leftOut`), unless more have it than a page.
+        const i = indices.at(-1)!
+        const others: Array<'country' | 'kind'> = [...(h.countries?.length ? ['country' as const] : []), ...(h.kinds?.length ? ['kind' as const] : [])]
+        const limit = Math.max(Number(searches[i]!.limit ?? 0), this.settings.maxPerPage)
+        add(i, { ...completing(i, word), limit }, result => totalHits(result) > (result.hits?.length ?? 0) && (h.proximity || h.bbox || this.crowdedOut(h, others, result).length)
+          ? indices.map(i => ({ i, search: all(i) }))
+          : [])
       }
     }
     if (followUps.length) {
       try {
-        const again = await this.guarded('search', signal => this.askPages(followUps.map(f => f.search), signal), options.signal)
-        followUps.forEach((f, n) => f.apply(again.results[n]!))
+        for (let asked = followUps.splice(0); asked.length; asked = followUps.splice(0)) {
+          const again = await this.guarded('search', signal => this.askPages(asked.map(f => f.search), signal), options.signal)
+          asked.forEach((f, n) => f.apply(again.results[n]!))
+          asked.forEach((f, n) => f.more?.(again.results[n]!).forEach(({ i, search }) => add(i, search)))
+        }
         for (const entry of unsettled)
           entry.namesOnly = entry.indices.some(i => totalHits(results[i]) > depth * this.settings.letterHintPages) && entry.indices.every(i => fillsAnswer(entry, i))
       }
@@ -813,7 +839,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
       const { limit = this.settings.perPage } = entry.p.h
-      byHypothesis.set(entry.p.h, entry.indices.some(i => later.has(i)) ? hits.slice(0, limit) : hits)
+      byHypothesis.set(entry.p.h, entry.completed || entry.indices.some(i => later.has(i)) ? hits.slice(0, limit) : hits)
     }
     if (outOfTime) {
       if (![...byHypothesis.values()].some(hits => hits.length)) throw outOfTime.error

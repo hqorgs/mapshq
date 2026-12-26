@@ -86,9 +86,13 @@ describe('Typesense adapter (#46)', () => {
     const [streets] = await index.search([{ text: 'klek', countries: ['SI'], kinds: ['street'], limit: 20 }])
     expect(few.calls.map(searches => searches.map(s => [s.filter_by, s.limit]))).toEqual([[['country:=[`SI`]', 50]]])
     expect(streets!.map(h => h.document.id)).toEqual(['2'])
-    // One filter alone is free, and other kinds are few.
+    // One filter alone is free. Of a country's towns, the kind is the one that fits fewer (#262).
     await index.search([{ text: 'klek', kinds: ['street'] }, { text: 'klek', countries: ['SI'], kinds: ['place'] }])
-    expect(few.calls[1]!.map(s => s.filter_by)).toEqual(['kind:=[`street`]', 'country:=[`SI`] && kind:=[`place`]'])
+    expect(few.calls[1]!.map(s => s.filter_by)).toEqual(['kind:=[`street`]', 'kind:=[`place`]'])
+    const abroad = fakeDriver({ found: 5000, hits: s => Array.from({ length: 50 }, (_, n) => hit(String(n), 'place', String(s.filter_by).includes('country') ? 'SI' : 'AT')) })
+    const [towns] = await new TypesenseStreetIndex(abroad.driver, { release: 'r1' }).search([{ text: 'klek', countries: ['SI'], kinds: ['place'] }])
+    expect(abroad.calls.map(searches => searches.map(s => s.filter_by))).toEqual([['kind:=[`place`]'], ['kind:=[`place`] && country:=[`SI`]']])
+    expect(towns!.every(h => h.document.country === 'SI') && towns!.length > 0).toBe(true)
 
     // A page full of other kinds: the streets are asked for after all.
     const page = (kind: string) => Array.from({ length: 50 }, (_, n) => hit(`${kind}${n}`, kind))
@@ -407,7 +411,18 @@ describe('Typesense adapter (#46)', () => {
     expect(found!.map(h => h.document.id)).toEqual(['warsaw'])
     expect(calls).toHaveLength(2)
     expect(calls[1]![0]).toMatchObject({ q: 'srebrna', prefix: 'false', drop_tokens_threshold: 0, max_filter_by_candidates: config.mapshq.typesense.maxCandidates })
-    expect(String(calls[1]![0]!.filter_by)).toBe('country:=[`PL`] && (name: warszaw* || name_alt: warszaw* || locality: warszaw* || postcodes: warszaw*)')
+    // The country is checked on the hits: beside this filter it costs the engine half a second (#262).
+    const word = '(name: warszaw* || name_alt: warszaw* || locality: warszaw* || postcodes: warszaw*)'
+    expect(calls[1]![0]!.filter_by).toBe(word)
+
+    // Unless other countries have more such streets than a page.
+    const crowd = fakeDriver({ found: 900, hits: (s) => {
+      const filter = String(s.filter_by ?? '')
+      return !filter.includes('warszaw*') ? [elsewhere] : filter.includes('country') ? [wanted] : Array.from({ length: 50 }, (_, n) => ({ ...wanted, id: `us${n}`, country: 'US' }))
+    } })
+    const [polish] = await new TypesenseStreetIndex(crowd.driver, { release: 'r1' }).search([{ text: 'srebrna warszaw', countries: ['PL'], dropTokens: true }])
+    expect(crowd.calls.map(searches => searches.map(s => s.filter_by))).toEqual([['country:=[`PL`]'], [word], [`country:=[\`PL\`] && ${word}`]])
+    expect(polish!.map(h => h.document.id)).toEqual(['warsaw'])
 
     // Every word found, or the last one typed out: one search is enough.
     await index.search([{ text: 'srebrna rad', dropTokens: true }])

@@ -58,8 +58,9 @@ function firstNamePlaces(words: readonly string[], profile: CountryProfile): num
   if (types.has(words[0]!))
     return [1]
   const at = words.findIndex((word, i) => i > 1 && types.has(word))
-  // `1051 budapest andrassy ut` begins with the town, and Hungarian with the family name.
-  if (profile.languages.includes('hu') || !words.slice(0, Math.max(0, at)).every(isName))
+  // `1051 budapest andrassy ut` begins with the town, and Hungarian with the family name. English streets
+  // are mostly not named after people: `s hill rd` is not Spring Hill Road (#262).
+  if (profile.languages.some(language => language === 'hu' || language === 'en') || !words.slice(0, Math.max(0, at)).every(isName))
     return []
   return Array.from({ length: Math.max(0, at - 1) }, (_, i) => i)
 }

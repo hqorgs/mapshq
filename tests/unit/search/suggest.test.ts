@@ -920,6 +920,8 @@ describe('suggest pipeline (#53)', () => {
     expect(otherNames('kleine reichen str hamburg', 'DE').every(name => !name.without)).toBe(true)
     // A direction is nobody's initial, and `Calle María` in Mérida no Calle of any name there.
     expect(otherNames('n main st dayton', 'US')).toEqual([])
+    // English streets are not searched by the first letter of their first word.
+    expect(otherNames('spring hill rd boise', 'US')).toEqual([])
     expect(otherNames('calle maria merida', 'ES')).toEqual([])
     // Nor is the town before the street.
     expect(otherNames('1010 wien mariahilfer str', 'AT')).toEqual([])
