@@ -449,7 +449,9 @@ function withoutNameEnding(words: readonly string[], profile: CountryProfile): s
   if (!profile.nameEndings.size)
     return undefined
   const last = words.findLastIndex(word => !profile.words.has(word) && !/^(?:[nsew]|[ns][ew])$/.test(word))
-  const written = last > 0 ? profile.nameEndings.get(words[last]!) : undefined
+  // `Co Rd Te` is a county road named by letters.
+  const lettered = last > 0 && /^(?:rd|road|hwy|highway|cth)$/.test(words[last - 1]!)
+  const written = last > 0 && !lettered ? profile.nameEndings.get(words[last]!) : undefined
   return written === undefined ? undefined : words.with(last, written)
 }
 

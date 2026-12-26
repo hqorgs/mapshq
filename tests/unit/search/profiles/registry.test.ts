@@ -139,11 +139,14 @@ describe('reference queries from the architecture ADR', () => {
       const { name, alt } = canonicalStreet(street, us)
       return [name, ...alt]
     }
-    for (const [registered, usual] of [['Mission Bl', 'Mission Blvd'], ['Indian Oak Lp', 'Indian Oak Loop'], ['Oak Wk', 'Oak Walk'], ['Lake Ridge Pw', 'Lake Ridge Parkway'], ['Evergreen Wy', 'Evergreen Way'], ['Evergreen Wy SE', 'Evergreen Way SE']] as const)
+    for (const [registered, usual] of [['Mission Bl', 'Mission Blvd'], ['Indian Oak Lp', 'Indian Oak Loop'], ['Oak Wk', 'Oak Walk'], ['Lake Ridge Pw', 'Lake Ridge Parkway'], ['Evergreen Wy', 'Evergreen Way'], ['Evergreen Wy SE', 'Evergreen Way SE'], ['Casita Te', 'Casita Terrace'], ['Moonbrook Ci', 'Moonbrook Circle'], ['Himalaya Cm', 'Himalaya Common'], ['Taft Hw', 'Taft Highway'], ['Lerdo Hy', 'Lerdo Highway'], ['Ivy Tl', 'Ivy Trail']] as const)
       expect(forms(registered)).toContain(canonicalStreet(usual, us).name)
     // Wyoming's state highways, and a street of that name alone.
     for (const name of ['Wy 120', 'Wy'])
       expect([name, forms(name).filter(form => /way/.test(form))]).toEqual([name, []])
+    // Wisconsin's county roads are named by letters.
+    for (const name of ['Co Rd Te', 'County Road Tl', 'County Highway Cm', 'CTH CI'])
+      expect([name, forms(name).filter(form => /\b(?:ter|trl|common|cir)\b/.test(form))]).toEqual([name, []])
     // In a query it is Wyoming.
     expect(withoutShortEndings(['oak', 'st', 'cheyenne', 'wy'], us)).toBeUndefined()
     expect(withoutShortEndings(['mission', 'bl', 'fremont'], us)).toEqual(['mission', 'blvd', 'fremont'])
