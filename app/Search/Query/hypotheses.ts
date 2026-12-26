@@ -16,7 +16,6 @@ import type { Language } from '../profiles/languages'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
 import type { UnitTail } from './unitTail'
-import { formatPostcode } from '../../Data/PostcodePatterns'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
@@ -31,6 +30,7 @@ import { dropNumberSign, joinNumberParts, streetsOwnNumber } from './numberParts
 import { tokenize } from './tokenize'
 import { splitFloor } from './floors'
 import { countryOfUnit, splitUnitAhead, splitUnitTail } from './unitTail'
+import { languageOfLetters, languageOfScript, writtenPostcode } from './writtenPostcode'
 
 /** Never more than this many hypotheses for one query. */
 export const MAX_HYPOTHESES = 2
@@ -176,9 +176,10 @@ function stateCodeAt(tokens: TokenizedQuery['tokens']): number {
  * says nothing against one written out: `avenue bertie albrecht` is not in
  * Finnish, whose roads end in `tie`. The small word after a type tells its
  * languages apart: `avenue des champs elysees` is not English, `avenida da`
- * is Portuguese (#313), and `av. de los` is Spanish (#325).
+ * is Portuguese (#313), and `av. de los` is Spanish (#325). Only those of
+ * `among` count, where the postcode rules the others out (#367).
  */
-export function queryLanguage(query: TokenizedQuery): Language | undefined {
+export function queryLanguage(query: TokenizedQuery, among?: ReadonlySet<Language>): Language | undefined {
   let scores: Map<Language, number> | undefined
   const add = (languages: readonly Language[], weight: number): void => {
     if (!scores) scores = new Map<Language, number>()
@@ -208,9 +209,15 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
       add([opening], weight)
       continue
     }
-    // English has the type last, so a short form that opens the line is none of it: `gr. bleichen` is no Grove (#333).
-    const opensShort = ti === 0 && !!next && token.text.length < MIN_WRITTEN_TYPE
+    // English has the type last, so a short form that opens the line is none of it: `gr. bleichen` is no Grove (#333),
+    // nor one that opens the town: `9000 St. Gallen`.
+    const lead = tokens[ti - 1]
+    const opensTown = !!lead && token.segment > 0 && next?.segment === token.segment && (lead.segment !== token.segment || (/^\d+$/.test(lead.text) && tokens[ti - 2]?.segment !== token.segment))
+    const opensShort = (ti === 0 || opensTown) && !!next && token.text.length < MIN_WRITTEN_TYPE
     const languages = FORM_LANGUAGES.get(token.text)?.filter(language => !opensShort || language !== 'en')
+    // The G of `Newport Ave Ste G` is a suite's: no letter is a street's type where one is written.
+    if (token.text.length === 1 && tokens.some(other => other !== token && other.shape === 'word' && other.text.length > 1 && FORM_LANGUAGES.has(other.text)))
+      continue
     if (languages?.length) {
       // A letter is a weaker sign than a word: `avenue c` is not Slovenian.
       add(languages, token.text.length === 1 ? weight / 2 : weight)
@@ -236,6 +243,8 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
   let bestScore = 0
   for (let i = 0; i < LANGUAGE_ORDER.length; i++) {
     const language = LANGUAGE_ORDER[i]!
+    if (among && !among.has(language))
+      continue
     const score = scores.get(language) ?? 0
     if (score > bestScore) {
       best = language
@@ -262,11 +271,12 @@ function profileForLanguage(language: Language): CountryProfile | undefined {
 }
 
 /** Countries whose full postcodes no other country writes. A Dutch `1200 NW` is also a house on an American street. */
-const TELLING_POSTCODES = ['GB', 'CA'] as const
+const TELLING_POSTCODES = ['GB', 'CA', 'IE'] as const
 
 /**
- * The country of a full British or Canadian postcode in the query, in one
- * word or two (`nw1 6xe`). `b2 2nd` is a flat and a numbered street.
+ * The country of a full British, Canadian or Irish postcode in the query, in
+ * one word or two (`nw1 6xe`, `h91 f970`). `b2 2nd` is a flat and a numbered
+ * street, and so are `d12 1200` and `d12 park`.
  */
 function countryOfPostcode({ tokens }: TokenizedQuery): string | undefined {
   for (let i = 0; i < tokens.length; i++) {
@@ -276,48 +286,11 @@ function countryOfPostcode({ tokens }: TokenizedQuery): string | undefined {
       const { full, parts } = profileFor(code)!.postcode
       if (full.test(token.text))
         return code
-      if (next && next.segment === token.segment && !/^\d(?:st|nd|rd|th)$/.test(next.text) && parts?.[0].test(token.text) && parts[1].test(next.text) && full.test(token.text + next.text))
+      if (next && next.segment === token.segment && !/^\d(?:st|nd|rd|th)$/.test(next.text) && parts?.[0].test(token.text) && parts[1].test(next.text) && full.test(token.text + next.text) && /\d/.test(next.text) && /[a-z]/.test(next.text))
         return code
     }
   }
   return undefined
-}
-
-/**
- * The countries that write a postcode in digits the way the query has it
- * before its town: `40-096 katowice` is Poland, `2745-175 sintra` Portugal, and
- * `066 01 humenne` one of four (#367). It has to stand after a comma or a
- * house number, with a street before it: `100 20 mile rd` has none.
- */
-function countriesOfWrittenPostcode({ tokens }: TokenizedQuery): CountryProfile[] {
-  for (let i = 1; i < tokens.length; i++) {
-    const token = tokens[i]!
-    const before = tokens[i - 1]!
-    const next = tokens[i + 1]
-    const inTwo = token.shape === 'number' && next?.shape === 'number' && next.segment === token.segment
-    const written = inTwo ? `${token.text} ${next.text}` : token.shape === 'compound' ? token.text : undefined
-    const town = tokens[i + (inTwo ? 2 : 1)]
-    if (!written || town?.segment !== token.segment || town.shape !== 'word' || (before.segment === token.segment && !/\d/.test(before.text)) || !tokens.slice(0, i).some(t => t.shape === 'word'))
-      continue
-    const digits = written.replace(/\D/g, '')
-    const countries = PROFILES.filter(p => p.postcode.full.test(digits) && formatPostcode(p.code, digits) === written)
-    if (countries.length)
-      return countries
-  }
-  return []
-}
-
-/**
- * The language of a query in Greek or Cyrillic letters, which the street's
- * words may not tell: `1300 kaplara, 31210 Пожега` (#367). Serbian has letters
- * of its own, and postcodes of five digits where Bulgaria's have four.
- */
-function languageOfScript({ raw, tokens }: TokenizedQuery): Language | undefined {
-  if (/\p{Script=Greek}/u.test(raw))
-    return 'el'
-  if (!/\p{Script=Cyrillic}/u.test(raw))
-    return undefined
-  return /[ђјљњћџ]/i.test(raw) || tokens.some(token => /^\d{5}$/.test(token.text)) ? 'sr' : 'bg'
 }
 
 /**
@@ -385,7 +358,12 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * number after the street: `11 listopada 42, chorzow` (#367).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
-  const language = languageOfScript(query) ?? queryLanguage(query)
+  const written = writtenPostcode(query)
+  const script = languageOfScript(query)
+  const language = script
+    ?? (written && queryLanguage(query, new Set(written.countries.flatMap(profile => profile.languages))))
+    ?? queryLanguage(query)
+    ?? languageOfLetters(query)
   const explicit: CountryProfile[] = []
   if (context.countries) {
     for (let i = 0; i < context.countries.length; i++) {
@@ -415,13 +393,21 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
   const postcodeProfile = profileFor(countryOfPostcode(query) ?? '')
   if (postcodeProfile)
     return [{ profile: postcodeProfile, source: 'postcode' }]
-  const writing = countriesOfWrittenPostcode(query)
-  if (writing.length) {
-    const speaking = writing.filter(profile => !!language && profile.languages.includes(language))
+  if (written) {
+    const speaking = written.countries.filter(profile => !!language && profile.languages.includes(language))
+      .sort((a, b) => Number(b.languages[0] === language) - Number(a.languages[0] === language))
+    // Greek and Cyrillic letters leave the countries that write them, and three digits with an Icelandic word Iceland.
+    const lettered = !!speaking.length && (!!script || written.telling)
+    const countries = lettered ? speaking : written.countries
+    const sure = written.sure || lettered
     // Swedish and Greek streets mostly have a type, which tells the language; Czech and Slovak ones often have none.
-    const among = speaking.length ? speaking : [...writing].sort((a, b) => Number(b.registryNumbers) - Number(a.registryNumbers))
-    const town = countryOfTown(query, profile => among.includes(profile), context.towns)
-    return [{ profile: among.find(profile => profile.code === town) ?? among[0]!, source: 'postcode', countries: writing.map(profile => profile.code) }]
+    const among = speaking.length ? speaking : [...countries].sort((a, b) => Number(b.registryNumbers) - Number(a.registryNumbers))
+    // The town and the digits together: `Rambla de Badal 43, 08014 Barcelona`.
+    const town = profileFor(countryOfTown(query, profile => (sure ? among : countries).includes(profile), context.towns) ?? '')
+    if (sure)
+      return [{ profile: town ?? among[0]!, source: 'postcode', countries: countries.map(profile => profile.code) }]
+    if (town)
+      return [{ profile: town, source: 'town' }]
   }
   const near = context.proximity ? countryAt(context.proximity) : null
   const nearProfile = near ? profileFor(near) : undefined
