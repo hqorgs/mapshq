@@ -90,12 +90,19 @@ describe('display case for names in capitals only (#52)', () => {
 
   it('ends a possessive in a small letter', () => {
     expect(displayCase('ST JOHN\'S ROAD', en)).toBe('St John\'s Road')
+    // A register's own software wrote these: 55,000 houses in Canada.
+    expect(displayCase('St. John\'S', en)).toBe('St. John\'s')
+    expect(displayCase('Bright\'S Grove')).toBe('Bright\'s Grove')
+    expect(displayCase('O\'Sullivan')).toBe('O\'Sullivan')
     expect(displayCase('MCDONALD\'S LANE', en)).toBe('McDonald\'s Lane')
     expect(displayCase('O\'REILLY\'S WAY', en)).toBe('O\'Reilly\'s Way')
     expect(displayCase('O\'MCNALLY WAY', en)).toBe('O\'McNally Way')
   })
 
   it('cases each part of a hyphenated name', () => {
+    expect(displayCase('RIVIÈRE-À-LA-TRUITE', ['en', 'fr'])).toBe('Rivière-à-la-Truite')
+    expect(displayCase('CÔTE À VICTOR', ['fr'])).toBe('Côte à Victor')
+    expect(displayCase('À LA CARTE', ['fr'])).toBe('À la Carte')
     expect(displayCase('RUE SAINT-GERMAIN-DES-PRÉS', ['fr'])).toBe('Rue Saint-Germain-des-Prés')
     expect(displayCase('WILKES-BARRE', en)).toBe('Wilkes-Barre')
   })

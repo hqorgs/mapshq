@@ -101,7 +101,9 @@
 WITH source AS (
   SELECT * REPLACE (CASE WHEN ca_route.route <> '' THEN ca_route.name || ' ' || ca_route.type ELSE street END AS street),
     CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
-  FROM (SELECT *, CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route FROM read_parquet({{input}}))
+  FROM (SELECT *, CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route,
+    -- 21,000 rows have no town and the province where it would be (`NS`).
+    country = 'CA' AND len(address_levels) = 2 AND nullif(trim(address_levels[1].value), '') IS NULL AND regexp_matches(trim(address_levels[2].value), '^(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$') AS ca_no_town FROM read_parquet({{input}}))
   WHERE country = {{country}}
 ), split AS (
   SELECT *, CASE WHEN number_at > 0 THEN trim(substr(trim(street), number_at + length(trim(number)))) END AS after_number
@@ -212,10 +214,12 @@ SELECT
   id AS source_id,
   country,
   CASE WHEN country = 'GL' THEN nullif(trim(address_levels[2].value), '')
+    WHEN country = 'CA' AND ca_no_town THEN trim(address_levels[2].value)
     WHEN len(address_levels) >= 2 OR country IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[1].value), '') END AS region,
   CASE WHEN len(address_levels) >= 3 THEN nullif(trim(address_levels[2].value), '') END AS district,
   CASE WHEN misread.town <> '' THEN misread.town
     WHEN country = 'GL' THEN nullif(trim(address_levels[1].value), '')
+    WHEN country = 'CA' AND ca_no_town THEN NULL
     -- New Brunswick's `Dsl de Drummond` is the land around Drummond, and `Harvey York Co` one of two Harveys (#331).
     WHEN country = 'CA' AND address_levels[1].value = 'NB' THEN nullif(regexp_replace(regexp_replace(trim(address_levels[len(address_levels)].value), '^DSL (?:de |d'')', '', 'i'), '(.) (?:York|Kings|Queens|Carleton|Charlotte|Sunbury|Westmorland|Northumb|Northumberland|Gloucester|Restigouche|Albert|Kent|Victoria|Madawaska|Saint John) Co(?:unty)?$', '\1', 'i'), '')
     WHEN country = 'EE' THEN nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 1)), '')

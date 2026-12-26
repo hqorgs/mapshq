@@ -356,6 +356,13 @@ describe('staging schema (#21)', () => {
     expect(rows.map(row => row.street)).toEqual(streets.map(([, , street]) => street))
   })
 
+  it('takes a Canadian province in the place of the town for the province (#331)', async () => {
+    const file = join(root, 'no-town.parquet')
+    await writeOverture(file, [['t0', 'CA', 'Shore RD', '12', ['', 'NS'], 'test', -63, 45], ['t1', 'CA', 'Shore RD', '14', ['NS', 'Tatamagouche'], 'test', -63, 45]])
+    const rows = await Array.fromAsync(duckdbRows<{ region: string, locality: string | null }>(`SELECT region, locality FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })}) ORDER BY source_id`))
+    expect(rows).toEqual([{ region: 'NS', locality: null }, { region: 'NS', locality: 'Tatamagouche' }])
+  })
+
   it('names a town in New Brunswick without its district or county (#331)', async () => {
     const file = join(root, 'new-brunswick.parquet')
     const towns = { 'Dsl de Drummond': 'Drummond', 'Harvey York Co': 'Harvey', 'Glencoe Restigouche County': 'Glencoe', 'Saint John': 'Saint John', 'Upper Kent': 'Upper Kent' }

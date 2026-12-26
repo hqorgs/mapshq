@@ -17,7 +17,8 @@
  * and anything holding a digit kept as written (`NW`, `E`, `II`, `US-1`);
  * in English also route codes and a few initials (`FM 1960`, `Route EE`, `JFK`);
  * `Mc` and `O'` names in English (`McDonald`, `O'Brien`); elided articles in
- * French and Italian (`l'Église`, `d'Arc`).
+ * French and Italian (`l'Église`, `d'Arc`). `St. John'S`, as software writes
+ * that takes the apostrophe for a word's end, is St. John's in any language.
  */
 
 import type { Language } from './profiles/languages'
@@ -65,6 +66,7 @@ const ROUTE_CODES = new Set(['FM', 'RM', 'CR', 'SR', 'SH', 'TR', 'IH'])
 /** Missouri and Wisconsin name roads by a letter or the letter doubled (`Highway EE`). */
 const LETTERED_ROUTE = /^(\p{Lu})\1$/u
 const HAS_LOWER = /\p{Ll}/u
+const CAPITAL_POSSESSIVE = /(?<=\p{Ll}['’])S(?!\p{L})/gu
 const HAS_LETTER = /\p{L}/u
 /** Serbian `Љ`, `Њ` and `Џ` in capitals, transliterated as if they began a word: `VELjKA`, `NjEGOŠEVA`, `DžONA`. */
 const SERBIAN_PAIR = /(?<=[LN])j|(?<=D)ž/g
@@ -92,6 +94,8 @@ function caseWord(word: string, first: boolean, languages: readonly Language[], 
   const ordinal = /^(\d+)(\p{Lu}+)$/u.exec(word)
   if (ordinal && languages.some(l => ORDINALS[l]?.includes(ordinal[2]!)))
     return ordinal[1]! + ordinal[2]!.toLowerCase()
+  if (!first && word === 'À' && languages.includes('fr'))
+    return 'à'
   if (/\d/.test(word) || COMPASS.has(word) || ROMAN.test(word) || [...word].length === 1)
     return word
   if (languages.includes('en') && (INITIALS.has(word) || LETTERED_ROUTE.test(word) || (ROUTE_CODES.has(word) && /^\d+\p{L}?$/u.test(next))))
@@ -122,7 +126,8 @@ export interface DisplayCaseOptions {
  * `text` with only the words `options` names recased. `languages` are the
  * country profile's.
  */
-export function displayCase(text: string, languages: readonly Language[] = [], options: DisplayCaseOptions = {}): string {
+export function displayCase(written: string, languages: readonly Language[] = [], options: DisplayCaseOptions = {}): string {
+  const text = written?.replace(CAPITAL_POSSESSIVE, 's')
   if (!text || !HAS_LETTER.test(text))
     return text
   if (languages.includes('sr') && HAS_LOWER.test(text)) {
