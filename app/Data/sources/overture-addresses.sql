@@ -69,7 +69,8 @@
 --     `AVENIDA ROBLES DE LOS`. Other brackets are places (`(CENERO)`, a parish of Gijón) and stay. Names are
 --     cut at 25 letters, where a last `DE LA` may have lost its noun, so without a comma only shorter ones
 --     turn. A last `A`, `O` or `SA` can be a block or a company and stays.
---   * Zaragoza and Lugo file people by surname: `CALLE UNAMUNO, MIGUEL DE`.
+--   * Zaragoza and Lugo file people by surname: `CALLE UNAMUNO, MIGUEL DE`. Elsewhere what follows the comma goes
+--     first when it ends in `DE` (`CALLE ORDESA, VALLE DE`) or starts with a first name or a title (`CALLE FLEMING, DOCTOR`).
 --   * A type given twice is one: `DISEMINADOS DISEMINADO P019`.
 --   * Two languages in one name (62,000 rows in València and Navarre) are the street's name and its other one.
 -- What was left out is kept in `street_alt`, for search only.
@@ -135,6 +136,9 @@ WITH source AS (
     WHEN address_levels[len(address_levels)].value IN ('Zaragoza', 'Lugo', 'San Mateo de Gállego', 'Quinto', 'Nuez de Ebro', 'Gelsa')
       AND regexp_matches(es.name, '^[^,;()\-]+, \p{L}{3,}( \p{L}+)*$') AND NOT regexp_matches(es.name, ', (LAS|LOS|DEL|DAS|DOS)\b| (GRP|SGR)$')
     THEN regexp_replace(es.name, '^([^,]+), (.+)$', '\2 \1')
+    WHEN regexp_matches(es.name, '^[^,;()]+, ?[\p{L}.]+(?: [\p{L}.]+)* (?:DE|DEL|DELS|DES|DE LA|DE LOS|DE LAS|DE LES|DO|DA|DOS|DAS|D'')$')
+      OR regexp_matches(strip_accents(es.name), '^[^,;()]+, ?(?:(?:JOSE|JUAN|JOAN|JAUME|JOSEP|LUIS|PEDRO|PABLO|PAU|MANUEL|MIGUEL|ANTONIO|ANTONI|FRANCISCO|FRANCESC|FCO|RAFAEL|RAMON|FERNANDO|FEDERICO|CARLOS|ENRIQUE|EDUARDO|EMILIO|ANGEL|ANDRES|ALFONSO|ALEJANDRO|ALBERTO|JOAQUIN|JOAQUIM|JORGE|JULIO|JULIAN|GABRIEL|GREGORIO|GUILLERMO|IGNACIO|ISAAC|JACINTO|MARIANO|MARTIN|NICOLAS|PIO|RICARDO|SALVADOR|SANTIAGO|SEBASTIAN|TOMAS|VICENTE|VICTOR|MARIA|ANA|CARMEN|CLARA|CONCEPCION|EMILIA|ISABEL|ROSALIA|TERESA|BENITO|DIEGO|DOMINGO|FELIPE|RAMIRO|LEOPOLDO|AGUSTIN|ADOLFO|BLAS|CRISTOBAL|HERNAN|LOPE|GASPAR|GONZALO|GUSTAVO|JAIME|LEON|MARCELINO|SEVERO)\b[.\p{L} ]*|DOCTORA?|DR|GENERAL|PADRE|MAESTRO|POETA|PINTOR|ESCULTOR|CAPITAN|ALCALDE|PROFESORA?|OBISPO|CARDENAL|HERMANOS|MARQUES|CONDE|DON|DOÑA|DONA|SAN|SANTA|SANT|SANTO|INGENIERO|ARQUITECTO|COMANDANTE|CORONEL|ALMIRANTE)[.]?$')
+    THEN replace(regexp_replace(es.name, '^([^,]+), ?(.+)$', '\2 \1'), ''' ', '''')
     WHEN regexp_matches(es.name, '^[^()]+ ?\((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|O|A|OS|AS)\)$|^[^()]+ ?\((?:DE|DEL|DA|DO|DAS|DOS)\)$')
     THEN regexp_replace(es.name, '^([^()]+?) ?\((.+)\)$', '\2 \1')
     WHEN es.name LIKE '%,%'
