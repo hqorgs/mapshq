@@ -101,6 +101,11 @@ function shortenedIn(words: readonly string[], languages: readonly Language[]): 
   return found
 }
 
+/** Whether one of the words, all but the last, is one that people shorten in the languages of the country, in any of its forms (`gr`, `grosse`). */
+export function hasShortenedWord(words: readonly string[], { languages }: CountryProfile): boolean {
+  return shortenedIn(words.slice(0, -1), languages).length > 0
+}
+
 function replaced(words: readonly string[], shortened: readonly Shortened[], choose: (others: readonly string[]) => string | undefined): string[] {
   const out = [...words]
   for (const { at, length, others } of shortened.toReversed()) {

@@ -183,6 +183,18 @@ describe('a large town typed at the end (#296)', () => {
       expect(read(q)[0]).toStartWith('US primary')
   })
 
+  it('takes the country of a large town where people shorten one of the words so (#333)', () => {
+    const towns = { countriesOf: (name: string) => ({ hamburg: ['DE'], kobenhavn: ['DK'], boston: ['US'], valencia: ['ES', 'VE'], london: ['GB'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country} ${h.reason}: ${h.search.text}`)
+    expect(read('gr. bleichen 10 hamburg')).toEqual(['DE primary: gr bleichen hamburg'])
+    expect(read('Große Bleichen 10, Hamburg')).toEqual(['DE primary: grosse bleichen hamburg'])
+    // From the United States both readings ask for the same words, and the German short forms still count.
+    expect(buildHypotheses('gr. bleichen 10 hamburg', { towns, ipCountry: 'US' }).map(h => [h.country, h.alsoIn, h.search.text])).toEqual([['US', 'DE', 'gr bleichen hamburg']])
+    // Neither the town nor the word is enough alone.
+    for (const q of ['bleichen 10 hamburg', 'gr bleichen 10', 'gr. bleichen 10 boston'])
+      expect(read(q)[0]).toStartWith('US primary')
+  })
+
   it('names the countries that speak the language of the street type (#320)', () => {
     const spoken = (q: string, context = {}) => buildHypotheses(q, context)[0]!.spokenIn
     expect(spoken('via pontida mil')).toEqual(expect.arrayContaining(['IT']))

@@ -781,7 +781,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName }> => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
-        const spellings = otherSpellings(typed.text, hypotheses[i]!.country, typed.prefix !== false)
+        const { country, alsoIn } = hypotheses[i]!
+        const spellings = [...new Set([country, ...(alsoIn ? [alsoIn] : [])].flatMap(code => otherSpellings(typed.text, code, typed.prefix !== false)))]
         const towns = shorterTowns(typed.text, hypotheses[i]!.country)
         const noPostcode = withoutPostcode(hypotheses[i]!, typed.text)
         const names = otherNames(typed.text, hypotheses[i]!.country)

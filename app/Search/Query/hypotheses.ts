@@ -19,6 +19,7 @@ import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
+import { hasShortenedWord } from '../shortWords'
 import { COMPOUND_SUFFIXES, FRENCH_DIRECTIONALS, linkWordsOf, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
 import { isDateNumber, otherNumeral } from '../streetNumerals'
 import { synonymsFor } from '../Synonyms'
@@ -92,6 +93,8 @@ export interface Hypothesis {
   nameWords?: number
   /** The countries that speak the language of the query's street type, where that narrows the search and no country was asked for (#320). */
   spokenIn?: string[]
+  /** Another country whose reading asks for the same words: its short forms may be meant (#333). */
+  alsoIn?: string
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
   classified: ClassifiedQuery
@@ -190,8 +193,10 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
       add([opening], weight)
       continue
     }
-    const languages = FORM_LANGUAGES.get(token.text)
-    if (languages) {
+    // English has the type last, so a short form that opens the line is none of it: `gr. bleichen` is no Grove (#333).
+    const opensShort = ti === 0 && !!next && token.text.length < MIN_WRITTEN_TYPE
+    const languages = FORM_LANGUAGES.get(token.text)?.filter(language => !opensShort || language !== 'en')
+    if (languages?.length) {
       // A letter is a weaker sign than a word: `avenue c` is not Slovenian.
       add(languages, token.text.length === 1 ? weight / 2 : weight)
       const linked = linkedLanguages(languages, tokens, ti + 1)
@@ -309,7 +314,8 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * A language that the chosen country does not speak adds its own profile as
  * a second candidate, and so does a town in another country that speaks it.
  * A French compass word is enough of a sign when such a town is typed as well,
- * and so is a street type with a typo in it: `ulic polna warszawa` (#320).
+ * and so is a street type with a typo in it: `ulic polna warszawa` (#320), or
+ * a word its language shortens: `gr. bleichen hamburg` (#333).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   const language = queryLanguage(query)
@@ -360,7 +366,8 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
   }
   else {
     const compass = hasFrenchCompass(query)
-    const town = profileFor(countryOfTown(query, profile => compass ? profile.languages.includes('fr') : profile.code !== DEFAULT_COUNTRY && !!correctStreetType(classify(query, profile), query, profile), context.towns) ?? '')
+    const words = query.tokens.map(token => token.text)
+    const town = profileFor(countryOfTown(query, profile => compass ? profile.languages.includes('fr') : profile.code !== DEFAULT_COUNTRY && (hasShortenedWord(words, profile) || !!correctStreetType(classify(query, profile), query, profile)), context.towns) ?? '')
     if (town && town !== choices[0]?.profile)
       choices.push({ profile: town, source: 'town' })
   }
@@ -842,8 +849,11 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     if (out.length >= MAX_HYPOTHESES)
       return
     for (let i = 0; i < out.length; i++) {
-      if (sameHypothesis(out[i]!, h))
+      if (sameHypothesis(out[i]!, h)) {
+        if (h.country !== out[i]!.country)
+          out[i] = { ...out[i]!, alsoIn: h.country }
         return
+      }
     }
     out.push(spokenIn ? { ...h, spokenIn } : h)
   }
