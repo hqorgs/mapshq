@@ -109,12 +109,17 @@
 -- read as they are; `Marina LANDNG SE`, `Queensville SIDERD W` and `Alison Korn PVT` are nothing people type, so they
 -- are written out, and a type that is a whole word (`Ninth LINE`) loses its capitals. Geneva writes the person a
 -- street is named after in capitals (`Chemin MASSENET`), and Serbia runs a date together (`7.JULA`).
+-- In Finland 1,736 houses have their number behind the street's name and nowhere else (`Koivusaarentie 90B`),
+-- some once more in `number`. A short word before it (`Kp 9`) is a road's own name.
 --
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
-  SELECT * REPLACE (CASE WHEN ca_route.route <> '' THEN ca_route.name || ' ' || ca_route.type ELSE street END AS street),
+  SELECT * REPLACE (CASE WHEN ca_route.route <> '' THEN ca_route.name || ' ' || ca_route.type WHEN fi_house THEN fi.name ELSE street END AS street,
+      CASE WHEN fi_house THEN replace(fi.house, ' ', '') ELSE number END AS number),
     CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
-  FROM (SELECT *, CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route,
+  FROM (SELECT *, CASE WHEN country = 'FI' THEN regexp_extract(trim(street), '^(\D*\p{L}{4,}) (\d{1,4} ?[A-Za-z]?)$', ['name', 'house']) END AS fi,
+    coalesce(country = 'FI' AND struct_extract(fi, 'house') <> '' AND (coalesce(trim(number), '') = '' OR lower(replace(number, ' ', '')) = lower(replace(struct_extract(fi, 'house'), ' ', ''))), false) AS fi_house,
+    CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route,
     -- 21,000 rows have no town and the province where it would be (`NS`).
     country = 'CA' AND len(address_levels) = 2 AND nullif(trim(address_levels[1].value), '') IS NULL AND regexp_matches(trim(address_levels[2].value), '^(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$') AS ca_no_town FROM read_parquet({{input}}))
   WHERE country = {{country}}

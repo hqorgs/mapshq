@@ -670,6 +670,20 @@ describe('staging schema (#21)', () => {
     expect(Object.entries(streets).filter(([old, now]) => foldText(old) !== foldText(now))).toEqual([])
   })
 
+  it('takes a Finnish house number out of the street name', async () => {
+    const file = join(root, 'finland.parquet')
+    const rows: Array<[string, string | null, string | null, string | null]> = [
+      ['Koivusaarentie 90B', null, 'Koivusaarentie', '90B'], ['Mikko Erichin katu 3 a', null, 'Mikko Erichin katu', '3a'], ['Tikanniementie 89', '89', 'Tikanniementie', '89'],
+      // A house of its own on a road with a number, a short name, and a name with none.
+      ['Manamansalontie 1A', '220', 'Manamansalontie 1A', '220'], ['Kp 9', null, 'Kp 9', null], ['Tie 5', null, 'Tie 5', null], ['Mannerheimintie', '12', 'Mannerheimintie', '12'], ['Torpvägen', null, 'Torpvägen', null],
+    ]
+    await writeOverture(file, rows.flatMap(([street, number], i) => ['FI', 'SE'].map(country => [`${country}${i}`, country, street, number, ['Helsinki'], 'fi/countrywide', country === 'FI' ? 24.94 : 18.06, country === 'FI' ? 60.17 : 59.33] as Row)))
+    const read = async (country: string): Promise<Array<{ street: string, number: string | null }>> =>
+      Array.fromAsync(duckdbRows<{ street: string, number: string | null }>(`SELECT street, number FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country })}) ORDER BY source_id`))
+    expect((await read('FI')).map(row => [row.street, row.number])).toEqual(rows.map(([, , street, number]) => [street, number]))
+    expect((await read('SE')).map(row => [row.street, row.number])).toEqual(rows.map(([street, number]) => [street, number]))
+  })
+
   it('puts a Croatian house number back that was taken from the street name', async () => {
     const file = join(root, 'croatia.parquet')
     await writeOverture(file, [
