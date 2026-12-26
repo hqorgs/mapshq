@@ -16,7 +16,10 @@
 -- the dataset; staging maps it to a DataSource slug (app/Data/sources/overture.ts).
 --
 -- Czech records keep the registry number in `number` and the number along the street in `unit`; the
--- address is both, `677/10` (#241). Slovak records already come that way.
+-- address is both, `677/10` (#241). Slovak records already come that way. A Czech village without street
+-- names is addressed by its own name, `Korce 27, 472 01 Dubá`, and every village of a municipality counts
+-- its houses from 1. The village is in `postal_city` and becomes the street, unless it has the
+-- municipality's name (1.4M of 3.0M rows have no street, #347).
 --
 -- Greenland's records list the town first and the municipality after it (`Nuuk`, `Kommuneqarfik
 -- Sermersooq`), and their `unit` is the building number painted on every house there (`B-2991`), which
@@ -253,6 +256,8 @@ SELECT
     ELSE nullif(trim(postal_city), '') END AS postal_city,
   nullif(trim(postcode), '') AS postcode,
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
+    WHEN country = 'CZ' AND nullif(trim(street), '') IS NULL
+    THEN CASE WHEN lower(trim(postal_city)) <> lower(trim(address_levels[len(address_levels)].value)) THEN nullif(trim(postal_city), '') END
     WHEN country = 'ES' THEN nullif(es_street, '')
     WHEN it_street <> '' THEN it_street
     WHEN country = 'US' THEN nullif(array_to_string(us_words, ' '), '')

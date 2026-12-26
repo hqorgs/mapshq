@@ -18,7 +18,7 @@ const overture = SOURCE_MAPPINGS['overture-addresses']!
 const SCHEMA_V2 = JSON.stringify({ 'overture-schema-system': '2.0.0.post3' })
 
 /** One Overture-shaped row: (id, country, street, number, levels, dataset, lon, lat, unit). */
-type Row = [string, string, string | null, string | null, string[], string, number, number, (string | null)?]
+type Row = [string, string, string | null, string | null, string[], string, number, number, (string | null)?, (string | null)?]
 
 const ROWS: Row[] = [
   ['a1', 'FR', 'Rue de la Paix', '1', ['Paris'], 'fr/75/statewide', 2.3315, 48.8690],
@@ -34,8 +34,8 @@ const ROWS: Row[] = [
 const lit = (v: string | null): string => v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`
 
 async function writeOverture(file: string, rows: Row[], options: { dropColumn?: string, schema?: string } = {}): Promise<void> {
-  const values = rows.map(([id, country, street, number, levels, dataset, lon, lat, unit]) =>
-    `(${lit(id)}, ${lit(country)}, ${lit(street)}, ${lit(number)}, ${lit(unit ?? null)}::VARCHAR, '75001', NULL::VARCHAR, [${levels.map(l => `{'value': ${lit(l)}}`).join(', ')}]::STRUCT(value VARCHAR)[], [{'property': '', 'dataset': ${lit(dataset)}, 'license': 'etalab-2.0', 'record_id': ${lit(id)}}]::STRUCT(property VARCHAR, dataset VARCHAR, license VARCHAR, record_id VARCHAR)[], {'xmin': ${lon}, 'xmax': ${lon}, 'ymin': ${lat}, 'ymax': ${lat}}::STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE))`).join(',\n')
+  const values = rows.map(([id, country, street, number, levels, dataset, lon, lat, unit, postalCity]) =>
+    `(${lit(id)}, ${lit(country)}, ${lit(street)}, ${lit(number)}, ${lit(unit ?? null)}::VARCHAR, '75001', ${lit(postalCity ?? null)}::VARCHAR, [${levels.map(l => `{'value': ${lit(l)}}`).join(', ')}]::STRUCT(value VARCHAR)[], [{'property': '', 'dataset': ${lit(dataset)}, 'license': 'etalab-2.0', 'record_id': ${lit(id)}}]::STRUCT(property VARCHAR, dataset VARCHAR, license VARCHAR, record_id VARCHAR)[], {'xmin': ${lon}, 'xmax': ${lon}, 'ymin': ${lat}, 'ymax': ${lat}}::STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE))`).join(',\n')
   const select = options.dropColumn ? `SELECT * EXCLUDE (${options.dropColumn}) FROM t` : 'SELECT * FROM t'
   await duckdbExec(`CREATE TABLE t AS SELECT * FROM (VALUES ${values}) v(id, country, street, number, unit, postcode, postal_city, address_levels, sources, bbox);
 COPY (${select}) TO '${file}' (FORMAT parquet, KV_METADATA {schema_versions: '${options.schema ?? SCHEMA_V2}'});`)
@@ -215,6 +215,19 @@ describe('staging schema (#21)', () => {
     }
     expect(await numbers('CZ')).toEqual([{ number: '677/10', unit: null }, { number: '2108/39a', unit: null }, { number: '57', unit: null }])
     expect(await numbers('AT')).toEqual([{ number: '12', unit: '3' }])
+  })
+
+  it('keeps the villages of a Czech municipality apart, each with its own numbers (#347)', async () => {
+    const file = join(root, 'czech-villages.parquet')
+    await writeOverture(file, [
+      ['c1', 'CZ', null, '27', ['Dubá'], 'ČÚZK', 14.57, 50.54, null, 'Korce'],
+      ['c2', 'CZ', null, '27', ['Dubá'], 'ČÚZK', 14.54, 50.54, null, 'Dubá'],
+      ['c3', 'CZ', 'Dlouhá', '27', ['Dubá'], 'ČÚZK', 14.54, 50.54, '3', 'Dubá'],
+      ['c4', 'CZ', 'Mánesova', '97', ['Praha'], 'ČÚZK', 14.44, 50.07, '56', 'Vinohrady'],
+      ['c5', 'CZ', null, '5', ['Lhota'], 'ČÚZK', 14.5, 50.1],
+    ])
+    const rows = await Array.fromAsync(duckdbRows<{ street: string | null, number: string, locality: string }>(`SELECT street, number, locality FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CZ' })}) ORDER BY source_id`))
+    expect(rows.map(r => [r.street, r.number, r.locality])).toEqual([['Korce', '27', 'Dubá'], [null, '27', 'Dubá'], ['Dlouhá', '27/3', 'Dubá'], ['Mánesova', '97/56', 'Praha'], [null, '5', 'Lhota']])
   })
 
   it('drops the N in front of a Portuguese number (#294)', async () => {
