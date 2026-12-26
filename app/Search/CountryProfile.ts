@@ -51,6 +51,12 @@ export interface CountryProfile {
    * and a query is searched as typed and written out.
    */
   readonly shortEndings: ReadonlyMap<string, string>
+  /**
+   * The same for forms that mean something else in a query (`wy` is Wyoming
+   * there): read only where they close the name of a street in the index,
+   * also before a compass word (#349).
+   */
+  readonly nameEndings: ReadonlyMap<string, string>
   /** Street-type forms written glued to the name, longest first. */
   readonly compoundSuffixes: readonly string[]
   /** Shortened endings of a glued name, to the ending in full (`GLUED_SHORT_FORMS`). */
@@ -223,6 +229,8 @@ export interface ProfileDefinition {
   townName?: (name: string, within?: TownWithin) => string
   /** See `CountryProfile.shortEndings`. */
   shortEndings?: ReadonlyMap<string, string>
+  /** See `CountryProfile.nameEndings`. */
+  nameEndings?: Readonly<Record<string, string>>
   /** Extra shortened words for this country only. */
   words?: Record<string, string>
   /** See `CountryProfile.codeFollowsCity`. */
@@ -305,6 +313,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     expansions,
     // A state's code after a street is the state: `ky` is Kentucky, not Key.
     shortEndings: new Map([...def.shortEndings ?? []].filter(([form]) => !streetTypes.has(form) && !words.has(form) && !regionCodes.has(form))),
+    nameEndings: new Map(Object.entries(def.nameEndings ?? {})),
     compoundSuffixes,
     gluedShortForms: new Map(def.languages.flatMap(language => Object.entries(GLUED_SHORT_FORMS[language] ?? {}))),
     words,
@@ -435,6 +444,15 @@ export function withoutShortEndings(words: readonly string[], profile: CountryPr
   return words.map((word, i) => written(word, i) ?? word)
 }
 
+/** The words of a street's own name with its last one, before any compass word, written out (`CountryProfile.nameEndings`). */
+function withoutNameEnding(words: readonly string[], profile: CountryProfile): string[] | undefined {
+  if (!profile.nameEndings.size)
+    return undefined
+  const last = words.findLastIndex(word => !profile.words.has(word) && !/^(?:[nsew]|[ns][ew])$/.test(word))
+  const written = last > 0 ? profile.nameEndings.get(words[last]!) : undefined
+  return written === undefined ? undefined : words.with(last, written)
+}
+
 export interface CanonicalStreet {
   /** The indexed `name`. */
   name: string
@@ -493,7 +511,7 @@ export function canonicalStreet(raw: string, profile: CountryProfile): Canonical
     expanded.push(...expandWord(word, profile))
   }
   const alt = new Set<string>([folded.join(' '), expanded.join(' ')])
-  const writtenOut = withoutShortEndings(canonical, profile)
+  const writtenOut = withoutShortEndings(canonical, profile) ?? withoutNameEnding(canonical, profile)
   if (writtenOut)
     alt.add(writtenOut.join(' '))
 

@@ -39,6 +39,14 @@ export const US_TYPES_AFTER: ReadonlyMap<string, string> = new Map(Object.entrie
   crs: 'course', exn: 'extension', mssn: 'mission', orchrds: 'orchards', xroad: 'crossroads',
 }))
 
+/**
+ * Short forms that counties' registers use and neither table above has, each
+ * with its official form (#349): Alameda County, California has `Mission Bl`.
+ */
+export const US_TYPES_IN_REGISTERS: ReadonlyMap<string, string> = new Map(Object.entries({
+  bl: 'blvd', lp: 'loop', pw: 'pkwy', wk: 'walk',
+}))
+
 export const US_TYPES_BEFORE: ReadonlyMap<string, string> = new Map(Object.entries({
   cll: 'calle', cmt: 'caminito', cam: 'camino', carr: 'carretera', cer: 'cerrada', ent: 'entrada', pso: 'paseo', pla: 'placita', ver: 'vereda',
 }))

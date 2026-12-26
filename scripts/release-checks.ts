@@ -206,6 +206,10 @@ const checks: Check[] = [
   [346, 'trg b. jelačića 5 zagreb', 'hr', /Jelačića 5\b.*Zagreb/i],
   [346, 'corso g. garibaldi 10 milano', 'it', /Garibaldi 10\b.*Milano/i],
   [346, 'Henryka Sienkiewicza 57, 15-002 Białystok', 'pl', /Sienkiewicza 57\b.*Białystok/i],
+  // Next data release: the county's own short type (`Mission Bl`) is indexed in its usual form too.
+  [349, 'mission blvd fremont', 'us', /^Mission (Bl|Blvd|Boulevard), Fremont/i],
+  [349, 'warm springs blvd fremont', 'us', /^Warm Springs (Bl|Blvd|Boulevard), Fremont/i],
+  [349, 'wicks blvd san leandro', 'us', /^Wicks (Bl|Blvd|Boulevard), San Leandro/i],
   [345, 'Hafenstraße 5, 31582 Nienburg', 'de', /^Hafenstraße 5\b.*Nienburg/i],
   [345, 'Königstraße 1, 49124 Georgsmarienhütte', 'de', /^Königstraße 1\b.*Georgsmarienhütte/i],
   [345, 'Pylimo g. 58, 01337 Vilnius', 'lt', /^Pylimo g\. 58\b.*Viln/i],

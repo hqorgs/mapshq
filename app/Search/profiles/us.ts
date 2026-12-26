@@ -1,7 +1,7 @@
 import type { TownWithin } from '../CountryProfile'
 import { defineProfile } from '../CountryProfile'
 import { NORTH_AMERICAN_DIRECTIONALS } from './languages'
-import { US_TYPES_AFTER } from './usStreetTypes'
+import { US_TYPES_AFTER, US_TYPES_IN_REGISTERS } from './usStreetTypes'
 
 /** Short forms that are words of their own inside a name: Joan of Arc, Fry Boulevard, La Via, Sta (Santa) Maria. */
 const WORDS_TOO = new Set(['arc', 'fry', 'is', 'sta', 'un', 'via'])
@@ -40,7 +40,9 @@ export default defineProfile({
   districtIsPlace: false,
   townName,
   words: NORTH_AMERICAN_DIRECTIONALS,
-  shortEndings: new Map([...US_TYPES_AFTER].filter(([form]) => !WORDS_TOO.has(form))),
+  shortEndings: new Map([...[...US_TYPES_AFTER].filter(([form]) => !WORDS_TOO.has(form)), ...US_TYPES_IN_REGISTERS]),
+  // `Oak Wy`: Wyoming in a query, but not at the end of a street's own name.
+  nameEndings: { wy: 'way' },
   regions: {
     AL: 'Alabama',
     AK: 'Alaska',

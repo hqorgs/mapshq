@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { SHARDS } from '../../../../app/Data/Clustering'
-import { canonicalStreet, canonicalText, nameForms, placeNameForms } from '../../../../app/Search/CountryProfile'
+import { canonicalStreet, canonicalText, nameForms, placeNameForms, withoutShortEndings } from '../../../../app/Search/CountryProfile'
 import { PROFILE_COUNTRIES, PROFILES, profileFor } from '../../../../app/Search/profiles'
 import { OPENING_PAIRS } from '../../../../app/Search/profiles/languages'
 
@@ -131,6 +131,22 @@ describe('reference queries from the architecture ADR', () => {
     for (const name of ['Joan of Arc', 'W Fry Boulevard', 'La Via Drive', 'Ave Sta Maria', 'Old KY 80'])
       expect([name, canonicalStreet(name, us).alt.filter(alt => /arcade|ferry|viaduct|station|key/.test(alt))]).toEqual([name, []])
     expect(profileFor('GB')!.shortEndings.size).toBe(0)
+  })
+
+  it('lists a US street under the usual form of a short type only its county uses (#349)', () => {
+    const us = profileFor('US')!
+    const forms = (street: string) => {
+      const { name, alt } = canonicalStreet(street, us)
+      return [name, ...alt]
+    }
+    for (const [registered, usual] of [['Mission Bl', 'Mission Blvd'], ['Indian Oak Lp', 'Indian Oak Loop'], ['Oak Wk', 'Oak Walk'], ['Lake Ridge Pw', 'Lake Ridge Parkway'], ['Evergreen Wy', 'Evergreen Way'], ['Evergreen Wy SE', 'Evergreen Way SE']] as const)
+      expect(forms(registered)).toContain(canonicalStreet(usual, us).name)
+    // Wyoming's state highways, and a street of that name alone.
+    for (const name of ['Wy 120', 'Wy'])
+      expect([name, forms(name).filter(form => /way/.test(form))]).toEqual([name, []])
+    // In a query it is Wyoming.
+    expect(withoutShortEndings(['oak', 'st', 'cheyenne', 'wy'], us)).toBeUndefined()
+    expect(withoutShortEndings(['mission', 'bl', 'fremont'], us)).toEqual(['mission', 'blvd', 'fremont'])
   })
 
   it('finds a Canadian street by the short form of its type, and leaves French names alone (#317)', () => {
