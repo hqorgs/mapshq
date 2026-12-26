@@ -23,6 +23,12 @@ const MAX_SPACED_RANGE = 60
 
 /** A letter that belongs to the word after it: `'s-Gravenhage`, `s-Gravenhage`, `'t`. */
 const OPENS_NAME = /^(?:['’‘`][a-z]|[a-z]-[a-z]{2})/i
+/** A number with its sign written to it: `nº36`, `n°36`, `№36`. The sign is no part of a name. */
+const SIGNED_NUMBER = /^(?:n\.?[º°]\.?|№)(?=\d)/i
+/** The dot before a raised letter: `1.º`, `Dt.º`. */
+const ORDINAL_DOT = /\.(?=[ºª])/g
+/** Portugal's ground floor, `rés-do-chão`. */
+const GROUND_FLOOR = /^r\/c$/i
 const ENDS_IN_SEPARATOR = /[\s,]$/u
 const WHITESPACE = /\s+/u
 
@@ -82,7 +88,7 @@ export function tokenize(raw: string): TokenizedQuery {
       const piece = pieces[pi]!
       if (!piece)
         continue
-      let chunk = piece
+      let chunk = piece.replace(SIGNED_NUMBER, '').replace(ORDINAL_DOT, '')
       if (chunk.charCodeAt(0) === 35 /* '#' */) {
         tokens.push({ text: '#', raw: '#', shape: 'sign', segment: segmentIndex, index: tokens.length, partial: false })
         let h = 1
@@ -95,7 +101,7 @@ export function tokenize(raw: string): TokenizedQuery {
         tokens.push({ text: foldCompound(chunk), raw: chunk, shape: 'compound', segment: segmentIndex, index: tokens.length, partial: false })
         continue
       }
-      const words = foldWords(chunk)
+      const words = GROUND_FLOOR.test(chunk) ? ['rc'] : foldWords(chunk)
       if (words.length === 1) {
         const word = words[0]!
         tokens.push({ text: word, raw: chunk, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(OPENS_NAME.test(chunk) ? { opensName: true } : {}) })

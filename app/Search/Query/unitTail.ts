@@ -1,7 +1,7 @@
 /**
  * The flat written after the house number, where a country has its own way to
  * write one (#281): Denmark's floor and door (`50, 1. tv`), Spain's (`20, 3º B`,
- * Catalan `400 2n 1a`), Finland's stairs and flat (`5 A 12`), Norway's unit
+ * Catalan `400 2n 1a`), Portugal's (`36, 1º Dto`), Finland's stairs and flat (`5 A 12`), Norway's unit
  * number (`5 H0101`). Without it the last
  * number of the line would be taken for the house's.
  */
@@ -22,6 +22,11 @@ const SIDE = /^(?:tv|th|mf)$/
 /** A Spanish or Catalan ordinal (`3º`, `2n`, `1r`), or a floor with a name of its own. */
 const SPANISH_FLOOR = /^(?:\d{1,2}(?:o|a|n|r|t|er)|bajo|bjs?|baixos|atico|atic|entlo|entresuelo|pral|principal)$/
 const SPANISH_SIDE = /^(?:izqd?a?|izquierda|dcha?|derecha|esq|dta|ctro|centro)$/
+
+/** A Portuguese floor and side, written together or apart: `1º Dto`, `R/C`, `2º Frente`, `3ºD`, `2 Esq` (#351). */
+const PORTUGUESE_SIDE = 'dto|dt|drt|dir|direito|esq|esqo|esquerdo|fte|frt|frente|tras'
+const PORTUGUESE_FLOOR = new RegExp(`^(?:(?:\\d{1,2}o|rc|cv|cave)(?:${PORTUGUESE_SIDE}|andar|[a-h])?|\\d{1,2}(?:${PORTUGUESE_SIDE}|andar))$`)
+const PORTUGUESE_LINK = /^(?:de|do|da|dos|das)$/
 
 /** How many tokens after the house number are its unit, 0 when none. */
 type TailReader = (house: Token, rest: readonly Token[]) => number
@@ -54,6 +59,17 @@ const READERS: Partial<Record<string, TailReader>> = {
     if (!SPANISH_FLOOR.test(floor.text) && !(/^\d{1,2}$/.test(floor.text) && (side || floor.segment !== house.segment)))
       return 0
     return stairs + (side || (beside && /^(?:[a-z]|\d{1,2}[ao]?)$/.test(beside.text)) ? 2 : 1)
+  },
+  PT(_house, rest) {
+    const [floor, side, after] = rest
+    if (!floor)
+      return 0
+    // The side may have a comma before it, and is typed out: the `e` of `1º e` may begin Évora.
+    if (side && side.segment <= floor.segment + 1 && !(side.partial && side.text.length < 3) && PORTUGUESE_FLOOR.test(floor.text + side.text) && !(side.segment !== floor.segment && after?.segment === side.segment))
+      return 2
+    // `36 1º de Maio` is a street.
+    const goesOn = side?.segment === floor.segment && PORTUGUESE_LINK.test(side.text)
+    return PORTUGUESE_FLOOR.test(floor.text) && !goesOn ? 1 : 0
   },
   // The flat after a building: `2 k-1-5`, `2 k-1 - 5` (#292).
   LV(house, [flat]) {
@@ -91,6 +107,8 @@ export function countryOfUnit(query: TokenizedQuery): string | undefined {
     const closed = third?.segment !== second?.segment || /^\d{4}$/.test(third?.text ?? '')
     if (second?.segment === first!.segment && SIDE.test(second.text) && closed && (LOW_FLOOR.test(first!.text) || /^\d{1,2}$/.test(first!.text)))
       return 'DK'
+    if (/^\d{1,2}[ºª]$/.test(first!.raw) && second?.segment === first!.segment && /^(?:dto|dt|fte|frente)$/.test(second.text))
+      return 'PT'
     if (/^\d{1,2}[ºª]$/.test(first!.raw) || (/^\d(?:n|r|t|er|a)$/.test(first!.text) && /^\d{1,2}a$/.test(second?.text ?? '')))
       return 'ES'
   }
@@ -129,7 +147,9 @@ export function splitUnitTail(query: TokenizedQuery, profile: CountryProfile): U
       continue
     const taken = tokens.slice(i + 1, i + 1 + length)
     const unit = { value: taken.map(token => token.text).join(' '), typed: taken.map(token => token.raw).join(' ') }
-    return { query: { ...query, tokens: tokens.toSpliced(i + 1, length).map((token, index) => ({ ...token, index })) }, unit }
+    // The `l` of `36 1º l` begins the town, now that it is next to the number.
+    const left = tokens.toSpliced(i + 1, length).map((token, index) => ({ ...token, index, ...(index === i + 1 && token.shape === 'word' ? { opensName: true } : {}) }))
+    return { query: { ...query, tokens: left }, unit }
   }
   return { query }
 }

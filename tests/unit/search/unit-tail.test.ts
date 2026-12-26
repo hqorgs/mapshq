@@ -49,6 +49,31 @@ describe('the flat after a house number', () => {
     expect(read('ES', 'Calle Mayor 20 Alicante').slice(1)).toEqual(['20', null])
   })
 
+  it('is a floor and a side in Portugal (#351)', () => {
+    for (const [q, unit] of [
+      ['Rua Augusta 36, 1º Dto, Lisboa', '1o dto'], ['Rua Augusta nº 36 1º Dto, Lisboa', '1o dto'], ['Rua Augusta 36, 1.º Dt.º, Lisboa', '1o dto'], ['Rua Augusta 36 - 2º Esq, Lisboa', '2o esq'],
+      ['Rua Augusta 36, R/C Dto, Lisboa', 'rc dto'], ['Rua Augusta 36, r/c, Lisboa', 'rc'], ['Rua Augusta 36, 2º Frente, Lisboa', '2o frente'], ['Rua Augusta 36, 3.ºD, Lisboa', '3od'],
+      ['Rua Augusta 36, 1º, Lisboa', '1o'], ['Rua Augusta 36 1º Lisboa', '1o'], ['Rua Augusta 36 2 Esq Lisboa', '2 esq'],
+    ] as const)
+      expect([q, ...read('PT', q)]).toEqual([q, 'rua augusta lisboa', '36', unit])
+    expect(buildHypotheses('Rua Augusta 36, 1.º Dt.º, Lisboa', { countries: ['PT'] })[0]!.unitText).toBe('1º Dtº')
+    // A date in a street's name, and a town that is still being typed.
+    expect(read('PT', 'Rua 1º de Dezembro 36, Lisboa').slice(1)).toEqual(['36', null])
+    expect(read('PT', 'Rua Augusta 36 1º e')).toEqual(['rua augusta e', '36', '1o'])
+    expect(buildHypotheses('Rua Augusta 36, 1º Dto, Lisboa')[0]!.country).toBe('PT')
+  })
+
+  it('is an office in the Baltic countries and Poland (#351)', () => {
+    expect(read('LV', 'Brīvības iela 40 kab. 12, Rīga')).toEqual(['brivibas iela riga', '40', '12'])
+    expect(read('LT', 'Gedimino pr. 9 kab. 12, Vilnius').slice(1)).toEqual(['9', '12'])
+    expect(read('PL', 'ul. Pabianicka 25 gab. 210, Wrocław').slice(1)).toEqual(['25', '210'])
+  })
+
+  it('comes after a number with its sign written to it (#351)', () => {
+    for (const [country, q] of [['ES', 'Bajada de San Juan nº36, Santander'], ['FR', 'rue de Rivoli n°36, Paris'], ['IT', 'Via Roma n°36 Torino'], ['PT', 'Rua Augusta nº36, Lisboa'], ['BG', 'ул. Витоша №36 София']] as const)
+      expect([q, read(country, q)[1]]).toEqual([q, '36'])
+  })
+
   it('is part of the number in Austria, after a slash', () => {
     expect(read('AT', 'Kärntner Straße 10/2/5, 1010 Wien').slice(1)).toEqual(['10/2/5', null])
   })
