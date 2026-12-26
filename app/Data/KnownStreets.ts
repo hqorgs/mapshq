@@ -17,8 +17,8 @@ import { profileFor } from '../Search/profiles'
 
 /** A street with fewer articles is not one people know beyond its town. */
 export const MIN_ARTICLES = 3
-/** Wikidata's point lies on the street or by it: this far from the box around its houses at most. */
-export const KNOWN_WITHIN_M = 500
+/** Wikidata's point lies on the street or by it: this far from the box around its houses at most. Britain's streets are a single point each, half a long road away. */
+export const KNOWN_WITHIN_M = 1000
 
 /** Wikidata id, country, latitude, longitude, number of articles, and the names it goes by there. */
 export type KnownStreet = [id: string, country: string, lat: number, lng: number, articles: number, ...names: string[]]

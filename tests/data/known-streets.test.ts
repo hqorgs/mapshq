@@ -19,7 +19,7 @@ describe('streets people know (#328)', () => {
 
   it('finds a street by any of its names, where it is', () => {
     expect(known.articlesOf(['unter den linden'], LINDEN)).toBe(50)
-    expect(known.articlesOf(['somewhere else', 'karli'], [51.32, 12.37, 51.335, 12.376])).toBe(0)
+    expect(known.articlesOf(['somewhere else', 'karli'], [51.32, 12.37, 51.330, 12.376])).toBe(0)
     expect(known.articlesOf(['somewhere else', 'karli'], [51.32, 12.37, 51.337, 12.376])).toBe(4)
   })
 

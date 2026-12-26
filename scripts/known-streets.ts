@@ -13,8 +13,8 @@ import { knownStreetsFile, MIN_ARTICLES } from '../app/Data/KnownStreets'
 import { COUNTRY_BOUNDS } from '../app/Data/CountryBounds'
 import { PROFILES } from '../app/Search/profiles'
 
-/** Street and square; every kind below them counts. */
-const CLASSES = ['Q79007', 'Q174782']
+/** Streets and squares with every kind below them, and what is just called a road or a thoroughfare: Piccadilly is, but so are kinds below it that no house stands on. */
+const KINDS = ['wdt:P31/wdt:P279* wd:Q79007', 'wdt:P31/wdt:P279* wd:Q174782', 'wdt:P31 wd:Q34442', 'wdt:P31 wd:Q83620']
 /** Sites that end in `wiki` and hold no articles about a street. */
 const NO_ARTICLES = new Set(['commonswiki', 'wikidatawiki', 'specieswiki', 'metawiki', 'sourceswiki', 'mediawikiwiki'])
 const HEADERS = { 'User-Agent': 'known-streets/1.0 (yearly refresh of a data file)' }
@@ -79,8 +79,8 @@ const countryOf = new Map((await query(`SELECT ?country ?code WHERE { VALUES ?co
 
 const boxes = [...languages.keys()].flatMap(code => COUNTRY_BOUNDS[code] ?? [])
 const ids = new Set<string>()
-for (const kind of CLASSES) {
-  for (const row of await query(`SELECT ?item ?point WHERE { ?item wdt:P31/wdt:P279* wd:${kind} ; wdt:P625 ?point ; wikibase:sitelinks ?links . FILTER(?links >= ${MIN_ARTICLES}) }`)) {
+for (const kind of KINDS) {
+  for (const row of await query(`SELECT ?item ?point WHERE { ?item ${kind} ; wdt:P625 ?point ; wikibase:sitelinks ?links . FILTER(?links >= ${MIN_ARTICLES}) }`)) {
     const [lng, lat] = row.point!.match(/-?[\d.]+/g)!.map(Number) as [number, number]
     if (boxes.some(([west, south, east, north]) => lng >= west && lng <= east && lat >= south && lat <= north))
       ids.add(row.item!)
