@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { refreshDatabase } from '@stacksjs/testing/database'
+import { isLivingPlace } from '../../app/Data/GeoNames'
+import { placeId, withVillages } from '../../app/Data/Places'
 import { buildPlaces } from '../../app/Jobs/BuildPlacesJob'
 import DataSource from '../../app/Models/DataSource'
 import { zipBytes } from '../fixtures/ip'
@@ -34,6 +36,16 @@ describe('the place build with its divisions (#29)', () => {
       countries: [info('DE', 'Germany', 82_927_922, 2921044), info('NO', 'Norway', 5_314_336, 3144096)].join('\n'),
     }))
     writeFileSync(join(dir, 'admin2Codes.txt'), 'DE.02.091\tUpper Bavaria\tUpper Bavaria\t2861322\nDE.02.095\tMiddle Franconia\tMiddle Franconia\t2870736')
+    writeFileSync(join(dir, 'DE.zip'), zipBytes([{
+      name: 'DE.txt',
+      text: [
+        city(1, 'Munich', 'PPLA', 'DE', '02', '091', 1_500_000, 48.14, 11.58),
+        city(5, 'Gnötzheim', 'PPL', 'DE', '02', '095', 0, 49.61583, 10.18398),
+        city(6, 'Gnötzheim', 'PPL', 'DE', '02', '095', 0, 49.62, 10.19),
+        city(7, 'Altdorf', 'PPLH', 'DE', '02', '095', 0, 49.7, 10.3),
+        city(8, 'Gnötzheimer Bach', 'STM', 'DE', '02', '095', 0, 49.6, 10.2).replace('\tP\t', '\tH\t'),
+      ].join('\n'),
+    }]))
     writeFileSync(join(dir, 'alternateNamesV2.zip'), zipBytes([{
       name: 'alternateNamesV2.txt',
       text: [
@@ -50,15 +62,39 @@ describe('the place build with its divisions (#29)', () => {
     const report = await buildPlaces({ countries: ['DE'], outDir: join(dir, 'out'), cacheDir: dir })
     const docs = zstdDecompressSync(readFileSync(report.file)).toString().trim().split('\n').map(l => JSON.parse(l) as StreetImportDocument)
 
-    expect(report.counts).toEqual({ DE: 3 })
+    // The village once, though GeoNames has it twice; neither the lost village nor the brook.
+    expect(report.counts).toEqual({ DE: 4 })
     // Berlin the state is Berlin the city; Norway was not asked for.
     expect(report.divisions).toEqual({ country: 1, region: 1, district: 2 })
     expect(report.places).toBe(docs.length)
-    expect(docs.map(d => `${d.kind} ${d.d_street}`).sort()).toEqual(['country Germany', 'district Middle Franconia', 'district Upper Bavaria', 'place Berlin', 'place Munich', 'place Nuremberg', 'region Bavaria'])
+    expect(docs.map(d => `${d.kind} ${d.d_street}`).sort()).toEqual(['country Germany', 'district Middle Franconia', 'district Upper Bavaria', 'place Berlin', 'place Gnötzheim', 'place Munich', 'place Nuremberg', 'region Bavaria'])
     expect(docs.map(d => BigInt(d.id))).toEqual(docs.map(d => BigInt(d.id)).sort((a, b) => (a < b ? -1 : 1)))
     const named = (name: string): StreetImportDocument => docs.find(d => d.d_street === name)!
+    expect(named('Gnötzheim')).toMatchObject({ id: placeId(5), d_region: 'Bavaria', source: 'geonames-de' })
+    expect(named('Gnötzheim').importance).toBeLessThan(named('Nuremberg').importance)
     expect(named('Germany')).toMatchObject({ name_alt: ['deutschland'], source: 'geonames-de', bbox: [11.08, 48.14, 13.41, 52.52] })
     expect(named('Bavaria').d_names?.de?.locality).toBe('Bayern')
     expect(named('Upper Bavaria').name_alt).toEqual(['oberbayern'])
+  })
+  it('leaves the villages out when told to', async () => {
+    const report = await buildPlaces({ countries: ['DE'], outDir: join(dir, 'towns'), cacheDir: dir, villages: false })
+    expect(report.counts).toEqual({ DE: 3 })
+  })
+
+  it('takes places people live in, and no single Mexican ranch', () => {
+    const village = { name: 'Clovelly', feature: 'PPL', country: 'GB', population: 0 }
+    expect(isLivingPlace(village)).toBe(true)
+    expect(isLivingPlace({ ...village, feature: 'PPLQ' })).toBe(false)
+    expect(isLivingPlace({ ...village, name: 'Green Meadow  (historical)' })).toBe(false)
+    expect(isLivingPlace({ ...village, name: 'Maur / Chaibler', feature: 'PPLX', country: 'CH', population: 122 })).toBe(false)
+    expect(isLivingPlace({ ...village, name: 'Zuhatzu / Zuazo de Vitoria', country: 'ES' })).toBe(true)
+    expect(isLivingPlace({ ...village, name: 'El Potrero', country: 'MX', population: 5 })).toBe(false)
+    expect(isLivingPlace({ ...village, name: 'Panaltita', country: 'MX', population: 142 })).toBe(true)
+  })
+
+  it('keeps two villages of one name when they lie apart, and the known one of two that do not', () => {
+    const at = (id: number, lat: number, population = 0) => ({ id, name: 'Neuhof', ascii: 'Neuhof', alternates: [], lat, lng: 10, feature: 'PPL', country: 'DE', admin1: '02', population, timezone: '' })
+    const known = at(20, 50, 900)
+    expect(withVillages([known], [at(21, 50.01), at(22, 51), at(23, 51.01, 40)]).map(p => p.id)).toEqual([20, 23])
   })
 })

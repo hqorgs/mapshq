@@ -2,7 +2,8 @@
  * Places and localities (#29): GeoNames populated places as Tier 1 documents.
  *
  * GeoNames `citiesN` tables (CC BY 4.0) are read with the ts-maps parser and
- * kept for the launch countries. Each place becomes one document of kind
+ * kept for the launch countries, with the villages of each country's own table
+ * (`withVillages`, #356). Each place becomes one document of kind
  * `place` in the same JSONL format as the street documents (#34), so the
  * engine imports both through one path and suggest answers "paris" or
  * "bruxelles" with the place itself.
@@ -24,6 +25,7 @@ import type { StreetImportDocument } from './StreetDocument'
 import { placeNameForms } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
+import { haversineMeters } from '../Search/StreetIndex'
 import { placeImportance } from './Importance'
 import { attachPlaceLanguageNames } from './Multilingual'
 import { streetIdOfKey } from './StreetKey'
@@ -112,6 +114,38 @@ export function placeLanguages(country: string): string[] {
 export function placesOf(places: readonly GeoNamesPlace[], countries: readonly string[]): GeoNamesPlace[] {
   const wanted = new Set(countries.map(c => c.toUpperCase()))
   return places.filter(p => (wanted.has('*') || wanted.has(p.country)) && /^[A-Z]{2}$/.test(p.country) && /^PPL/.test(p.feature))
+}
+
+/** Two records of one name nearer than this are one place. */
+const SAME_PLACE_M = 3_000
+
+/**
+ * `known` with the places of `more` it lacks (#356). GeoNames has some villages
+ * twice, a kilometre or two apart: the one in `known` stays, else the larger,
+ * else the older record.
+ */
+export function withVillages(known: readonly GeoNamesPlace[], more: readonly GeoNamesPlace[]): GeoNamesPlace[] {
+  const ids = new Set(known.map(place => place.id))
+  const byName = new Map<string, GeoNamesPlace[]>()
+  const keyOf = (place: GeoNamesPlace): string => `${place.country}|${foldText(place.name)}`
+  const remember = (key: string, place: GeoNamesPlace): void => {
+    const list = byName.get(key)
+    if (list) list.push(place)
+    else byName.set(key, [place])
+  }
+  for (const place of known) remember(keyOf(place), place)
+  const out = [...known]
+  for (const place of [...more].sort((a, b) => b.population - a.population || a.id - b.id)) {
+    if (ids.has(place.id))
+      continue
+    ids.add(place.id)
+    const key = keyOf(place)
+    if (byName.get(key)?.some(other => haversineMeters(other, place) < SAME_PLACE_M))
+      continue
+    remember(key, place)
+    out.push(place)
+  }
+  return out
 }
 
 /** In id order, as every Tier 1 file is written. */

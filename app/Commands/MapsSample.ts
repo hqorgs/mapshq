@@ -297,7 +297,7 @@ export default defineCommand((cli) => {
           mkdirSync(outDir, { recursive: true })
           const shard = shardOf(country)
           copyFileSync(shardFile(buildDir, shard), join(outDir, `streets-${shard}.jsonl.zst`))
-          const places = await buildPlaces({ countries: [country], outDir: join(buildDir, 'places'), cacheDir: join(buildConfig().dir, 'sources', 'geonames'), languageNames: false })
+          const places = await buildPlaces({ countries: [country], outDir: join(buildDir, 'places'), cacheDir: join(buildConfig().dir, 'sources', 'geonames'), languageNames: false, villages: false })
           copyFileSync(places.file, join(outDir, `places-${shard}.jsonl.zst`))
           let pois: { count: number, slug: string } | undefined
           if (options.pois ?? config.mapshq.poi.enabled) {
@@ -462,7 +462,7 @@ export default defineCommand((cli) => {
         const places = await buildPlaces({
           countries: ['*'],
           outDir: join(buildDir, 'places'),
-          cacheDir: join(buildConfig().dir, 'sources', 'geonames'), languageNames: false,
+          cacheDir: join(buildConfig().dir, 'sources', 'geonames'), languageNames: false, villages: false,
         })
         copyFileSync(places.file, join(outDir, 'places.jsonl.zst'))
         for (const slug of new Set(Object.values(places.sourcesByCountry)))

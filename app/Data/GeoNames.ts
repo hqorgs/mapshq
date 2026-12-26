@@ -1,10 +1,11 @@
 /** GeoNames' tables on disk, downloaded once and shared by the place documents (#29) and locality populations (#36). */
 
-import type { GeoNamesDataset } from 'ts-maps/gazetteer'
+import type { GeoNamesDataset, GeoNamesPlace } from 'ts-maps/gazetteer'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
-import { downloadGeoNames } from 'ts-maps/gazetteer'
+import { downloadGeoNames, parseGeoNamesCities } from 'ts-maps/gazetteer'
+import { findZipEntry, zipEntryStream } from './ZipEntry'
 
 export type GeoNamesTables = Awaited<ReturnType<typeof downloadGeoNames>>
 
@@ -23,6 +24,64 @@ export async function geonamesTables(cacheDir: string, dataset: GeoNamesDataset 
   writeFileSync(tmp, JSON.stringify(tables))
   renameSync(tmp, file)
   return tables
+}
+
+/** Every feature of one country, villages and hamlets included; `cities500` stops at 500 people. */
+export const countryTableUrl = (country: string): string => `https://download.geonames.org/export/dump/${country.toUpperCase()}.zip`
+
+/** Places that are no more: historical, abandoned and destroyed ones. */
+const GONE: ReadonlySet<string> = new Set(['PPLCH', 'PPLH', 'PPLQ', 'PPLW'])
+
+/**
+ * People a place needs to be taken from a country's own table. Mexico's holds
+ * every inhabited spot of the census, 243,000 ranches and single homes among
+ * them, many under the name of who lives there.
+ */
+const MIN_PEOPLE: Readonly<Record<string, number>> = { MX: 50 }
+
+/** Whether a place of a country's table is one people live in and call by that name. */
+export function isLivingPlace(place: Pick<GeoNamesPlace, 'name' | 'feature' | 'country' | 'population'>): boolean {
+  return /^PPL/.test(place.feature)
+    && !GONE.has(place.feature)
+    && !/\(historical\)/i.test(place.name)
+    // `Maur / Chaibler`: a census quarter of Switzerland's statistics office.
+    && !(place.feature === 'PPLX' && place.name.includes(' / '))
+    && place.population >= (MIN_PEOPLE[place.country] ?? 0)
+}
+
+/** The populated places of `country`, of any size (#356), its table downloaded once into `cacheDir`. */
+export async function countryPlaces(cacheDir: string, country: string, fetchImpl: typeof fetch = fetch): Promise<GeoNamesPlace[]> {
+  const code = country.toUpperCase()
+  const file = join(cacheDir, `${code}.zip`)
+  if (!existsSync(file)) {
+    mkdirSync(cacheDir, { recursive: true })
+    const response = await fetchImpl(countryTableUrl(code))
+    if (!response.ok)
+      throw new Error(`GeoNames ${code}: download answered ${response.status}`)
+    // Two countries' jobs can fetch at once: a half-written file must never be read.
+    const partial = `${file}.${process.pid}.part`
+    await Bun.write(partial, response)
+    renameSync(partial, file)
+  }
+  const entry = findZipEntry(file, `${code}.txt`)
+  if (!entry)
+    throw new Error(`${file} holds no ${code}.txt`)
+  const places: GeoNamesPlace[] = []
+  // Most lines are streams, hills and farms: only class P is parsed.
+  const take = (lines: string[]): void => {
+    for (const place of parseGeoNamesCities(lines.filter(line => line.split('\t', 7)[6] === 'P').join('\n'))) {
+      if (isLivingPlace(place))
+        places.push(place)
+    }
+  }
+  let rest = ''
+  for await (const text of zipEntryStream(file, entry).pipeThrough(new TextDecoderStream() as never) as unknown as AsyncIterable<string>) {
+    const lines = (rest + text).split('\n')
+    rest = lines.pop()!
+    take(lines)
+  }
+  take([rest])
+  return places
 }
 
 /** The approved GeoNames `DataSource` slug a country's records count under; undefined when none may be ingested. */

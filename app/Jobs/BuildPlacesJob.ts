@@ -5,15 +5,16 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { writeZstdLines } from '../Data/Clustering'
-import { GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
+import { countryPlaces, GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
 import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, parsePlaceDistricts } from '../Data/Divisions'
 import type { DivisionKind } from '../Data/Divisions'
-import { placeDocuments, placeId, placeLanguages, placesOf, sortById } from '../Data/Places'
+import { placeDocuments, placeId, placeLanguages, placesOf, sortById, withVillages } from '../Data/Places'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
 import CountryCoverage from '../Models/CountryCoverage'
 import DataSource from '../Models/DataSource'
+import { profileFor } from '../Search/profiles'
 import { dbJson } from '../Support/dbValues'
 
 export interface BuildPlacesPayload {
@@ -26,6 +27,8 @@ export interface BuildPlacesPayload {
   dataset?: GeoNamesDataset
   /** Read each place's names per language (GeoNames' 205 MB alternate names table); on unless false. */
   languageNames?: boolean
+  /** Take each country's villages and hamlets too, from its own GeoNames table (#356); on unless false. */
+  villages?: boolean
   /** The build whose `CountryCoverage` rows get each country's place count (#128); none when absent. */
   indexBuildId?: number
 }
@@ -52,18 +55,23 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const cities = parseGeoNamesCities(tables.cities)
   const wanted = placesOf(cities, payload.countries)
   const inScope = new Set(wanted.map(place => place.country))
+  const sourceFor = (country: string): string | undefined => geonamesSourceFor(country, approved)
+  const villages: typeof wanted = []
+  // The countries whose addresses are searched; elsewhere the towns are enough.
+  for (const country of payload.villages === false ? [] : [...inScope].filter(code => profileFor(code) && sourceFor(code)).sort())
+    villages.push(...await countryPlaces(payload.cacheDir, country))
+  const settled = withVillages(wanted, villages)
   const divisions = {
     countries: parseCountries(tables.countries ?? '').filter(d => inScope.has(d.country)),
     regions: parseDivisions(tables.admin1 ?? '', 'region').filter(d => inScope.has(d.country)),
     districts: parseDivisions(await downloadAdmin2(payload.cacheDir), 'district').filter(d => inScope.has(d.country)),
   }
-  const named = [...cities, ...divisions.countries, ...divisions.regions, ...divisions.districts]
+  const named = [...settled, ...divisions.countries, ...divisions.regions, ...divisions.districts]
   const names = payload.languageNames === false
     ? undefined
     : await readPlaceNames(await downloadAlternateNames(payload.cacheDir), new Map(named.map(place => [place.id, placeLanguages(place.country)])))
-  const sourceFor = (country: string): string | undefined => geonamesSourceFor(country, approved)
   const { documents: places, counts, sourcesByCountry } = placeDocuments(
-    cities,
+    settled,
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
     payload.countries,
     sourceFor,
