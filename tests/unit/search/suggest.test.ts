@@ -659,6 +659,25 @@ describe('suggest pipeline (#53)', () => {
     expect(searches).toBe(1)
   })
 
+  it('high st: asks nothing where only houses are wanted and no number is typed (#343)', async () => {
+    const counting = new MemoryStreetIndex()
+    await counting.createRelease('sample')
+    await counting.import('sample', sampleDocuments())
+    await counting.activate('sample')
+    let searches = 0
+    const search = counting.search.bind(counting)
+    counting.search = (hypotheses, options) => {
+      searches += 1
+      return search(hypotheses, options)
+    }
+    const find = async (q: string, types: GeoParams['types']) => (await suggest({ q, params: params({ types }) }, { index: counting, store: sampleStore(), attribution }, CONFIG)).body.results
+    expect(await find('pennsylvania avenue', ['address'])).toEqual([])
+    expect(searches).toBe(0)
+    // With a number the house is found, and with streets wanted too the street.
+    expect((await find('1600 pennsylvania avenue', ['address'])).length).toBeGreaterThan(0)
+    expect((await find('pennsylvania avenue', ['address', 'street'])).length).toBeGreaterThan(0)
+  })
+
   it('av. miguel angel de quevedo 4040: the house the Mexican register has under Calle', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, country: string, street: string, town: string, lat: number, lng: number) => {

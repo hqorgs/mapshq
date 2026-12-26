@@ -794,6 +794,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   lap('parse')
   if (!hypotheses.length && !units.length)
     return empty()
+  // Only houses are wanted and no reading has a number or a house's name: no street found could be an answer (#343).
+  if (params.types?.every(type => type === 'address') && !units.length && !houses.length && !hypotheses.some(h => h.houseNumber))
+    return empty()
 
   const kinds = kindsFor(params.types, config)
   const wantsStreet = !params.types || params.types.includes('street')
