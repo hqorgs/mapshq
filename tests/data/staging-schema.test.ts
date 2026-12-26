@@ -397,6 +397,27 @@ describe('staging schema (#21)', () => {
     expect(got.map(row => [row.street, row.number])).toEqual(rows.map(([, , street, number]) => [street, number]))
   })
 
+  it('keeps the number people type of one written with something behind it (#307)', async () => {
+    const read = async (country: string, rows: Array<[number: string, street: string]>): Promise<Array<[string | null, string | null]>> => {
+      const file = join(root, `numbers-${country}.parquet`)
+      await writeOverture(file, rows.map(([number, street], i) => [`t${String(i).padStart(2, '0')}`, country, street, number, ['Region', 'Town'], 'x/test', -105.47, 28.19]))
+      const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country })
+      return (await Array.fromAsync(duckdbRows<{ number: string | null, unit: string | null }>(`SELECT number, unit FROM (${sql}) ORDER BY source_id`))).map(row => [row.number, row.unit])
+    }
+    const mexican = ['16(202)', '61 (21)', '24(24A)', '57A(58)', '14(B)', '08(12)', '8-MZ 11 LOTE 8', '341 LOTE 2', '56ALTOS', '610BIS', 'SN,LOTE10', 'SN,L5', 'SN,ALTOS', 'SN-740', 'MZ 44 LOTE 1', '4-A', '231-2']
+    expect(await read('MX', mexican.map(number => [number, 'CALLE ROMA']))).toEqual([
+      ['16', null], ['61', null], ['24', null], ['57A', null], ['14B', null], ['8', null], ['8', 'MZ 11 LOTE 8'], ['341', 'LOTE 2'], ['56', 'ALTOS'], ['610BIS', null],
+      ['LOTE 10', null], ['SN', null], ['SN', null], ['SN', null], ['MZ 44 LOTE 1', null], ['4-A', null], ['231-2', null],
+    ])
+    expect(await read('US', [
+      ['COCOA DR', 'COCOA DRIVE'], ['1ST', '1ST ST'], ['(1800)', 'Oak Rd'], ['5540 -15', 'Hwy 359'], ['2221 F204', 'East Frontage Road'], ['302 D-8', 'East BROADWAY Street'], ['378 4B', 'Pennsylvania Avenue'],
+      ['348 Casita 1', 'South River Road'], ['1144 SPC 8', 'West MCCALL Road'], ['6S 455', 'COUNTY LINE Road'], ['801 1/2', 'North SILVER Avenue'], ['2050 G', 'Territory Lane'], ['LOT A', 'Oak Rd'], ['W389N8440', 'Pennsylvania Street'],
+    ])).toEqual([
+      [null, null], [null, null], ['1800', null], ['5540', '15'], ['2221', 'F204'], ['302', 'D-8'], ['378', '4B'],
+      ['348', 'Casita 1'], ['1144', 'SPC 8'], ['6S 455', null], ['801 1/2', null], ['2050 G', null], ['LOT A', null], ['W389N8440', null],
+    ])
+  })
+
   it('reads the section of Charleroi off the street (#307)', async () => {
     const file = join(root, 'charleroi.parquet')
     const at = (id: string, street: string, town: string): Row => [id, 'BE', street, '1', ['Wallonie', town], 'be/test', 4.44, 50.41]

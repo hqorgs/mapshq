@@ -83,7 +83,9 @@
 -- postal city, as the register's own postcodes confirm: MT is 6061, Montignies-sur-Sambre.
 --
 -- Mexico's register repeats the type in 158,000 rows (`CALLE CALLE DEL QUINTO SOL`), and says `SIN VALOR`,
--- `* SN` or `LOTE BALDIO` (vacant lot) where there is no number.
+-- `* SN` or `LOTE BALDIO` (vacant lot) where there is no number. Behind the number it writes the one before in
+-- brackets (`16(202)`, about 80,000 rows), the block and lot (`8-MZ 11 LOTE 8`) or the floor (`56ALTOS`), and behind
+-- `SN` a lot or a mark of its own (`SN,LOTE10`, `SN,L5`): people type the number, and the rest is no part of it.
 --
 -- Canada's register ends a street in Canada Post's symbol for its type (#317). The usual ones (`ST`, `BLVD`) are
 -- read as they are; `Marina LANDNG SE`, `Queensville SIDERD W` and `Alison Korn PVT` are nothing people type, so they
@@ -149,7 +151,8 @@ WITH source AS (
 ), housed AS (
   SELECT *,
     regexp_extract(us_line, '^(.+?) ((?:(?:(?:APT|UNIT|STE|SUITE|SPC|SPACE|BLDG|BUILDING|TRLR|TRAILER|LOT)(?: ?#? ?[A-Z]{0,2}-?\d[\w\-/]*| #?[A-Z])|# ?(?:[A-Z]{0,2}-?\d[\w\-/]*|[A-Z]))(?: |$))+)$', ['street', 'unit'], 'i') AS flat,
-    CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) (\d+)$', ['house', 'unit'])
+    CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) -?(\d+[A-Z]?|[A-Z]-?\d+|(?:SPC|SPACE|STE|SUITE|APT|UNIT|BLDG|LOT|TRLR|RM|CASITA) .+)$', ['house', 'unit'], 'i')
+      WHEN country = 'MX' THEN regexp_extract(trim(number), '^(\d+[A-Z]?)(?:[ -]*)((?:MZA? ?\w+ ?)?LOTE ?\w+|MZA? ?\w+|LOCAL ?\w+|ALTOS|BAJOS)$', ['house', 'unit'])
       WHEN country = 'BE' THEN regexp_extract(trim(number), '^(\d+[A-Za-z]*)_(\w+)$', ['house', 'unit']) END AS pair
   FROM american
 ), worded AS (
@@ -236,14 +239,21 @@ SELECT
     WHEN country = 'PT' THEN CASE WHEN trim(number) NOT IN ('S N', 'SN', 'S/N') THEN nullif(regexp_replace(trim(number), '^([Nn][ºo°.]*|CCI|CP) ?(\d)', '\2'), '') END
     WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{8}$') THEN NULL
     WHEN country = 'AT' AND regexp_matches(trim(number), '^(GNR|Parz|Stg|Obj|bei|neben|vor|geg)\b') THEN NULL
-    WHEN country = 'US' THEN nullif(regexp_replace(trim(regexp_replace(coalesce(nullif(pair.house, ''), number), ' ?<null>', '', 'gi')), '^0+([1-9]|$)', '\1'), '')
-    WHEN country = 'MX' AND regexp_matches(trim(number), '^\W*(SIN (VALOR|NUMERO|SN).*|SN ?VALOR|SN ?LOTE.*|\* ?SN|S N|LOTE BALDIO|EN CONSTRUCCION)$') THEN 'SN'
-    WHEN country = 'MX' THEN nullif(regexp_replace(trim(number), '^0+([1-9])', '\1'), '')
+    -- The street once more, or its number: `COCOA DR` on Cocoa Drive (33,000 rows), `1ST` on 1st Street.
+    WHEN country = 'US' AND (regexp_matches(trim(number), '^\d*(1ST|2ND|3RD|\dTH)$', 'i')
+      OR (regexp_matches(trim(number), '^\D+ \D+$') AND lower(split_part(trim(number), ' ', 1)) = lower(split_part(trim(street), ' ', 1)))) THEN NULL
+    WHEN country = 'US' THEN nullif(regexp_replace(regexp_replace(trim(regexp_replace(coalesce(nullif(pair.house, ''), number), ' ?<null>', '', 'gi')),
+      '^\((\d+)\)$', '\1'), '^0+([1-9]|$)', '\1'), '')
+    WHEN country = 'MX' AND regexp_matches(trim(number), '^SN ?[,-] ?(MZA? ?\w+ )?LOTE ?\d+[A-Z]?$')
+    THEN regexp_replace(regexp_extract(trim(number), '((?:MZA? ?\w+ )?LOTE ?\d+[A-Z]?)$', 1), 'LOTE(\d)', 'LOTE \1')
+    WHEN country = 'MX' AND regexp_matches(trim(number), '^\W*(SN ?[,-].*|SIN (VALOR|NUMERO|SN).*|SN ?VALOR|SN ?LOTE.*|\* ?SN|S N|LOTE BALDIO|EN CONSTRUCCION)$') THEN 'SN'
+    WHEN country = 'MX' THEN nullif(regexp_replace(regexp_replace(regexp_replace(coalesce(nullif(pair.house, ''), trim(number)),
+      '^(\d+[A-Z]*) ?\(\d+[A-Z]*\)$', '\1'), '^(\d+) ?\(([A-Z])\)$', '\1\2'), '^0+([1-9])', '\1'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(trim(coalesce(nullif(pair.house, ''), number)), '^(\d+)\.0( |$)', '\1\2'), '')
     WHEN country = 'BE' THEN nullif(trim(coalesce(nullif(pair.house, ''), number)), '') ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL
     WHEN country = 'US' THEN coalesce(nullif(trim(unit), ''), nullif(trim(flat.unit), ''), CASE WHEN pair.unit <> pair.house THEN nullif(regexp_replace(pair.unit, '^0+$', ''), '') END)
-    WHEN country IN ('CA', 'BE') THEN nullif(concat_ws(' ', nullif(pair.unit, ''), nullif(trim(unit), '')), '')
+    WHEN country IN ('CA', 'BE', 'MX') THEN nullif(concat_ws(' ', nullif(pair.unit, ''), nullif(trim(unit), '')), '')
     ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,
