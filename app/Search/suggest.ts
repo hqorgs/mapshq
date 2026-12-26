@@ -862,7 +862,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const names = otherNames(typed.text, hypotheses[i]!.country)
         const spare = spareWords(typed.text, hypotheses[i]!.country)
         // `2800 broadway st mt vernon 62864`: Broadway at that postcode or in that town, which has no type or another (#371).
-        const named = otherTypes(addressWords(hypotheses[i]!, typed), hypotheses[i]!.postcodeWord, country)
+        const named = otherTypes(typed.text.split(' '), hypotheses[i]!.postcodeWord, country)
         return [...named.map(there => ({ i, there, search: { ...search, text: there.text, kinds: ['street' as const], prefix: false, typos: false, dropTokens: false } })), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : []

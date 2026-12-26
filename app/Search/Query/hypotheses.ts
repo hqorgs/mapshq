@@ -500,6 +500,11 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
   // A house number after the street words: the last one in the street's segment.
   if (!reading.houseNumber) {
     const streetSegment = tokens.find(t => top(t) === 'word' || top(t) === 'streetType')?.segment
+    // The flat of `Námestie SNP 477/18 1`, and the garage of `Wagramer Straße 94 DZ Garage 3`: the house is the
+    // number straight after a name that ends in its type (#363).
+    const isAfterHouse = (house: number | undefined, i: number): boolean => house !== undefined
+      && ((i === house + 1 && tokens[house]!.shape === 'compound' && tokens[house]!.text.includes('/'))
+        || (profile.numberPosition === 'last' && profile.compoundSuffixes.length > 0 && house > firstIndex + 1 && endsInType(tokens[house - 1]!, profile)))
     const numberIn = (segment: number | undefined, from: number): number | undefined => {
       const own = streetsOwnNumber(tokens, from, profile)
       let found: number | undefined
@@ -509,7 +514,7 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
           return
         if (top(token) === 'word' || top(token) === 'streetType')
           seenWord = true
-        else if (seenWord && top(token) === 'number' && numberOf(token))
+        else if (seenWord && top(token) === 'number' && numberOf(token) && !isAfterHouse(found, i))
           found = i
       })
       return found

@@ -31,6 +31,9 @@ const FLOOR_WORDS: Partial<Record<Language, readonly string[]>> = {
   hr: ['kat'],
   sl: ['nadstropje'],
   sr: ['sprat'],
+  et: ['korrus'],
+  lv: ['stavs'],
+  lt: ['aukstas'],
 }
 
 /** Floors with a name in place of a number. */

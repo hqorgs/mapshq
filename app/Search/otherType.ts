@@ -1,13 +1,16 @@
 /**
- * The street of a name where it was typed to be, whatever its type (#371).
+ * The street of a name where it was typed to be, whatever its type (#371, #363).
  *
  * People write `2800 Broadway St, Mt Vernon 62864` for a street the register
- * calls Broadway, and `5919 Bicentennial St` for a Drive. No street has all the
- * words then, and the engine leaves out the last ones: the town. The postcode
- * or the town says where the street is, so its name alone is enough to find it.
+ * calls Broadway, and `Rúa Juan Florez 28, 15004 A Coruña` for a Calle. No
+ * street has all the words then, and the engine leaves out the last ones: the
+ * town. The postcode or the town says where the street is, so its name alone is
+ * enough to find it there.
  */
 
+import type { CountryProfile } from './CountryProfile'
 import type { StreetDocument } from './StreetIndex'
+import { isBeforeFamilyName } from './givenNames'
 import { profileFor } from './profiles'
 import { NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 import { tellingWords } from './rank'
@@ -19,44 +22,80 @@ const directionsOf = (words: readonly string[]): string[] => words.filter(word =
 /** Least letters of a town after the type to look there: `il` alone is a state. */
 const MIN_TOWN = 3
 
+/** Least letters of a name to look for it alone. */
+const MIN_NAME = 3
+
+/** Words for a part of a town, which Italian addresses open with where the register has a street: `Località Fontanelle`. */
+const AREA_WORDS: ReadonlySet<string> = new Set(['localita', 'frazione'])
+
+type Named = Pick<StreetDocument, 'name' | 'name_alt' | 'postcodes' | 'country' | 'locality' | 'region'>
+
 export interface OtherType {
   /** What to search for: the name with the postcode, or with the town. */
   text: string
   /** How many words typed the street does without, its type and direction; undefined where it is another street. */
-  lacks: (street: Pick<StreetDocument, 'name' | 'name_alt' | 'postcodes' | 'country'>) => number | undefined
+  lacks: (street: Named) => number | undefined
+}
+
+/** The fewest words of `typed` that a name of the street does without, among those that `fit`. */
+function fewest(street: Named, typed: readonly string[], fits: (own: string[]) => boolean): number | undefined {
+  const lacking = [street.name, ...(street.name_alt ?? [])].map(name => name.split(' ')).filter(fits)
+    .map(own => typed.filter(word => !own.includes(word)).length)
+  return lacking.length ? Math.min(...lacking) : undefined
 }
 
 /**
- * The name in `words` (a query without its postcode), which ends at the type:
- * so only for English, which writes the type last. None without a type, where
- * nothing says which words are the town's.
+ * How else to look for the street in `words`, a query's text with its postcode.
+ * None where nothing says which words are the street's: English writes the type
+ * last, and elsewhere the postcode stands between the street and the town.
  */
 export function otherTypes(words: readonly string[], postcode: string | undefined, country: string): OtherType[] {
   const profile = profileFor(country)
-  if (profile?.languages[0] !== 'en')
+  if (!profile)
     return []
-  const nameOf = (street: readonly string[]): string => tellingWords(street.filter(word => !DIRECTIONS.has(word)), country).join(' ')
-  const end = words.findIndex((word, i) => profile.streetTypes.has(word) && !!nameOf(words.slice(0, i)))
+  return profile.languages[0] === 'en' ? afterName(words.filter(word => word !== postcode), postcode, profile) : beforePostcode(words, postcode, profile)
+}
+
+/** `broadway st mt vernon il`: the name ends at the type. */
+function afterName(words: readonly string[], postcode: string | undefined, { code, streetTypes }: CountryProfile): OtherType[] {
+  const nameOf = (street: readonly string[]): string => tellingWords(street.filter(word => !DIRECTIONS.has(word)), code).join(' ')
+  const end = words.findIndex((word, i) => streetTypes.has(word) && !!nameOf(words.slice(0, i)))
   if (end < 0)
     return []
   const typed = words.slice(0, end + 1)
   const town = words.slice(end + 1)
   const name = nameOf(typed)
   // Also behind the type: `Pennsylvania St SE`.
-  const direction = directionsOf(DIRECTIONS.has(town[0]!) ? [...typed, town[0]!] : typed)
-  const lacks: OtherType['lacks'] = (street) => {
-    const lacking = [street.name, ...(street.name_alt ?? [])].flatMap((text) => {
-      const own = text.split(' ')
-      const itsDirection = directionsOf(own)
-      // `N Main St` is not `S Main St`, but may be written without its direction.
-      const other = !!direction.length && !!itsDirection.length && direction.join(' ') !== itsDirection.join(' ')
-      return other || nameOf(own) !== name ? [] : [typed.filter(word => !own.includes(word)).length]
-    })
-    return lacking.length ? Math.min(...lacking) : undefined
-  }
+  const direction = directionsOf(DIRECTIONS.has(town[0]!) ? [...typed, town[0]!] : typed).join(' ')
+  // `N Main St` is not `S Main St`, but may be written without its direction.
+  const lacks = (street: Named): number | undefined => fewest(street, typed, (own) => {
+    const itsDirection = directionsOf(own).join(' ')
+    return nameOf(own) === name && !(direction && itsDirection && direction !== itsDirection)
+  })
   return [
-    ...(postcode ? [{ text: `${name} ${postcode}`, lacks: (street: Parameters<typeof lacks>[0]) => street.postcodes?.includes(postcode) ? lacks(street) : undefined }] : []),
+    ...(postcode ? [{ text: `${name} ${postcode}`, lacks: (street: Named) => street.postcodes?.includes(postcode) ? lacks(street) : undefined }] : []),
     // The street has the name and nothing else, so the engine finds the other words in its town and region.
     ...(town.some(word => word.length >= MIN_TOWN && !DIRECTIONS.has(word)) ? [{ text: `${name} ${town.join(' ')}`, lacks }] : []),
   ]
+}
+
+/** `rua juan florez 15004 a coruna`: the name ends at the postcode. Without the small words, and maybe without the first name or title. */
+function beforePostcode(words: readonly string[], postcode: string | undefined, { code, languages }: CountryProfile): OtherType[] {
+  const end = postcode ? words.indexOf(postcode) : -1
+  const typed = words.slice(0, Math.max(0, end))
+  const nameOf = (street: readonly string[]): string[] => tellingWords(street, code).filter(word => !AREA_WORDS.has(word))
+  const telling = nameOf(typed)
+  const name = telling.join(' ')
+  if (name.length < MIN_NAME || !/\p{L}/u.test(name))
+    return []
+  const first = telling.findIndex(word => !isBeforeFamilyName(word, languages))
+  const family = telling.slice(Math.max(0, first)).join(' ')
+  // `Hauptstraße 5, 10827 München`: the postcode is Berlin's, so one of the two is wrong.
+  const town = tellingWords(words.slice(end + 1), code)
+  const isThere = ({ postcodes, locality, region }: Named): boolean => !!postcodes?.includes(postcode!)
+    && (!town.length || [...locality, ...(region ?? [])].some(name => name.split(' ').some(word => word.length >= MIN_TOWN && town.some(typed => word.startsWith(typed)))))
+  return [...new Set([name, family])].map(text => ({
+    text: `${text} ${postcode}`,
+    lacks: (street: Named) => isThere(street) ? fewest(street, typed, own => nameOf(own).join(' ') === text) : undefined,
+  }))
 }

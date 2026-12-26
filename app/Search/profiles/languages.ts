@@ -62,9 +62,9 @@ export const STREET_TYPES: readonly StreetType[] = [
     forms: {
       en: ['avenue', 'ave', 'av'],
       fr: ['avenue', 'av', 'ave'],
-      es: ['avenida', 'avda', 'av', 'ave'],
-      ca: ['avinguda', 'av', 'avda'],
-      gl: ['avenida', 'av', 'avda'],
+      es: ['avenida', 'avda', 'av', 'ave', 'avd'],
+      ca: ['avinguda', 'av', 'avda', 'avd', 'avgda'],
+      gl: ['avenida', 'av', 'avda', 'avd'],
       pt: ['avenida', 'av'],
       hr: ['avenija'],
       sr: ['avenija'],
@@ -153,7 +153,7 @@ export const STREET_TYPES: readonly StreetType[] = [
   { canonical: 'crs', forms: { fr: ['cours', 'crs'] } },
   { canonical: 'fbg', forms: { fr: ['faubourg', 'fbg', 'fg'] } },
   { canonical: 'pass', forms: { fr: ['passage', 'pass', 'pas'] } },
-  { canonical: 'chee', forms: { fr: ['chaussee', 'chee'], de: ['chaussee'] } },
+  { canonical: 'chee', forms: { fr: ['chaussee', 'chee', 'chau'], de: ['chaussee'] } },
 
   // German and Dutch
   { canonical: 'weg', forms: { de: ['weg'], nl: ['weg'] } },

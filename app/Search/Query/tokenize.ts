@@ -18,6 +18,8 @@ const NUMBER_PIECE = /^(?:\d+[a-z]{0,2}\.\d{1,2}|s[/.-]n\.?)$/i
 const COMPOUND = /^(?:\d+[a-z]?(?:[/-]\d+[a-z]?)+|\d+[a-z]-[a-z]{1,4}|\d+[a-z]?-[a-z]{1,2}\d{1,4}[a-z]?|[a-z]{1,3}-\d{3,7})$/i
 /** A range written with spaces or a dash (`2 - 8`, `2–8`, #294). The fold would leave two numbers. */
 const SPACED_RANGE = /(?<=^|\s)(\d{1,4})([a-z]?)(?:\s+-\s+|\s*\u2013\s*)(\d{1,4}[a-z]?)(?=\s|$)/gi
+/** A slash typed with a space beside it: `481 /22`, `15/ 17` (#363). */
+const SPACED_SLASH = /(?<=(?:^|\s)\d{1,5}[a-z]?)(?:\s+\/\s*|\/\s+)(?=\d)/gi
 /** The widest one: `5 - 1010 Wien` is a number and a postcode. */
 const MAX_SPACED_RANGE = 60
 
@@ -83,7 +85,7 @@ export function tokenize(raw: string): TokenizedQuery {
   const tokens: Token[] = []
 
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
-    const segment = joinSpacedRange(segments[segmentIndex]!)
+    const segment = joinSpacedRange(segments[segmentIndex]!).replace(SPACED_SLASH, '/')
     if (!segment) continue
     const pieces = segment.split(WHITESPACE).flatMap(piece => piece.includes('-') ? piece.split(WORD_AFTER_COMPOUND) : [piece])
     for (let pi = 0; pi < pieces.length; pi++) {

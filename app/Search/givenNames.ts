@@ -30,6 +30,20 @@ const GIVEN_NAMES: Readonly<Partial<Record<Language, readonly string[]>>> = {
   sr: ['cara', 'djordja', 'ive', 'jovana', 'mihajla', 'milosa', 'nikole', 'petra', 'stefana', 'vuka'],
 }
 
+/** What stands before a person's name in a street's, folded, and may be missing from the register's (`Avenida Alcalde Gómez Laguna`). */
+const TITLES: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  de: ['burgermeister', 'doktor', 'dr', 'general', 'pfarrer', 'professor'],
+  es: ['alcalde', 'alcaldesa', 'arquitecto', 'capitan', 'comandante', 'doctor', 'doctora', 'dr', 'general', 'gral', 'ingeniero', 'maestro', 'obispo', 'padre', 'pintor', 'poeta', 'presidente', 'profesor'],
+  fr: ['abbe', 'capitaine', 'colonel', 'commandant', 'docteur', 'dr', 'general', 'marechal', 'president', 'professeur'],
+  it: ['cardinale', 'don', 'dottor', 'generale', 'monsignor', 'papa', 'professor'],
+  pt: ['doutor', 'dr', 'engenheiro', 'general', 'marechal', 'padre', 'poeta', 'presidente', 'professor'],
+}
+
+/** Whether `word` is a first name or a title, which a register may leave out before the name that tells the street. */
+export function isBeforeFamilyName(word: string, languages: readonly Language[]): boolean {
+  return isGivenName(word, languages) || languages.some(language => TITLES[language]?.includes(word))
+}
+
 /** Whether `word` is a first name many streets have, in one of the languages. */
 export function isGivenName(word: string, languages: readonly Language[]): boolean {
   return languages.some(language => GIVEN_NAMES[language]?.includes(word))

@@ -78,6 +78,10 @@ function postcodeCandidate(token: Token, profile: CountryProfile): Candidate | u
     return undefined
   const { compact, prefixed } = compactPostcodeToken(token.text, profile)
   const p = profile.postcode
+  // Only Poland, Portugal and the ZIP+4 have a hyphen inside, always in one place: `62-308` in Kaunas is a house and its flat (#363).
+  const [, before, after] = /^(\d+)-(\d+)$/.exec(token.text) ?? []
+  if (before && !(p.parts?.[0].test(before) && (token.partial || p.parts[1].test(after!))))
+    return undefined
   if (p.full.test(compact)) {
     const lettered = HAS_LETTER.test(compact)
     const confidence = prefixed || lettered ? 0.95 : compact.length >= 5 ? 0.8 : compact.length === 4 ? 0.6 : 0.5
@@ -220,6 +224,9 @@ export function numberOnStreet(houseNumber: HouseNumber, names: readonly string[
 /** Join a house number and its suffix written apart (`12 a`, `12 bis`, `12 1/2`). */
 function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, profile: CountryProfile): ClassifiedToken | undefined {
   if (!b || a.shape !== 'number' || a.segment !== b.segment || (a.text.length > 1 && a.text.startsWith('0')))
+    return undefined
+  // `42, 15005 A Coruña`: a postcode opens this part, and the letter the town (#363).
+  if (a.segment > 0 && a.text.length >= 5 && profile.postcode.full.test(a.text) && c?.segment === a.segment && c.shape === 'word')
     return undefined
   const fraction = b.shape === 'compound' && FRACTION.test(b.text)
   const suffixWord = b.shape === 'word' && profile.numberSuffixes.has(b.text)

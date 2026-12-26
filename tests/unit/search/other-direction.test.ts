@@ -29,6 +29,12 @@ const STREETS: Array<[string, string, string, string, string, string, number, st
   ['virgo dr', 'Virgo Dr', 'plano', 'Plano', 'tx', '75074', 90, ['1']],
   ['bicentennial dr', 'Bicentennial Drive', 'san antonio', 'San Antonio', 'tx', '78219', 30, ['5919']],
   ['bicentennial st', 'Bicentennial Street', 'dallas', 'Dallas', 'tx', '75201', 90, ['5919']],
+  // The register gives Pleasanton's street no ZIP code, or another one than people write.
+  ['hacienda dr', 'Hacienda Drive', 'pleasanton', 'Pleasanton', 'ca', '', 30, ['4141']],
+  ['hacienda dr', 'Hacienda Drive', 'napa', 'Napa', 'ca', '94558', 80, ['4141']],
+  ['hacienda dr', 'Hacienda Drive', 'el paso', 'El Paso', 'tx', '79915', 90, ['4141']],
+  ['valley ave', 'Valley Avenue', 'pleasanton', 'Pleasanton', 'ca', '94566', 30, ['5000']],
+  ['valley ave', 'Valley Avenue', 'fife', 'Fife', 'wa', '98424', 90, ['5000']],
   ['n main st', 'North Main Street', 'salem', 'Salem', 'or', '97301', 30, ['12']],
   ['s main st', 'South Main Street', 'salem', 'Salem', 'or', '97301', 60, ['12']],
 ]
@@ -38,8 +44,8 @@ beforeAll(async () => {
   const base = sampleDocuments().find(d => d.kind === 'street')!
   await index.createRelease('direction')
   await index.import('direction', STREETS.map(([name, street, town, locality, region, postcode, importance], i) => ({
-    ...base, id: String(i + 1), kind: 'street' as const, country: 'US', name, name_alt: [], locality: [town], region: [region], postcodes: [postcode], importance,
-    location: { lat: 41 + i, lng: -87 }, display: { street, locality, region: region.toUpperCase(), postcode },
+    ...base, id: String(i + 1), kind: 'street' as const, country: 'US', name, name_alt: [], locality: [town], region: [region], postcodes: postcode ? [postcode] : [], importance,
+    location: { lat: 41 + i, lng: -87 }, display: { street, locality, region: region.toUpperCase(), ...(postcode ? { postcode } : {}) },
   })))
   await index.activate('direction')
   const blobs = new Map(STREETS.map(([, , , , , , , numbers], i) => [String(i + 1), encodeStreet(numbers.map((houseNumber, n) => ({ houseNumber, unit: null, postcode: null, placement: 'rooftop' as const, sourceId: 0, latE6: fromDegrees(41 + i) + n * 100, lngE6: fromDegrees(-87) })))]))
@@ -95,6 +101,13 @@ describe('a direction or a type the register leaves out (#371)', () => {
     })
   }
 
+  it('answers the typed town before another one when its street lacks the typed ZIP code (#363)', async () => {
+    for (const q of ['4141 Hacienda Dr, Pleasanton, CA 94588', '4141 Hacienda Dr, Pleasanton 94588', '4141 Hacienda Dr Pleasanton 94588'])
+      expect([q, (await ask(q))[0]]).toEqual([q, '4141 Hacienda Drive, Pleasanton, CA'])
+    for (const q of ['5000 Valley Ave, Pleasanton, CA 94588', '5000 Valley Ave, Pleasanton 94588'])
+      expect([q, (await ask(q))[0]]).toEqual([q, '5000 Valley Avenue, Pleasanton, CA 94566'])
+  })
+
   it('still tells two streets of a town apart by their direction', async () => {
     expect((await ask('12 N Main St, Salem, OR 97301'))[0]).toBe('12 North Main Street, Salem, OR 97301')
     expect((await ask('12 S Main St, Salem, OR 97301'))[0]).toBe('12 South Main Street, Salem, OR 97301')
@@ -113,7 +126,7 @@ describe('a direction or a type the register leaves out (#371)', () => {
     expect(at('rue de la paix paris', '75002', 'FR')).toEqual([])
     const { lacks } = otherTypes(['n', 'main', 'st', 'salem'], '97301', 'US')[0]!
     const southeast = otherTypes(['pennsylvania', 'st', 'se', 'washington'], undefined, 'US')[0]!
-    const street = (name: string, postcode = '97301') => ({ name, name_alt: [], postcodes: [postcode], country: 'US' })
+    const street = (name: string, postcode = '97301') => ({ name, name_alt: [], postcodes: [postcode], locality: [], country: 'US' })
     expect([street('n main st'), street('main st'), street('main ave')].map(lacks)).toEqual([0, 1, 2])
     expect([street('pennsylvania ave se'), street('pennsylvania ave nw')].map(southeast.lacks)).toEqual([1, undefined])
     expect([street('s main st'), street('main hill st'), street('main st', '97302')].map(lacks)).toEqual([undefined, undefined, undefined])
