@@ -27,6 +27,7 @@ import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
 import { dropNumberSign, joinNumberParts, streetsOwnNumber } from './numberParts'
 import { tokenize } from './tokenize'
+import { splitFloor } from './floors'
 import { countryOfUnit, splitUnitTail } from './unitTail'
 
 /** Never more than this many hypotheses for one query. */
@@ -771,6 +772,13 @@ function countriesSpeaking(query: TokenizedQuery, context: HypothesisContext): s
   return speaking.length && !speaking.includes(DEFAULT_COUNTRY) ? speaking : undefined
 }
 
+/** The query without the unit typed after its house number, or its floor (#281, #338). */
+function withoutUnit(query: TokenizedQuery, profile: CountryProfile): UnitTail {
+  const floor = splitFloor(query, profile)
+  const tail = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(floor.query, profile), profile), profile), profile)
+  return tail.unit || !floor.unit ? tail : { ...tail, unit: floor.unit }
+}
+
 function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis[] {
   const spokenIn = countriesSpeaking(query, context)
   const [primary, secondary] = selectProfiles(query, context)
@@ -785,8 +793,9 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     out.push(spokenIn ? { ...h, spokenIn } : h)
   }
 
-  const { query: joined, unit } = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(query, primary!.profile), primary!.profile), primary!.profile), primary!.profile)
-  const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail ? { ...h, unit: { designator: '', value: tail.value }, unitText: tail.typed } : h
+  const { query: joined, unit } = withoutUnit(query, primary!.profile)
+  // Of `suite 100, 34th floor` the suite is the unit.
+  const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail && !(tail.designator !== undefined && h.unit?.value) ? { ...h, unit: { designator: tail.designator ?? '', value: tail.value }, unitText: tail.typed } : h
   const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
   add(withUnit(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context), unit))
@@ -795,7 +804,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     add(withUnit(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context), unit))
 
   if (secondary) {
-    const tail = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(query, secondary.profile), secondary.profile), secondary.profile), secondary.profile)
+    const tail = withoutUnit(query, secondary.profile)
     const typed = classify(tail.query, secondary.profile)
     const corrected = correctStreetType(typed, tail.query, secondary.profile)
     const other = corrected ? classify(corrected, secondary.profile) : typed
@@ -836,8 +845,9 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     // collapses away via `sameHypothesis` whenever both profiles agree.
     const gb = profileFor('GB')
     if (gb) {
-      const other = classify(query, gb)
-      add(hypothesisFrom(other, gb, read(other, gb), { profile: gb, source: primary!.source }, 'other-profile', context))
+      const floor = splitFloor(query, gb)
+      const other = classify(floor.query, gb)
+      add(withUnit(hypothesisFrom(other, gb, read(other, gb), { profile: gb, source: primary!.source }, 'other-profile', context), floor.unit))
     }
   }
 

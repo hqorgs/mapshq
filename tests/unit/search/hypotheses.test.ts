@@ -528,3 +528,42 @@ describe('a house number in a part of its own between commas (#335)', () => {
       expect([q, read(q, country)[1]]).toEqual([q, undefined])
   })
 })
+
+describe('a floor written before its word (#338)', () => {
+  const read = (q: string, country: string) => {
+    const { search, houseNumber, unit } = buildHypotheses(q, { countries: [country] })[0]!
+    return [search.text, Number(houseNumber?.number), unit?.value]
+  }
+
+  it('is the unit, and no word of the street', () => {
+    for (const [q, country, text, number, floor] of [
+      ['350 5th avenue 34th floor new york', 'US', '5th ave new york', 350, '34'],
+      ['350 5th Ave, 34th Floor, New York, NY 10118', 'US', '5th ave new york ny 10118', 350, '34'],
+      ['350 5th ave 34th fl new york', 'US', '5th ave new york', 350, '34'],
+      ['350 5th ave, suite 100, 34th floor, New York', 'US', '5th ave new york', 350, '100'],
+      ['10 Downing Street, ground floor, London', 'GB', 'downing st london', 10, 'ground'],
+      ['2nd Floor, 221 Baker Street, London', 'GB', 'baker st london', 221, '2'],
+      ['12 rue de Rivoli, 2e étage, 75001 Paris', 'FR', 'rue de rivoli 75001 paris', 12, '2'],
+      ['Hauptstraße 5, 3. OG, 10827 Berlin', 'DE', 'haupt str 10827 berlin', 5, '3'],
+      ['Hauptstraße 5 EG Berlin', 'DE', 'haupt str berlin', 5, 'eg'],
+      ['Kalverstraat 5, 2e verdieping, Amsterdam', 'NL', 'kalver str amsterdam', 5, '2'],
+      ['Via Roma 10, 2° piano, Torino', 'IT', 'via roma torino', 10, '2'],
+      ['Via Roma 10, piano 2, Torino', 'IT', 'via roma torino', 10, '2'],
+      ['Váci utca 10, 2. em. 5, Budapest', 'HU', 'vaci u budapest', 10, '2 5'],
+      ['Drottninggatan 5, 2 tr, Stockholm', 'SE', 'drottning gata stockholm', 5, '2'],
+      ['Marszałkowska 10, 2 piętro, Warszawa', 'PL', 'marszalkowska warszawa', 10, '2'],
+    ] as const)
+      expect([q, ...read(q, country)]).toEqual([q, text, number, floor])
+  })
+
+  it('leaves streets, towns and states with such a word', () => {
+    for (const [q, country, text] of [
+      ['1 First Street, Boston', 'US', 'first st boston'],
+      ['100 NE 5th FL 33132', 'US', 'ne 5th fl 33132'],
+      ['Straße des 17. Juni 135, Berlin', 'DE', 'str des 17 juni berlin'],
+      ['Hauptstraße 5 Eg', 'DE', 'haupt str eg'],
+      ['Hauptstraße 5 Stock', 'DE', 'haupt str stock'],
+    ] as const)
+      expect([q, read(q, country)[0], read(q, country)[2]]).toEqual([q, text, undefined])
+  })
+})
