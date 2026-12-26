@@ -86,6 +86,40 @@ if (reachable) {
       await adapter.drop('towns-begun').catch(() => {})
     })
 
+    it('answers a word that every street has from the streets near the point alone (#343)', async () => {
+      const asked: string[][] = []
+      const counting = new Proxy(driver, { get: (target, key) => key === 'multiSearch'
+        ? (searches: Array<{ q: string }>, ...rest: unknown[]) => { asked.push(searches.map(s => s.q)); return (target.multiSearch as (...args: unknown[]) => unknown)(searches, ...rest) }
+        : typeof target[key as keyof typeof target] === 'function' ? (target[key as keyof typeof target] as (...args: unknown[]) => unknown).bind(target) : target[key as keyof typeof target] })
+      const adapter = new TypesenseStreetIndex(counting)
+      for (const index of (await driver.metrics()).indexes ?? []) {
+        if (index.name === collectionName('common-words')) await driver.deleteIndex(index.name)
+      }
+      const paris = { lat: 48.86, lng: 2.35 }
+      const doc = (id: number, kind: 'street' | 'place', name: string, importance: number, location = paris): StreetDocument => ({ id: String(id), kind, name, locality: kind === 'street' ? ['paris'] : [], country: 'FR', location, importance })
+      await adapter.createRelease('common-words')
+      await adapter.import('common-words', [
+        // More important than any street, and more than the pages read.
+        ...Array.from({ length: 150 }, (_, n) => doc(n + 1, 'place', `quartier ${n}`, 900_000 + n)),
+        ...Array.from({ length: 60 }, (_, n) => doc(n + 201, 'street', `${n % 2 ? 'rue' : 'avenue'} ${n % 4 > 1 ? 'de' : 'du'} parc ${n}`, 500_000 + n)),
+        ...Array.from({ length: 12 }, (_, n) => doc(n + 301, 'street', `rue rivoli ${n}`, 400_000 + n)),
+        ...Array.from({ length: 80 }, (_, n) => doc(n + 401, 'street', 'rue de lyon', 800_000 + n, { lat: 45.76, lng: 4.84 })),
+        doc(501, 'place', 'rue', 300_000, { lat: 50.27, lng: 1.67 }),
+      ])
+      await adapter.activate('common-words')
+      const names = async (text: string): Promise<string[]> => (await adapter.search([{ text, countries: ['FR'], proximity: paris, dropTokens: true, limit: 12 }]))[0]!.map(h => h.document.name)
+      const rue = await names('rue')
+      expect(rue).toHaveLength(12)
+      expect(rue[0]).toBe('rue')
+      expect(rue.slice(1).every(name => /^rue d[eu] parc/.test(name))).toBe(true)
+      const de = await names('rue de')
+      expect(de).toHaveLength(12)
+      expect(de.every(name => name.startsWith('rue de parc'))).toBe(true)
+      expect((await names('rue ri')).every(name => name.startsWith('rue rivoli'))).toBe(true)
+      expect(asked).toEqual([['*', '*', 'rue'], ['de', 'de', 'rue'], ['ri', 'ri', 'rue']])
+      await adapter.drop('common-words').catch(() => {})
+    })
+
     it('finds the letter after a word too common to look through, beside a country filter (#262)', async () => {
       const adapter = new TypesenseStreetIndex(driver)
       for (const index of (await driver.metrics()).indexes ?? []) {

@@ -404,7 +404,7 @@ describe('Typesense adapter (#46)', () => {
     for (const text of ['rivoli', 'rue rivoli', 'elm st', 'de', 'n', 'via v', 'rue 5'])
       expect(onlyCommon(text.split(' '), true)).toBeUndefined()
 
-    const doc = (n: number, name: string, kind = 'street', country = 'FR') => ({ id: `${name}${n}`, kind, name, locality: ['Paris'], country, location: [48.86, 2.35], importance: 0.5, _meta: { textMatch: 100 } })
+    const doc = (n: number, name: string, kind = 'street', country = 'FR') => ({ id: `${name}${n}`, kind, name, locality: ['Paris'], country, location: [48.86, 2.35], importance: 0.5, _meta: { textMatch: 100, textMatchInfo: { tokens_matched: 1, typo_prefix_score: 0, num_tokens_dropped: 0 } } })
     const page = (name: string, count: number) => Array.from({ length: count }, (_, n) => doc(n, name))
     const filterOf = (s: Record<string, unknown>) => String(s.filter_by).split(':')[0]
     const asked = async (text: string, near: (s: Record<string, unknown>) => ReturnType<typeof page>, more: Partial<StreetHypothesis> = {}) => {
@@ -412,14 +412,17 @@ describe('Typesense adapter (#46)', () => {
       const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, proximity: { lat: 48.86, lng: 2.35 }, dropTokens: true, limit: 12, ...more }])
       return { names: new Set(list!.map(hit => hit.document.name)), calls: calls.map(c => c.map(s => [s.q, s.prefix, filterOf(s)])), first: calls[0]! }
     }
-    const rue = await asked('rue', () => page('Rue de Rivoli', 50))
-    expect(rue.calls).toEqual([[['rue', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
+    // The streets near, two pages, streets before places: the word itself is not searched for.
+    const rue = await asked('rue', s => s.offset ? page('Rue de Rivoli', 12) : page('Avenue Foch', 50))
+    expect(rue.calls).toEqual([[['*', 'true,true', 'cell'], ['*', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
+    expect(rue.first.map(s => s.offset)).toEqual([0, 50, undefined])
+    expect(String(rue.first[0]!.sort_by)).toStartWith('_eval(kind:=[place,')
     expect(rue.names).toEqual(new Set(['Rue', 'Rue de Rivoli']))
 
-    // The engine looks for the letters: every Rue near is too many to look through.
-    const de = await asked('rue de', () => page('Rue de Rivoli', 50))
-    expect(de.calls).toEqual([[['rue', 'false,false', 'cell'], ['rue', 'false,false', 'kind']]])
-    expect(String(de.first[0]!.filter_by)).toEndWith(' && (name: de* || name_alt: de*)')
+    // Letters are searched for alone, and never as a filter, which reads the whole index.
+    const de = await asked('rue de', s => s.offset ? page('Avenue de Paris', 50) : page('Rue de Rivoli', 50))
+    expect(de.calls).toEqual([[['de', 'true,true', 'cell'], ['de', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
+    expect(String(de.first[0]!.filter_by)).not.toContain('name')
     expect(de.names).toEqual(new Set(['Rue de Rivoli']))
 
     // Too few near, or none of the country asked for: the search as typed, near and everywhere.
