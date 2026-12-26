@@ -343,6 +343,27 @@ describe('staging schema (#21)', () => {
     expect(rows.flatMap(row => row.street_alt ?? [])).toEqual(['Route 218', 'Route 179', 'Route 1'])
   })
 
+  it('puts the type of a French street in front outside Quebec too (#331)', async () => {
+    const file = join(root, 'french.parquet')
+    const streets: Array<[region: string, line: string, street: string]> = [
+      ['NB', 'Curry RUE', 'rue Curry'], ['NB', 'de l\'Église RUE', 'rue de l\'Église'], ['NB', 'Saulnier CH O', 'ch. Saulnier O'], ['NB', 'des Acadiens BOUL', 'boul. des Acadiens'],
+      ['NB', 'Ben-Martin AV', 'av. Ben-Martin'], ['NB', 'Adrien ALLÉE', 'allée Adrien'], ['NB', 'Riverside PROM', 'promenade Riverside'], ['ON', 'Lafontaine RUE E', 'rue Lafontaine E'],
+      // An ordinal comes first in French as well, and these are English or already right.
+      ['NB', '1re AV', '1re AV'], ['NB', 'Champlain ST', 'Champlain ST'], ['ON', 'Duckett AV', 'Duckett AV'], ['BC', 'Malaspina PROM', 'Malaspina Promenade'], ['QC', 'Grande ALLÉE', 'Grande Allée'], ['QC', 'rue Sherbrooke O', 'rue Sherbrooke O'],
+    ]
+    await writeOverture(file, streets.map(([region, line], i) => [`t${String(i).padStart(2, '0')}`, 'CA', line, '12', [region, 'Town'], 'test', -75, 45]))
+    const rows = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })}) ORDER BY source_id`))
+    expect(rows.map(row => row.street)).toEqual(streets.map(([, , street]) => street))
+  })
+
+  it('names a town in New Brunswick without its district or county (#331)', async () => {
+    const file = join(root, 'new-brunswick.parquet')
+    const towns = { 'Dsl de Drummond': 'Drummond', 'Harvey York Co': 'Harvey', 'Glencoe Restigouche County': 'Glencoe', 'Saint John': 'Saint John', 'Upper Kent': 'Upper Kent' }
+    await writeOverture(file, Object.keys(towns).map((town, i) => [`t${i}`, 'CA', 'Main ST', '12', ['NB', town], 'test', -66, 46]))
+    const rows = await Array.fromAsync(duckdbRows<{ locality: string }>(`SELECT locality FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })}) ORDER BY source_id`))
+    expect(rows.map(row => row.locality)).toEqual(Object.values(towns))
+  })
+
   it('writes out the street types nobody types as they are registered (#317)', async () => {
     const file = join(root, 'endings.parquet')
     const streets: Array<[country: string, line: string, street: string]> = [

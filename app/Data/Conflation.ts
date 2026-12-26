@@ -17,7 +17,8 @@
  *
  * Spellings. One source writes `Dunlop ST W`, another `Dunlop Street West`.
  * The second takes the key of the first, the country's largest source of the
- * two (`joinSpellings`), or the street would be there twice (#331). Names that
+ * two (`joinSpellings`), or the street would be there twice (#331); so does a
+ * street whose other name (`street_alt`) is the one the largest has. Names that
  * one source itself tells apart (`Royal Oak PL`, `Royal Oak PLAZA`) stay apart.
  *
  * Duplicates. Two rows are the same address when they share
@@ -110,26 +111,29 @@ const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${pos
  * Distinct raw key tuples, numbered, for keying in Bun, the spellings of one
  * town together. `main` says whether the country's largest source has the
  * tuple, `first` and `last` which others do: a list of them would be state
- * that DuckDB cannot spill.
+ * that DuckDB cannot spill. `other` is the street's other name there.
  */
 export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}): string {
   return `COPY (
   SELECT row_number() OVER (ORDER BY region, lower(strip_accents(regexp_replace(locality, '[^\\p{L}\\p{N}]+', ' ', 'g'))), locality, street) - 1 AS k, *
   FROM (
     SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
-      bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last
+      bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last,
+      min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other
     FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
   )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
 }
 
-export interface Spelling { street: string, sources: readonly string[] }
+export interface Spelling { street: string, sources: readonly string[], other?: string | null }
 
 /**
  * The street each spelling of one town is keyed by: itself, or the spelling of
  * the largest source (`order`, largest first) that means the same street.
  * Only when each source involved writes the street in one way: a source that
- * has two such names in a town has two streets.
+ * has two such names in a town has two streets. New Brunswick gives a street
+ * its name in both languages, and the register has one of the two: a street
+ * whose own name the largest source lacks goes by its other one.
  */
 export function joinSpellings(town: readonly Spelling[], order: readonly string[], profile: CountryProfile | undefined): string[] {
   const keyed = town.map(({ street }) => foldText(street))
@@ -162,7 +166,16 @@ export function joinSpellings(town: readonly Spelling[], order: readonly string[
         joined.set(spelling, largest[0]!)
     }
   }
-  return keyed.map(spelling => joined.get(spelling) ?? spelling)
+  return keyed.map((spelling, i) => {
+    const { street, other, sources } = town[i]!
+    const has = (name: string): string[] => [...groups.get(name) ?? []].filter(([, by]) => by.has(order[0]!)).map(([way]) => way)
+    if (other && !sources.includes(order[0]!) && !has(canonicalStreet(street, profile).name).length) {
+      const ways = has(canonicalStreet(other, profile).name)
+      if (ways.length === 1)
+        return ways[0]!
+    }
+    return joined.get(spelling) ?? spelling
+  })
 }
 
 /** Compact form of a house number or unit for the duplicate key: lower case, no spaces. */
@@ -391,13 +404,13 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
       }
       town = []
     }
-    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null }>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
+    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null, other: string | null }>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
       const at = `${foldText(row.region)}|${foldText(row.locality)}`
       if (at !== townKey) {
         writeTown()
         townKey = at
       }
-      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
+      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
     }
     writeTown()
     respelledStreets = respelled

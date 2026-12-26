@@ -47,6 +47,8 @@
 -- `County 23 RD` is County Road 23, `Perth 72 LINE` Perth Line 72 (#331); not where the number is the name's own
 -- (`No. 5 RD` in Richmond, `Line 6 RD`, `Old Route 5 RD`). Prince Edward Island puts the route in the name,
 -- `Blooming Point - RTE 218 RD`: that is Blooming Point Road, and Route 218 its other name.
+-- French puts the type first, and the register does in Quebec but not elsewhere: `Curry RUE` in New Brunswick is
+-- rue Curry (3,900 streets), written as Quebec's are. `1re AV` keeps its order, and so does Quebec's `Grande ALLÉE`.
 --
 -- Baden-Württemberg gives a building without a house number eight digits of its own (`Alte Straße`,
 -- 49532163; 291,793 rows). It has a street and no number.
@@ -214,6 +216,8 @@ SELECT
   CASE WHEN len(address_levels) >= 3 THEN nullif(trim(address_levels[2].value), '') END AS district,
   CASE WHEN misread.town <> '' THEN misread.town
     WHEN country = 'GL' THEN nullif(trim(address_levels[1].value), '')
+    -- New Brunswick's `Dsl de Drummond` is the land around Drummond, and `Harvey York Co` one of two Harveys (#331).
+    WHEN country = 'CA' AND address_levels[1].value = 'NB' THEN nullif(regexp_replace(regexp_replace(trim(address_levels[len(address_levels)].value), '^DSL (?:de |d'')', '', 'i'), '(.) (?:York|Kings|Queens|Carleton|Charlotte|Sunbury|Westmorland|Northumb|Northumberland|Gloucester|Restigouche|Albert|Kent|Victoria|Madawaska|Saint John) Co(?:unty)?$', '\1', 'i'), '')
     WHEN country = 'EE' THEN nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 1)), '')
     WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
   CASE WHEN country = 'BE' AND nullif(trim(postal_city), '') IS NULL AND address_levels[len(address_levels)].value = 'Charleroi'
@@ -234,6 +238,9 @@ SELECT
     WHEN country = 'CA' AND regexp_matches(trim(street), '^\D*\p{L} \d+[A-Za-z]? (RD|LINE|HWY)( [NSEW]{1,2})?$')
       AND NOT regexp_matches(trim(street), '\b(No|Number|Line|Road|Rd|Street|St|Route|Rte|Highway|Hwy|Old|Trunk|Rang|Firelane|Fire) \d+[A-Z]? [A-Z]+( [NSEW]{1,2})?$', 'i')
     THEN regexp_replace(replace(replace(replace(trim(street), ' RD', ' Road'), ' LINE', ' Line'), ' HWY', ' Highway'), '^(\D*\p{L}) (\d+[A-Za-z]?) (Road|Line|Highway)( [NSEW]{1,2})?$', '\1 \3 \2\4')
+    WHEN country = 'CA' AND NOT regexp_matches(tail.name, '^\d') AND (tail.type IN ('RUE', 'CH', 'BOUL', 'RLE', 'CROIS', 'MONTÉE')
+      OR address_levels[1].value IN ('NB', 'NS') AND tail.type = 'ALLÉE' OR address_levels[1].value = 'NB' AND tail.type IN ('AV', 'PROM'))
+    THEN MAP {'RUE': 'rue', 'CH': 'ch.', 'BOUL': 'boul.', 'RLE': 'ruelle', 'CROIS': 'croissant', 'MONTÉE': 'montée', 'ALLÉE': 'allée', 'AV': 'av.', 'PROM': 'promenade'}[tail.type] || ' ' || tail.name || tail.side
     WHEN last_word IS NOT NULL THEN tail.name || ' ' || last_word || tail.side
     WHEN country = 'RS' THEN nullif(regexp_replace(trim(street), '^(\d+)\.(\p{L}{3})', '\1. \2'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),

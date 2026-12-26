@@ -216,8 +216,13 @@ describe('conflation (#33)', () => {
     // A place and a plaza have one short name, and are two streets in Calgary.
     expect(joined(['reg', 'city'], ['Royal Oak PL NW', 'reg'], ['Royal Oak PLAZA NW', 'reg'], ['Royal Oak Place Northwest', 'city'])).toEqual(['royal oak pl nw', 'royal oak plaza nw', 'royal oak place northwest'])
     expect(joined(['reg', 'city'], ['Royal Oak PL NW', 'reg'], ['Royal Oak Plaza NW', 'city'], ['Royal Oak Place NW', 'city'])).toEqual(['royal oak pl nw', 'royal oak plaza nw', 'royal oak place nw'])
-    // French and English are two names here: which is meant, a register says.
-    expect(joined(['reg', 'city'], ['Carroll RUE', 'reg'], ['Carroll Street', 'city'])).toEqual(['carroll rue', 'carroll street'])
+    // French and English are two names, unless the source says that a street has both.
+    expect(joined(['reg', 'city'], ['rue Carroll', 'reg'], ['Carroll Street', 'city'])).toEqual(['rue carroll', 'carroll street'])
+    const both = (...reg: string[]): string[] => joinSpellings([...reg.map(street => ({ street, sources: ['reg'] })), { street: 'Carroll Street', other: 'Rue Carroll', sources: ['nb'] }], ['reg', 'nb'], profileFor('CA'))
+    expect(both('rue Carroll')).toEqual(['rue carroll', 'rue carroll'])
+    expect(both('Carroll ST')).toEqual(['carroll st', 'carroll st'])
+    expect(both('rue Carroll', 'Carroll ST')).toEqual(['rue carroll', 'carroll st', 'carroll st'])
+    expect(both('Main ST')).toEqual(['main st', 'carroll street'])
     expect(joined(['reg', 'city'], ['N Street', 'reg'], ['North Street', 'city'])).toEqual(['n street', 'north street'])
     // A town with one source is left as it is.
     expect(joined(['reg', 'city'], ['Main ST', 'reg'], ['Main Street', 'reg'])).toEqual(['main st', 'main street'])
