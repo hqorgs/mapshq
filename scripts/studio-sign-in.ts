@@ -28,6 +28,12 @@ import { rehearseUpdate } from './studio-update'
 const THEME = 'ink-meridian'
 /** The menu-bar popover's window, as Craft names a status item's. */
 const QUICK_GEOCODE = 'statusItem:quick-geocode'
+/**
+ * How long suggestions may take after the last letter, in ms: the playground's
+ * pause for typing (150), the API's budget (120), up to 150 until this script
+ * sees the list, and the rest for a busy CI machine that also runs the API.
+ */
+const SUGGESTIONS_WITHIN = 600
 
 const [appArg, outputArg, olderArg, keysArg] = process.argv.slice(2)
 if (!appArg || !outputArg || Boolean(olderArg) !== Boolean(keysArg))
@@ -76,7 +82,12 @@ async function searchPlayground(studio: Studio): Promise<void> {
   await studio.act({ action: 'key', target: 'playground-search', value: 'escape' })
   await systemEvents('tell application "System Events" to keystroke "hauptstr 12"')
   await studio.until('typed text in the playground', () => studio.node('playground-search')?.value === 'hauptstr 12')
+  const typed = performance.now()
   await studio.until('ranked results', () => studio.window()?.nodes.some(n => n.visible && n.id.startsWith('rank-')))
+  const waited = Math.round(performance.now() - typed)
+  console.log(`suggestions ${waited} ms after the last letter`)
+  if (waited > SUGGESTIONS_WITHIN)
+    throw new Error(`The suggestions took ${waited} ms; ${SUGGESTIONS_WITHIN} is the limit`)
   Bun.spawnSync(['screencapture', '-x', join(output, 'playground-suggestions-screen.png')])
   await systemEvents('tell application "System Events" to key code 125')
   await systemEvents('tell application "System Events" to key code 36')
