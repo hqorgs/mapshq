@@ -42,6 +42,14 @@ describe('the town names people write (#246)', () => {
     expect(street('EE', 'Metsa tänav', 'Tabasalu alevik', ['Harku vald'])).toEqual({ shown: 'Tabasalu alevik', found: ['tabasalu alevik', 'harku', 'harku vald'] })
   })
 
+  it('finds an American town typed without its apostrophe (#374)', () => {
+    const ofallon = street('US', 'Main St', 'O\'FALLON', null, 'MO')
+    expect(ofallon.shown).toBe('O\'Fallon')
+    expect(ofallon.found).toEqual(expect.arrayContaining(['o fallon', 'ofallon']))
+    expect(street('US', 'Main St', 'Coeur d\'Alene', null, 'ID').found).toContain('coeur dalene')
+    expect(street('US', 'Main St', 'Wood\'s Hole', null, 'MA').found).not.toContain('woods')
+  })
+
   it('names Lithuanian towns in the nominative', () => {
     const vilnius = street('LT', 'Gedimino pr.', 'Vilniaus m.')
     expect(vilnius.shown).toBe('Vilnius')

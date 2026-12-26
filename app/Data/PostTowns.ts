@@ -120,7 +120,7 @@ const SHOWN_IN = Object.keys(POST_TOWN_COUNTRIES).filter(code => POST_TOWN_COUNT
 /** A register's county, which many streets of the same name share. RE2 and JavaScript both read these. */
 const COUNTY = ' (county|parish)$'
 /** A legal division people do not write in an address. */
-const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|plantation)$)|(^(charter township|township|town|borough) of )`
+const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|boro|plantation)$)|(^(charter township|township|town|borough) of )`
 
 export const showsPostTown = (country: string): boolean => SHOWN_IN.includes(country.toUpperCase())
 

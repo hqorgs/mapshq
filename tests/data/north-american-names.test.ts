@@ -5,8 +5,8 @@ import { classifiedSql } from '../../app/Data/Staging'
 const lit = (v: string | null): string => v === null ? 'NULL::VARCHAR' : `'${v.replaceAll('\'', '\'\'')}'`
 
 async function cleaned(country: string, rows: Array<[number: string | null, street: string, locality: string | null]>): Promise<Array<Array<string | null>>> {
-  const values = rows.map(([number, street, locality], i) => `(${i}, ${lit(number)}, ${lit(street)}, NULL::VARCHAR, ${lit(locality)}, NULL::VARCHAR, -98.0, 40.0, false)`).join(', ')
-  const sql = `SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, lon, lat, retired)`
+  const values = rows.map(([number, street, locality], i) => `(${i}, ${lit(number)}, ${lit(street)}, NULL::VARCHAR, ${lit(locality)}, NULL::VARCHAR, NULL::VARCHAR, -98.0, 40.0, false)`).join(', ')
+  const sql = `SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`
   const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT * FROM (${classifiedSql(sql, country)}) ORDER BY seq`))
   return out.map(row => [row.number!, row.street!, row.locality!])
 }
@@ -35,11 +35,25 @@ describe('what American registers write into the wrong column (#307)', () => {
 
   it('takes no county for the town of the mail (#366)', async () => {
     const offices = ['DENTON COUNTY', 'Brazos Co', 'Northern Piscataquis CNT', 'Caddo Parish', 'Unincorporated Community', 'Denton', 'Parish', 'Monroe Township', 'County Line', 'Waco']
-    const rows = offices.map((office, i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'Orange County', ${lit(office)}, -98.0, 40.0, false)`).join(', ')
-    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT locality, postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, lon, lat, retired)`, 'US')}) ORDER BY seq`))
+    const rows = offices.map((office, i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'Orange County', ${lit(office)}, 'TX', -98.0, 40.0, false)`).join(', ')
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT locality, postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US')}) ORDER BY seq`))
     expect(out.map(row => row.postal_city)).toEqual([null, null, null, null, null, 'Denton', 'Parish', 'Monroe Township', 'County Line', 'Waco'])
     // The county stays what it is: the municipality, by which the street is still found.
     expect(new Set(out.map(row => row.locality))).toEqual(new Set(['Orange County']))
+  })
+
+  it('names no post office building, code, state or census area for a town (#374)', async () => {
+    const offices: Array<[string, region: string | null, string | null]> = [
+      ['Maricopa Carrier Annex', 'AZ', null], ['Scottsdale Airpark', 'AZ', null], ['Laveen Annex', 'AZ', null], ['ATL', 'GA', null], ['WILM', 'NC', null], ['RGC', 'TX', null],
+      ['ALEXANDRIA KY', 'KY', 'ALEXANDRIA'], ['FT MITCHELL KY', 'KY', 'FT MITCHELL'], ['Allenton, WI', 'WI', 'Allenton'], ['WHEATLAND. MO', 'MO', 'WHEATLAND'], ['Clifton Me', 'ME', 'Clifton'],
+      ['Manchester CDP', 'CT', 'Manchester'], ['VAIL AREA', 'CO', 'VAIL'], ['SANTA BARBARA UNINCORPORATED', 'CA', 'SANTA BARBARA'], ['Point Pleasant Boro', 'NJ', 'Point Pleasant'],
+      ['Mclean', 'VA', 'MCLEAN'], ['OFALLON', 'MO', 'O\'FALLON'], ['Ofallon', 'IL', 'O\'FALLON'],
+      // Towns of their own, and a county.
+      ['COLLEGE STATION', 'TX', 'COLLEGE STATION'], ['Annex', 'OR', 'Annex'], ['Atlanta', 'GA', 'Atlanta'], ['McLean', 'VA', 'McLean'], ['Mc Lean', 'VA', 'Mc Lean'], ['LAKE CO', 'CO', null], ['Mexico', 'MO', 'Mexico'], ['Bangor', null, 'Bangor'],
+    ]
+    const rows = offices.map(([office, region], i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'X', ${lit(office)}, ${lit(region)}, -98.0, 40.0, false)`).join(', ')
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US')}) ORDER BY seq`))
+    expect(out.map(row => row.postal_city)).toEqual(offices.map(([, , town]) => town))
   })
 
   it('names a town without its state, ZIP code, remarks and stray marks', async () => {

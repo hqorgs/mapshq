@@ -441,6 +441,9 @@ export interface DocumentRow {
 
 const round6 = (v: number): number => Math.round(v * 1e6) / 1e6
 
+/** `O'Fallon`, `Coeur d'Alene`: one letter and an apostrophe before the rest of the word. */
+const ELISION = /(?<=(?<!\p{L})[OD])['’](?=\p{L})/giu
+
 /** Folds, drops empties and duplicates, keeps `first` in front and sorts the rest. */
 export function foldedList(values: Iterable<string | null | undefined>, first?: string): string[] {
   const out = new Set<string>()
@@ -465,6 +468,8 @@ export function localityList(values: Iterable<string | null | undefined>, profil
     for (const f of placeNameForms(v, profile)) out.add(f)
     // A bilingual place (`Barri / Barry`, `Bro Morgannwg - the Vale of Glamorgan`) is also each of its names.
     for (const half of bilingualHalves(v)) for (const f of placeNameForms(half, profile)) out.add(f)
+    // Typed without its apostrophe: `ofallon`, `coeur dalene`, `diberville` (#374).
+    if (profile?.languages.includes('en')) for (const f of placeNameForms(v.replace(ELISION, ''), profile)) out.add(f)
   }
   const head = first ? placeNameForms(first, profile).filter(f => out.has(f)) : []
   return [...head, ...[...out].filter(v => !head.includes(v)).sort()]
