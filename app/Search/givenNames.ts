@@ -1,0 +1,118 @@
+/**
+ * Streets named after people, where the register and the query have more or
+ * less of the first name (#346): `J. Dailidės g.` for Jono Dailidės, `Trg bana
+ * Josipa Jelačića` asked for as `trg b. jelačića`, and Sienkiewicza, which
+ * people write as Henryka Sienkiewicza.
+ */
+
+import type { CountryProfile } from './CountryProfile'
+import type { Language } from './profiles/languages'
+import type { StreetDocument } from './StreetIndex'
+import { profileFor } from './profiles'
+import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
+
+/**
+ * First names many streets have, as they stand in a street's name, folded.
+ * Only these may be missing from a register's name: any other word tells one
+ * street from another, as in Kleine Reichenstraße.
+ */
+const GIVEN_NAMES: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  de: ['albert', 'alfred', 'anton', 'august', 'carl', 'christian', 'ernst', 'ferdinand', 'franz', 'friedrich', 'georg', 'gottfried', 'gustav', 'heinrich', 'hermann', 'hugo', 'jakob', 'johann', 'johannes', 'josef', 'joseph', 'karl', 'konrad', 'kurt', 'ludwig', 'martin', 'max', 'otto', 'paul', 'peter', 'richard', 'robert', 'rudolf', 'theodor', 'thomas', 'walter', 'werner', 'wilhelm'],
+  es: ['alejandro', 'alfonso', 'andres', 'antonio', 'benito', 'carlos', 'diego', 'emiliano', 'federico', 'felipe', 'fernando', 'francisco', 'gabriel', 'guillermo', 'hernan', 'ignacio', 'jose', 'juan', 'lazaro', 'lope', 'luis', 'manuel', 'mariano', 'miguel', 'pablo', 'pedro', 'rafael', 'ramon', 'simon', 'tomas', 'venustiano', 'vicente'],
+  fr: ['albert', 'alexandre', 'alphonse', 'anatole', 'andre', 'antoine', 'aristide', 'auguste', 'charles', 'emile', 'ernest', 'eugene', 'ferdinand', 'francois', 'gabriel', 'georges', 'gustave', 'henri', 'honore', 'jacques', 'jean', 'jules', 'leon', 'louis', 'marcel', 'maurice', 'paul', 'pierre', 'raymond', 'rene', 'robert', 'roger', 'victor'],
+  hr: ['ante', 'antuna', 'franje', 'ivana', 'josipa', 'jurja', 'ljudevita', 'marka', 'matije', 'nikole', 'petra', 'stjepana', 'tina', 'vladimira'],
+  it: ['alessandro', 'antonio', 'camillo', 'carlo', 'cesare', 'cristoforo', 'enrico', 'francesco', 'gabriele', 'giacomo', 'giosue', 'giovanni', 'giulio', 'giuseppe', 'guglielmo', 'leonardo', 'luigi', 'michelangelo', 'nazario', 'piero', 'pietro', 'umberto', 'vincenzo'],
+  lt: ['antano', 'jono', 'juozo', 'jurgio', 'kazio', 'kazimiero', 'kristijono', 'petro', 'simono', 'stasio', 'vinco'],
+  lv: ['andreja', 'jana', 'karla', 'krisjana', 'petera'],
+  pl: ['adama', 'aleksandra', 'andrzeja', 'bartosza', 'boleslawa', 'elizy', 'emilii', 'franciszka', 'fryderyka', 'gabriela', 'henryka', 'ignacego', 'jana', 'jozefa', 'juliana', 'juliusza', 'kazimierza', 'marii', 'mikolaja', 'romana', 'stanislawa', 'stefana', 'stefanii', 'tadeusza', 'wincentego', 'witolda', 'wladyslawa', 'wojciecha', 'zygmunta'],
+  sr: ['cara', 'djordja', 'ive', 'jovana', 'mihajla', 'milosa', 'nikole', 'petra', 'stefana', 'vuka'],
+}
+
+/** `n main st` is North Main Street, and nobody's initial. */
+const DIRECTIONS: ReadonlySet<string> = new Set(Object.values(NORTH_AMERICAN_DIRECTIONALS))
+
+/** Letters of the word after a first name, at least: a family name, and no type or number. */
+const MIN_FAMILY_NAME = 3
+
+export interface OtherName {
+  /** The query's text with the first name in its other form, or without it. */
+  text: string
+  /** The words after the first names, which the street has to have. */
+  family: readonly string[]
+  /** Letters typed for a first name: the street has a word that starts with each. */
+  initials: readonly string[]
+  /** First names typed that the street does not have. */
+  without: number
+}
+
+const isName = (word: string | undefined): word is string => !!word && /^\p{L}+$/u.test(word)
+
+/** The words for a street's type, in every form. */
+const typeWords = ({ streetTypes }: CountryProfile): ReadonlySet<string> => new Set([...streetTypes].flat())
+
+/** Where in `words` first names may stand by their place: after the type that opens the street's name, or before the one that ends it. */
+function firstNamePlaces(words: readonly string[], profile: CountryProfile): number[] {
+  const types = typeWords(profile)
+  if (types.has(words[0]!))
+    return [1]
+  const at = words.findIndex((word, i) => i > 1 && types.has(word))
+  // `1051 budapest andrassy ut` begins with the town, and Hungarian with the family name.
+  if (profile.languages.includes('hu') || !words.slice(0, Math.max(0, at)).every(isName))
+    return []
+  return Array.from({ length: Math.max(0, at - 1) }, (_, i) => i)
+}
+
+/**
+ * How else the register may have the first names in `text`: as initials, in
+ * full where only the letter was typed, or not at all.
+ */
+export function otherNames(text: string, country: string): OtherName[] {
+  const profile = profileFor(country)
+  if (!profile)
+    return []
+  const words = text.split(' ')
+  const { languages } = profile
+  const links = linkWordsOf(languages)
+  const types = typeWords(profile)
+  const isDirection = (word: string): boolean => languages.includes('en') && DIRECTIONS.has(word)
+  // The last word is the town's, or still being typed.
+  const family = (i: number): string | undefined => {
+    const next = words.slice(i + 1, -1).find(word => word.length > 1)
+    return isName(next) && next.length >= MIN_FAMILY_NAME && !types.has(next) && !links.has(next) ? next : undefined
+  }
+  const given = new Set(languages.flatMap(language => GIVEN_NAMES[language] ?? []))
+  const letters = words.flatMap((word, i) => /^[a-z]$/.test(word) && !types.has(word) && !links.has(word) && !isDirection(word) && family(i) ? [i] : [])
+  const known = words.flatMap((word, i) => given.has(word) && family(i) ? [i] : [])
+  const full = [...new Set([...known, ...firstNamePlaces(words, profile)])]
+    .filter(i => isName(words[i]) && words[i]!.length >= MIN_FAMILY_NAME && !types.has(words[i]!) && !links.has(words[i]!) && family(i))
+  const found: OtherName[] = []
+  const add = (places: readonly number[], spelled: (word: string) => string[], rest: Pick<OtherName, 'initials' | 'without'>): void => {
+    const last = Math.max(...places)
+    found.push({ text: words.flatMap((word, i) => places.includes(i) ? spelled(word) : [word]).join(' '), family: [family(last)!], ...rest })
+  }
+  if (letters.length)
+    add(letters, () => [], { initials: letters.map(i => words[i]!), without: 0 })
+  if (full.length)
+    add(full, word => [word[0]!], { initials: [], without: 0 })
+  if (known.length)
+    add(known, () => [], { initials: [], without: known.length })
+  return found
+}
+
+/**
+ * Whether a street is the one typed with its first name in another form: it
+ * has the family name, a word for each letter typed, and none that was not
+ * typed where the first name is left out.
+ */
+export function isOtherName({ kind, name, name_alt }: Pick<StreetDocument, 'kind' | 'name' | 'name_alt'>, text: string, { family, initials, without }: OtherName): boolean {
+  if (kind !== 'street')
+    return false
+  const typed = new Set(text.split(' '))
+  return [name, ...(name_alt ?? [])].some((form) => {
+    const words = form.split(' ')
+    if (!family.every(word => words.includes(word)))
+      return false
+    const more = words.filter(word => !typed.has(word))
+    return without ? !more.length : initials.every(letter => more.some(word => word.startsWith(letter)))
+  })
+}

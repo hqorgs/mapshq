@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'bun:test'
 import { BigTowns, loadBigTowns } from '../../../app/Search/BigTowns'
 import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { isOtherName, otherNames } from '../../../app/Search/givenNames'
 import { isInShorterTown, shorterTowns } from '../../../app/Search/longerTowns'
 import { foldText } from '../../../app/Search/normalize'
 import { profileFor } from '../../../app/Search/profiles'
@@ -860,6 +861,46 @@ describe('suggest pipeline (#53)', () => {
     expect(burgdorf).not.toContain('mhq:street:8606')
     // A street the town does not have is no reason to answer one elsewhere.
     expect(await find('Hafenstraße 5, 31303 Burgdorf')).not.toContain('mhq:street:8602')
+  })
+
+  it('jono dailidės g.: a street whose first name the register has as an initial, in full or not at all (#346)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, country: string, shown: string, town: string, importance = 500_000) => {
+      const { name, alt } = canonicalStreet(shown, profileFor(country)!)
+      return { ...base, id, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes: [], importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('people')
+    await index.import('people', [
+      street('8801', 'LT', 'J. Dailidės g.', 'Marijampolė'), street('8802', 'LT', 'Vytauto g.', 'Marijampolė', 900_000),
+      street('8803', 'IT', 'Piazza G. Cesare', 'Gonars'), street('8804', 'IT', 'Piazza Municipio', 'Gonars', 900_000),
+      street('8805', 'AT', 'R.H.Bartsch-Gasse', 'Leibnitz'), street('8806', 'NL', 'Mgr. Nolenslaan', 'Dongen'),
+      street('8807', 'HR', 'Trg bana Josipa Jelačića', 'Zagreb'), street('8808', 'HR', 'Trg kralja Tomislava', 'Zagreb', 900_000),
+      street('8809', 'PL', 'Sienkiewicza', 'Białystok'), street('8810', 'PL', 'Henryka Sienkiewicza', 'Kraków', 900_000),
+      street('8811', 'DE', 'Reichenstraße', 'Hamburg'), street('8812', 'HR', 'Jelačićev trg', 'Karlovac'),
+    ])
+    await index.activate('people')
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, country, id] of [
+      ['Jono Dailidės g. 6, Marijampolė', 'LT', '8801'],
+      ['Piazza Giulio Cesare 16, Gonars', 'IT', '8803'],
+      ['Rudolf-Hans-Bartsch-Gasse 33, Leibnitz', 'AT', '8805'],
+      ['Monseigneur Nolenslaan 77, Dongen', 'NL', '8806'],
+      ['trg b. jelačića 5 zagreb', 'HR', '8807'],
+      ['Henryka Sienkiewicza 57, Białystok', 'PL', '8809'],
+      ['Henryka Sienkiewicza 57, Kraków', 'PL', '8810'],
+    ] as const)
+      expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:street:${id}`])
+    // Any other word tells one street from another.
+    expect(otherNames('kleine reichen str hamburg', 'DE').every(name => !name.without)).toBe(true)
+    // A direction is nobody's initial, and `Calle María` in Mérida no Calle of any name there.
+    expect(otherNames('n main st dayton', 'US')).toEqual([])
+    expect(otherNames('calle maria merida', 'ES')).toEqual([])
+    // Nor is the town before the street.
+    expect(otherNames('1010 wien mariahilfer str', 'AT')).toEqual([])
+    const [letter] = otherNames('trg b jelacica zagreb', 'HR')
+    const named = (name: string) => isOtherName({ kind: 'street', name, name_alt: [] }, 'trg b jelacica zagreb', letter!)
+    expect([named('trg bana josipa jelacica'), named('trg jelacica'), named('trg kralja jelacica')]).toEqual([true, false, false])
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
