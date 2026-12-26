@@ -644,7 +644,8 @@ export class TypesenseStreetIndex implements StreetIndex {
    * near a point a second, and typing like that was 71% of its time (#6, #343).
    * The names with `elm` take a few milliseconds, and a page of them is full of
    * Elm Streets. Only names, because every street of Oak Park has `oak` too.
-   * Where a page has too few (`via po`), the search goes on as typed.
+   * Where a page has too few (`via po`), the search goes on as typed, unless
+   * the page is all there is: a point has only so many Elm Streets around it.
    */
   private async namesFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<Map<StreetHypothesis, SearchEngineMultiSearchResult[]>> {
     const answered = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
@@ -666,8 +667,11 @@ export class TypesenseStreetIndex implements StreetIndex {
     for (const { h, tokens, start, fields, indices } of plan) {
       const own = indices.map(i => results[i]!)
       const enough = Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
-      if (own.every(result => result && !result.error && this.toHits(result.hits as Array<Record<string, any>>, h, tokens, 1, false)
-        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, start)).length >= enough))
+      if (own.some(result => !result || result.error)) continue
+      const found = own.map(result => this.toHits(result.hits as Array<Record<string, any>>, h, tokens, 1, false)
+        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, start)))
+      const streets = new Set(found.flat().map(hit => hit.document.id))
+      if (streets.size >= enough && own.every((result, i) => found[i]!.length >= enough || totalHits(result) <= result.hits.length))
         answered.set(h, own)
     }
     return answered

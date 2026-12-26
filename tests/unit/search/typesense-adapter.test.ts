@@ -416,6 +416,16 @@ describe('Typesense adapter (#46)', () => {
     expect(new Set(elms!.map(h => h.document.name))).toEqual(new Set(['Elm Street']))
     expect(elms).toHaveLength(10)
 
+    // Few near the point, but all there are, and the rest of the country has enough.
+    const allNear = fakeDriver({ hits: s => page('Elm Street', String(s.filter_by).startsWith('cell') ? 3 : 14).map((d, n) => ({ ...d, id: `${String(s.filter_by).slice(0, 4)}${n}` })) })
+    const [some] = await new TypesenseStreetIndex(allNear.driver, { release: 'r1' }).search([{ text: 'elm st', ...near }])
+    expect(allNear.calls).toHaveLength(1)
+    expect(some).toHaveLength(10)
+    // With more of them near than the page has, there may be others.
+    const moreNear = fakeDriver({ hits: s => page('Elm Street', String(s.filter_by).startsWith('cell') ? 3 : 14), found: 4000 })
+    await new TypesenseStreetIndex(moreNear.driver, { release: 'r1' }).search([{ text: 'elm st', ...near }])
+    expect(moreNear.calls).toHaveLength(2)
+
     // Too few: the search as typed, and nothing of the page before it.
     const few = fakeDriver({ hits: s => s.q === 'via' ? page('Via Pola', 3) : [doc(0, 'Via Po')] })
     const [via] = await new TypesenseStreetIndex(few.driver, { release: 'r1' }).search([{ text: 'via po' }])
