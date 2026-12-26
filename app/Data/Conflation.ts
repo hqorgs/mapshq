@@ -61,9 +61,10 @@ import { freshWriter } from './sink'
  * postcode's area or a map cell, #22; 5: a row that names no place takes its
  * nearest neighbour's, #242; 6: carries `post_town`, the town of a US ZIP code,
  * which keys a street instead of a county, #314; 7: carries it for Canada too, for finding only, #324;
- * 8: a house without a postcode takes the one another source gives it, and two sources' spellings of a street share its key, #331).
+ * 8: a house without a postcode takes the one another source gives it, and two sources' spellings of a street share its key, #331;
+ * 9: `post_town` is a postcode's municipality in Finland, Switzerland, Luxembourg and Denmark, #319).
  */
-export const CONFLATION_VERSION = 8
+export const CONFLATION_VERSION = 9
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75

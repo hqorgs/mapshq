@@ -24,6 +24,13 @@
  * (#324). People still write the old name. GeoNames gives it for the first
  * three characters of a postal code, and a Canadian street is found by it, and
  * keyed and shown as before.
+ *
+ * Finland, Switzerland, Luxembourg and Denmark name the village or the post
+ * office, and people often write the municipality: Hyllykalliontie is in
+ * Hyllykallio, 60510, and its people write Seinäjoki. Of the addresses that
+ * businesses give and a search missed, that was the reason for 35 of 53 in
+ * Finland and 41 of 67 in Luxembourg (#319). GeoNames has the municipality of
+ * each postcode, and a street is found by it too.
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
@@ -40,6 +47,14 @@ interface PostTownCountry {
   codeLength: number
   /** The codes to read, a regular expression; every one when left out. */
   codes?: string
+  /** The codes to leave out. */
+  without?: string
+  /** What a code starts with in the file and not in an address: `L-4950`. */
+  codePrefix?: string
+  /** The file's column with the town: the place, unless the municipality is asked for. */
+  column?: string
+  /** The file writes regions with the register's codes (`VA`), so one that differs is a mistake in the row. */
+  regionCodes?: boolean
   /** Addresses are written with this town. Without it a street is only found by it. */
   shown: boolean
   /** A DuckDB expression for the town in a file's place name, null for a name that is none. */
@@ -60,17 +75,9 @@ function canadianTown(name: string): string {
   return `CASE WHEN regexp_matches(${town}, ${quoteSql(NO_CANADIAN_TOWN)}) THEN NULL WHEN ${town} = 'Montreal North' THEN 'Montréal-Nord' ELSE nullif(${town}, '') END`
 }
 
-/** Countries whose postcodes name a town their register does not. Canada's codes with a zero (`J0E`) are the countryside's, named after a region. */
-const POST_TOWN_COUNTRIES: Readonly<Record<string, PostTownCountry>> = {
-  US: { minCodes: 35_000, codeLength: 5, shown: true },
-  CA: { minCodes: 1_400, codeLength: 3, codes: '^[A-Z][1-9][A-Z]$', shown: false, town: canadianTown },
-}
-const SHOWN_IN = Object.keys(POST_TOWN_COUNTRIES).filter(code => POST_TOWN_COUNTRIES[code]!.shown)
-
-/** A register's county, which many streets of the same name share. RE2 and JavaScript both read these. */
-const COUNTY = ' (county|parish)$'
-/** A legal division people do not write in an address. */
-const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|plantation)$)|(^(charter township|township|town|borough) of )`
+/** A municipality without what the file adds: `Aesch (BL)`, `Aarhus Kommune`, `Ville de Luxembourg`. The Danish capital has its English name there. */
+const municipality = (name: string): string =>
+  `nullif(regexp_replace(CASE ${name} WHEN 'Copenhagen' THEN 'København' ELSE trim(${name}) END, '^Ville de | \\([^)]*\\)$| (Kommune|Municipality)$', '', 'g'), '')`
 
 /**
  * New York City's ZIP codes. The post calls Queens by its neighbourhoods
@@ -78,6 +85,22 @@ const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|plantation)$)|(^(charter
  * addresses get no town from here.
  */
 const NEW_YORK_CITY = '^(10[0-4]|11[1-4]|116)'
+
+/** Countries whose postcodes name a town their register does not. Canada's codes with a zero (`J0E`) are the countryside's, named after a region. */
+const POST_TOWN_COUNTRIES: Readonly<Record<string, PostTownCountry>> = {
+  US: { minCodes: 35_000, codeLength: 5, without: NEW_YORK_CITY, regionCodes: true, shown: true },
+  CA: { minCodes: 1_400, codeLength: 3, codes: '^[A-Z][1-9][A-Z]$', regionCodes: true, shown: false, town: canadianTown },
+  FI: { minCodes: 3_000, codeLength: 5, column: 'column07', shown: false, town: municipality },
+  CH: { minCodes: 2_800, codeLength: 4, column: 'column07', shown: false, town: municipality },
+  LU: { minCodes: 4_000, codeLength: 4, codePrefix: 'L-', column: 'column05', shown: false, town: municipality },
+  DK: { minCodes: 1_000, codeLength: 4, column: 'column05', shown: false, town: municipality },
+}
+const SHOWN_IN = Object.keys(POST_TOWN_COUNTRIES).filter(code => POST_TOWN_COUNTRIES[code]!.shown)
+
+/** A register's county, which many streets of the same name share. RE2 and JavaScript both read these. */
+const COUNTY = ' (county|parish)$'
+/** A legal division people do not write in an address. */
+const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|plantation)$)|(^(charter township|township|town|borough) of )`
 
 export const showsPostTown = (country: string): boolean => SHOWN_IN.includes(country.toUpperCase())
 
@@ -149,11 +172,14 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
     if (!entry)
       throw new Error(`GeoNames postal codes of ${country}: the archive holds no ${country}.txt`)
     await Bun.write(text, new Response(zipEntryStream(zip, entry)))
-    // country, postal code, place name, admin name 1, admin code 1, …
+    // country, postal code, place name, then the name and code of up to three levels: column03 and 04, 05 and 06, 07 and 08.
+    const code = known.codePrefix ? `regexp_replace(trim(column01), ${quoteSql(`^${known.codePrefix}`)}, '')` : 'column01'
+    const column = known.column ?? 'column02'
+    const wanted = [known.codes && `regexp_matches(code, ${quoteSql(known.codes)})`, known.without && `NOT regexp_matches(code, ${quoteSql(known.without)})`].filter(Boolean)
     await duckdbExec(`COPY (
   SELECT code AS postcode, any_value(region) AS region, min(town) AS town
-  FROM (SELECT column01 AS code, column04 AS region, ${known.town?.('column02') ?? 'nullif(trim(column02), \'\')'} AS town FROM read_csv(${quoteSql(text)}, delim = '\t', header = false, all_varchar = true, quote = '', names = ['column00', 'column01', 'column02', 'column03', 'column04', 'column05', 'column06', 'column07', 'column08', 'column09', 'column10', 'column11']))
-  WHERE town IS NOT NULL AND NOT regexp_matches(town, ${quoteSql(NO_TOWN)}) AND ${known.codes ? `regexp_matches(code, ${quoteSql(known.codes)})` : `NOT regexp_matches(code, ${quoteSql(NEW_YORK_CITY)})`}
+  FROM (SELECT ${code} AS code, ${known.regionCodes ? 'column04' : 'CAST(NULL AS VARCHAR)'} AS region, ${known.town?.(column) ?? `nullif(trim(${column}), '')`} AS town FROM read_csv(${quoteSql(text)}, delim = '\t', header = false, all_varchar = true, quote = '', names = ['column00', 'column01', 'column02', 'column03', 'column04', 'column05', 'column06', 'column07', 'column08', 'column09', 'column10', 'column11']))
+  WHERE ${['town IS NOT NULL', `NOT regexp_matches(town, ${quoteSql(NO_TOWN)})`, ...wanted].join(' AND ')}
   GROUP BY code HAVING count(DISTINCT town) = 1
   ORDER BY code
 ) TO ${quoteSql(partial)} (FORMAT parquet)`)
@@ -170,14 +196,15 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
 }
 
 /**
- * `rows` (a FROM clause) with a `post_town` column: the town of its code for each row that names no
- * postal city. The file has a code once. The join has an equality only: with any other condition in
+ * `rows` (a FROM clause) with a `post_town` column: the town of its code, where it is shown only for
+ * a row that names no postal city. The file has a code once. The join has an equality only: with any other condition in
  * a left join DuckDB compares every row with every code, which 100M rows never get through.
  */
 export function postTownRowsSql(rows: string, postTowns?: string): string {
   const length = `CASE s.country ${Object.entries(POST_TOWN_COUNTRIES).map(([code, { codeLength }]) => `WHEN '${code}' THEN ${codeLength}`).join(' ')} END`
+  const code = `regexp_replace(trim(s.postcode), ${quoteSql(`^(${Object.values(POST_TOWN_COUNTRIES).flatMap(({ codePrefix }) => codePrefix ?? []).join('|')})`)}, '')`
   if (!postTowns)
     return `(SELECT s.*, CAST(NULL AS VARCHAR) AS post_town FROM ${rows} s)`
-  return `(SELECT s.*, CASE WHEN s.postal_city IS NULL AND (s.region IS NULL OR t.region = s.region) THEN t.town END AS post_town FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(postTowns)}) t
-    ON t.postcode = left(trim(s.postcode), ${length}))`
+  return `(SELECT s.*, CASE WHEN (s.postal_city IS NULL OR NOT ${inPostTownCountry('s')}) AND (s.region IS NULL OR coalesce(t.region, s.region) = s.region) THEN t.town END AS post_town FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(postTowns)}) t
+    ON t.postcode = left(${code}, ${length}))`
 }

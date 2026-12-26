@@ -222,3 +222,39 @@ describe('the former towns of Canadian cities (production: "boulevard saint-jose
     expect(after.map(d => [d.id, d.d_street, d.d_locality]).sort()).toEqual(before.map(d => [d.id, d.d_street, d.d_locality]).sort())
   })
 })
+
+describe('the municipality of a postcode (#319)', () => {
+  let dir: string
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-municipalities-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  /** GeoNames' columns: country, code, place, three levels with their codes, position. */
+  const line = (country: string, postcode: string, place: string, level2: string, level3 = ''): string => [country, postcode, place, 'Region', '14', level2, '142', level3, '743', '62.8', '22.9', '6'].join('\t')
+  const LINES: Record<string, string[]> = {
+    FI: [line('FI', '60510', 'Hyllykallio', 'Seinäjoki', 'Seinäjoki'), line('FI', '62185', 'Mäki-Paavola', 'Seinäjoki', 'Lapua')],
+    CH: [line('CH', '8804', 'Au ZH', 'Bezirk Horgen', 'Wädenswil'), line('CH', '4147', 'Aesch BL', 'Bezirk Arlesheim', 'Aesch (BL)'), line('CH', '1000', 'Two', 'Bezirk', 'One'), line('CH', '1000', 'Two', 'Bezirk', 'Another')],
+    LU: [line('LU', 'L-3762', 'Tétange', 'Kayl'), line('LU', 'L-1111', 'Luxembourg', 'Ville de Luxembourg')],
+    DK: [line('DK', '8520', 'Lystrup', 'Aarhus Kommune'), line('DK', '2300', 'København S', 'Copenhagen')],
+  }
+  const TOWNS_OF: Record<string, Record<string, string>> = {
+    FI: { 60510: 'Seinäjoki', 62185: 'Lapua' },
+    CH: { 8804: 'Wädenswil', 4147: 'Aesch' },
+    LU: { 3762: 'Kayl', 1111: 'Luxembourg' },
+    DK: { 8520: 'Aarhus', 2300: 'København' },
+  }
+
+  for (const country of Object.keys(LINES)) {
+    it(`reads it for ${country}, and gives it to a row whatever its own towns are`, async () => {
+      const file = (await postTownsFile({ country, cacheDir: dir, approved: APPROVED, fetch: answer(LINES[country]!.join('\n'), country), minCodes: 1 }))!
+      const towns = await Array.fromAsync(duckdbRows<{ postcode: string, town: string }>(`SELECT postcode, town FROM read_parquet('${file}')`))
+      expect(Object.fromEntries(towns.map(row => [row.postcode, row.town]))).toEqual(TOWNS_OF[country]!)
+      const [first] = Object.entries(TOWNS_OF[country]!)
+      const written = country === 'LU' ? `L-${first![0]}` : first![0]
+      // The register's region is no code of GeoNames', and it names the post office itself.
+      const rows = `(SELECT '${country}' AS country, 'Region of its own' AS region, '${written}' AS postcode, 'Village' AS locality, 'Post office' AS postal_city)`
+      const [row] = await Array.fromAsync(duckdbRows<{ post_town: string }>(`SELECT post_town FROM ${postTownRowsSql(rows, file)}`))
+      expect(row!.post_town).toBe(first![1])
+      expect(showsPostTown(country)).toBe(false)
+    })
+  }
+})
