@@ -579,8 +579,10 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
 
   const towns = [dLocality, ...(row.localities ?? []).map(townName), ...(row.postal_cities ?? []).map(townName), ...(row.postal_cities ?? []), ...(row.localities ?? []), ...publishedNames.map(entry => entry.locality), ...(row.municipalities ?? []), ...cityOfRegion(row, profile), ...cityOfDistrict(row, profile)]
   const districts = profile && !profile.districtIsPlace ? [] : row.districts ?? []
+  // Estonia's register puts Metsa tänav 4 in Tabasalu alevik, Harku vald, and people write Harku (#373).
+  const municipality = row.country === 'EE' ? districts.map(townName) : []
   // Found by its post town too, which is no reason to rank a suburb as high as the city.
-  const locality = localityList([...towns, ...(row.post_towns ?? []).map(townName), ...districts], profile, dLocality)
+  const locality = localityList([...towns, ...(row.post_towns ?? []).map(townName), ...municipality, ...districts], profile, dLocality)
   // Found by its district's name, but as large as its town: Arluno, in the province of Milan, is not a city of 1.3 million (#274).
   const articles = village ? 0 : knownStreets?.articlesOf([name, ...altSet], [row.min_lat, row.min_lon, row.max_lat, row.max_lon]) ?? 0
   const population = populations?.of(localityList(towns, profile, dLocality), row.lat, row.lon)

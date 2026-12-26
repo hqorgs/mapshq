@@ -38,6 +38,8 @@ describe('the town names people write (#246)', () => {
     expect(street('EE', 'Viru tee', 'Lepaküla', ['Häädemeeste vald']).shown).toBe('Lepaküla')
     expect(street('EE', 'Kase tänav', 'Saku alevik', ['Saku vald']).shown).toBe('Saku alevik')
     expect(street('EE', 'Lossi tänav', 'Kuressaare linn', ['Saaremaa vald']).shown).toBe('Kuressaare')
+    // But people write the parish, by its plain name, and find the street by it (#373).
+    expect(street('EE', 'Metsa tänav', 'Tabasalu alevik', ['Harku vald'])).toEqual({ shown: 'Tabasalu alevik', found: ['tabasalu alevik', 'harku', 'harku vald'] })
   })
 
   it('names Lithuanian towns in the nominative', () => {
