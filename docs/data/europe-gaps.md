@@ -14,6 +14,10 @@ Eight European launch countries had no address dataset in Overture `2026-11-18.0
 | **Cyprus (`CY`)** | Department of Lands & Surveys (DLS) | An open file exists (data.gov.cy, CC BY 4.0) but has no house numbers and covers about 4% of the country. | `place` (GeoNames S30) | Watch data.gov.cy for a complete file with house numbers |
 | **Malta (`MT`)** | Planning Authority Malta | View-only / portal lookup; no open bulk address download with commercial redistribution licence. | `place` (GeoNames S30) | Monitor EU HVD release |
 
+## The European Commission's copies
+
+Eurostat's GISCO service publishes [address files by country](https://gisco-services.ec.europa.eu/pub/Inspire/ANNEX-1/Addresses/), some renewed in March 2026: Sweden, Hungary, Bulgaria, Romania, Cyprus and Malta among them (read 2026-12-26). They are not a source for us as they stand. The files carry no licence, the service's [list of owners](https://gisco-services.ec.europa.eu/addressapi/copyright) names the national agency for each country, and [Eurostat's reuse policy](https://ec.europa.eu/eurostat/help/copyright-notice) excludes data identified as belonging to others from commercial use. What they change is the question to ask an agency: whether the file the Commission already publishes may be used commercially, with credit (#355).
+
 ## Isolated OSM gap layer (`osm-gap.sql`)
 
 `app/Data/sources/osm-gap.sql` and `app/Data/sources/osm-gap.ts` implement the staging mapping for `osm-gb`, `osm-ie`, `osm-se`, `osm-hu`, and `osm-ro` under licence row S31 ([docs/legal/data-licences.md](../legal/data-licences.md)):
