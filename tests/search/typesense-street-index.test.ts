@@ -65,6 +65,27 @@ if (reachable) {
       await adapter.activate('country-filter')
     })
 
+    it('has the towns begun beside a page full of streets, for two letters after a word (#343)', async () => {
+      const adapter = new TypesenseStreetIndex(driver)
+      for (const index of (await driver.metrics()).indexes ?? []) {
+        if (index.name === collectionName('towns-begun')) await driver.deleteIndex(index.name)
+      }
+      await adapter.createRelease('towns-begun')
+      const doc = (id: string, kind: 'street' | 'place', name: string, importance: number): StreetDocument => ({ id, kind, name, locality: kind === 'street' ? ['tampa'] : [], region: ['california'], country: 'US', location: { lat: 33.8, lng: -116.5 }, importance })
+      await adapter.import('towns-begun', [
+        ...Array.from({ length: 300 }, (_, n) => doc(String(n + 1), 'street', n % 3 ? 'palm st' : 'palm springs dr', 600_000 + n)),
+        doc('901', 'place', 'palm springs', 480_000),
+        doc('902', 'place', 'palm coast', 500_000),
+      ])
+      await adapter.activate('towns-begun')
+      for (const proximity of [undefined, { lat: 34.05, lng: -118.24 }]) {
+        const [hits] = await adapter.search([{ text: 'palm sp', countries: ['US'], limit: 10, ...(proximity ? { proximity } : {}) }])
+        expect(hits!.filter(h => h.document.kind === 'place').map(h => h.document.id)).toEqual(['901'])
+        expect(hits).toHaveLength(10)
+      }
+      await adapter.drop('towns-begun').catch(() => {})
+    })
+
     it('finds the letter after a word too common to look through, beside a country filter (#262)', async () => {
       const adapter = new TypesenseStreetIndex(driver)
       for (const index of (await driver.metrics()).indexes ?? []) {

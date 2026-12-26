@@ -772,10 +772,13 @@ export function goesBy(queryText: string, { kind, name, name_alt, country, displ
  * The town the query names in full, second at the latest (#310): `narbonne`
  * offers a Narbonne Avenue first, but never five of them without Narbonne. So
  * is the largest that goes by that name, unless a larger one has it in full
- * (#312): `alcala` is Alcalá de Henares before Alcalá del Río.
+ * (#312): `alcala` is Alcalá de Henares before Alcalá del Río. Where none is
+ * called so, neither is the largest one `meant`, begun or misspelt, left out:
+ * `palm sp` was five streets called Palm Springs without the town (#343).
  */
-function withNamedTown(ranked: RankedCandidate[], queryText: string): RankedCandidate[] {
+function withNamedTown(ranked: RankedCandidate[], queryText: string, meant?: (doc: Named) => boolean): RankedCandidate[] {
   const called = ranked.find(({ hit }) => isCalled(queryText, hit.document))
+    ?? (meant && ranked.filter(({ hit }) => meant(hit.document)).sort((a, b) => b.hit.document.importance - a.hit.document.importance)[0])
   const known = ranked.reduce<RankedCandidate | undefined>((largest, entry) =>
     goesBy(queryText, entry.hit.document) && !(largest && largest.hit.document.importance >= entry.hit.document.importance) ? entry : largest, undefined)
   const lifted = called ? secondAtLatest(ranked, called) : ranked
@@ -894,7 +897,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     return v
   }
   out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  const sliced = ctx.shown ? withoutTwins(hasNumber ? out : withNamedTown(out, queryText), limit) : out.length > limit ? out.slice(0, limit) : out
+  const sliced = ctx.shown ? withoutTwins(hasNumber ? out : withNamedTown(out, queryText, meant?.fits), limit) : out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {
       const entry = sliced[i]!
