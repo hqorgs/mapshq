@@ -40,7 +40,7 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * American towns without their state, ZIP code or remarks and no house number before a street, French units out of the number, no leading zeros in Spain and Portugal, #307;
  * 14: a Czech village without street names as the street of its houses, #347;
  * 15: a Mexican street by its own type, not as a `CALLE AVENIDA`, #352, no postcode of zeros only,
- * and no street name twice in two counties of California, #353).
+ * no street name twice in two counties of California, #353, and a Mexican street's second name as its other name, #354).
  */
 export const STAGING_VERSION = 15
 

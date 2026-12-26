@@ -93,7 +93,9 @@
 --
 -- Mexico's register repeats the type in 158,000 rows (`CALLE CALLE DEL QUINTO SOL`), also shortened or without its
 -- accent (`AVENIDA AV. HIDALGO`), and calls 430,000 addresses' street a `CALLE` before what it really is
--- (`CALLE AVENIDA MORELOS`, #352): that is Avenida Morelos, and the register's name stays in `street_alt`. It says `SIN VALOR`,
+-- (`CALLE AVENIDA MORELOS`, #352): that is Avenida Morelos, and the register's name stays in `street_alt`. So does a
+-- street's second name, which 144,000 rows have in brackets or behind a comma: Eje Vial 2 Poniente (Gabriel Mancera) is
+-- Gabriel Mancera to everyone, and `(16)` in Ciudad Victoria is Calle 16 (#354). It says `SIN VALOR`,
 -- `* SN` or `LOTE BALDIO` (vacant lot) where there is no number. Behind the number it writes the one before in
 -- brackets (`16(202)`, about 80,000 rows), the block and lot (`8-MZ 11 LOTE 8`) or the floor (`56ALTOS`), and behind
 -- `SN` a lot or a mark of its own (`SN,LOTE10`, `SN,L5`): people type the number, and the rest is no part of it.
@@ -252,7 +254,8 @@ WITH source AS (
   SELECT *, array_to_string(mx_words, ' ') AS mx_register,
     CASE WHEN len(mx_words) = len(mx) AND upper(mx[1]) = 'CALLE' AND list_contains(['AVENIDA', 'BOULEVARD', 'BULEVAR', 'CALZADA', 'CALLEJON', 'PRIVADA', 'CERRADA', 'PROLONGACION', 'ANDADOR', 'CIRCUITO', 'RETORNO', 'PASEO', 'CAMINO',
         'CARRETERA', 'LIBRAMIENTO', 'DIAGONAL', 'EJE', 'PASAJE', 'VEREDA', 'BRECHA', 'PERIFERICO', 'VIADUCTO', 'CORREDOR', 'AUTOPISTA'], strip_accents(upper(mx_type)))
-      THEN array_to_string(list_concat([mx_type], mx[3:]), ' ') END AS mx_street
+      THEN array_to_string(list_concat([mx_type], mx[3:]), ' ') END AS mx_street,
+    trim(regexp_replace(coalesce(nullif(regexp_extract(array_to_string(mx_words, ' '), '\p{L}.*[\p{L}\d.] ?\((?:ANTES |HOY )?([^()]+)\)$', 1), ''), regexp_extract(array_to_string(mx_words, ' '), '^[^,()]*\p{L}[^,()]*, ?([^,()]+)$', 1)), '^ ?C\. ', 'CALLE ')) AS mx_second
   FROM mexican_once
 )
 SELECT
@@ -334,5 +337,8 @@ SELECT
   'unknown' AS placement,
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
-  CASE WHEN ca_route.route <> '' THEN 'Route ' || upper(ca_route.route) WHEN mx_street IS NOT NULL THEN mx_register WHEN es_other <> '' THEN es_other WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
+  CASE WHEN ca_route.route <> '' THEN 'Route ' || upper(ca_route.route) WHEN mx_second <> '' AND NOT regexp_matches(mx_second, '^\p{L}$|\b(EJE|KM|TRAMO|SECCI[OÓ]N|ETAPA|LADO|SENTIDO|CICLOPISTA|CONTINUIDAD)$|^(NORTE|SUR|ORIENTE|PONIENTE|ESTE|OESTE)$', 'i')
+      -- One word or a number takes the street's own type; the axes of Mexico City go by the plain name.
+      THEN CASE WHEN contains(mx_second, ' ') OR upper(mx[1]) = 'EJE' THEN mx_second ELSE mx[1] || ' ' || mx_second END
+    WHEN mx_street IS NOT NULL THEN mx_register WHEN es_other <> '' THEN es_other WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
 FROM mexican_name

@@ -148,7 +148,7 @@ describe('staging schema (#21)', () => {
       const [row] = await Array.fromAsync(duckdbRows<{ hit: boolean }>(`SELECT regexp_matches(upper(trim(${lit(street)})), ${lit(pattern)}) AS hit`))
       return row!.hit
     }
-    for (const [country, street] of [['FR', 'Impasse à nommer (coralita)'], ['FR', 'Voie sans nom 12'], ['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
+    for (const [country, street] of [['FR', 'Impasse à nommer (coralita)'], ['FR', 'Voie sans nom 12'], ['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['RS', 'NAZIV ULICE NIJE UPISAN'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
       ['US', 'Unnamed Segment'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY']] as const)
       expect([street, await said(country, street)]).toEqual([street, true])
     for (const [country, street] of [['FR', 'Rue Sans Nom'], ['FR', 'Rue Nommée'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'],
@@ -503,6 +503,22 @@ describe('staging schema (#21)', () => {
       ['PRIVADA CALLE QUINTA', '1', 'PRIVADA CALLE QUINTA', '1'],
       ['OTRO CARRETERA NACIONAL', '1', 'CARRETERA NACIONAL', '1'],
       ['AVENIDA PASEO DE LA REFORMA', '1', 'AVENIDA PASEO DE LA REFORMA', '1'],
+      // A second name, in brackets or behind a comma (#354).
+      ['EJE VIAL 2 PONIENTE (GABRIEL MANCERA)', '1', 'EJE VIAL 2 PONIENTE (GABRIEL MANCERA)', '1', 'GABRIEL MANCERA'],
+      ['EJE VIAL 8 SUR(CALZADA ERMITA IZTAPALAPA)', '1', 'EJE VIAL 8 SUR (CALZADA ERMITA IZTAPALAPA)', '1', 'CALZADA ERMITA IZTAPALAPA'],
+      ['CALLE MIER Y TERÁN (19)', '1', 'CALLE MIER Y TERÁN (19)', '1', 'CALLE 19'],
+      ['CALLE PINO SUÁREZ (ANTES CALLE REAL)', '1', 'CALLE PINO SUÁREZ (ANTES CALLE REAL)', '1', 'CALLE REAL'],
+      ['AVENIDA FIDEL VELAZQUEZ, CALLE 59', '1', 'AVENIDA FIDEL VELAZQUEZ, CALLE 59', '1', 'CALLE 59'],
+      ['EJE VIAL 4 SUR (XOLA)', '1', 'EJE VIAL 4 SUR (XOLA)', '1', 'XOLA'],
+      ['CALLE MELCHOR OCAMPO (SÉPTIMA)', '1', 'CALLE MELCHOR OCAMPO (SÉPTIMA)', '1', 'CALLE SÉPTIMA'],
+      ['ANDADOR CAMILO MANZO (2)', '1', 'ANDADOR CAMILO MANZO (2)', '1', 'ANDADOR 2'],
+      ['CALLE PASCUAL CORAL HEREDIA (C. 4)', '1', 'CALLE PASCUAL CORAL HEREDIA (C. 4)', '1', 'CALLE 4'],
+      // A remark, not a name.
+      ['AVENIDA 5 (NORTE)', '1', 'AVENIDA 5 (NORTE)', '1'],
+      ['PEATONAL F.C. DE CUERNAVACA (CICLOPISTA)', '1', 'PEATONAL F.C. DE CUERNAVACA (CICLOPISTA)', '1'],
+      ['CALLE FEDERICO DEL TORO (EJE)', '1', 'CALLE FEDERICO DEL TORO (EJE)', '1'],
+      ['CALLE HIDALGO (2A SECCIÓN)', '1', 'CALLE HIDALGO (2A SECCIÓN)', '1'],
+      ['CALLE (B)', '1', 'CALLE (B)', '1'],
     ]
     await writeOverture(file, rows.map(([street, number], i) => [`t${String(i).padStart(2, '0')}`, 'MX', street, number, ['Chihuahua', 'Delicias'], 'mx/test', -105.47, 28.19]))
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'MX' })
