@@ -7,7 +7,7 @@ import { clusterCountry, countryDocsFile } from '../../app/Data/Clustering'
 import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { postTownsFile } from '../../app/Data/PostTowns'
-import { settlementsOf, writeSettlementTowns } from '../../app/Data/Settlements'
+import { lithuanianGenitives, settlementsOf, writeSettlementTowns } from '../../app/Data/Settlements'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { canonicalStreetKey, streetIdOfKey } from '../../app/Data/StreetKey'
@@ -152,5 +152,34 @@ describe('the municipality of a Serbian settlement (#361)', () => {
     expect(await writeSettlementTowns('RS', `(SELECT * FROM (VALUES ${rows}) t(locality, postcode, lat, lon))`, settlements, out)).toBe(5)
     const towns = await Array.fromAsync(duckdbRows<{ locality: string, town: string }>(`SELECT locality, town FROM read_parquet('${out}') ORDER BY locality, cell_lat`))
     expect(towns.map(({ locality, town }) => [locality, town])).toEqual([['BATAJNICA', 'Zemun'], ['PALIĆ', 'Subotica'], ['TRNAVA', 'Čačak'], ['TRNAVA', 'Subotica'], ['ŠUPLJAK', 'Subotica']])
+  })
+})
+
+describe('Lithuanian villages, registered in the genitive (#365)', () => {
+  it('knows the genitive of a name', () => {
+    for (const [name, genitive] of [
+      ['Rinkuškiai', 'Rinkuškių'], ['Jankovicai', 'Jankovicų'], ['Mikališkės', 'Mikališkių'], ['Palūšė', 'Palūšės'], ['Domeikava', 'Domeikavos'],
+      ['Užupis', 'Užupio'], ['Paežerys', 'Paežerio'], ['Juodkrantė', 'Juodkrantės'], ['Alytus', 'Alytaus'], ['Beržynas', 'Beržyno'], ['Naujamiestis', 'Naujamiesčio'],
+      ['Didieji Gulbinai', 'Didžiųjų Gulbinų'], ['Naujoji Vilnia', 'Naujosios Vilnios'], ['Senasis Daugėliškis', 'Senojo Daugėliškio'], ['Kazlų Rūda', 'Kazlų Rūdos'], ['Pagiriai II', 'Pagirių II'], ['Neveronys', 'Neveronių'],
+    ] as const)
+      expect(lithuanianGenitives(name), name).toContain(genitive)
+    expect(lithuanianGenitives('Vileikiu')).toEqual([])
+  })
+
+  it('finds the village near whose genitive the register writes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-lithuania-'))
+    try {
+      const line = (id: number, name: string, lat: number, lng: number): string => [id, name, name, '', lat, lng, 'P', 'PPL', 'LT', '', '60', '', '', '', 0, '', '', 'Europe/Vilnius', '2026-01-01'].join('\t')
+      const table = (async () => new Response(zipBytes([{ name: 'LT.txt', text: [line(1, 'Rinkuškiai', 56.21, 24.77), line(2, 'Pagiriai', 54.59, 25.18), line(3, 'Avižieniai', 54.75, 25.19)].join('\n') }]).buffer as ArrayBuffer)) as unknown as typeof fetch
+      const settlements = (await settlementsOf({ country: 'LT', cacheDir: join(dir, 'cache'), approved: APPROVED, fetch: table }))!
+      const rows = `(VALUES ('Rinkuškių k.', '41188', 56.209, 24.771), ('Pagirių mstl.', '14117', 54.591, 25.181), ('Pagirių k.', '57000', 55.35, 24.4), ('Vilniaus m.', '01141', 54.68, 25.28)) t(locality, postcode, lat, lon)`
+      const out = join(dir, 'towns.parquet')
+      // The other Pagirių k. is a hundred kilometres off, and the town of Vilnius has its name from the profile.
+      expect(await writeSettlementTowns('LT', rows, settlements, out)).toBe(2)
+      expect(await Array.fromAsync(duckdbRows(`SELECT locality, town FROM read_parquet('${out}') ORDER BY 1`))).toEqual([{ locality: 'Pagirių mstl.', town: 'Pagiriai' }, { locality: 'Rinkuškių k.', town: 'Rinkuškiai' }])
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

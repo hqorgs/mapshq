@@ -14,6 +14,10 @@
  * are in no table (`Žednik` is two villages); where no settlement near has the name,
  * the municipality that the three nearest ones share is taken.
  *
+ * Lithuania's register names a village in the genitive, as part of `Rinkuškių
+ * kaimas`: Rinkuškių k. (#365). People write and look for Rinkuškiai, which is the
+ * settlement near whose genitive it is.
+ *
  * A street is found by the municipality too. What it shows, and its key, stay the
  * settlement's.
  */
@@ -44,6 +48,38 @@ const MUNICIPALITIES: Readonly<Record<string, MunicipalityNames>> = {
   RS: { level: 3, around: /^Opština (?:Beograd-)?|(?<=^Opština Niš)-.+$|-grad$/g, byNeighbours: true },
 }
 
+/** Lithuanian endings of a place's name and their genitive, the longer first; `t` and `d` soften before `i`. */
+const LITHUANIAN_GENITIVE: readonly [RegExp, string][] = [
+  [/ieji$|osios$/, 'ųjų'], [/oji$/, 'osios'], [/asis$/, 'ojo'],
+  [/iai$|ios$/, 'ių'], [/ai$|os$/, 'ų'], [/tės$/, 'čių'], [/dės$/, 'džių'], [/ės$/, 'ių'],
+  [/ius$/, 'iaus'], [/us$/, 'aus'], [/ias$/, 'io'], [/as$/, 'o'], [/t[iy]s$/, 'čio'], [/d[iy]s$/, 'džio'], [/[iy]s$/, 'io'],
+  [/ė$/, 'ės'], [/ia$/, 'ios'], [/a$/, 'os'],
+]
+/** What the register writes behind the genitive: a village, a small town, a homestead, a station, a railway settlement. */
+const LITHUANIAN_KINDS = ['k.', 'mstl.', 'vs.', 'glžst.', 'gyv.']
+
+/**
+ * `Rinkuškių` for Rinkuškiai and `Didžiųjų Gulbinų` for Didieji Gulbinai; none for a name with another ending.
+ * A name in -ys is one (Paežerys, Paežerio) or many (Neveronys, Neveronių), which only the language's speakers know.
+ */
+export function lithuanianGenitives(name: string): string[] {
+  const words = name.split(' ')
+  // `Pagiriai II`: the number stays.
+  const main = words.findLastIndex(word => !/^[IVX]+$/.test(word))
+  const genitive = words.map((word, i) => {
+    const rule = LITHUANIAN_GENITIVE.find(([ending]) => ending.test(word))
+    // Only an adjective agrees with the name behind it: the Kazlų of Kazlų Rūda is a genitive already.
+    if (!rule || (i !== main && !/(?:ieji|osios|oji|asis)$/.test(word)))
+      return i !== main ? word : undefined
+    const written = word.replace(rule[0], rule[1])
+    return /(?:ieji|osios)$/.test(word) ? written.replace(/dųjų$/, 'džiųjų').replace(/tųjų$/, 'čiųjų') : written
+  })
+  if (genitive.includes(undefined))
+    return []
+  const plural = words[main]?.endsWith('ys') ? genitive.with(main, genitive[main]!.replace(/io$/, 'ių')).join(' ') : undefined
+  return [genitive.join(' '), ...(plural ? [plural] : [])]
+}
+
 /** A settlement of the same name farther away than this is another one: Croatia has six called Grab. */
 const SAME_SETTLEMENT_M = 10_000
 
@@ -64,8 +100,12 @@ export interface Settlement {
 export async function settlementsOf(options: { country: string, cacheDir: string, approved: ReadonlySet<string>, fetch?: typeof fetch }): Promise<Settlement[] | undefined> {
   const country = options.country.toUpperCase()
   const known = MUNICIPALITIES[country]
-  if (!known || !geonamesSourceFor(country, options.approved))
+  if ((!known && country !== 'LT') || !geonamesSourceFor(country, options.approved))
     return undefined
+  if (!known) {
+    return (await countryPlaces(options.cacheDir, country, options.fetch)).places.flatMap(({ name, lat, lng }) =>
+      lithuanianGenitives(name).flatMap(genitive => LITHUANIAN_KINDS.map(kind => ({ key: foldText(`${genitive} ${kind}`), lat, lng, municipality: name }))))
+  }
   const plain = (name: string): string => name.replace(known.around, '').trim()
   const { places, districts, municipalities } = await countryPlaces(options.cacheDir, country, options.fetch)
   const names = new Map(known.level === 3
