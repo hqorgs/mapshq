@@ -22,6 +22,7 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { northAmericanColumns } from './NorthAmericanNames'
 import { readMappingSql, resolveSourceSlug, SourceMappingError } from './sources'
 import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_COLUMN_NAMES, STAGED_POSTCODE_COLUMNS, STAGING_COLUMN_NAMES, StagingSchemaError } from './StagingSchema'
+import { readBackSql } from './WrongLetters'
 
 /**
  * Bump when the staged output changes for the same input (2: the optional
@@ -115,8 +116,10 @@ const named = (col: string): string => col.startsWith('street') ? `${unmarked(`(
 /** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
 export function classifiedSql(mappingSql: string, country: string, nameless?: string): string {
   const columns = northAmericanColumns(country)
-  return `WITH raw AS (
+  return `WITH written AS (
 ${mappingSql.trim().replace(/;\s*$/, '')}
+), raw AS (
+  SELECT * REPLACE (${NAME_COLUMNS.map(col => `${readBackSql(col)} AS ${col}`).join(', ')}) FROM written
 ), ${columns.length ? `named AS (
   SELECT * REPLACE (${NAME_COLUMNS.map(named).join(', ')}) FROM raw
 ), mapped AS (
