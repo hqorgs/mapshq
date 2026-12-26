@@ -1,11 +1,11 @@
 /**
  * Signs in to a real build of MapsHQ Studio, against this checkout's own server
  * (#227): a wrong password, the right one, then a relaunch that must still be
- * signed in with the theme picked before it, and signing out. On the way it
- * keeps a picture of each screen in light and dark (#225). Given an older build
- * and the update key both builds trust, it updates that one (#139,
- * studio-update.ts). Last, it opens Quick Geocode by its hotkey (#136).
- * `.github/workflows/desktop.yml` runs it on a Mac.
+ * signed in with the theme picked before it, a search in the playground (#135),
+ * and signing out. On the way it keeps a picture of each screen in light and
+ * dark (#225). Given an older build and the update key both builds trust, it
+ * updates that one (#139, studio-update.ts). Last, it opens Quick Geocode by its
+ * hotkey (#136). `.github/workflows/desktop.yml` runs it on a Mac.
  *
  * Build the app first, for the same address and with Craft's test driver in it:
  *
@@ -17,7 +17,7 @@
  */
 import type { Studio } from './studio-driver'
 import { mkdirSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { localBase, startLocalServer } from './local-server'
 import { launch } from './studio-driver'
@@ -68,6 +68,25 @@ async function quickGeocode(studio: Studio): Promise<void> {
   await studio.until('popover closed by Escape', () => !studio.popover)
 }
 
+/** Typing in the playground lists suggestions under the field, and Enter takes one: its details, and the map there (#135). */
+async function searchPlayground(studio: Studio): Promise<void> {
+  await systemEvents('tell application "System Events" to set frontmost of (first process whose name is "MapsHQ Studio") to true')
+  // A key puts the focus in the field, as a click does; Escape changes nothing there.
+  await studio.act({ action: 'key', target: 'playground-search', value: 'escape' })
+  await systemEvents('tell application "System Events" to keystroke "hauptstr 12"')
+  await studio.until('typed text in the playground', () => studio.node('playground-search')?.value === 'hauptstr 12')
+  await studio.until('ranked results', () => studio.window()?.nodes.some(n => n.visible && n.id.startsWith('rank-')))
+  Bun.spawnSync(['screencapture', '-x', join(output, 'playground-suggestions-screen.png')])
+  await systemEvents('tell application "System Events" to key code 125')
+  await systemEvents('tell application "System Events" to key code 36')
+  const { value } = await studio.see('playground-selected-label', 15)
+  if (!String(value).startsWith('Hauptstraße 12'))
+    throw new Error(`Enter picked "${value}" in the playground for "hauptstr 12"`)
+  // The map flies there and loads what it shows.
+  await Bun.sleep(5000)
+  await studio.picture('playground-result')
+}
+
 const server = await startLocalServer(base, output)
 try {
   const { email, password } = await server.createAccount()
@@ -106,6 +125,7 @@ try {
     await studio.press('nav-playground')
     await studio.see('playground-title')
     await studio.picture('playground')
+    await searchPlayground(studio)
 
     await studio.openSettings()
     const { value } = await studio.see('dark-theme', 30, 'settings')

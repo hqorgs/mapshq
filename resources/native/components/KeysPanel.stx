@@ -51,12 +51,12 @@ const revealedKey = state('')
 // The host matches a row's cell to its column by `key`. All six fit the window's default width, 1024 points:
 // macOS adds 17 to each, and the table has about 730.
 const columns = [
-  { key: 'name', title: 'Name', width: 130 },
+  { key: 'name', title: 'Name', width: 128 },
   { key: 'kind', title: 'Type', width: 70 },
   { key: 'hint', title: 'Key', width: 145 },
-  { key: 'restrictions', title: 'Restrictions', width: 130 },
-  { key: 'lastUsed', title: 'Last used', width: 70 },
-  { key: 'created', title: 'Created', width: 70 },
+  { key: 'restrictions', title: 'Restrictions', width: 125 },
+  { key: 'lastUsed', title: 'Last used', width: 77 },
+  { key: 'created', title: 'Created', width: 77 },
 ]
 
 const kindOptions = [
