@@ -1,7 +1,8 @@
 /**
  * Signs in to a real build of MapsHQ Studio, against this checkout's own server
  * (#227): a wrong password, the right one, then a relaunch that must still be
- * signed in with the theme picked before it, a search in the playground (#135),
+ * signed in with the theme picked before it, a search in the playground (#135)
+ * and its use on the overview (#211),
  * and signing out. On the way it keeps a picture of each screen in light and
  * dark (#225). Given an older build and the update key both builds trust, it
  * updates that one (#139, studio-update.ts). Last, it opens Quick Geocode by its
@@ -89,6 +90,22 @@ async function searchPlayground(studio: Studio): Promise<void> {
   await studio.picture('playground-result')
 }
 
+/** The search and the place picked from it are one session on the overview (#135), which draws its charts from them (#211). */
+async function seeUsage(studio: Studio): Promise<void> {
+  await studio.press('nav-overview')
+  await studio.see('overview-title')
+  // The API writes its counts every few seconds.
+  for (let attempt = 0; attempt < 12 && !studio.node('overview-ready'); attempt++) {
+    await Bun.sleep(3000)
+    if (!studio.node('overview-ready'))
+      await studio.press('overview-refresh')
+  }
+  const { value } = await studio.see('stat-sessions')
+  if (value !== '1')
+    throw new Error(`One search and its result counted as ${value} sessions`)
+  await studio.picture('overview-usage')
+}
+
 const server = await startLocalServer(base, output)
 try {
   const { email, password } = await server.createAccount()
@@ -131,6 +148,7 @@ try {
       await studio.until('tiles for the playground map', () => (server.tilesFetched() ?? 0) > 0)
     await studio.picture('playground')
     await searchPlayground(studio)
+    await seeUsage(studio)
 
     await studio.openSettings()
     const { value } = await studio.see('dark-theme', 30, 'settings')
