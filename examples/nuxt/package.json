@@ -12,7 +12,7 @@
     "vue": "^3.5.48"
   },
   "devDependencies": {
-    "typescript": "^6.0.0",
-    "vue-tsc": "^3.4.4"
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.4.5"
   }
 }

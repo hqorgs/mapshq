@@ -10,7 +10,7 @@
     "@mapshq/sdk": "^0.1.0"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.0.15",
     "typescript": "^7.1.2"
   }
 }
