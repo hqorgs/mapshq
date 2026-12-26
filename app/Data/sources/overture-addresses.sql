@@ -68,6 +68,7 @@
 --     turn. A last `A`, `O` or `SA` can be a block or a company and stays.
 --   * Zaragoza and Lugo file people by surname: `CALLE UNAMUNO, MIGUEL DE`.
 --   * A type given twice is one: `DISEMINADOS DISEMINADO P019`.
+--   * Two languages in one name (62,000 rows in València and Navarre) are the street's name and its other one.
 -- What was left out is kept in `street_alt`, for search only.
 --
 -- Italy's register types an accent as an apostrophe or a backtick after the letter: `PIAZZA LIBERTA'`,
@@ -143,6 +144,22 @@ WITH source AS (
     WHEN es.code = 'CARRER' THEN regexp_replace(es_name, '^(?:(?:de|del|dels|des|en|na) |d['']en |d['']es |d[''])+(.)', '\1', 'i')
     ELSE trim(es.kind || ' ' || es_name) END AS es_street
   FROM turned
+), spoken AS (
+  -- Navarre and València name a street in both languages: `CALLE / KALEA SANTIAGO / DONE JAKUE`, `CALLE COVA SANTA / CUEVA SANTA`.
+  SELECT *, CASE WHEN es_street LIKE '% / %' THEN regexp_extract(es_street, '^(\w+)(?: / (\p{L}+))? ([^/]+?)(?: / ([^/]+))?$', ['type', 'other_type', 'name', 'other_name']) END AS two
+  FROM named
+), one_named AS (
+  SELECT * REPLACE (CASE WHEN two.name <> '' THEN two.type || ' ' || two.name
+      -- Galicia's hamlets come with their parish: `LUGAR VILAR - PQ VILELA`, `LUGAR PASCAIS - PQ PASCAIS`.
+      WHEN regexp_matches(es_street, '^\w+ .+ - PQ .') THEN if(regexp_replace(split_part(es_street, ' - PQ ', 1), '^\w+ ', '') = split_part(es_street, ' - PQ ', 2), split_part(es_street, ' - PQ ', 1), replace(es_street, ' - PQ ', ' - '))
+      -- `CARRETERA CO - 743` is the CO-743.
+      WHEN es_street LIKE 'CARRETERA %' THEN regexp_replace(es_street, '^(CARRETERA [A-Z]{1,3}) - (\d)', '\1-\2')
+      ELSE es_street END AS es_street),
+    -- Basque puts the type last, and a name that has its own (`KALE NAGUSIA`) needs none.
+    CASE WHEN two.other_type <> '' THEN coalesce(nullif(two.other_name, ''), two.name) || ' ' || two.other_type
+      WHEN regexp_matches(two.other_name, '\b(KALEA?|PLAZA|HIRIBIDEA|ETORBIDEA|BIDEA|PASEALEKUA)\b') THEN two.other_name
+      WHEN two.other_name <> '' THEN two.type || ' ' || two.other_name END AS es_other
+  FROM spoken
 ), accented AS (
   SELECT *, CASE WHEN country = 'IT' AND regexp_matches(street, '[`´’'']')
     THEN replace(replace(replace(replace(replace(replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(trim(street),
@@ -151,7 +168,7 @@ WITH source AS (
       '\b(ANDR|JOS|PERCH|VENTITR)E''( |$)', '\1É\2', 'g'),
       '(\p{L}{3}[AEIOU])''( |$|[,.\-])', '\1<accent>\2', 'g'),
       'CASA<accent>', 'CASA'''), 'A<accent>', 'À'), 'E<accent>', 'È'), 'I<accent>', 'Ì'), 'O<accent>', 'Ò'), 'U<accent>', 'Ù') END AS it_street
-  FROM named
+  FROM one_named
 ), american AS (
   SELECT *, CASE WHEN country = 'US'
     -- A line all in brackets keeps them, and is no name.
@@ -288,5 +305,5 @@ SELECT
   'unknown' AS placement,
   false AS retired,
   -- Overture writes a bilingual street as one name (`Rue Neuve - Nieuwstraat`), split at clustering.
-  CASE WHEN ca_route.route <> '' THEN 'Route ' || upper(ca_route.route) WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
+  CASE WHEN ca_route.route <> '' THEN 'Route ' || upper(ca_route.route) WHEN es_other <> '' THEN es_other WHEN es.code <> '' AND es.code || ' ' || es_name <> es_street THEN es.code || ' ' || es_name END AS street_alt
 FROM in_words
