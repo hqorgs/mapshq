@@ -131,7 +131,7 @@ time:
 | `streets-<shard>.jsonl.zst` | every country's clustered documents, emitted once per region | `app/Data/Clustering.ts` (`SHARDS`) |
 | `postcodes-cc.jsonl.zst` | the country's postcode areas | `app/Data/Postcodes.ts` |
 | `addr-cc.sqlite`, `addr-cc.manifest.json` | the country's Tier 2 store | [tier2-format.md](tier2-format.md) |
-| `places.jsonl.zst` (#29) | GeoNames `cities500`, each covered country's own table for its villages (#356) and `alternateNamesV2` (205 MB, names per language), downloaded once into `sources/geonames` | `app/Jobs/BuildPlacesJob.ts` |
+| `places.jsonl.zst` (#29) | GeoNames `cities500`, each covered country's own table for its villages (#356), Ireland's townlands from its national gazetteer and `alternateNamesV2` (205 MB, names per language), downloaded once into `sources/geonames` | `app/Jobs/BuildPlacesJob.ts` |
 | `pois.jsonl.zst` (#145) | the Overture places theme, while `config.mapshq.poi.enabled` is set | see below |
 | `timezones.sqlite` (#154) | Timezone Boundary Builder, downloaded once into `sources/timezones` | [../api/timezone.md](../api/timezone.md), `app/Data/Timezones.ts` |
 | `boundaries.sqlite` (#155) | Overture divisions for the build's countries, staged once into `sources/boundaries` | [../api/boundaries.md](../api/boundaries.md), `app/Data/Boundaries.ts` |

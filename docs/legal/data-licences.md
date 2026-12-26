@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 10 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 58 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 59 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S81) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S82) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -117,6 +117,7 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S16 | France (Base Adresse Nationale), French Polynesia, New Caledonia | `etalab-2.0` | Name the licensor and the date of last update (a URL that gives the credit suffices). Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S17 | CC0 registers: Netherlands (BAG via PDOK/Kadaster), Estonia (Land Board), Luxembourg, Slovakia (Ministry of Interior) | `CC0-1.0` | None required. Courtesy credit | Yes | Yes | Approved |
 | S81 | Estonia, the postcode of every address (address system ADS, Land and Spatial Development Board, monthly file) | `CC0-1.0`, as the national open data portal states for the address system and its extracts. Omniva sets the codes; the register holds and publishes them | None required. Courtesy credit | Yes | Yes | Approved |
+| S82 | Ireland, National Placenames Gazetteer: centres of population and townlands (Tailte Éireann, formerly Ordnance Survey Ireland) | `CC-BY-4.0`, stated on each dataset's own page, with a disclaimer of errors and no further terms | "© Tailte Éireann", with the licence and that the names were recased and merged. Response, docs | Yes | Yes, with the credit | Approved with conditions |
 | S18 | Denmark (Styrelsen for Dataforsyning og Infrastruktur, now Klimadatastyrelsen) | Vilkår for brug af frie geografiske data (1 December 2022). Proposed `LicenseRef-DK-Frie-Geodata` | "Indeholder data fra Styrelsen for Dataforsyning og Infrastruktur", plus dataset name and download date or "data service", "in a reasonable place suited to the medium". The agency name must appear on the front page of the service **if other sources are named there**. A copy of (or link to) the terms must be made available to third parties. Response, docs, and the front-page rule | Yes: worldwide, free, commercial and non-commercial, copy, distribute, modify and combine | Yes, but the same terms bind anyone the data is passed to: customer terms must carry the credit and link the Danish terms | Approved with conditions |
 | S19 | Switzerland (swisstopo) | swisstopo terms for free geodata (OGD). Proposed `LicenseRef-swisstopo-OGD` | One of the prescribed credits, e.g. "Federal Office of Topography swisstopo" or "©swisstopo", on outputs and when passing data on. Response, docs | Yes, commercial use and redistribution expressly allowed | Yes, credit travels | Approved with conditions |
 | S20 | Poland (address data under the Geodesy and Cartography Law) | INSPIRE code "no conditions apply". No SPDX id; proposed `LicenseRef-PL-NoConditions` | None required. Courtesy credit (Overture's line) | Yes. **Interpretation:** the INSPIRE code is a metadata statement, not a licence; I am relying on Overture's reading that Polish law releases this data without conditions | Yes | Approved |
@@ -423,6 +424,7 @@ Mitigations and fallback:
 | #348 Postcodes of German, Italian and Serbian addresses without one | S30; S48, without Foursquare's records | The code of the town where the nearest businesses confirm it, or the one they all give; nothing else of a business is read |
 | #322 House numbers from business addresses | S48, without Foursquare's records | Attached to streets of the build, answered as approximate, credited to `overture-places-<cc>` |
 | #348 Postcodes of Estonian addresses | S81 | The postcode only; the address and position in the file say which address it belongs to |
+| #356 Villages and townlands | S30, S82 | GeoNames' whole country tables beside `cities500`; Ireland's towns and townlands from its national gazetteer |
 | #328 Streets people know | S69 | Counts of articles only, for the order of results; never shown |
 | #331 Canadian municipalities' own files | S70 to S80 | Credit given, also where optional; nothing that suggests endorsement |
 | #145 Points of interest | S48 | Open, named, categorized places above the confidence and importance cut-offs; Foursquare's NOTICE in docs/api/pois.md |
@@ -589,6 +591,9 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - Estonia's address system (S81), its record on the national open data portal with the licence of each part, read 2026-12-26:
   https://andmed.eesti.ee/datasets/eesti-aadressiandmete-susteemi-infosusteem
   and the file: https://geoportaal.maaruum.ee/est/ruumiandmed/aadressiandmed/aadressid-ja-posti-sihtnumbrid-p582.html
+- Ireland's National Placenames Gazetteer (S82), the pages of its two datasets, read 2026-12-26:
+  https://www.arcgis.com/home/item.html?id=b0693f23738d45c7a328a03821d6f845 (centres of population) and
+  https://www.arcgis.com/home/item.html?id=f055352696d04eaaa2618518342c4ef5 (townlands)
 - Wikidata (S69), "All structured data from the main, Property, Lexeme, and EntitySchema namespaces is available under the
   Creative Commons CC0 License": https://www.wikidata.org/wiki/Wikidata:Licensing
 

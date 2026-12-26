@@ -149,7 +149,7 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
     copyFileSync(places.file, join(out, 'places.jsonl.zst'))
     const downloaded = places.builtAt.slice(0, 10)
     placeCountries = Object.keys(places.counts)
-    for (const slug of new Set(Object.values(places.sourcesByCountry)))
+    for (const slug of new Set([...Object.values(places.sourcesByCountry), ...Object.values(places.gazetteers).flat()]))
       dates[slug] = { version: downloaded, downloaded }
     parts.push(`${places.places.toLocaleString()} places across ${placeCountries.length} countries`)
   }

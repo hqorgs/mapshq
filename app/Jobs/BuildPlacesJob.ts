@@ -7,10 +7,11 @@ import { parseGeoNamesAdmin1, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { writeZstdLines } from '../Data/Clustering'
 import { countyOf } from '../Data/CountyNames'
 import { countryPlaces, GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
+import { downloadIrishPlaces, IRISH_PLACES_SOURCE, irishPlaces } from '../Data/IrishPlaces'
 import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
 import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, parsePlaceDistricts } from '../Data/Divisions'
 import type { DivisionKind } from '../Data/Divisions'
-import { placeDocuments, placeId, placeLanguages, placesOf, sortById, withVillages } from '../Data/Places'
+import { placeDocuments, placeId, placeLanguages, placesOf, sortById, toPlaceDocument, withVillages } from '../Data/Places'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
 import CountryCoverage from '../Models/CountryCoverage'
@@ -42,6 +43,8 @@ export interface PlacesReport {
   /** Countries, regions and districts written beside the places (#29); not in `counts`. */
   divisions: Record<DivisionKind, number>
   sourcesByCountry: Record<string, string>
+  /** National gazetteers whose places come on top of GeoNames', by country. */
+  gazetteers: Record<string, string[]>
   sha256: string
   builtAt: string
 }
@@ -72,9 +75,17 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     districts: parseDivisions(await downloadAdmin2(payload.cacheDir), 'district').filter(d => inScope.has(d.country)),
   }
   const named = [...settled, ...divisions.countries, ...divisions.regions, ...divisions.districts]
+  // Ireland's townlands are its rural addresses, and GeoNames has few of them (#356).
+  const irish = payload.villages !== false && inScope.has('IE') && approved.has(IRISH_PLACES_SOURCE)
+    ? irishPlaces(await downloadIrishPlaces(payload.cacheDir), settled)
+    : undefined
   const names = payload.languageNames === false
     ? undefined
     : await readPlaceNames(await downloadAlternateNames(payload.cacheDir), new Map(named.map(place => [place.id, placeLanguages(place.country)])))
+  for (const [id, also] of names && irish ? irish.more : []) {
+    const known = names!.get(id)
+    names!.set(id, { display: known?.display ?? {}, names: [...new Set([...(known?.names ?? []), ...also])] })
+  }
   const counties = new Map(divisions.districts.map(district => [district.code, countyOf(district, names?.get(district.id))]))
   const { documents: places, counts, sourcesByCountry } = placeDocuments(
     settled,
@@ -84,6 +95,13 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     names,
     place => counties.get(placeDistricts.get(place.id) ?? ''),
   )
+  const gazetteers: PlacesReport['gazetteers'] = {}
+  if (irish) {
+    for (const { id, place, names: own, county } of irish.places)
+      places.push({ ...toPlaceDocument(place, undefined, IRISH_PLACES_SOURCE, own, county), id })
+    counts.IE = (counts.IE ?? 0) + irish.places.length
+    gazetteers.IE = [IRISH_PLACES_SOURCE]
+  }
   const importance = new Map(places.map(doc => [doc.id, doc.importance]))
   const { documents: above, counts: divisionCounts } = divisionDocuments({
     ...divisions,
@@ -98,10 +116,10 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   mkdirSync(payload.outDir, { recursive: true })
   const file = join(payload.outDir, 'places.jsonl.zst')
   const { sha256 } = await writeZstdLines((async function* () { for (const d of documents) yield JSON.stringify(d) })(), file)
-  const report: PlacesReport = { dataset, file, places: documents.length, counts, divisions: divisionCounts, sourcesByCountry, sha256, builtAt: new Date().toISOString() }
+  const report: PlacesReport = { dataset, file, places: documents.length, counts, divisions: divisionCounts, sourcesByCountry, gazetteers, sha256, builtAt: new Date().toISOString() }
   writeFileSync(join(payload.outDir, 'places.report.json'), `${JSON.stringify(report, null, 2)}\n`)
   if (payload.indexBuildId !== undefined)
-    await recordPlaceCoverage(payload.indexBuildId, report.counts, report.sourcesByCountry)
+    await recordPlaceCoverage(payload.indexBuildId, report.counts, report.sourcesByCountry, report.gazetteers)
   return report
 }
 
@@ -114,20 +132,22 @@ export async function recordPlaceCoverage(
   indexBuildId: number,
   counts: Record<string, number>,
   sourcesByCountry: Readonly<Record<string, string>> = {},
+  gazetteers: Readonly<Record<string, readonly string[]>> = {},
 ): Promise<void> {
   for (const [code, places] of Object.entries(counts)) {
     const country = code.toUpperCase()
     const sourceSlug = sourcesByCountry[country] ?? `geonames-${country.toLowerCase()}`
+    const slugs = [sourceSlug, ...(gazetteers[country] ?? [])]
     const existing = await CountryCoverage.where('index_build_id', indexBuildId).where('country', country).first()
     if (existing) {
       const level = coverageLevel(country, { addressPoints: Number(existing.addressPoints ?? 0), interpolated: Number(existing.interpolated ?? 0), streets: Number(existing.streets ?? 0), postcodes: Number(existing.postcodes ?? 0), places })
       const stored = dbJson(existing.sources)
       const sources = new Set<string>(Array.isArray(stored) ? stored.map(String) : [])
-      sources.add(sourceSlug)
+      for (const slug of slugs) sources.add(slug)
       await existing.update({ places, level, sources: JSON.stringify([...sources]) })
     }
     else {
-      await CountryCoverage.create({ index_build_id: indexBuildId, country, addressPoints: 0, interpolated: 0, streets: 0, postcodes: 0, places, level: coverageLevel(country, { addressPoints: 0, streets: 0, places }), sources: JSON.stringify([sourceSlug]) })
+      await CountryCoverage.create({ index_build_id: indexBuildId, country, addressPoints: 0, interpolated: 0, streets: 0, postcodes: 0, places, level: coverageLevel(country, { addressPoints: 0, streets: 0, places }), sources: JSON.stringify(slugs) })
     }
   }
 }
