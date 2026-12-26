@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 9 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 49 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 58 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S71) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S80) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -95,6 +95,15 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S10 | Canada, Yukon | Open Government Licence – Yukon, named on the dataset itself (read 2026-12-25). The licence page returned 403; not read | Unknown | Unknown | Unknown | Blocked (licence unread: needs a person with a browser) |
 | S70 | Canada, Region of Peel ON with Mississauga, Brampton and Caledon (address points) | The Region's Open Data Licence, version 1.0, after the UK Open Government Licence: "worldwide, royalty-free, perpetual, non-exclusive license" to copy, publish, distribute, adapt and "exploit the Information commercially". Not for personal information | Optional; its own line is used: "Contains public sector Information made available under The Regional Municipality of Peel's Open Data Licence - Version 1.0." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
 | S71 | Canada, Norfolk County ON (civic addresses) | The county's Open Data Licence Agreement: "worldwide, royalty-free, perpetual, non-exclusive licence", commercial use and adaptation included | Optional; its own line is used: "Contains public sector Information made available under Norfolk County's Open Data Licence", removed if the county asks. No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S72 | Canada, City of Barrie ON (address points) | Open Government Licence - Barrie (Version 1.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licensed under the Open Government Licence – Barrie." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S73 | Canada, City of Kingston ON (civic address points) | City of Kingston Open Data Licence (Version 1.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licensed under the Open Data Licence – City of Kingston." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S74 | Canada, City of Kamloops BC (address points) | Open Government Licence - Kamloops (Version 1.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licensed under the Open Government Licence - Kamloops." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S75 | Canada, City of Nanaimo BC (address points) | Open Government Licence - Nanaimo (Version 2.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licenced under the Open Government Licence – Nanaimo." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S76 | Canada, City of Prince George BC (addresses) | Open Government License - City of Prince George (Version 2.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licensed under the Open Government License – City of Prince George." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S77 | Canada, City of Abbotsford BC (address points) | Open Government Licence - City of Abbotsford (Version 2.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licenced under the Open Government Licence – City of Abbotsford." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S78 | Canada, Region of Durham ON with Oshawa, Whitby, Ajax and Pickering (civic addresses) | The Regional Municipality of Durham's Open Data Licence (Version 1.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Optional, removed if the Region asks: "Contains public sector information made available under The Regional Municipality of Durham's Open Data Licence" No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S79 | Canada, Province of Nova Scotia (civic address points) | Open Government Licence - Nova Scotia (Version 1.1): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licensed under the Open Government Licence – Nova Scotia" No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S80 | Canada, Province of New Brunswick (civic addresses) | GeoNB Open Data Licence (Version 1.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licenced under the GeoNB Open Data Licence." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
 | S11 | Mexico, INEGI | INEGI Términos de Libre Uso. Proposed `LicenseRef-INEGI-Libre-Uso` | Must credit INEGI as author and, where technically possible, "Fuente: INEGI, *product*" with the update date (Overture's credit names "Censos Económicos"). Must tell the end user about any analysis or transformation and not present it as INEGI's. Copies must not alter or remove INEGI's metadata. Response (credit and a "transformed by MapsHQ" note), docs | Yes: commercial exploitation "as an input to generate other products or services" is expressly allowed | Yes; credit and transformation notice should travel. INEGI may change the terms at any time; disputes go to Mexico City federal courts | Approved with conditions |
 
 ### Overture addresses: Europe (including Greenland and the Faroe Islands)
@@ -412,7 +421,7 @@ Mitigations and fallback:
 | #323 Streets and houses in Sweden, Hungary, Romania, Bulgaria, Ireland, Cyprus and Malta | S48, without Foursquare's records | Number, street, town, postcode and point of businesses; answered as approximate, credited to `overture-business-<cc>` |
 | #322 House numbers from business addresses | S48, without Foursquare's records | Attached to streets of the build, answered as approximate, credited to `overture-places-<cc>` |
 | #328 Streets people know | S69 | Counts of articles only, for the order of results; never shown |
-| #331 Canadian municipalities' own files | S70, S71 | Credit given though optional; nothing that suggests endorsement |
+| #331 Canadian municipalities' own files | S70 to S80 | Credit given, also where optional; nothing that suggests endorsement |
 | #145 Points of interest | S48 | Open, named, categorized places above the confidence and importance cut-offs; Foursquare's NOTICE in docs/api/pois.md |
 
 ## Questions for counsel
@@ -565,6 +574,15 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - Region of Peel (S70): https://data.peelregion.ca/pages/license, its text at
   https://www.arcgis.com/sharing/rest/content/items/a03e28df41e5423abea4beb34d975961/data?f=json
 - Norfolk County (S71): https://www.arcgis.com/sharing/rest/content/items/05c74eeabb454f54b9f50ca1b0dd5326?f=json
+- City of Barrie, Ontario (S72): https://www.barrie.ca/Online%20Services/PublishingImages/OpenData_Images/COB_DataLicense.pdf
+- City of Kingston, Ontario (S73): https://www.cityofkingston.ca/documents/10180/144997/CityofKingston_OpenDataLicense.pdf
+- City of Kamloops, British Columbia (S74): https://www.arcgis.com/home/item.html?id=f5168877df57471bb71b0095b4f328a0
+- City of Nanaimo, British Columbia (S75): https://www.nanaimo.ca/your-government/maps-data/open-data-catalogue/open-data-catalogue-licence
+- City of Prince George, British Columbia (S76): https://pgmapinfo.princegeorge.ca/opendata/CityofPrinceGeorge_Open_Government_License_Open_Data.pdf
+- City of Abbotsford, British Columbia (S77): https://opendata-abbotsford.hub.arcgis.com/pages/city-of-abbotsford-open-data-licence
+- Region of Durham, Ontario (S78): https://www.durham.ca/regional-government/access-to-information/open-data/
+- Nova Scotia (S79): https://support.novascotia.ca/services/open-data-portal-licence
+- New Brunswick (S80): https://geonb.snb.ca/documents/license/geonb-odl_en.pdf
 - Wikidata (S69), "All structured data from the main, Property, Lexeme, and EntitySchema namespaces is available under the
   Creative Commons CC0 License": https://www.wikidata.org/wiki/Wikidata:Licensing
 

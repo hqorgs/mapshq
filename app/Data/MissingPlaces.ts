@@ -11,7 +11,8 @@
  * same street within `SAME_STREET_M`, else the nearest of any street within
  * `ANY_STREET_M`. Tried on Serbian records that do name their municipality,
  * the neighbour's was the same for 99.7%. A record with a postcode keeps it
- * as its place (app/Data/Conflation.ts), and a country with municipality
+ * as its place (app/Data/Conflation.ts), except in Canada, where the area of
+ * one is as large as a county (#331), and a country with municipality
  * polygons cleared for search (app/Data/LocalityTable.ts) uses those instead.
  *
  * The US has such polygons, but not for every house, and shows the town of the
@@ -41,7 +42,7 @@ const cellY = (lat: string): string => `CAST(floor(${lat} / ${CELL_DEG}) AS INTE
 const cellX = (lon: string, y: string): string => `CAST(floor(${lon} * cos(radians((${y} + 0.5) * ${CELL_DEG})) / ${CELL_DEG}) AS INTEGER)`
 
 /** Whether a staged row names no place at all. */
-export const placeless = (row: string): string => `${row}.locality IS NULL AND ${row}.postal_city IS NULL AND ${row}.postcode IS NULL`
+export const placeless = (row: string): string => `${row}.locality IS NULL AND ${row}.postal_city IS NULL AND (${row}.postcode IS NULL OR ${row}.country = 'CA')`
 
 /** The column a neighbour's place goes to. */
 export type PlaceColumn = 'locality' | 'post_town'

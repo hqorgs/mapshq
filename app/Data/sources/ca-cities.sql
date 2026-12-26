@@ -22,6 +22,6 @@ SELECT
   lon,
   placement,
   false AS retired,
-  CAST(NULL AS VARCHAR) AS street_alt
+  street_alt
 FROM read_parquet({{input}})
 WHERE {{country}} = 'CA'

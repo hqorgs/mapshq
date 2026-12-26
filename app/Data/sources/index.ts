@@ -22,7 +22,7 @@ import { OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_SOURCES, OPENADDRESSES_VERSI
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OSM_GAP_INPUT_COLUMNS, OSM_GAP_SLUGS, OSM_GAP_VERSION_KEY, osmGapRulesForCountry } from './osm-gap'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
-import { CA_CITIES_VERSION_KEY, CA_CITY_SOURCES, caCityRules, prepareCaCities } from './ca-cities'
+import { CA_CITIES_INPUT_COLUMNS, CA_CITIES_VERSION_KEY, CA_CITY_SOURCES, caCityRules, prepareCaCities } from './ca-cities'
 import { prepareUsCities, US_CITIES_INPUT_COLUMNS, US_CITIES_VERSION_KEY, US_CITY_SOURCES, usCityRules } from './us-cities'
 import { prepareUsNad, US_NAD_INPUT_COLUMNS, US_NAD_VERSION_KEY, usNadReleaseUrl } from './us-nad'
 
@@ -243,7 +243,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     input: () => { const [file] = Object.values(CA_CITY_SOURCES[0]!.files); return 'layer' in file! ? file.layer : file!.url },
     prepare: (version, dir, onProgress) => prepareCaCities({ version, dir, onProgress }),
     s3: false,
-    inputColumns: US_CITIES_INPUT_COLUMNS,
+    inputColumns: CA_CITIES_INPUT_COLUMNS,
     sourceSlugs: country => country.toUpperCase() === 'CA' ? caCityRules() : [],
     checkSchemaVersion: (metadata) => {
       const version = metadata[CA_CITIES_VERSION_KEY]
