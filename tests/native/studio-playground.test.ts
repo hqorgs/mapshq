@@ -41,6 +41,15 @@ describe('MapsHQ Studio native Playground (#135)', () => {
     expect(map.props.vectorTiles).toEqual({ url: 'https://tiles.mapshq.org/tiles.json', layers: [{ id: 'light-water' }] })
     expect(map.props.requestHeaders).toEqual({ 'X-MapsHQ-Key': 'public-key' })
     expect(screen.ofType('WebView')).toEqual([])
+
+    // The map keeps the system's when it cannot use ours, and that is said.
+    expect(screen.byTestID('playground-notice')).toBeFalsy()
+    screen.press(map, 'onError', { code: 'UNSUPPORTED_STYLE' })
+    await screen.settle(20)
+    expect(screen.byTestID('playground-notice')).toBeFalsy()
+    screen.press(map, 'onError', { code: 'INVALID_SOURCE', message: 'vectorTiles URLs must be https' })
+    await screen.settle(20)
+    expect(screen.texts().join()).toContain('this is the system map')
   }, 30_000)
 
   it('leaves out of the request what the API would refuse', () => {

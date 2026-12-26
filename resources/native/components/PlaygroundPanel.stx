@@ -18,6 +18,7 @@ const api = createStudioApi(session, {
   },
 })
 
+const SYSTEM_MAP = 'The MapsHQ map could not be loaded, so this is the system map.'
 const PARIS = { latitude: 48.8566, longitude: 2.3522 }
 
 const studioKeys = state<StudioKey[]>([])
@@ -174,9 +175,18 @@ onMount(async () => {
     mapStyle.set(await api.get<NativeMapStyle>('/api/playground/map'))
   }
   catch (error) {
-    notice.set(apiErrorText(error, 'The MapsHQ map could not be loaded, so this is the system map.'))
+    notice.set(apiErrorText(error, SYSTEM_MAP))
   }
 })
+
+/** The map says itself when it cannot use our tiles, and shows the system's instead. */
+function handleMapError(ev: unknown): void {
+  const problem = (ev as { nativeEvent?: { code?: string } })?.nativeEvent ?? (ev as { code?: string })
+  if (problem?.code === 'INVALID_SOURCE' || problem?.code === 'STYLE_LOAD_FAILED')
+    notice.set(SYSTEM_MAP)
+  else if (problem?.code === 'TILE_LOAD_FAILED')
+    notice.set('Some of the map could not be loaded.')
+}
 
 onMount(async () => {
   try {
@@ -298,6 +308,7 @@ onDestroy(() => search.cancel())
       :animated="true"
       :markers="markers()"
       @region-change-complete="handleRegionChange($event)"
+      @error="handleMapError($event)"
     ></div>
 
     <div data-native="ScrollView" testID="playground-inspector" class="gap-3 w-[320px]">

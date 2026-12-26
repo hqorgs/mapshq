@@ -92,6 +92,12 @@ jobs:
         run: |
           ./buddy key:generate
           ./buddy migrate
+          # The map loads tiles over HTTPS alone: a certificate for localhost, trusted by this runner only.
+          export LOCAL_TILE_CERT="$RUNNER_TEMP/tiles.crt" LOCAL_TILE_KEY="$RUNNER_TEMP/tiles.key"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=localhost' \
+            -addext 'subjectAltName=DNS:localhost' -addext 'extendedKeyUsage=serverAuth' \
+            -keyout "$LOCAL_TILE_KEY" -out "$LOCAL_TILE_CERT"
+          sudo security add-trusted-cert -d -r trustRoot -p ssl -k /Library/Keychains/System.keychain "$LOCAL_TILE_CERT"
           keys="$RUNNER_TEMP/update-keys.json"
           ./buddy desktop:keygen --json > "$keys"
           export DESKTOP_UPDATE_PUBLIC_KEY="$(jq -er .publicKey "$keys")"
