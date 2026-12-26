@@ -7,7 +7,7 @@ import { config } from '@stacksjs/config'
 import { tsCloud } from '../../../config/cloud'
 import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
-import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
+import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, townKey, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
 function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number } = {}) {
@@ -53,6 +53,18 @@ describe('Typesense adapter (#46)', () => {
     expect(String(calls[0]![1]!.sort_by)).toBe('_text_match(buckets: 6):desc,importance:desc')
     expect(calls[0]![2]!.filter_by).toBeUndefined()
     expect(String(calls[0]![3]!.sort_by)).toBe('_text_match(buckets: 6):desc,location(48.85, 2.35, precision: 3km):asc,importance:desc')
+  })
+
+  it('looks for a street in a town by the town alone, not by a filter that every street passes (#343)', async () => {
+    const { driver, calls } = fakeDriver()
+    Object.assign(driver, { getIndex: async () => ({ fields: [{ name: 'town' }] }) })
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    await index.search([
+      { text: 'kong rings gata', countries: ['NO'], town: 'honefoss' },
+      { text: 'kong rings gata', countries: ['NO'], kinds: ['street'], town: 'honefoss' },
+    ])
+    const filter = `country:=[\`NO\`] && town:=${townKey('honefoss')}`
+    expect(calls[0]!.map(s => s.filter_by)).toEqual([filter, filter])
   })
 
   it('asks for more than a page in pages, within one request (#267)', async () => {

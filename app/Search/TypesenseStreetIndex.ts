@@ -457,8 +457,10 @@ export class TypesenseStreetIndex implements StreetIndex {
     const prefix = h.prefix ?? true
     const filters: string[] = []
     if (h.countries?.length) filters.push(listFilter('country', h.countries))
-    if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
-    if (h.town !== undefined) filters.push(`kind:=street && town:=${townKey(h.town)}`)
+    // Only streets have a town, and `toHits` checks them. A filter for streets
+    // beside it fits nearly every record and takes the engine a second (#343).
+    if (h.town !== undefined) filters.push(`town:=${townKey(h.town)}`)
+    else if (h.kinds?.length) filters.push(listFilter('kind', h.kinds))
     if (h.categories?.length) filters.push(listFilter('categories', h.categories))
     if (cells?.length) filters.push(`cell:=[${cells.join(',')}]`)
     const isWildcard = tokens.length === 0 && Boolean(h.categories?.length)
