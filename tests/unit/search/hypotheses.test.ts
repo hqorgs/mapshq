@@ -567,3 +567,38 @@ describe('a floor written before its word (#338)', () => {
       expect([q, read(q, country)[0], read(q, country)[2]]).toEqual([q, text, undefined])
   })
 })
+
+describe('a name before the address (#341)', () => {
+  const read = (q: string, country: string) => buildHypotheses(q, { countries: [country] }).map(h => [h.reason, h.search.text, h.houseNumber && Number(h.houseNumber.number), h.nameWords])
+
+  it('is left out by a second reading, and the number is the street\'s', () => {
+    for (const [q, country, whole, address, number, words] of [
+      ['Hotel Sacher, Philharmonikerstraße 4, 1010 Wien', 'AT', 'hotel sacher philharmoniker str 1010 wien', 'philharmoniker str 1010 wien', 4, 2],
+      ['La Fauna, Erlenmattstrasse 93, 4058 Basel', 'CH', 'la fauna erlenmatt str 4058 basel', 'erlenmatt str 4058 basel', 93, 2],
+      ['Museum Ludwig, Heinrich-Böll-Platz, 50667 Köln', 'DE', 'museum ludwig heinrich boll pl 50667 koln', 'heinrich boll pl 50667 koln', undefined, 2],
+      ['Rose Cottage, 5 Main Street, Oxford', 'GB', 'rose cottage main st oxford', 'main st oxford', 5, 2],
+      ['Empire State Building, 350 5th Ave, New York', 'US', 'empire state 5th ave new york', '5th ave new york', 350, 3],
+    ] as const)
+      expect([q, read(q, country)]).toEqual([q, [['primary', whole, number, undefined], ['without-name', address, number, words]]])
+  })
+
+  it('may be the town, which stays', () => {
+    expect(read('Budapest, Váci utca 10', 'HU')).toEqual([['primary', 'budapest vaci u', 10, undefined]])
+    for (const [q, country] of [['Main Street, Springfield, IL', 'US'], ['Vodičkova, Praha 1', 'CZ'], ['Avenida Colón, Calle 21 200', 'MX'], ['Houston, TX', 'US']] as const)
+      expect([q, read(q, country).some(([reason]) => reason === 'without-name')]).toEqual([q, false])
+  })
+})
+
+describe('a flat before the house number in Canada (#342)', () => {
+  const read = (q: string, country: string) => {
+    const { houseNumber, unit } = buildHypotheses(q, { countries: [country] })[0]!
+    return [`${houseNumber?.number}${houseNumber?.suffix}`, unit?.value]
+  }
+
+  it('is the first of two numbers, but not of a run of houses, nor in Queens', () => {
+    expect(read('314-41105 Tantalus Road, Squamish V8B 0N3', 'CA')).toEqual(['41105', '314'])
+    expect(read('1200-55 Metcalfe St, Ottawa', 'CA')).toEqual(['55', '1200'])
+    expect(read('12-14 rue Principale, Laval', 'CA')).toEqual(['12-14', undefined])
+    expect(read('37-12 75th St, Queens', 'US')).toEqual(['37-12', undefined])
+  })
+})

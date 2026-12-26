@@ -786,6 +786,25 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('17 Rue de la Gare Prolongée, 7228 Walferdange', 'LU')).toBe('mhq:place:8604')
   })
 
+  it('hotel sacher, philharmonikerstraße: the address after a name, below one that has every word (#341)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, postcodes: string[], importance = 500_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('AT')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country: 'AT', locality: [foldText(town)], region: [], postcodes, importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('named')
+    await index.import('named', [
+      doc('8701', 'street', 'Philharmonikerstraße', 'Wien', ['1010']), doc('8702', 'place', 'Wien', 'Wien', [], 900_000), doc('8703', 'place', 'Wiener Neustadt', 'Wiener Neustadt', [], 800_000),
+      doc('8704', 'street', 'Hauptstraße', 'Krems', ['3500']), doc('8705', 'street', 'Hauptstraße', 'Mautern', ['3512'], 900_000),
+    ])
+    await index.activate('named')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['AT'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await find('Hotel Sacher, Philharmonikerstraße 4, 1010 Wien')).toBe('mhq:street:8701')
+    expect(await find('Hotel Sacher, Philharmonikerstraße, Wien')).toBe('mhq:street:8701')
+    expect(await find('Krems, Hauptstraße 5')).toBe('mhq:street:8704')
+  })
+
   it('bernau bei berlin: the street in a town typed with more of its name than the register has (#337)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, shown: string, town: string, importance = 500_000) => {

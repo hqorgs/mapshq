@@ -209,6 +209,12 @@ function missingPostcode(hit: StreetHit, reading: Hypothesis): StreetHit {
   return { ...hit, droppedTokens: (hit.droppedTokens ?? 0) + 1, textScore: hit.textScore * words / (words + 1) }
 }
 
+/** A hit of a reading without what comes before the street, as one that had to leave those words out (#341). */
+function missingName(hit: StreetHit, reading: Hypothesis): StreetHit {
+  const words = reading.search.text.split(' ').length
+  return { ...hit, droppedTokens: (hit.droppedTokens ?? 0) + reading.nameWords!, textScore: hit.textScore * words / (words + reading.nameWords!) }
+}
+
 /** The words of a reading that may name its street and town: all but its postcode. */
 function addressWords(reading: Hypothesis, search: StreetHypothesis): string[] {
   return search.text.split(' ').filter(word => word !== reading.postcodeWord)
@@ -714,7 +720,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const signal = AbortSignal.timeout(remaining())
   const tier1Result = await searchTier1(deps, [...searches, ...houses.map(toSearch)], { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
   const villages = tier1Result.hitLists.slice(searches.length)
-  const marked = (lists: StreetHit[][]): StreetHit[][] => lists.map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : list)
+  const marked = (lists: StreetHit[][]): StreetHit[][] => lists.map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : hypotheses[i]!.nameWords ? list.map(hit => missingName(hit, hypotheses[i]!)) : list)
   let hitLists = marked(tier1Result.hitLists.slice(0, searches.length))
   let townsDegraded = false
   // "grafton street dublin ireland": a hit that had to leave out `ireland` is
@@ -731,7 +737,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // may the register have all of the town's name: `bernau bei berlin` (#337).
   const { spokenIn } = hypotheses[0]!
   // The street at the postcode typed is the answer, whatever its town is called: no more searches (#339).
-  const settled = hitLists.some((list, i) => list.some(hit => isAtPostcode(hit, hypotheses[i]!, searches[i]!.prefix !== false, deps.towns)))
+  // So is the one that has all the words but the name before it (#341).
+  const settled = hitLists.some((list, i) => list.some(hit => isAtPostcode(hit, hypotheses[i]!, searches[i]!.prefix !== false, deps.towns)
+    || (!!hypotheses[i]!.nameWords && hit.droppedTokens === hypotheses[i]!.nameWords && hit.document.kind === 'street')))
   const again = !tier1Result.degraded && !settled && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
     ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown }> => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }

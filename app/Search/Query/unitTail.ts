@@ -97,6 +97,26 @@ export function countryOfUnit(query: TokenizedQuery): string | undefined {
   return undefined
 }
 
+/** Houses a run at the start of a line spans at most: `12-14 rue Principale`. */
+const MAX_RUN = 20
+
+/**
+ * The query without the flat in front of its house number, as Canada Post has
+ * it (#342): `314-41105 Tantalus Road` is flat 314 of 41105. A little higher
+ * second number is a run of houses, and in Queens `37-12` is one house.
+ */
+export function splitUnitAhead(query: TokenizedQuery, profile: CountryProfile): UnitTail {
+  const [first, street] = query.tokens
+  const parts = profile.code === 'CA' && street ? /^(\d{1,5})-(\d{1,5})$/.exec(first!.text) : null
+  if (!parts || (Number(parts[2]) > Number(parts[1]) && Number(parts[2]) - Number(parts[1]) <= MAX_RUN))
+    return { query }
+  const [, flat, house] = parts as unknown as [string, string, string]
+  return {
+    query: { ...query, tokens: [{ ...first!, text: house, raw: house, shape: 'number' }, ...query.tokens.slice(1)] },
+    unit: { value: flat, typed: flat },
+  }
+}
+
 /** The query without the unit after its house number, and that unit. A query without one is returned as it is. */
 export function splitUnitTail(query: TokenizedQuery, profile: CountryProfile): UnitTail {
   const reader = READERS[profile.code]

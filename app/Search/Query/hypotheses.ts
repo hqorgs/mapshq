@@ -28,7 +28,7 @@ import { countryNamed } from './countryNamed'
 import { dropNumberSign, joinNumberParts, streetsOwnNumber } from './numberParts'
 import { tokenize } from './tokenize'
 import { splitFloor } from './floors'
-import { countryOfUnit, splitUnitTail } from './unitTail'
+import { countryOfUnit, splitUnitAhead, splitUnitTail } from './unitTail'
 
 /** Never more than this many hypotheses for one query. */
 export const MAX_HYPOTHESES = 2
@@ -81,10 +81,13 @@ export interface Hypothesis {
    * the query differently (`other-profile`), or a mistyped street type
    * corrected (`street-type-typo`), or a name in its other spelling
    * (`other-spelling`), or the query without the postcode it opens with
-   * (`without-postcode`), or the name of a house and its village
+   * (`without-postcode`), or without what comes before the street
+   * (`without-name`), or the name of a house and its village
    * (`named-house`, `namedHouse.ts`).
    */
-  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode' | 'named-house'
+  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode' | 'without-name' | 'named-house'
+  /** How many words a `without-name` reading leaves out. */
+  nameWords?: number
   /** The countries that speak the language of the query's street type, where that narrows the search and no country was asked for (#320). */
   spokenIn?: string[]
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
@@ -373,6 +376,12 @@ interface Reading {
 }
 
 const top = (token: ClassifiedToken): string => token.candidates[0]!.class
+/** Whether a token is a street type, or a name with one glued to it (`erlenmattstrasse`). */
+function endsInType(token: ClassifiedToken, profile: CountryProfile): boolean {
+  const best = token.candidates[0]!
+  const glued = best.class === 'word' && best.value?.includes(' ') ? best.value.split(' ').at(-1)! : undefined
+  return best.class === 'streetType' || (glued !== undefined && profile.streetTypes.has(glued))
+}
 const numberOf = (token: ClassifiedToken): HouseNumber | undefined => token.candidates.find(c => c.class === 'number' && c.houseNumber)?.houseNumber
 function isFullPostcode(token: ClassifiedToken, profile: CountryProfile): boolean {
   const candidate = token.candidates.find(c => c.class === 'postcode')
@@ -453,6 +462,13 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
         return i !== reading.postcode && top(token) === 'number' && !!numberOf(token) && token.shape !== 'word' && !dated(i)
           && !(profile.numberPosition === 'last' && after?.segment === token.segment && top(after) === 'streetType')
       })
+    }
+    // `Hotel Sacher, Philharmonikerstraße 4, 1010 Wien`: in the part that names the street, whatever comes before (#341).
+    if (chosen === undefined && !tokens.some(t => t.segment === streetSegment && endsInType(t, profile))) {
+      const street = tokens.findIndex((t, i) => i !== reading.postcode && t.segment > (streetSegment ?? Infinity) && endsInType(t, profile))
+      const from = street < 0 ? -1 : tokens.findIndex(t => t.segment === tokens[street]!.segment)
+      if (from >= 0)
+        chosen = numberIn(tokens[from]!.segment, from) ?? (profile.numberPosition === 'first' && top(tokens[from]!) === 'number' && numberOf(tokens[from]!) && tokens[from]!.shape !== 'word' ? from : undefined)
     }
     // `Avenida Colón, Calle 21 200`: the numbered street beside the named one, and the number after both (#298).
     const second = chosen === undefined && profile.numberedStreets ? tokens.findIndex(t => streetSegment !== undefined && t.segment === streetSegment + 1) : -1
@@ -772,8 +788,27 @@ function countriesSpeaking(query: TokenizedQuery, context: HypothesisContext): s
   return speaking.length && !speaking.includes(DEFAULT_COUNTRY) ? speaking : undefined
 }
 
+/**
+ * The query from the part that names its street, where a company, a building
+ * or anything else without a number comes before it (#341), and how many words
+ * that leaves out. A town has to follow: in `Budapest, Váci utca 10` it is what comes before.
+ */
+function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile: CountryProfile): { query: TokenizedQuery, left: number } | undefined {
+  const street = classified.tokens.find(token => endsInType(token, profile))
+  if (!street || street.segment === classified.tokens[0]!.segment)
+    return undefined
+  const before = query.tokens.filter(token => token.segment < street.segment)
+  const tokens = query.tokens.filter(token => token.segment >= street.segment)
+  if (!tokens.some(token => token.segment > street.segment && token.shape === 'word') || before.some(token => /\d/.test(token.text)))
+    return undefined
+  return { query: { ...query, tokens: tokens.map((token, index) => ({ ...token, index })) }, left: before.length }
+}
+
 /** The query without the unit typed after its house number, or its floor (#281, #338). */
 function withoutUnit(query: TokenizedQuery, profile: CountryProfile): UnitTail {
+  const ahead = splitUnitAhead(query, profile)
+  if (ahead.unit)
+    return { ...ahead, query: joinNumberParts(joinBlock(dropNumberSign(ahead.query, profile), profile), profile) }
   const floor = splitFloor(query, profile)
   const tail = splitUnitTail(joinNumberParts(joinBlock(dropNumberSign(floor.query, profile), profile), profile), profile)
   return tail.unit || !floor.unit ? tail : { ...tail, unit: floor.unit }
@@ -799,6 +834,12 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
   const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
   add(withUnit(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context), unit))
+
+  const address = fromStreet(classified, joined, primary!.profile)
+  if (address) {
+    const alone = classify(address.query, primary!.profile)
+    add(withUnit({ ...hypothesisFrom(alone, primary!.profile, read(alone, primary!.profile), primary!, 'without-name', context), nameWords: address.left }, unit))
+  }
 
   if (reading.alternative === 'postcode-not-number' && reading.houseNumber)
     add(withUnit(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context), unit))
