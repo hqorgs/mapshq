@@ -693,6 +693,30 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('stratford', 'GB', { types: ['street'] })).not.toContain('mhq:place:8205')
   })
 
+  it('krems donau: the town by the words of its name that tell it apart (#332)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const town = (id: string, country: string, shown: string) => ({ ...base, id, kind: 'place' as const, name: foldText(shown), name_alt: [], country, locality: [], region: [], postcodes: [], importance: 520_000, addresses: 0, display: { locality: shown } })
+    const streetsIn = (id: string, country: string, name: string, shown: string) => Array.from({ length: 6 }, (_, i) =>
+      ({ ...base, id: `${id}${i}`, name: `${name}${i}`, name_alt: [], country, locality: [foldText(shown)], region: [], postcodes: [], importance: 700_000 + i, display: { street: `${name}${i}`, locality: shown } }))
+    const index = new MemoryStreetIndex()
+    await index.createRelease('telling')
+    await index.import('telling', [
+      town('8301', 'AT', 'Krems an der Donau'), ...streetsIn('831', 'AT', 'gasse', 'Krems/Donau'),
+      town('8302', 'DE', 'Frankfurt (Oder)'), town('8303', 'DE', 'Frankfurt am Main'), ...streetsIn('832', 'DE', 'an der wiese', 'Frankfurt am Main'),
+      town('8304', 'GB', 'Newcastle upon Tyne'), town('8305', 'GB', 'Newcastle under Lyme'), ...streetsIn('833', 'GB', 'lane', 'Newcastle upon Tyne'),
+      town('8306', 'FR', 'Villefranche-sur-Saône'), ...streetsIn('834', 'FR', 'rue', 'Villefranche-sur-Saône'),
+    ])
+    await index.activate('telling')
+    onlyStreetsAtFirst(index)
+    const find = async (q: string, country: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params({ countries: [country], ...extra }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, country, id] of [['krems donau', 'AT', '8301'], ['krems an der donau', 'AT', '8301'], ['frankfurt an der oder', 'DE', '8302'], ['frankfurt oder', 'DE', '8302'], ['newcastle tyne', 'GB', '8304'], ['villefranche saone', 'FR', '8306']] as const)
+      expect([q, (await find(q, country)).slice(0, 2).includes(`mhq:place:${id}`)]).toEqual([q, true])
+    // Another site is another town, and a street with its town is no town.
+    expect(await find('newcastle avon', 'GB')).not.toContain('mhq:place:8304')
+    expect((await find('gasse3 krems donau', 'AT'))[0]).toBe('mhq:street:8313')
+    expect(await find('krems donau', 'AT', { types: ['street'] })).not.toContain('mhq:place:8301')
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })

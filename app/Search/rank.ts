@@ -34,7 +34,7 @@ import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
 import { numberWords } from './Query/numberParts'
-import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies } from './profiles/languages'
+import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies, tellingTownName } from './profiles/languages'
 
 export interface RankWeights {
   /** Weight of the house-number hit inside a tier. */
@@ -669,9 +669,21 @@ function withoutTwins(ranked: readonly RankedCandidate[], limit: number): Ranked
   return kept
 }
 
-/** Whether the query is, in full, the name of a place. */
-const isCalled = (queryText: string, { kind, name, name_alt }: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt'>): boolean =>
-  kind === 'place' && (name === queryText || !!name_alt?.includes(queryText))
+/**
+ * Whether the query is, in full, the name of a place. The small words that
+ * only join where it lies may be left out or written out (#332): `krems donau`
+ * is Krems an der Donau and `frankfurt an der oder` Frankfurt (Oder).
+ */
+export function isCalled(queryText: string, { kind, name, name_alt, country }: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'country'>): boolean {
+  if (kind !== 'place')
+    return false
+  const names = [name, ...(name_alt ?? [])]
+  if (names.includes(queryText))
+    return true
+  const languages = profileFor(country)?.languages ?? []
+  const telling = tellingTownName(queryText, languages)
+  return telling.includes(' ') && names.some(full => tellingTownName(full, languages) === telling)
+}
 
 /**
  * Whether the query is what people call a town whose official name adds where

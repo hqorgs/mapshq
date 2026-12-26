@@ -367,6 +367,27 @@ export function saysWhereTownLies(word: string, languages: readonly Language[]):
   return languages.some(language => !!TOWN_SITE_WORDS[language]?.includes(word))
 }
 
+/** The articles that follow such a word (`an der Donau`, `sur le Loir`), by language, folded. */
+const TOWN_SITE_ARTICLES: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  de: ['dem', 'den', 'der', 'die'],
+  fr: ['l', 'le'],
+  it: ['i', 'il', 'l', 'la'],
+  es: ['el', 'las', 'los'],
+  nl: ['de', 'den', 'der', 'het'],
+  en: ['the'],
+}
+
+/**
+ * A town's name, or a query, with only the words that tell it apart (#332):
+ * `krems donau` for `krems an der donau`, `newcastle tyne` for `newcastle upon
+ * tyne`. The first word always stays, and a name of one such word is as it was.
+ */
+export function tellingTownName(name: string, languages: readonly Language[]): string {
+  const words = name.split(' ')
+  const telling = words.filter((word, i) => i === 0 || !languages.some(language => TOWN_SITE_WORDS[language]?.includes(word) || TOWN_SITE_ARTICLES[language]?.includes(word)))
+  return telling.length > 1 ? telling.join(' ') : name
+}
+
 /** The small words (`LINK_WORDS`) of any of `languages`. */
 export function linkWordsOf(languages: readonly Language[]): ReadonlySet<string> {
   const key = languages.join(',')
