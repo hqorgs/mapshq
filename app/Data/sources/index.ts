@@ -128,11 +128,12 @@ export function checkOvertureSchemaVersion(metadata: Readonly<Record<string, str
 
 /**
  * What US registers write for a street without a name. `No Name Road` is not one: people call roads that.
+ * Ulster County, New York, adds a number of its own: `Unnamed Road 276 10`.
  * Some lost the names and kept the types: 10,354 of the 14,104 addresses of Freeborn County, Minnesota, are on
  * `Avenue` or `Street East`, and 15,000 in Colorado on `Rd` (#307). A `Boulevard` or `Parkway` can be a name.
  * Kern County, California, has the town in the street's place: `, KERN COUNTY`.
  */
-const US_NAMELESS_STREET = '^(UNNAMED|UNKNOWN|NOT YET NAMED|NOT NAMED)( (ROAD|RD|STREET|ST|DRIVE|DR|LANE|LN|AVENUE|AVE|COURT|CT|SEGMENT))?$|^UNASSIGNED( |$)|^[,(]'
+const US_NAMELESS_STREET = '^(UNNAMED|UNKNOWN|NOT YET NAMED|NOT NAMED)( (ROAD|RD|STREET|ST|DRIVE|DR|LANE|LN|AVENUE|AVE|COURT|CT|SEGMENT|UNNAMED))?( \\d[\\d -]*)?$|^UNASSIGNED( |$)|^[,(]'
   + '|^(AVENUE|AVE|STREET|ST|ROAD|RD|DRIVE|DR|LANE|LN|PLACE|PL|CIRCLE|CIR|COURT|CT|WAY)$|^(AVENUE|STREET|ROAD|DRIVE) (NORTH|SOUTH|EAST|WEST)(EAST|WEST)?$'
 
 export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {

@@ -149,7 +149,7 @@ describe('staging schema (#21)', () => {
       return row!.hit
     }
     for (const [country, street] of [['FR', 'Impasse à nommer (coralita)'], ['FR', 'Voie sans nom 12'], ['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['RS', 'NAZIV ULICE NIJE UPISAN'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
-      ['US', 'Unnamed Segment'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY']] as const)
+      ['US', 'Unnamed Segment'], ['US', 'Unnamed Road 276 10'], ['US', 'UNNAMED UNNAMED'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY']] as const)
       expect([street, await said(country, street)]).toEqual([street, true])
     for (const [country, street] of [['FR', 'Rue Sans Nom'], ['FR', 'Rue Nommée'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'],
       ['US', 'Avenue S'], ['US', 'Boulevard'], ['US', 'Parkway'], ['US', 'Boulevard East'], ['US', 'South Street'], ['US', 'Street Road']] as const)
