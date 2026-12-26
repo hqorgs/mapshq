@@ -62,7 +62,7 @@ import { numberedKey } from '../Search/numberedStreets'
 import { profileFor } from '../Search/profiles/index'
 import { foldText } from '../Search/normalize'
 import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
-import { US_TYPES_AFTER, US_TYPES_BEFORE } from '../Search/profiles/usStreetTypes'
+import { US_TYPES_AFTER, US_TYPES_BEFORE, US_TYPES_IN_REGISTERS } from '../Search/profiles/usStreetTypes'
 import { MAX_NUMERIC_HOUSE_NUMBER, MAX_RANGE_SPAN } from '../Search/tier2/codec'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
@@ -71,7 +71,7 @@ import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 7
+export const TIGER_RANGES_VERSION = 8
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -277,7 +277,8 @@ export const ROAD_NUMBER = /^(?:old |bus |alt )*(?:county rd|us hwy|state hwy|i|
  * (`5th Ave` and New York City's `5 Avenue`) or a road's (`Co Rd 12`, `CR 12`).
  * A street type in its official short form is the word it stands for: the
  * Census writes `Laurel Crst` and `N Cll Seis`, the registers Laurel Crest and
- * North Calle Seis.
+ * North Calle Seis. So is a county's own: Alameda has `Mission Bl` and `Oak Wy`
+ * where the Census has Mission Blvd and Oak Way (#349).
  */
 export function usStreetMatcher(): (street: string) => string {
   const profile = profileFor('US')
@@ -287,7 +288,7 @@ export function usStreetMatcher(): (street: string) => string {
   return (street) => {
     let key = cache.get(street)
     if (key === undefined) {
-      key = roadNumberKey(numberedKey(canonicalText(writtenOut(street), profile), profile))
+      key = roadNumberKey(numberedKey(canonicalText(writtenOut(street, profile.nameEndings), profile), profile))
       cache.set(street, key)
     }
     return key
@@ -297,7 +298,7 @@ export function usStreetMatcher(): (street: string) => string {
 const DIRECTIONS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
 
 /** A folded name with the short forms that open and close it written out; a name of one word is that word. */
-function writtenOut(street: string): string {
+function writtenOut(street: string, nameEndings: ReadonlyMap<string, string>): string {
   const words = foldText(street).split(' ')
   const first = words.length > 2 && DIRECTIONS.has(words[0]!) ? 1 : 0
   const last = words.length > 2 && DIRECTIONS.has(words.at(-1)!) ? words.length - 2 : words.length - 1
@@ -306,7 +307,7 @@ function writtenOut(street: string): string {
     words[first] = words[first] === 'avenida' ? 'avenue' : US_TYPES_BEFORE.get(words[first]!) ?? words[first]!
     // `Co Rd Cv` is Dane County's highway CV, and no cove.
     if (!(words[last]!.length <= 2 && /^(?:rd|road|hwy|highway|cth)$/.test(words[last - 1]!)))
-      words[last] = US_TYPES_AFTER.get(words[last]!) ?? words[last]!
+      words[last] = US_TYPES_AFTER.get(words[last]!) ?? US_TYPES_IN_REGISTERS.get(words[last]!) ?? nameEndings.get(words[last]!) ?? words[last]!
   }
   return words.join(' ')
 }

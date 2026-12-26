@@ -358,6 +358,11 @@ describe('staging and joining a county (#28)', () => {
     const key = usStreetMatcher()
     for (const [short, long] of [['Laurel Crst', 'Laurel Crest'], ['Windy Pt', 'Windy Point'], ['S 69th Plz', 'South 69th Plaza'], ['Kennedy Hts N', 'Kennedy Heights North'], ['Pso Las Palmas', 'Paseo Las Palmas']] as const)
       expect(key(short)).toBe(key(long))
+    // What Alameda County writes, and the Census does not (#349).
+    for (const [short, long] of [['Mission Bl', 'Mission Blvd'], ['Santa Clara Bl S', 'Santa Clara Boulevard South'], ['Oak Wy', 'Oak Way'], ['Heron Lp', 'Heron Loop'], ['Bay Pw', 'Bay Parkway'], ['Elm Wk', 'Elm Walk']] as const)
+      expect(key(short)).toBe(key(long))
+    expect(key('Co Rd Lp')).toBe('county rd lp')
+    expect(key('Wy Rd')).toBe('wy rd')
     // Only where the type stands, and never the whole name.
     expect(key('Pt Reyes Rd')).toBe('pt reyes rd')
     expect(key('Via')).toBe('via')
