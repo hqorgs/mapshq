@@ -30,6 +30,8 @@ import type { Resolution } from './resolveHouseNumber'
 import type { StreetHit } from './StreetIndex'
 import { canonicalWords } from './CountryProfile'
 import { editDistance } from './MemoryStreetIndex'
+import { firstNamesAsNamed } from './givenNames'
+import { regionsOf } from './longerTowns'
 import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
@@ -408,7 +410,7 @@ function namedWithoutSite(words: readonly string[], town: string, names: readonl
   const at = parts.findIndex((part, i) => i > 0 && i < parts.length - 1 && saysWhereTownLies(part, profile?.languages ?? []))
   if (at < 1)
     return false
-  const regions = [...doc.region ?? [], ...(profile?.regionNames[doc.display?.region ?? ''] ?? []).map(name => foldText(name))]
+  const regions = regionsOf(doc)
   const known = [parts[at]!, ...regions, ...names].flatMap(name => name.split(' '))
   return words.some((_, i) => {
     if (!parts.slice(0, at).every((part, j) => words[i + j] === part))
@@ -463,12 +465,15 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
           score = Math.max(score, MISSPELLED * nameAgreement(spelled, [name], doc))
       }
     }
-    // `gl kongevej` names Gammel Kongevej as much as the word written out does (#333).
+    // `gl kongevej` names Gammel Kongevej as much as the word written out does (#333),
+    // and `corso g garibaldi` Corso Giuseppe Garibaldi (#346).
     if (score < 0.5 && doc.country) {
       for (const name of names) {
         const spelled = spelledAsNamed(indexed, name, doc.country)
         if (spelled)
           score = Math.max(score, nameAgreement(spelled, [name], doc))
+        for (const other of firstNamesAsNamed(indexed, name, doc.country))
+          score = Math.max(score, nameAgreement(other, [name], doc))
       }
     }
   }

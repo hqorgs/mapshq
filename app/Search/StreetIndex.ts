@@ -166,6 +166,8 @@ export interface StreetHit {
   typos: number
   /** Trailing query tokens dropped to find this hit (`dropTokens`); 0 or absent when every token matched. */
   droppedTokens?: number
+  /** The town typed was matched, maybe in another spelling, though words were left out (`Vilnius` for `Vilniaus m.`, #345). */
+  inTownTyped?: true
   /** The fields the query's tokens matched in, in `STREET_FIELDS` order (the playground's inspector, #124); always with `explain`. */
   matchedFields?: StreetField[]
 }

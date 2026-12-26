@@ -12,6 +12,14 @@ const res = (numberHit: Resolution['numberHit'], houseNumber = '1600'): Resoluti
   ({ confidence: numberHit === 'exact' ? 'rooftop' : numberHit === 'none' ? 'street' : 'interpolated', accuracy: 'rooftop', numberHit, location: null, sources: [], houseNumber })
 
 describe('ranking (#51)', () => {
+  it('takes an initial for the first name of the street, so the town typed decides (#346)', () => {
+    const garibaldi = (own: string, locality: string[]) => ({ name: 'corso giuseppe garibaldi', name_alt: [], locality, display: { street: 'Corso Giuseppe Garibaldi', locality: own }, country: 'IT', kind: 'street' as const })
+    const words = 'corso g garibaldi milano'.split(' ')
+    expect(agreementOf(words, garibaldi('Milano', ['milano']))).toBe(1)
+    // Legnano is in the province of Milano.
+    expect(agreementOf(words, garibaldi('Legnano', ['legnano', 'milano']))).toBe(0.75)
+  })
+
   it('counts London for a street filed under one of its boroughs (#268)', () => {
     const london = (id: string, name: string, town: string, importance: number): RankCandidate =>
       ({ hit: hit(id, 0.9, { name, country: 'GB', locality: [town.toLowerCase()], region: ['london'], display: { locality: town }, importance }) })

@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'bun:test'
 import { BigTowns, loadBigTowns } from '../../../app/Search/BigTowns'
 import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { isOtherName, otherNames } from '../../../app/Search/givenNames'
+import { firstNamesAsNamed, otherNameFits, otherNames } from '../../../app/Search/givenNames'
 import { isInShorterTown, shorterTowns } from '../../../app/Search/longerTowns'
 import { foldText } from '../../../app/Search/normalize'
 import { profileFor } from '../../../app/Search/profiles'
@@ -380,7 +380,7 @@ describe('suggest pipeline (#53)', () => {
     await index.import('links', [
       doc('9601', 'place', 'MX', 'ciudad insurgentes', 'Ciudad Insurgentes', 500_000),
       doc('9602', 'street', 'MX', 'ave insurgentes sur', 'Ciudad de México', 700_000),
-      doc('9603', 'street', 'MX', 'ave de los insurgentes', 'Irapuato', 600_000),
+      doc('9603', 'street', 'MX', 'ave de los insurgentes', 'Irapuato', 700_000),
       doc('9604', 'place', 'FR', 'paris', 'Paris', 990_000),
       doc('9605', 'street', 'FR', 'rue de rivoli', 'Paris', 700_000),
       doc('9606', 'street', 'FR', 'rue de la paix', 'Paris', 700_000),
@@ -390,7 +390,10 @@ describe('suggest pipeline (#53)', () => {
     const search = index.search.bind(index)
     index.search = (hypotheses, options) => {
       asked.push(...hypotheses.map(h => h.text))
-      return search(hypotheses, options)
+      // As Typesense scores: the more words matched, the higher, in all searches of a request together.
+      const length = (text: string) => text.split(' ').length
+      const longest = Math.max(...hypotheses.map(h => length(h.text)))
+      return search(hypotheses, options).then(lists => lists.map((list, i) => list.map(hit => ({ ...hit, textScore: hit.textScore * length(hypotheses[i]!.text) / longest }))))
     }
     const find = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect((await find('av. de los insurgentes sur 1602'))[0]).toBe('mhq:street:9602')
@@ -820,12 +823,14 @@ describe('suggest pipeline (#53)', () => {
       street('8506', 'Marktplatz', 'Weiden i.d. OPf.'), street('8507', 'Marktplatz', 'Neumarkt in der Oberpfalz', 900_000),
       street('8508', 'Gewerbering', 'Frankenberg'), street('8509', 'Gewerbering', 'Sachsen bei Ansbach', 900_000),
       street('8510', 'Lindenweg', 'Neustadt an der Weinstraße', 900_000),
+      { ...street('8513', 'Berliner Straße', 'Frankfurt am Main', 400_000), region: ['hessen'] },
+      { ...street('8514', 'Berliner Straße', 'Frankfurt', 900_000), region: ['brandenburg'] },
       { ...street('8511', 'x', 'Kempten (Allgäu)'), kind: 'place' as const, name: 'kempten allgau', name_alt: [] },
       { ...street('8512', 'x', 'Wangen im Allgäu', 900_000), kind: 'place' as const, name: 'wangen im allgau', name_alt: [] },
     ])
     await index.activate('longer')
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
-    for (const [q, id] of [['Jahnstraße Bernau bei Berlin', '8501'], ['Bahnhofstraße Kempten im Allgäu', '8504'], ['Marktplatz Weiden in der Oberpfalz', '8506'], ['Gewerbering Frankenberg/Sachsen', '8508'], ['Jahnstraße Berlin', '8502']] as const)
+    for (const [q, id] of [['Jahnstraße Bernau bei Berlin', '8501'], ['Bahnhofstraße Kempten im Allgäu', '8504'], ['Marktplatz Weiden in der Oberpfalz', '8506'], ['Gewerbering Frankenberg/Sachsen', '8508'], ['Jahnstraße Berlin', '8502'], ['Berliner Straße 10 Frankfurt Hessen', '8513'], ['Berliner Straße 10 Frankfurt Brandenburg', '8514']] as const)
       expect([q, (await find(q))[0]]).toEqual([q, `mhq:street:${id}`])
     // Where the street is not known, the town typed and not another with the same last words.
     expect(await find('Rosenweg Kempten im Allgäu').then(ids => ids[0])).toBe('mhq:place:8511')
@@ -848,12 +853,17 @@ describe('suggest pipeline (#53)', () => {
       street('8601', 'Hafenstraße', 'Nienburg (Weser)', []), street('8602', 'Hafenstraße', 'Hamburg', ['20359'], 900_000),
       street('8603', 'Graniczna', 'Katowice', ['40018']), street('8604', 'Graniczna', 'Opole', ['45001'], 900_000),
       street('8605', 'Marktstraße', 'Burgdorf', ['31300']), street('8606', 'Marktstraße', 'Burgdorf', ['38272'], 900_000),
+      // Lithuania's register has the town in another case.
+      { ...street('8609', 'Pylimo g.', 'Vilniaus m.', ['01307']), country: 'LT', name: 'pylimo g' },
+      { ...street('8610', 'x', 'Vilnius', []), country: 'LT', kind: 'place' as const, name: 'vilnius', name_alt: [] },
       { ...street('8607', 'x', 'Nienburg', []), kind: 'place' as const, name: 'nienburg', name_alt: [] },
       { ...street('8608', 'x', 'Burgdorf', []), kind: 'place' as const, name: 'burgdorf', name_alt: [] },
     ])
     await index.activate('postcodes')
-    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    const find = async (q: string, country = 'DE') => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect((await find('Hafenstraße 5, 31582 Nienburg'))[0]).toBe('mhq:street:8601')
+    expect((await find('Pylimo g. 58, 01337 Vilnius', 'LT'))[0]).toBe('mhq:street:8609')
+    expect((await find('Gedimino pr. 10, 01103 Vilnius', 'LT'))[0]).toBe('mhq:place:8610')
     expect((await find('Graniczna 26, 40019 Katowice'))[0]).toBe('mhq:street:8603')
     // The Burgdorf of the postcode typed, not the larger one.
     const burgdorf = await find('Marktstraße 1, 31303 Burgdorf')
@@ -878,6 +888,8 @@ describe('suggest pipeline (#53)', () => {
       street('8807', 'HR', 'Trg bana Josipa Jelačića', 'Zagreb'), street('8808', 'HR', 'Trg kralja Tomislava', 'Zagreb', 900_000),
       street('8809', 'PL', 'Sienkiewicza', 'Białystok'), street('8810', 'PL', 'Henryka Sienkiewicza', 'Kraków', 900_000),
       street('8811', 'DE', 'Reichenstraße', 'Hamburg'), street('8812', 'HR', 'Jelačićev trg', 'Karlovac'),
+      street('8813', 'IT', 'Corso Garibaldi', 'Milano'), street('8814', 'IT', 'Corso Giuseppe Garibaldi', 'Legnano', 900_000),
+      street('8815', 'IT', 'Corso Giuseppe Garibaldi', 'Torino'), { ...street('8816', 'IT', 'Corso Giuseppe Garibaldi', 'Ivrea', 900_000), locality: ['ivrea', 'torino'] },
     ])
     await index.activate('people')
     const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
@@ -887,6 +899,9 @@ describe('suggest pipeline (#53)', () => {
       ['Rudolf-Hans-Bartsch-Gasse 33, Leibnitz', 'AT', '8805'],
       ['Monseigneur Nolenslaan 77, Dongen', 'NL', '8806'],
       ['trg b. jelačića 5 zagreb', 'HR', '8807'],
+      ['corso g. garibaldi 10 milano', 'IT', '8813'],
+      // Ivrea is in the province of Torino.
+      ['corso g. garibaldi 10 torino', 'IT', '8815'],
       ['Henryka Sienkiewicza 57, Białystok', 'PL', '8809'],
       ['Henryka Sienkiewicza 57, Kraków', 'PL', '8810'],
     ] as const)
@@ -898,9 +913,14 @@ describe('suggest pipeline (#53)', () => {
     expect(otherNames('calle maria merida', 'ES')).toEqual([])
     // Nor is the town before the street.
     expect(otherNames('1010 wien mariahilfer str', 'AT')).toEqual([])
+    const asNamed = (words: string, name: string, country: string) => firstNamesAsNamed(words.split(' '), name, country).map(form => form.join(' '))
+    expect(asNamed('corso g garibaldi torino', 'corso giuseppe garibaldi', 'IT')).toEqual(['corso giuseppe garibaldi torino', 'corso garibaldi torino'])
+    expect(asNamed('jono dailides g marijampole', 'j dailides g', 'LT')).toEqual(['j dailides g marijampole'])
+    expect(asNamed('rudolf hans bartsch gasse', 'r h bartsch gasse', 'AT')).toEqual(['r h bartsch gasse'])
+    expect(asNamed('plein den haag', 'd plein', 'NL')).toEqual([])
     const [letter] = otherNames('trg b jelacica zagreb', 'HR')
-    const named = (name: string) => isOtherName({ kind: 'street', name, name_alt: [] }, 'trg b jelacica zagreb', letter!)
-    expect([named('trg bana josipa jelacica'), named('trg jelacica'), named('trg kralja jelacica')]).toEqual([true, false, false])
+    const named = (name: string) => otherNameFits({ kind: 'street', name, name_alt: [] }, 'trg b jelacica zagreb', letter!)
+    expect([named('trg bana josipa jelacica'), named('trg jelacica'), named('trg kralja jelacica')]).toEqual([1, 0.5, 0])
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {

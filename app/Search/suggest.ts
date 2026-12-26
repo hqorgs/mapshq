@@ -35,7 +35,7 @@ import { resolveLocation } from './location'
 import { floorAsWritten } from './Query/floors'
 import type { OtherName } from './givenNames'
 import type { ShorterTown } from './longerTowns'
-import { isOtherName, otherNames } from './givenNames'
+import { otherNameFits, otherNames } from './givenNames'
 import { isInShorterTown, shorterTowns, wholeTowns } from './longerTowns'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
@@ -228,6 +228,18 @@ function missingName(hit: StreetHit, reading: Hypothesis): StreetHit {
   return { ...hit, droppedTokens: (hit.droppedTokens ?? 0) + reading.nameWords!, textScore: hit.textScore * words / (words + reading.nameWords!) }
 }
 
+/**
+ * The hits of a search that asks for the query's words in another form, or
+ * without some: one that has every word asked for is as good as a match of
+ * the query. The engine scores by the number of words, so it would put a
+ * street that has four of five words typed before one that has all of three
+ * (`av. de los insurgentes sur`, #325).
+ */
+function asTyped(hits: readonly StreetHit[]): StreetHit[] {
+  const best = Math.max(0, ...hits.filter(hit => !hit.droppedTokens).map(hit => hit.textScore))
+  return hits.map(hit => hit.droppedTokens || !best ? hit : { ...hit, textScore: hit.textScore / best, inTownTyped: true })
+}
+
 /** A hit of a search without `count` first names of the street, as one that had to leave them out (#346). */
 function lackingWords(hit: StreetHit, { text }: StreetHypothesis, count: number): StreetHit {
   const words = text.split(' ').length
@@ -257,7 +269,7 @@ function lackingPostcode(hits: readonly StreetHit[], reading: Hypothesis, search
   const lacking = new Set(hits.filter(hit => hit.document.kind === 'street' && hasAllWords(hit, reading, search)))
   const near = new Set(nearPostcode([...lacking], postcodeWord))
   return hits.filter(hit => !lacking.has(hit) || near.has(hit))
-    .map(hit => near.has(hit) ? { ...hit, droppedTokens: 1, textScore: Math.max(hit.textScore, (words - 1) / words) } : hit)
+    .map(hit => near.has(hit) ? { ...hit, droppedTokens: 1, inTownTyped: true as const, textScore: Math.max(hit.textScore, (words - 1) / words) } : hit)
 }
 
 /** The hits without a document's second one. */
@@ -295,8 +307,8 @@ const MIN_TOWN_WORD = 3
  * went. So does `6 aia tnav tallinn` in Tallinn: the typo stops the engine
  * before it gets to the town, and the street is there all the same.
  */
-function isWhereTyped({ document, droppedTokens }: StreetHit, words: readonly string[], prefix: boolean): boolean {
-  if (!droppedTokens)
+function isWhereTyped({ document, droppedTokens, inTownTyped }: StreetHit, words: readonly string[], prefix: boolean): boolean {
+  if (!droppedTokens || inTownTyped)
     return true
   const last = words[words.length - 1]!
   const typed = (word: string): boolean => word === last || (prefix && last.length >= MIN_TOWN_WORD && word.startsWith(last))
@@ -792,10 +804,14 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (again.length) {
     try {
       const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
-      const known = there.hitLists.map((list, n) => {
-        const { i, shorter, noPostcode, named } = again[n]!
+      const known = there.hitLists.map((hits, n) => {
+        const { i, search, shorter, noPostcode, named } = again[n]!
+        const list = search.text === searches[i]!.text ? hits : asTyped(hits)
         if (named)
-          return list.filter(hit => isOtherName(hit.document, searches[i]!.text, named)).map(hit => lackingWords(hit, searches[i]!, named.without))
+          return list.flatMap((hit) => {
+            const fits = otherNameFits(hit.document, searches[i]!.text, named)
+            return fits ? [lackingWords(hit, searches[i]!, fits < 1 ? Math.max(1, named.without) : 0)] : []
+          })
         if (noPostcode)
           return nearPostcode(list, hypotheses[i]!.postcodeWord!).map(hit => missingPostcode(hit, hypotheses[i]!))
         return shorter ? list.filter(hit => isInShorterTown(hit.document, shorter)) : list

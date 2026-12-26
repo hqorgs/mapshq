@@ -41,7 +41,7 @@ export interface OtherName {
   family: readonly string[]
   /** Letters typed for a first name: the street has a word that starts with each. */
   initials: readonly string[]
-  /** First names typed that the street does not have. */
+  /** First names left out of `text`. */
   without: number
 }
 
@@ -100,19 +100,46 @@ export function otherNames(text: string, country: string): OtherName[] {
 }
 
 /**
- * Whether a street is the one typed with its first name in another form: it
- * has the family name, a word for each letter typed, and none that was not
- * typed where the first name is left out.
+ * How well a street is the one typed with its first name in another form, 0
+ * when it is not: it has the family name, and a word for each letter typed or
+ * no first name at all, which is half as good (Corso Garibaldi for `corso g.
+ * garibaldi`). Where first names are left out, none that was not typed.
  */
-export function isOtherName({ kind, name, name_alt }: Pick<StreetDocument, 'kind' | 'name' | 'name_alt'>, text: string, { family, initials, without }: OtherName): boolean {
+export function otherNameFits({ kind, name, name_alt }: Pick<StreetDocument, 'kind' | 'name' | 'name_alt'>, text: string, { family, initials, without }: OtherName): 0 | 0.5 | 1 {
   if (kind !== 'street')
-    return false
+    return 0
   const typed = new Set(text.split(' '))
-  return [name, ...(name_alt ?? [])].some((form) => {
+  const fits = [name, ...(name_alt ?? [])].map((form) => {
     const words = form.split(' ')
     if (!family.every(word => words.includes(word)))
-      return false
+      return 0
     const more = words.filter(word => !typed.has(word))
-    return without ? !more.length : initials.every(letter => more.some(word => word.startsWith(letter)))
+    if (!more.length)
+      return without || initials.length ? 0.5 : 1
+    return !without && initials.every(letter => more.some(word => word.startsWith(letter))) ? 1 : 0
   })
+  return fits.includes(1) ? 1 : fits.includes(0.5) ? 0.5 : 0
+}
+
+/**
+ * The words of a query as a street's name has its first names: `corso
+ * giuseppe garibaldi` for `corso g garibaldi`, and without the letter for a
+ * name with more before the family name (Trg bana Josipa Jelačića), `j
+ * dailides g` for `jono dailides g`. Empty when the name has none in another form.
+ */
+export function firstNamesAsNamed(words: readonly string[], name: string, country: string): string[][] {
+  const profile = profileFor(country)
+  if (!profile)
+    return []
+  const parts = name.split(' ')
+  const links = linkWordsOf(profile.languages)
+  // The family name comes next, after other first names at the most.
+  const family = words.findIndex((word, i) => i > 0 && isName(word) && word.length >= MIN_FAMILY_NAME && !profile.streetTypes.has(word) && !links.has(word) && parts.indexOf(word) > 0)
+  const isFirstName = (i: number, fits: (word: string) => boolean): boolean => i < family && words.slice(i, family).every(fits)
+  const missing = parts.slice(0, parts.indexOf(words[family]!)).filter(part => !words.includes(part) && !profile.streetTypes.has(part))
+  const inFull = (letter: string): string | undefined => /^[a-z]$/.test(letter) ? missing.find(part => part.length > 1 && part.startsWith(letter)) : undefined
+  if (words.some((_, i) => isFirstName(i, word => !!inFull(word))))
+    return [words.map((word, i) => isFirstName(i, word => !!inFull(word)) ? inFull(word)! : word), words.filter((_, i) => !isFirstName(i, word => !!inFull(word)))]
+  const isInitial = (word: string): boolean => isName(word) && word.length >= MIN_FAMILY_NAME && !links.has(word) && missing.includes(word[0]!)
+  return words.some((_, i) => isFirstName(i, isInitial)) ? [words.map((word, i) => isFirstName(i, isInitial) ? word[0]! : word)] : []
 }

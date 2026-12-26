@@ -18,6 +18,14 @@ export interface ShorterTown {
   text: string
   /** What was typed after it: `bei berlin`, `sachsen`. Empty when only its small words are left out of `text`. */
   site: readonly string[]
+  /** `site` is the name of a state: `hessen`. */
+  region?: true
+}
+
+/** The names of the state a street is in, folded; empty when its record has none. */
+export function regionsOf({ region, display, country }: { region?: readonly string[], display?: { region?: string }, country?: string }): string[] {
+  const names = country ? profileFor(country)?.regionNames[display?.region ?? ''] : undefined
+  return [...region ?? [], ...(names ?? []).map(name => foldText(name))]
 }
 
 /** The text with less of its town's name, the likeliest first; empty when nothing in it says where a town lies. */
@@ -33,7 +41,7 @@ export function shorterTowns(text: string, country: string): ShorterTown[] {
   }
   const region = Object.values(profile.regionNames).flat().map(name => foldText(name)).filter(name => text.endsWith(` ${name}`)).sort((a, b) => b.length - a.length)[0]
   const rest = region ? text.slice(0, -region.length - 1) : ''
-  return region && rest.split(' ').length > MIN_WORDS_BEFORE - 1 ? [{ text: rest, site: region.split(' ') }] : []
+  return region && rest.split(' ').length > MIN_WORDS_BEFORE - 1 ? [{ text: rest, site: region.split(' '), region: true }] : []
 }
 
 /**
@@ -71,15 +79,23 @@ function abbreviates(short: string, word: string): boolean {
  * have the rest shortened, `Weiden i.d. OPf.`, but nothing else after the name:
  * Neustadt an der Weinstraße is not Neustadt an der Aisch.
  */
-export function isInShorterTown(doc: Pick<StreetDocument, 'kind' | 'locality' | 'country' | 'display'>, { text, site }: ShorterTown): boolean {
+export function isInShorterTown(doc: Pick<StreetDocument, 'kind' | 'locality' | 'country' | 'display'> & Partial<Pick<StreetDocument, 'region'>>, { text, site, region }: ShorterTown): boolean {
   if (!site.length)
     return true
+  // Frankfurt in Hessen is not the one in Brandenburg, whose name is no longer there (#330).
+  const regions = region ? regionsOf(doc) : []
+  const inRegion = regions.includes(site.join(' '))
+  if (regions.length && !inRegion)
+    return false
+  const languages = profileFor(doc.country)?.languages ?? []
   return doc.kind === 'street' && ownTowns(doc).some((town) => {
     const parts = town.split(' ')
     for (let n = parts.length; n > 0; n--) {
       if (!text.endsWith(` ${parts.slice(0, n).join(' ')}`))
         continue
       const rest = parts.slice(n)
+      if (inRegion && rest[0] && saysWhereTownLies(rest[0], languages))
+        return true
       let from = 0
       return rest.every((part) => {
         const next = site.findIndex((word, i) => i >= from && abbreviates(part, word))
