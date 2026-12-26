@@ -99,6 +99,23 @@ describe('Typesense adapter (#46)', () => {
     expect(found!.every(h => h.document.kind === 'street')).toBe(true)
   })
 
+  it('asks near a point by the cells alone, and checks the country and the kind itself (#343)', async () => {
+    const hit = (id: string, kind: string, country: string) => ({ id, kind, country, name: 'klek', location: [46, 14], importance: 1, locality: ['ljubljana'] })
+    const near = { text: 'klek', countries: ['SI'], kinds: ['street' as const], proximity: { lat: 46, lng: 14 }, limit: 20 }
+    const few = fakeDriver({ hits: [hit('1', 'place', 'SI'), hit('2', 'street', 'SI'), hit('3', 'street', 'IT')] })
+    const [streets] = await new TypesenseStreetIndex(few.driver, { release: 'r1' }).search([near])
+    expect(few.calls.map(searches => searches.map(s => String(s.filter_by).replace(/\[\d.*\]/, '[cells]')))).toEqual([['cell:=[cells]', 'country:=[`SI`]']])
+    expect(streets!.map(h => h.document.id)).toEqual(['2'])
+
+    // Across the border there are more: a full page of them, so the country is asked for, and no kind, which all of them fit.
+    const page = (country: string) => Array.from({ length: 50 }, (_, n) => hit(`${country}${n}`, 'street', country))
+    const border = fakeDriver({ found: 5000, hits: s => page(String(s.filter_by).includes('country') ? 'SI' : 'IT') })
+    const [found] = await new TypesenseStreetIndex(border.driver, { release: 'r1' }).search([near])
+    expect(border.calls[1]!.map(s => String(s.filter_by).replace(/\[\d.*?\]/, '[cells]'))).toEqual(['cell:=[cells] && country:=[`SI`]'])
+    expect(found!.length).toBe(20)
+    expect(found!.every(h => h.document.country === 'SI')).toBe(true)
+  })
+
   it('asks for more than a page in pages, within one request (#267)', async () => {
     const at = { country: 'NL', location: [52, 4], importance: 1, locality: ['den haag'], kind: 'street' }
     const { driver, calls } = fakeDriver({ found: 120, hits: s => Array.from({ length: Math.min(Number(s.limit), 120 - Number(s.offset ?? 0)) }, (_, n) => ({ ...at, id: String(Number(s.offset ?? 0) + n), name: 'plein' })) })
@@ -307,7 +324,7 @@ describe('Typesense adapter (#46)', () => {
     // More than letterHintPages pages: the engine looks for the letter, as a filter beside the others (#262).
     const letterD = '(name: d* || name_alt: d* || locality: d* || postcodes: d*)'
     const filtered = (search: Record<string, unknown>): boolean => String(search.filter_by ?? '').includes(': d*')
-    const many = fakeDriver({ hits: s => filtered(s) ? [doc('2', 'Westfield Drive')] : [doc('1', 'Westfield')], found: 5031 })
+    const many = fakeDriver({ hits: s => [{ ...(filtered(s) ? doc('2', 'Westfield Drive') : doc('1', 'Westfield')), country: 'US' }], found: 5031 })
     const [found] = await new TypesenseStreetIndex(many.driver, { release: 'r1' }).search([{ text: 'westfield d', countries: ['US'] }])
     expect(many.calls.map(c => c.map(s => [s.q, s.filter_by]))).toEqual([[['westfield', 'country:=[`US`]']], [['westfield', `country:=[\`US\`] && ${letterD}`]]])
     expect(many.calls[1]![0]).toMatchObject({ prefix: 'false,false,false,false,false', max_filter_by_candidates: config.mapshq.typesense.maxCandidates })
