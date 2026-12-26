@@ -118,7 +118,7 @@ export default new Job({
     assertNotCancelled(id)
     await StageStreetGapsJob.dispatchNow({ indexBuildId: id, country })
     assertNotCancelled(id)
-    await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })
+    await ConflateCountryJob.dispatchNow({ indexBuildId: id, country, ...(payload.overtureRelease ? { overtureRelease: payload.overtureRelease } : {}) })
     assertNotCancelled(id)
     await BuildLocalitiesJob.dispatchNow({ indexBuildId: id, country })
     assertNotCancelled(id)

@@ -2,7 +2,11 @@ import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
+import { businessSourceRelease } from '../Data/BusinessHouses'
 import { assertNoBuildCollisions, conflateCountry } from '../Data/Conflation'
+import { POSTCODE_COUNTRIES, type PostcodeFiles, postcodeFiles } from '../Data/MissingPostcodes'
+import { attachSourceReleases } from '../Data/Orchestration'
+import { overturePlacesPath } from '../Data/Pois'
 import { postTownsFile } from '../Data/PostTowns'
 import { sourceTable } from '../Data/SourcePriority'
 import DataSource from '../Models/DataSource'
@@ -11,6 +15,8 @@ import { INGESTED_STATUSES } from './StageSourceJob'
 export interface ConflateCountryPayload {
   indexBuildId: number
   country: string
+  /** The Overture release whose businesses give postcodes (#348); the pinned one when left out. */
+  overtureRelease?: string
 }
 
 /**
@@ -39,16 +45,29 @@ export default new Job({
     await markStep(build, country, 'conflating', 'running')
     try {
       const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
+      let postcodes: PostcodeFiles | undefined
+      if (POSTCODE_COUNTRIES[country]) {
+        const overtureRelease = payload.overtureRelease ?? buildConfig().overtureRelease
+        const businesses = await businessSourceRelease(country, overtureRelease)
+        if (businesses !== null)
+          await attachSourceReleases(build.id as number, [businesses])
+        postcodes = await postcodeFiles({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved, ...(businesses === null ? {} : { businesses: { places: overturePlacesPath(overtureRelease), release: overtureRelease } }) })
+      }
       const { report, skipped } = await conflateCountry({
         buildDir: dir,
         country,
         sources,
         postTowns,
+        postcodes,
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `conflating ${message}`),
       })
       const streets = await assertNoBuildCollisions(dir)
       await markStep(build, country, 'conflating', 'done')
       const pairs = report.pairs.slice(0, 10).map(p => `${p.kept} kept over ${p.removed}: ${p.rows.toLocaleString()}`).join('; ')
+      if (report.postcodes) {
+        const { missing, filled, checked, right } = report.postcodes
+        log.info(`[job] ConflateCountryJob ${country}: ${filled.toLocaleString()} of ${missing.toLocaleString()} rows without a postcode given one${checked ? `; the rule gives back ${(100 * right / checked).toFixed(2)}% of ${checked.toLocaleString()} known ones` : ''}`)
+      }
       log.info(`[job] ConflateCountryJob ${country}${skipped ? ' (already conflated, skipped)' : ''}: ${report.rowsIn.toLocaleString()} rows, ${report.duplicatesRemoved.toLocaleString()} duplicates removed (${(report.duplicateRate * 100).toFixed(2)}%), ${report.ambiguous.toLocaleString()} ambiguous kept, ${report.addresses.toLocaleString()} addresses${report.streetOnly ? ` and ${report.streetOnly.toLocaleString()} street-only rows` : ''} on ${report.streets.toLocaleString()} streets; ${streets.toLocaleString()} street ids in the build, no collision${pairs ? `; ${pairs}` : ''}`)
     }
     catch (error) {

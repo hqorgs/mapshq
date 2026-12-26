@@ -1,0 +1,214 @@
+/**
+ * Postcodes for registers that leave them out (#348).
+ *
+ * Italy's and Serbia's registers give no address a postcode, and eight of
+ * Germany's sixteen neither: 44 million addresses of release 2026-12-13.2 were
+ * answered without one. Two sources the build uses already know them:
+ *
+ * - GeoNames' postal files (licence row S30) list the codes of each town. A
+ *   town with one code has it at every address, if most of the `ASKED`
+ *   businesses nearest to it say so too.
+ * - Businesses (Overture places, S48) state their own code and have a
+ *   position. In a town with several codes, or none listed, all `ASKED`
+ *   nearest have to give the same one.
+ *
+ * Every other address stays without a postcode. Measured on six countries
+ * whose registers do give them (Overture 2026-12-16.0), the rule is right for
+ * 99.8% of Germany's and Portugal's addresses, 99.7% of Austria's, 99.4% of
+ * Slovakia's and Slovenia's and 98.8% of Czechia's. A town's one code that no
+ * business confirms is right for 75% of them in Czechia and 84% in Austria.
+ * One the register gives is never changed: those only tell how often the rule
+ * is right, and a country where that is less than `RIGHT_SHARE` takes none.
+ *
+ * Estonia's register has none either, but its codes are of single streets and
+ * houses, which neither source tells well: businesses contradict the listed
+ * code of a quarter of its villages' addresses.
+ *
+ * This runs on the conflated rows, after the streets have their keys and the
+ * duplicates are found, so no id depends on a code from here. As with the
+ * house numbers (app/Data/BusinessHouses.ts), only a business's code, country
+ * and point are read, records Foursquare contributed to are left out, and
+ * `HELD_OUT` stays unread for the accuracy run.
+ */
+
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { HELD_OUT } from './bench/recall'
+import { insideCountrySql } from './CountryBounds'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { geonamesSourceFor } from './GeoNames'
+import { withPostalFile } from './PostTowns'
+import { assertCountry, quoteSql } from './Staging'
+
+interface PostcodeCountry {
+  /** The fewest codes the country's postal file may hold: a cut-off download must not pass. */
+  minCodes: number
+}
+
+/** Countries whose register leaves out most postcodes. All three write five digits. */
+export const POSTCODE_COUNTRIES: Readonly<Record<string, PostcodeCountry>> = {
+  DE: { minCodes: 10_000 },
+  IT: { minCodes: 4_500 },
+  RS: { minCodes: 1_000 },
+}
+const CODE = '^\\d{5}$'
+
+/** How many of the nearest businesses are asked. */
+export const ASKED = 3
+/** A code is a town's or a business's only this near to the code's own point: farther off it is a mistake, or a town of the same name. */
+const CODE_KM = 20
+/** The share of known postcodes the rule must give back, once there are `CHECKED_AT_LEAST` to compare. */
+export const RIGHT_SHARE = 0.99
+export const CHECKED_AT_LEAST = 1_000
+
+/** Addresses are asked for together by squares of about 100 m, and businesses looked for in the 3 by 3 squares of about 550 m around. */
+const SPOT_LAT = 0.001
+const SPOT_LON = 0.0016
+const NEAR = 5
+
+const metres = (a: string, b: string): string =>
+  `(111195 * sqrt(pow(${a}.lat - ${b}.lat, 2) + pow((${a}.lon - ${b}.lon) * cos(radians(${b}.lat)), 2)))`
+const cell = (value: string, size: number): string => `CAST(floor(${value} / ${size}) AS INTEGER)`
+/** A town's name as the two sources both write it: `Hannover, Landeshauptstadt`, `Weiden i.d. OPf.` and `Halle (Saale)` lose what follows the name. */
+const townKey = (name: string): string => `trim(regexp_replace(lower(strip_accents(regexp_replace(${name}, '[,(/].*$', ''))), '[^\\p{L}\\p{N}]+', ' ', 'g'))`
+
+export interface PostcodeFiles {
+  /** `(code, town, lat, lon)` of GeoNames. */
+  codes: string
+  /** `(code, lat, lon)` of businesses. */
+  businesses: string
+}
+
+export interface PostcodeFilesOptions {
+  country: string
+  cacheDir: string
+  /** Slugs of the sources a build may use. */
+  approved: ReadonlySet<string>
+  /** The places theme and its release; absent while the country's places source is not cleared for ingest. */
+  businesses?: { places: string, release: string }
+  fetch?: typeof fetch
+  minCodes?: number
+}
+
+/** Writes the code and point of every business of `country`, one per code and 50 metres: a shopping street says it once. */
+export function businessPostcodesSql(input: { places: string, country: string, out: string }): string {
+  const country = assertCountry(input.country)
+  return `COPY (
+  SELECT DISTINCT trim(addresses[1].postcode) AS code, round((bbox.ymin + bbox.ymax) / 2 * 2000) / 2000 AS lat, round((bbox.xmin + bbox.xmax) / 2 * 1400) / 1400 AS lon
+  FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
+  WHERE ${insideCountrySql(country, 'bbox.xmin', 'bbox.ymin')}
+    AND upper(addresses[1].country) = ${quoteSql(country)}
+    AND regexp_matches(trim(addresses[1].postcode), ${quoteSql(CODE)})
+    AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0
+    AND NOT ${HELD_OUT}
+  ORDER BY lat, lon, code
+) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd)`
+}
+
+/** The files the rule reads, each made once; undefined for a country that needs none, or one of whose sources is not approved. */
+export async function postcodeFiles(options: PostcodeFilesOptions): Promise<PostcodeFiles | undefined> {
+  const country = options.country.toUpperCase()
+  const known = POSTCODE_COUNTRIES[country]
+  if (!known || !options.businesses || !geonamesSourceFor(country, options.approved))
+    return undefined
+  mkdirSync(options.cacheDir, { recursive: true })
+  const codes = join(options.cacheDir, `postcodes-${country}.parquet`)
+  if (!existsSync(codes)) {
+    const partial = `${codes}.${process.pid}`
+    try {
+      await withPostalFile({ country, cacheDir: options.cacheDir, fetch: options.fetch }, file => duckdbExec(`COPY (
+  SELECT DISTINCT trim(column01) AS code, ${townKey('column02')} AS town, TRY_CAST(column09 AS DOUBLE) AS lat, TRY_CAST(column10 AS DOUBLE) AS lon
+  FROM ${file} WHERE regexp_matches(trim(column01), ${quoteSql(CODE)}) AND TRY_CAST(column09 AS DOUBLE) IS NOT NULL AND TRY_CAST(column10 AS DOUBLE) IS NOT NULL
+  ORDER BY code, town
+) TO ${quoteSql(partial)} (FORMAT parquet)`))
+      const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(DISTINCT code)::INTEGER AS n FROM read_parquet(${quoteSql(partial)})`))
+      const least = options.minCodes ?? known.minCodes
+      if (row!.n < least)
+        throw new Error(`GeoNames postal codes of ${country}: ${row!.n} codes with a position, fewer than the ${least} expected`)
+      renameSync(partial, codes)
+    }
+    finally {
+      rmSync(partial, { force: true })
+    }
+  }
+  const { places, release } = options.businesses
+  const businesses = join(options.cacheDir, `business-postcodes-${release}-${country}.parquet`)
+  if (!existsSync(businesses)) {
+    const partial = `${businesses}.${process.pid}`
+    try {
+      await duckdbExec(businessPostcodesSql({ places, country, out: partial }), { s3: places.startsWith('s3://') })
+      renameSync(partial, businesses)
+    }
+    finally {
+      rmSync(partial, { force: true })
+    }
+  }
+  return { codes, businesses }
+}
+
+export interface FilledPostcodes {
+  /** Rows whose register gives no postcode, and how many got one here. */
+  missing: number
+  filled: number
+  /** Of those, by the one code of their town, and by the businesses in a town without one. */
+  byTown: number
+  byBusinesses: number
+  /** Rows whose town has one code that businesses near them do not confirm, left without one. */
+  disagreeing: number
+  /** Rows with a code of the register the rule had an answer for, and how many it gave back. */
+  checked: number
+  right: number
+}
+
+/** Whether the rule gives back the register's own codes often enough; with too few to compare, the other countries speak for it. */
+export const postcodesAgree = (counts: Pick<FilledPostcodes, 'checked' | 'right'>): boolean =>
+  counts.checked < CHECKED_AT_LEAST || counts.right / counts.checked >= RIGHT_SHARE
+
+/** The statements that write `(y, x, code)` for each square of `rows` with a postcode by the rule, and the counts. */
+export function missingPostcodesSql(input: { rows: string, files: PostcodeFiles, out: string, counts: string }): string {
+  const { rows, files } = input
+  return `CREATE TEMP TABLE codes AS SELECT * FROM read_parquet(${quoteSql(files.codes)});
+CREATE TEMP TABLE spots AS
+  SELECT ${cell('lat', SPOT_LAT)} AS y, ${cell('lon', SPOT_LON)} AS x, ${townKey(`coalesce(locality, postal_city, '')`)} AS town, avg(lat) AS lat, avg(lon) AS lon,
+    count(*) FILTER (coalesce(postcode, '') = '') AS missing, mode(nullif(trim(postcode), '')) AS own, count(*) FILTER (coalesce(postcode, '') <> '') AS known
+  FROM ${rows} GROUP BY ALL;
+CREATE TEMP TABLE by_town AS
+  SELECT s.y, s.x, s.town, min(c.code) AS code FROM spots s JOIN codes c ON c.town = s.town AND c.town <> ''
+  WHERE ${metres('s', 'c')} <= ${CODE_KM * 1000} GROUP BY ALL HAVING count(DISTINCT c.code) = 1;
+CREATE TEMP TABLE shops AS
+  SELECT b.*, ${cell('b.lat', SPOT_LAT * NEAR)} AS ny, ${cell('b.lon', SPOT_LON * NEAR)} AS nx
+  FROM read_parquet(${quoteSql(files.businesses)}) b JOIN (SELECT code, avg(lat) AS lat, avg(lon) AS lon FROM codes GROUP BY code) c USING (code) WHERE ${metres('b', 'c')} <= ${CODE_KM * 1000};
+CREATE TEMP TABLE by_shops AS
+  SELECT s.y, s.x, s.town, arg_min(b.code, ${metres('b', 's')}, ${ASKED}) AS near
+  FROM (SELECT *, ${cell('lat', SPOT_LAT * NEAR)} + dy.v AS ny, ${cell('lon', SPOT_LON * NEAR)} + dx.v AS nx FROM spots, (VALUES (-1), (0), (1)) dy(v), (VALUES (-1), (0), (1)) dx(v)) s
+  JOIN shops b ON b.ny = s.ny AND b.nx = s.nx GROUP BY ALL;
+CREATE TEMP TABLE found AS
+  SELECT s.*, t.code AS town_code, b.near, CASE WHEN t.code IS NULL THEN if(len(b.near) = ${ASKED} AND list_unique(b.near) = 1, b.near[1], NULL)
+    WHEN 2 * len(list_filter(b.near, lambda given: given = t.code)) > len(b.near) THEN t.code END AS code
+  FROM spots s LEFT JOIN by_town t USING (y, x, town) LEFT JOIN by_shops b USING (y, x, town);
+COPY (SELECT coalesce(sum(missing), 0)::BIGINT AS missing, coalesce(sum(missing) FILTER (code IS NOT NULL), 0)::BIGINT AS filled,
+  coalesce(sum(missing) FILTER (code IS NOT NULL AND town_code IS NOT NULL), 0)::BIGINT AS by_town, coalesce(sum(missing) FILTER (code IS NOT NULL AND town_code IS NULL), 0)::BIGINT AS by_businesses,
+  coalesce(sum(missing) FILTER (code IS NULL AND town_code IS NOT NULL AND len(near) > 0), 0)::BIGINT AS disagreeing,
+  coalesce(sum(known) FILTER (code IS NOT NULL), 0)::BIGINT AS checked, coalesce(sum(known) FILTER (code = own), 0)::BIGINT AS right_ones FROM found) TO ${quoteSql(input.counts)} (FORMAT json);
+COPY (SELECT y, x, town, code FROM found WHERE code IS NOT NULL AND missing > 0 ORDER BY y, x, town) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
+}
+
+/** `rows` (a FROM clause) with the codes of `found` where a row has none. An equality only, as in `postTownRowsSql`: a row with a code has no key. */
+export function filledRowsSql(rows: string, found: string): string {
+  return `(SELECT s.* REPLACE (coalesce(nullif(trim(s.postcode), ''), f.code) AS postcode) FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(found)}) f
+    ON f.y = CASE WHEN coalesce(trim(s.postcode), '') = '' THEN ${cell('s.lat', SPOT_LAT)} END AND f.x = ${cell('s.lon', SPOT_LON)} AND f.town = ${townKey(`coalesce(s.locality, s.postal_city, '')`)})`
+}
+
+/** Finds the postcodes for `rows` and writes them to `found`; the counts say 0 filled where the rule is not right often enough here. */
+export async function findMissingPostcodes(rows: string, files: PostcodeFiles, found: string): Promise<FilledPostcodes> {
+  const countsFile = `${found}.json`
+  try {
+    await duckdbExec(missingPostcodesSql({ rows, files, out: found, counts: countsFile }))
+    const c = await Bun.file(countsFile).json() as Record<'missing' | 'filled' | 'by_town' | 'by_businesses' | 'disagreeing' | 'checked' | 'right_ones', number>
+    const counts = { missing: Number(c.missing), filled: Number(c.filled), byTown: Number(c.by_town), byBusinesses: Number(c.by_businesses), disagreeing: Number(c.disagreeing), checked: Number(c.checked), right: Number(c.right_ones) }
+    return postcodesAgree(counts) ? counts : { ...counts, filled: 0, byTown: 0, byBusinesses: 0 }
+  }
+  finally {
+    rmSync(countsFile, { force: true })
+  }
+}

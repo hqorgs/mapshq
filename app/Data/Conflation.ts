@@ -45,6 +45,7 @@ import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { municipalitySourceOf } from './LocalityTable'
 import { findMissingPlaces, placedRowsSql, type PlaceColumn } from './MissingPlaces'
+import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type PostcodeFiles } from './MissingPostcodes'
 import { keyTownSql, postTownRowsSql, showsPostTown } from './PostTowns'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
@@ -62,9 +63,10 @@ import { freshWriter } from './sink'
  * nearest neighbour's, #242; 6: carries `post_town`, the town of a US ZIP code,
  * which keys a street instead of a county, #314; 7: carries it for Canada too, for finding only, #324;
  * 8: a house without a postcode takes the one another source gives it, and two sources' spellings of a street share its key, #331;
- * 9: `post_town` is a postcode's municipality in Finland, Switzerland, Luxembourg and Denmark, #319).
+ * 9: `post_town` is a postcode's municipality in Finland, Switzerland, Luxembourg and Denmark, #319;
+ * 10: Germany's, Italy's and Serbia's addresses without a postcode take one from their town and the businesses around, #348).
  */
-export const CONFLATION_VERSION = 9
+export const CONFLATION_VERSION = 10
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -223,6 +225,9 @@ keyed AS (
     ON l.cut = r.cut AND l.country = r.country AND l.street_fold = r.street_fold AND l.num = r.num AND l.un = r.un AND l.lat = r.lat AND l.lon = r.lon
 )`
 
+/** The order of the conflated file: a town's streets together, and the same on every run. */
+const CONFLATED_ORDER = 'ORDER BY locality_fold, street_fold, street_id, number, unit, source_slug, source_id, lat, lon'
+
 /**
  * The conflation query. `keys` is the numbered tuple Parquet, `ids` the
  * NDJSON Bun wrote: `{ k, id, sf, lf }` (street id, folded street, folded
@@ -271,7 +276,7 @@ SELECT
   cut, country, region, district, locality, postal_city, post_town, postcode, street, number, unit, lat, lon, placement,
   street_alt, street_fold, locality_fold
 FROM flagged
-ORDER BY locality_fold, street_fold, street_id, number, unit, source_slug, source_id, lat, lon
+${CONFLATED_ORDER}
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
 }
 
@@ -286,6 +291,8 @@ export interface ConflateReport {
   superseded?: Record<string, number>
   /** Staged rows that name no place, and how many took a neighbour's (#242). Absent for a country with a municipality source and no post towns, and before conflation version 5. */
   placeless?: { missing: number, placed: number }
+  /** Rows without a postcode and how many were given one (#348). Absent for the other countries, and before conflation version 10. */
+  postcodes?: FilledPostcodes
   /** Streets of a town that took another source's spelling of them (#331). Absent in reports before conflation version 8. */
   respelled?: number
   duplicatesRemoved: number
@@ -313,6 +320,8 @@ export interface ConflateOptions {
   sources: SourceTable
   /** `postTownsFile` of a country that writes the post town (#314). */
   postTowns?: string
+  /** `postcodeFiles` of a country whose register leaves postcodes out (#348). */
+  postcodes?: PostcodeFiles
   /** Ids of other countries already keyed in this build; collisions across countries fail too. */
   registry?: StreetIdRegistry
   onProgress?: (percent: number, message: string) => void | Promise<void>
@@ -348,6 +357,8 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   const keysTmp = `${keysOut}.tmp`
   const keyText = join(dir, 'street-keys.tmp.ndjson')
   const placesFile = join(dir, 'places.tmp.parquet')
+  const postcodesFound = join(dir, 'postcodes.tmp.parquet')
+  const filledTmp = `${out}.filled.tmp`
 
   const stagedSha256: Record<string, string> = {}
   for await (const f of new Bun.Glob('*.parquet').scan({ cwd: join(buildDir, 'stage', `country=${country}`) }))
@@ -364,6 +375,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
 
   let respelledStreets = 0
   let missingPlaces: { missing: number, placed: number } | undefined
+  let filledPostcodes: FilledPostcodes | undefined
   try {
     await progress(2, `${country}: naming places`)
     const { postTowns } = options
@@ -432,11 +444,21 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     await duckdbExec(`SET preserve_insertion_order=true; ${conflateSql({ staged, keys, ids, sources: options.sources, out: tmp, superseded: copies, towns })};`)
     rmSync(keys, { force: true })
     rmSync(ids, { force: true })
+    if (options.postcodes) {
+      // Last, so neither a street's key nor a duplicate depends on it.
+      await progress(70, `${country}: finding missing postcodes`)
+      const rows = `read_parquet(${quoteSql(tmp)})`
+      filledPostcodes = await findMissingPostcodes(rows, options.postcodes, postcodesFound)
+      if (filledPostcodes.filled) {
+        await duckdbExec(`SET preserve_insertion_order=true; COPY (SELECT * FROM ${filledRowsSql(rows, postcodesFound)} ${CONFLATED_ORDER}) TO ${quoteSql(filledTmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`)
+        renameSync(filledTmp, tmp)
+      }
+    }
     renameSync(keysTmp, keysOut)
     renameSync(tmp, out)
   }
   finally {
-    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile]) rmSync(f, { force: true })
+    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
   }
 
   await progress(85, `${country}: counting`)
@@ -455,6 +477,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     rowsIn,
     superseded,
     ...(missingPlaces ? { placeless: missingPlaces } : {}),
+    ...(filledPostcodes ? { postcodes: filledPostcodes } : {}),
     respelled: respelledStreets,
     duplicatesRemoved,
     duplicateRate: rowsIn ? duplicatesRemoved / rowsIn : 0,

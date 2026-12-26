@@ -145,7 +145,7 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
     for (const country of countries) await StageStreetGapsJob.dispatchNow({ indexBuildId: id, country })
   }
   if (step === 'conflate') {
-    for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: id, country })
+    for (const country of countries) await ConflateCountryJob.dispatchNow({ indexBuildId: id, country, overtureRelease: overture })
   }
   if (step === 'localities') {
     for (const country of countries) await BuildLocalitiesJob.dispatchNow({ indexBuildId: id, country })

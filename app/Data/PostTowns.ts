@@ -178,29 +178,18 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
   if (existsSync(file))
     return file
   mkdirSync(options.cacheDir, { recursive: true })
-  const response = await (options.fetch ?? fetch)(postTownsUrl(country))
-  if (!response.ok)
-    throw new Error(`GeoNames postal codes of ${country}: download answered ${response.status}`)
-  // Two countries' jobs can run at once: a half-written file must never be read.
-  const own = join(options.cacheDir, `post-towns-${country}.${process.pid}`)
-  const [zip, text, partial] = [`${own}.zip`, `${own}.txt`, `${own}.parquet`]
+  const partial = join(options.cacheDir, `post-towns-${country}.${process.pid}.parquet`)
   try {
-    await Bun.write(zip, response)
-    const entry = findZipEntry(zip, `${country}.txt`)
-    if (!entry)
-      throw new Error(`GeoNames postal codes of ${country}: the archive holds no ${country}.txt`)
-    await Bun.write(text, new Response(zipEntryStream(zip, entry)))
-    // country, postal code, place name, then the name and code of up to three levels: column03 and 04, 05 and 06, 07 and 08.
     const code = known.codePrefix ? `regexp_replace(trim(column01), ${quoteSql(`^${known.codePrefix}`)}, '')` : 'column01'
     const column = known.column ?? 'column02'
     const wanted = [known.codes && `regexp_matches(code, ${quoteSql(known.codes)})`, known.without && `NOT regexp_matches(code, ${quoteSql(known.without)})`].filter(Boolean)
-    await duckdbExec(`COPY (
+    await withPostalFile({ country, cacheDir: options.cacheDir, fetch: options.fetch }, rows => duckdbExec(`COPY (
   SELECT code AS postcode, any_value(region) AS region, min(town) AS town
-  FROM (SELECT ${code} AS code, ${known.regionCodes ? 'column04' : 'CAST(NULL AS VARCHAR)'} AS region, ${known.town?.(column) ?? `nullif(trim(${column}), '')`} AS town FROM read_csv(${quoteSql(text)}, delim = '\t', header = false, all_varchar = true, quote = '', names = ['column00', 'column01', 'column02', 'column03', 'column04', 'column05', 'column06', 'column07', 'column08', 'column09', 'column10', 'column11']))
+  FROM (SELECT ${code} AS code, ${known.regionCodes ? 'column04' : 'CAST(NULL AS VARCHAR)'} AS region, ${known.town?.(column) ?? `nullif(trim(${column}), '')`} AS town FROM ${rows})
   WHERE ${['town IS NOT NULL', `NOT regexp_matches(town, ${quoteSql(NO_TOWN)})`, ...wanted].join(' AND ')}
   GROUP BY code HAVING count(DISTINCT town) = 1
   ORDER BY code
-) TO ${quoteSql(partial)} (FORMAT parquet)`)
+) TO ${quoteSql(partial)} (FORMAT parquet)`))
     const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*)::INTEGER AS n FROM read_parquet(${quoteSql(partial)})`))
     const least = options.minCodes ?? known.minCodes
     if (row!.n < least)
@@ -209,7 +198,33 @@ export async function postTownsFile(options: PostTownOptions): Promise<string | 
     return file
   }
   finally {
-    for (const f of [zip, text, partial]) rmSync(f, { force: true })
+    rmSync(partial, { force: true })
+  }
+}
+
+/**
+ * Downloads a country's GeoNames postal file and hands `use` a FROM clause of its rows: country, postal
+ * code, place name, then the name and code of up to three levels (column03 and 04, 05 and 06, 07 and 08),
+ * latitude and longitude. The files are gone afterwards.
+ */
+export async function withPostalFile(options: Pick<PostTownOptions, 'country' | 'cacheDir' | 'fetch'>, use: (rows: string) => Promise<unknown>): Promise<void> {
+  const { country } = options
+  const response = await (options.fetch ?? fetch)(postTownsUrl(country))
+  if (!response.ok)
+    throw new Error(`GeoNames postal codes of ${country}: download answered ${response.status}`)
+  // Two countries' jobs can run at once: a half-written file must never be read.
+  const own = join(options.cacheDir, `postal-${country}.${process.pid}`)
+  const [zip, text] = [`${own}.zip`, `${own}.txt`]
+  try {
+    await Bun.write(zip, response)
+    const entry = findZipEntry(zip, `${country}.txt`)
+    if (!entry)
+      throw new Error(`GeoNames postal codes of ${country}: the archive holds no ${country}.txt`)
+    await Bun.write(text, new Response(zipEntryStream(zip, entry)))
+    await use(`read_csv(${quoteSql(text)}, delim = '\t', header = false, all_varchar = true, quote = '', names = ['column00', 'column01', 'column02', 'column03', 'column04', 'column05', 'column06', 'column07', 'column08', 'column09', 'column10', 'column11'])`)
+  }
+  finally {
+    for (const f of [zip, text]) rmSync(f, { force: true })
   }
 }
 

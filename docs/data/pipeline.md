@@ -180,6 +180,14 @@ The release's manifest, the release gate and publication to the artifacts bucket
   Oak PL`, `Royal Oak PLAZA`) stay two streets.
 - **Postcodes.** A house without a postcode takes the one another source gives the same house: same
   street, number and unit within 75 m. Without it the two would share no key below.
+- **Missing postcodes.** Italy's and Serbia's registers give no postcode, and half of Germany's none
+  either. Last of all, when keys and duplicates are settled, such an address takes the one code its town
+  has in GeoNames' postal file, if most of its three nearest businesses give the same one. In a town with
+  several codes all three have to agree. Every other address stays without one
+  (`app/Data/MissingPostcodes.ts`, #348), and Estonia's do, whose codes are of single streets. A
+  register's own code stays. The report's
+  `postcodes` counts them, and says how often the rule gives back a code the register does have: a
+  country where that is under 99% takes none.
 - **Copies.** A source that only republishes another staged one is left out first, and the report's
   `superseded` counts its rows: Overture's `overture-us-nad` where the direct `nad-us` is staged (#23).
 - **Duplicates.** Same `(cut, country, postcode or folded locality, folded street, number, unit)`
