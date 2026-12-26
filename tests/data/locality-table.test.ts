@@ -157,8 +157,10 @@ describe('a city known only by its districts (production: "makedonska 30 beograd
     expect(doc.d_locality).toBe('Stari Grad')
   })
 
-  it('leaves the Stari Grad of Subotica and the towns around Belgrade alone', () => {
-    expect(toDocument(row('STARI GRAD', 46.1, 19.66)).locality).toEqual(['stari grad'])
+  it('keeps Belgrade out of the Stari Grad of Subotica, whose addresses say Subotica (#361), and of the towns around it', () => {
+    const subotica = toDocument(row('STARI GRAD', 46.1, 19.66))
+    expect(subotica.locality).toEqual(['subotica', 'stari grad'])
+    expect(subotica.d_locality).toBe('Subotica')
     expect(toDocument(row('KALUĐERICA', 44.755, 20.558)).locality).toEqual(['kaluderica'])
   })
 })
