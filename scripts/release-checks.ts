@@ -201,7 +201,7 @@ const checks: Check[] = [
   [326, 'mian street boston ma', 'us', /^Main Street, .*(Boston|Charlestown).*MA/i],
   [326, '350 pakr avenue new york', 'us', /^350 Park Ave.*New York/i],
   [326, 'kign street london', 'gb', /^King Street, .*London/i],
-  [326, 'rue de la piax paris', 'fr', /^Rue de la Paix, .*Paris/i],
+  [326, 'rue de la piax paris', 'fr', /^Rue de la Paix, 75002 Paris/i],
   [326, 'lkae shore drive chicago', 'us', /Lake Shore D.*Chicago/i],
   [326, 'via del cors roma', 'it', /^Via del Corso, Roma/i],
   [325, 'av. de los insurgentes sur 1602', '', /^Avenida Insurgentes Sur 1602, .*Ciudad de México/i],
