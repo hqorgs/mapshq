@@ -24,7 +24,7 @@ const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly stri
   it: [['s', 'san', 'santa', 'sant'], ['f lli', 'fratelli'], ['gen', 'generale'], ['dott', 'dottor'], ['prof', 'professor'], ['cap', 'capitano'], ['col', 'colonnello'], ['mons', 'monsignor'], ['card', 'cardinale']],
   es: [['s', 'san'], ['sta', 'santa'], ['sto', 'santo'], ['gral', 'general'], ['dr', 'doctor'], ['cap', 'capitan'], ['cmte', 'comandante'], ['ntra', 'nuestra'], ['sra', 'senora'], ['prof', 'profesor'], ['pdte', 'presidente'], ['ing', 'ingeniero'], ['lic', 'licenciado'], ['hnos', 'hermanos'], ['fco', 'francisco']],
   pt: [['s', 'sao', 'santo'], ['sta', 'santa'], ['sto', 'santo'], ['dr', 'doutor'], ['gen', 'general'], ['prof', 'professor'], ['eng', 'engenheiro'], ['alm', 'almirante'], ['mal', 'marechal'], ['n s', 'nossa senhora']],
-  pl: [['sw', 'swietego', 'swietej'], ['ks', 'ksiedza'], ['bp', 'biskupa'], ['gen', 'generala'], ['marsz', 'marszalka'], ['dr', 'doktora'], ['prof', 'profesora'], ['plk', 'pulkownika']],
+  pl: [['sw', 'swietego', 'swietej'], ['ks', 'ksiedza'], ['bp', 'biskupa'], ['gen', 'generala'], ['marsz', 'marszalka'], ['dr', 'doktora'], ['prof', 'profesora'], ['plk', 'pulkownika'], ['por', 'porucznika'], ['kpt', 'kapitana'], ['mjr', 'majora']],
   cs: [['sv', 'svateho', 'svate'], ['gen', 'generala'], ['dr', 'doktora'], ['kpt', 'kapitana'], ['plk', 'plukovnika']],
   sk: [['sv', 'svateho', 'svatej'], ['gen', 'generala'], ['dr', 'doktora'], ['kpt', 'kapitana'], ['plk', 'plukovnika']],
 }

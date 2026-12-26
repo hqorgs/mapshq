@@ -17,6 +17,7 @@ import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
  * street from another, as in Kleine Reichenstraße.
  */
 const GIVEN_NAMES: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  cs: ['aloise', 'antonina', 'bedricha', 'bohumila', 'bohuslava', 'bozeny', 'eduarda', 'elisky', 'emila', 'frantiska', 'jana', 'jaroslava', 'jiriho', 'josefa', 'karla', 'karoliny', 'ladislava', 'leose', 'milady', 'petra', 'tomase', 'vaclava', 'viktora', 'vitezslava', 'vladimira', 'vojtecha', 'zdenka'],
   de: ['albert', 'alfred', 'anton', 'august', 'carl', 'christian', 'ernst', 'ferdinand', 'franz', 'friedrich', 'georg', 'gottfried', 'gustav', 'heinrich', 'hermann', 'hugo', 'jakob', 'johann', 'johannes', 'josef', 'joseph', 'karl', 'konrad', 'kurt', 'ludwig', 'martin', 'max', 'otto', 'paul', 'peter', 'richard', 'robert', 'rudolf', 'theodor', 'thomas', 'walter', 'werner', 'wilhelm'],
   es: ['alejandro', 'alfonso', 'andres', 'antonio', 'benito', 'carlos', 'diego', 'emiliano', 'federico', 'felipe', 'fernando', 'francisco', 'gabriel', 'guillermo', 'hernan', 'ignacio', 'jose', 'juan', 'lazaro', 'lope', 'luis', 'manuel', 'mariano', 'miguel', 'pablo', 'pedro', 'rafael', 'ramon', 'simon', 'tomas', 'venustiano', 'vicente'],
   fr: ['albert', 'alexandre', 'alphonse', 'anatole', 'andre', 'antoine', 'aristide', 'auguste', 'charles', 'emile', 'ernest', 'eugene', 'ferdinand', 'francois', 'gabriel', 'georges', 'gustave', 'henri', 'honore', 'jacques', 'jean', 'jules', 'leon', 'louis', 'marcel', 'maurice', 'paul', 'pierre', 'raymond', 'rene', 'robert', 'roger', 'victor'],
@@ -24,7 +25,8 @@ const GIVEN_NAMES: Readonly<Partial<Record<Language, readonly string[]>>> = {
   it: ['alessandro', 'antonio', 'camillo', 'carlo', 'cesare', 'cristoforo', 'enrico', 'francesco', 'gabriele', 'giacomo', 'giosue', 'giovanni', 'giulio', 'giuseppe', 'guglielmo', 'leonardo', 'luigi', 'michelangelo', 'nazario', 'piero', 'pietro', 'umberto', 'vincenzo'],
   lt: ['antano', 'jono', 'juozo', 'jurgio', 'kazio', 'kazimiero', 'kristijono', 'petro', 'simono', 'stasio', 'vinco'],
   lv: ['andreja', 'jana', 'karla', 'krisjana', 'petera'],
-  pl: ['adama', 'aleksandra', 'andrzeja', 'bartosza', 'boleslawa', 'elizy', 'emilii', 'franciszka', 'fryderyka', 'gabriela', 'henryka', 'ignacego', 'jana', 'jozefa', 'juliana', 'juliusza', 'kazimierza', 'marii', 'mikolaja', 'romana', 'stanislawa', 'stefana', 'stefanii', 'tadeusza', 'wincentego', 'witolda', 'wladyslawa', 'wojciecha', 'zygmunta'],
+  pl: ['adama', 'aleksandra', 'andrzeja', 'antoniego', 'bartosza', 'boleslawa', 'elizy', 'emilii', 'franciszka', 'fryderyka', 'gabriela', 'henryka', 'hugona', 'ignacego', 'jakuba', 'jana', 'jerzego', 'jozefa', 'juliana', 'juliusza', 'karola', 'kazimierza', 'leona', 'ludwika', 'marii', 'michala', 'mikolaja', 'piotra', 'romana', 'stanislawa', 'stefana', 'stefanii', 'tadeusza', 'wincentego', 'witolda', 'wladyslawa', 'wojciecha', 'zygmunta'],
+  sk: ['andreja', 'antona', 'bozeny', 'emila', 'eugena', 'frantiska', 'gejzu', 'imricha', 'ivana', 'jakuba', 'jana', 'janka', 'jozefa', 'juraja', 'karola', 'ladislava', 'ludovita', 'martina', 'mateja', 'michala', 'milana', 'mikulasa', 'miroslava', 'pavla', 'petra', 'samuela', 'stefana', 'viktora', 'vladimira'],
   sr: ['cara', 'djordja', 'ive', 'jovana', 'mihajla', 'milosa', 'nikole', 'petra', 'stefana', 'vuka'],
 }
 

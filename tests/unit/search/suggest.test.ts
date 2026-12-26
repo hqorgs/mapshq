@@ -895,6 +895,8 @@ describe('suggest pipeline (#53)', () => {
       street('8811', 'DE', 'Reichenstraße', 'Hamburg'), street('8812', 'HR', 'Jelačićev trg', 'Karlovac'),
       street('8813', 'IT', 'Corso Garibaldi', 'Milano'), street('8814', 'IT', 'Corso Giuseppe Garibaldi', 'Legnano', 900_000),
       street('8815', 'IT', 'Corso Giuseppe Garibaldi', 'Torino'), { ...street('8816', 'IT', 'Corso Giuseppe Garibaldi', 'Ivrea', 900_000), locality: ['ivrea', 'torino'] },
+      { ...street('8817', 'SK', 'J. Kráľa', 'Senica'), postcodes: ['90501'] }, street('8818', 'SK', 'Hviezdoslavova', 'Senica', 900_000),
+      street('8819', 'CZ', 'Nerudova', 'Kolín', 900_000), street('8820', 'CZ', 'Karla Čapka', 'Kolín'), street('8821', 'PL', 'por. Francisa Akinsa', 'Łomianki'),
     ])
     await index.activate('people')
     const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
@@ -909,6 +911,9 @@ describe('suggest pipeline (#53)', () => {
       ['corso g. garibaldi 10 torino', 'IT', '8815'],
       ['Henryka Sienkiewicza 57, Białystok', 'PL', '8809'],
       ['Henryka Sienkiewicza 57, Kraków', 'PL', '8810'],
+      ['Janka Kráľa 727, 905 01 Senica', 'SK', '8817'],
+      ['K. Čapka 5, Kolín', 'CZ', '8820'],
+      ['Porucznika Francisa Akinsa 6, Łomianki', 'PL', '8821'],
     ] as const)
       expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:street:${id}`])
     // Any other word tells one street from another.
