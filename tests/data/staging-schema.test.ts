@@ -330,7 +330,10 @@ describe('staging schema (#21)', () => {
       'No. 5 RD': 'No. 5 RD',
       'Line 6 RD': 'Line 6 RD',
       'Old Route 5 RD': 'Old Route 5 RD',
-      'Range Road 222 RD S': 'Range Road 222 RD S',
+      // Its type is there already.
+      'Range Road 222 RD S': 'Range Road 222 S',
+      'Range Road 242.3 RD': 'Range Road 242.3',
+      'Mackenzie Hwy 20 HWY': 'Mackenzie Hwy 20',
       // Prince Edward Island's route is another name of the road.
       'Blooming Point - RTE 218 RD': 'Blooming Point RD',
       'Maple Leaf - RTE 179 LANE': 'Maple Leaf Lane',

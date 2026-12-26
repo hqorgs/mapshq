@@ -246,6 +246,9 @@ SELECT
     WHEN country = 'CA' AND NOT regexp_matches(tail.name, '^\d') AND (tail.type IN ('RUE', 'CH', 'BOUL', 'RLE', 'CROIS', 'MONTÉE')
       OR address_levels[1].value IN ('NB', 'NS') AND tail.type = 'ALLÉE' OR address_levels[1].value = 'NB' AND tail.type IN ('AV', 'PROM'))
     THEN MAP {'RUE': 'rue', 'CH': 'ch.', 'BOUL': 'boul.', 'RLE': 'ruelle', 'CROIS': 'croissant', 'MONTÉE': 'montée', 'ALLÉE': 'allée', 'AV': 'av.', 'PROM': 'promenade'}[tail.type] || ' ' || tail.name || tail.side
+    -- `Range Road 242.3 RD`, `Mackenzie Hwy 20 HWY`: the type once more.
+    WHEN country = 'CA' AND regexp_matches(trim(street), '\b(Range|Township) (Road|Rd) \d[\d.]*[A-Za-z]? RD( [NSEW]{1,2})?$| (Hwy|Highway) \d+[A-Za-z]? HWY( [NSEW]{1,2})?$')
+    THEN regexp_replace(trim(street), ' (RD|HWY)( [NSEW]{1,2})?$', '\2')
     WHEN last_word IS NOT NULL THEN tail.name || ' ' || last_word || tail.side
     WHEN country = 'RS' THEN nullif(regexp_replace(trim(street), '^(\d+)\.(\p{L}{3})', '\1. \2'), '')
     WHEN country = 'CA' THEN nullif(regexp_replace(regexp_replace(trim(street),

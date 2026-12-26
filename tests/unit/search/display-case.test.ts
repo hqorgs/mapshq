@@ -35,6 +35,13 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('RD 5', en)).toBe('Rd 5')
   })
 
+  it('keeps a state before its highway, and a rural municipality', () => {
+    expect(displayCase('LA HWY 1', en)).toBe('LA Hwy 1')
+    expect(displayCase('OLD MS HWY 584', en)).toBe('Old MS Hwy 584')
+    expect(displayCase('ST HWY 7', en)).toBe('St Hwy 7')
+    expect(displayCase('RM OF DUNDURN', en)).toBe('RM of Dundurn')
+  })
+
   it('recases a street type, or words in capitals where the place writes names so (#236)', () => {
     const types = new Set(['st', 'street', 'hwy'])
     expect(displayCase('Main ST', en, { types })).toBe('Main St')

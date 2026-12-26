@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { insideCountrySql } from './CountryBounds'
 import { duckdbExec, duckdbRows } from './duckdb'
+import { northAmericanColumns } from './NorthAmericanNames'
 import { readMappingSql, resolveSourceSlug, SourceMappingError } from './sources'
 import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_COLUMN_NAMES, STAGED_POSTCODE_COLUMNS, STAGING_COLUMN_NAMES, StagingSchemaError } from './StagingSchema'
 
@@ -35,7 +36,8 @@ import { assertColumns, assertStagingColumns, PLACEMENT_VALUES, STAGED_POSTCODE_
  * New Jersey towns without their county, #314; Canadian street types written out, Serbian dates apart and
  * no doubled spaces or underscores, #317;
  * 12: a Mexican number without the older one, lot or floor behind it, and a US one without its flat, #307;
- * 13: a Canadian road's number behind its type, a French one's name behind it, and Prince Edward Island's route as its other name, #331).
+ * 13: a Canadian road's number behind its type, a French one's name behind it, and Prince Edward Island's route as its other name, #331;
+ * American towns without their state, ZIP code or remarks and no house number before a street, #307).
  */
 export const STAGING_VERSION = 13
 
@@ -102,10 +104,14 @@ const named = (col: string): string => `CASE WHEN regexp_matches(${col}, '[\\p{L
 
 /** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
 export function classifiedSql(mappingSql: string, country: string, nameless?: string): string {
+  const columns = northAmericanColumns(country)
   return `WITH raw AS (
 ${mappingSql.trim().replace(/;\s*$/, '')}
-), mapped AS (
+), ${columns.length ? `named AS (
   SELECT * REPLACE (${NAME_COLUMNS.map(named).join(', ')}) FROM raw
+), mapped AS (
+  SELECT * REPLACE (${columns.join(', ')}) FROM named` : `mapped AS (
+  SELECT * REPLACE (${NAME_COLUMNS.map(named).join(', ')}) FROM raw`}
 )
 SELECT
   m.*,

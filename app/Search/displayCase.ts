@@ -63,6 +63,10 @@ const SHOUTING: readonly Language[] = ['en', 'fr', 'es']
 const SHORT_NAMES = new Set(['ANN', 'ASH', 'BAY', 'BIG', 'DRY', 'ELK', 'ELM', 'FIR', 'FOX', 'IVY', 'JAY', 'LEE', 'OAK', 'OLD', 'OWL', 'RAY', 'RED', 'RIO', 'SKY', 'SUN'])
 /** Road classes written as a code before the road's number (`FM 1960`, `CR 12`). */
 const ROUTE_CODES = new Set(['FM', 'RM', 'CR', 'SR', 'SH', 'TR', 'IH'])
+/** Canada's rural municipalities and municipal districts (`RM of Dundurn`). */
+const RURAL = new Set(['RM', 'MD'])
+/** Two letters before `HWY` are a state (`LA Hwy 1`), but for the state highway itself and the county's. */
+const NO_STATE = new Set(['ST', 'CO'])
 /** Missouri and Wisconsin name roads by a letter or the letter doubled (`Highway EE`). */
 const LETTERED_ROUTE = /^(\p{Lu})\1$/u
 const HAS_LOWER = /\p{Ll}/u
@@ -98,7 +102,8 @@ function caseWord(word: string, first: boolean, languages: readonly Language[], 
     return 'à'
   if (/\d/.test(word) || COMPASS.has(word) || ROMAN.test(word) || [...word].length === 1)
     return word
-  if (languages.includes('en') && (INITIALS.has(word) || LETTERED_ROUTE.test(word) || (ROUTE_CODES.has(word) && /^\d+\p{L}?$/u.test(next))))
+  if (languages.includes('en') && (INITIALS.has(word) || LETTERED_ROUTE.test(word) || (ROUTE_CODES.has(word) && /^\d+\p{L}?$/u.test(next)) || (RURAL.has(word) && next.toUpperCase() === 'OF')
+    || (/^\p{Lu}{2}$/u.test(word) && !NO_STATE.has(word) && /^(?:HWY|HIGHWAY)$/i.test(next))))
     return word
   const lower = word.toLowerCase()
   if (!first && joining.has(lower))

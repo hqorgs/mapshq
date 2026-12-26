@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'bun:test'
+import { duckdbRows } from '../../app/Data/duckdb'
+import { classifiedSql } from '../../app/Data/Staging'
+
+const lit = (v: string | null): string => v === null ? 'NULL::VARCHAR' : `'${v.replaceAll('\'', '\'\'')}'`
+
+async function cleaned(country: string, rows: Array<[number: string | null, street: string, locality: string | null]>): Promise<Array<Array<string | null>>> {
+  const values = rows.map(([number, street, locality], i) => `(${i}, ${lit(number)}, ${lit(street)}, NULL::VARCHAR, ${lit(locality)}, NULL::VARCHAR, -98.0, 40.0, false)`).join(', ')
+  const sql = `SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, lon, lat, retired)`
+  const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT * FROM (${classifiedSql(sql, country)}) ORDER BY seq`))
+  return out.map(row => [row.number!, row.street!, row.locality!])
+}
+
+describe('what American registers write into the wrong column (#307)', () => {
+  it('takes the house number from before the street, unless the street is named so', async () => {
+    const kept: Array<[string, string]> = [['200', '200 Street NW'], ['500', '500 West St'], ['100', '100 Mile House RD'], ['200', '200 Ave B'], ['12', '12 Oaks Farm Road'], ['4675', '467 Hwy 24'], ['350', '350 N']]
+    expect(await cleaned('CA', [['712068', '712068 Range Road 74', 'Wembley'], ...kept.map(([n, s]): [string, string, string] => [n, s, 'X'])]))
+      .toEqual([['712068', 'Range Road 74', 'Wembley'], ...kept.map(([n, s]) => [n, s, 'X'])])
+    expect(await cleaned('US', [['7390', '7390 MS HWY 584', 'X'], ['12', 'CR 1515*', 'X'], [null, 'Main St', 'X']]))
+      .toEqual([['7390', 'MS HWY 584', 'X'], ['12', 'CR 1515', 'X'], [null, 'Main St', 'X']])
+    expect(await cleaned('FR', [['712', '712 Rue Haute', 'X']])).toEqual([['712', '712 Rue Haute', 'X']])
+  })
+
+  it('joins a fraction or a letter to its number', async () => {
+    expect((await cleaned('US', [['520 -1/2', 'Main St', 'X'], ['13759 -A', 'Main St', 'X'], ['721-781', 'Main St', 'X']])).map(row => row[0])).toEqual(['520 1/2', '13759 A', '721-781'])
+  })
+
+  it('names a town without its state, ZIP code, remarks and stray marks', async () => {
+    const towns: Array<[string, string | null]> = [
+      ['SILVER CITY, NM', 'SILVER CITY'], ['MIDKIFF 79755', 'MIDKIFF'], ['DRAPER CITY (SL CO)', 'DRAPER CITY'], ['Rockport ( Lamar)', 'Rockport'], ['HOLLISTER,', 'HOLLISTER'],
+      ['GULF PARK ESTAT*', 'GULF PARK ESTATES'], ['BR0WNSBORO', 'BROWNSBORO'], ['Weatherf0rd', 'Weatherford'], ['79714', null], ['1-WS-2', null],
+      // Names with a digit or a comma of their own.
+      ['T7 R9 NWP', 'T7 R9 NWP'], ['Salem, Mannington Township', 'Salem, Mannington Township'], ['St. Louis', 'St. Louis'],
+    ]
+    expect((await cleaned('US', towns.map(([town]) => ['5', 'Main St', town]))).map(row => row[2])).toEqual(towns.map(([, town]) => town))
+  })
+})

@@ -1,0 +1,50 @@
+/**
+ * What the registers of the United States and Canada write into the wrong
+ * column (#307). Every source of the two countries passes through here, since
+ * the same county's rows reach us through more than one of them.
+ *
+ *   - The house number again before the street: `712068 Range Road 74` at
+ *     712068, on 31,000 rows. A street that begins with the number by chance
+ *     keeps it: 200 Street NW, 500 West Street, 100 Mile House Road.
+ *     A star behind the name (`CR 1515*`) is a note to someone else.
+ *   - `520 -1/2` and `13759 -A` for 520 1/2 and 13759 A (17,000 rows).
+ *   - A town with its state, its ZIP code, a remark or a stray mark:
+ *     `SILVER CITY, NM`, `MIDKIFF 79755`, `DRAPER CITY (SL CO)`, `HOLLISTER,`.
+ *     A town that is only a ZIP code or a survey code (`1-WS-2`) is none, and
+ *     the row takes the post town of its ZIP code. `BR0WNSBORO` has a zero for
+ *     its letter.
+ */
+
+/** Words that belong to a number before them, so the two are the street's name. */
+const NUMBERED = 'AVE?|AVENUE|ST|STREET|RD|ROAD|CT|COURT|PL|PLACE|LN|LANE|DR|DRIVE|TER|TERRACE|CIR|CIRCLE|CRES|CRESCENT|WAY|LOOP|BLVD|BOULEVARD|TRAIL|TRL|MILE|MILES|SIDEROAD|LINE|CONCESSION|OAKS|ACRES|ACRE'
+const SIDE = 'N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST'
+
+const rest = 'trim(substr(street, length(number) + 2))'
+const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || ' ')
+      AND regexp_matches(${rest}, '^\\p{L}\\S* +\\S')
+      AND NOT regexp_matches(${rest}, '^(${NUMBERED})\\b|^(${SIDE}) \\S+$', 'i')
+    THEN ${rest} WHEN ends_with(street, '*') THEN rtrim(street, '* ') ELSE street END AS street`
+
+const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
+
+/** `col` as the name of a town in the United States, or NULL. */
+function town(col: string): string {
+  const steps: Array<[pattern: string, replacement: string]> = [
+    ['^\\d{5}(-\\d{4})?$|^\\d-[A-Z]{2}-\\d+$', ''],
+    ['^([^(]+?) *\\(.*$', '\\1'],
+    [' ESTAT\\*$', ' ESTATES'],
+    ['(\\p{L}), ?[A-Z]{2}$', '\\1'],
+    ['(\\p{L})( \\d{5}|,)$', '\\1'],
+    ['(\\p{Lu})0(\\p{Lu}|$)', '\\1O\\2'],
+    ['(\\p{Ll})0(\\p{Ll}|$)', '\\1o\\2'],
+  ]
+  const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `trim(${col})`)
+  return `CASE WHEN regexp_matches(${col}, '[\\d(,*]') THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
+}
+
+/** The columns of a staged row to replace, for `SELECT * REPLACE (…)`; empty for every other country. */
+export function northAmericanColumns(country: string): string[] {
+  if (country === 'US')
+    return [STREET, NUMBER, town('locality'), town('postal_city')]
+  return country === 'CA' ? [STREET] : []
+}
