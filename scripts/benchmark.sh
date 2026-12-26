@@ -133,7 +133,7 @@ case "$MAPS_BENCH_RUN" in
   checks)
     # Under its own id, where the API looks for a release.
     ./buddy maps:fetch --release "$MAPS_BENCH_RELEASE" --dir "$WORKDIR/releases/$MAPS_BENCH_RELEASE" ${MAPS_BENCH_REFUSED:+--refused}
-    MAPS_ARTIFACTS_PATH="$WORKDIR/releases" measure "checks.json" bench:checks --release "$MAPS_BENCH_RELEASE" || status=1
+    MAPS_ARTIFACTS_PATH="$WORKDIR/releases" bun scripts/word-probe.ts "$MAPS_BENCH_RELEASE" 2>&1 | tee "$JOB_ARTIFACT_DIR/word-probe.txt" || status=1
     ;;
   recall)
     # Addresses businesses give of themselves, which the release was not built from (#319).
