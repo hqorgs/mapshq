@@ -33,8 +33,14 @@ const JOINING_WORDS: Partial<Record<Language, readonly string[]>> = {
   it: ['di', 'del', 'della', 'dei', 'delle', 'degli', 'e'],
   nl: ['van', 'de', 'der', 'den', 'het', 'en', 'op', 'aan'],
   el: ['και', 'του', 'της', 'των'],
+  no: ['i', 'på', 'ved', 'og', 'av'],
+  da: ['i', 'på', 'ved', 'og', 'af'],
+  sv: ['i', 'på', 'vid', 'och', 'av'],
   de: ['am', 'an', 'der', 'den', 'dem', 'des', 'im', 'in', 'zum', 'zur', 'bei', 'auf', 'und', 'von'],
 }
+
+/** Languages whose word for "in" is one letter, which otherwise reads as a numeral. */
+const IN_IS_I: readonly Language[] = ['no', 'da', 'sv']
 
 /** Elided articles before an apostrophe, written in lower case inside a name. */
 const ELIDED: Partial<Record<Language, readonly string[]>> = {
@@ -106,6 +112,9 @@ function caseBare(word: string, first: boolean, languages: readonly Language[], 
     return ordinal[1]! + ordinal[2]!.toLowerCase()
   if (!first && word === 'À' && languages.includes('fr'))
     return 'à'
+  // `MO I RANA` lies in Rana, and `KARL I` is the first.
+  if (!first && word === 'I' && next && languages.some(l => IN_IS_I.includes(l)))
+    return 'i'
   if (/\d/.test(word) || COMPASS.has(word) || ROMAN.test(word) || [...word].length === 1)
     return word
   if (languages.includes('en') && (INITIALS.has(word) || LETTERED_ROUTE.test(word) || (ROUTE_CODES.has(word) && /^\d+\p{L}?$/u.test(next)) || (RURAL.has(word) && next.toUpperCase() === 'OF')

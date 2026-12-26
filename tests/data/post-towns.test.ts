@@ -8,9 +8,10 @@ import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbPlan, duckdbRows } from '../../app/Data/duckdb'
 import { placedRowsSql } from '../../app/Data/MissingPlaces'
 import { buildCountryPostcodes } from '../../app/Data/Postcodes'
-import { postTownRowsSql, postTownsFile, postTownsUrl, shownTown, showsPostTown } from '../../app/Data/PostTowns'
+import { keyTownSql, postTownRowsSql, postTownsFile, postTownsUrl, shownTown, showsPostTown, writtenTownSql } from '../../app/Data/PostTowns'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { canonicalStreetKey, streetIdOfKey } from '../../app/Data/StreetKey'
 import { zipBytes } from '../fixtures/ip'
 
 // Each case runs several DuckDB processes.
@@ -118,6 +119,24 @@ describe('US post towns (#314)', () => {
     expect(shownTown({ country: 'US', municipality: 'Lakewood', postTown: 'Denver' })).toBe('Lakewood')
     expect(shownTown({ country: 'US', locality: 'Fairfax County', municipality: 'Tysons', postTown: 'Mc Lean' })).toBe('Mc Lean')
     expect(shownTown({ country: 'FR', postalCity: 'Paris', municipality: 'Paris 2e' })).toBe('Paris')
+  })
+
+  it('writes the post office of a Norwegian address, and its municipality where it has none (#344)', async () => {
+    const shown = (postalCity: string | null, locality = 'Ringerike'): string | undefined => shownTown({ country: 'NO', locality, postalCity })
+    expect(shown('HØNEFOSS')).toBe('HØNEFOSS')
+    expect(shown('KRISTIANSAND S', 'Kristiansand')).toBe('KRISTIANSAND')
+    expect(shown('SANDE I VESTFOLD', 'Holmestrand')).toBe('SANDE I VESTFOLD')
+    expect(shown(null)).toBe('Ringerike')
+    // A place without street names goes by its own name.
+    expect(shownTown({ country: 'SI', locality: 'Klek', postalCity: 'Trbovlje' })).toBe('Trbovlje')
+    expect(shownTown({ country: 'SI', locality: 'Klek', postalCity: 'Trbovlje', village: true })).toBe('Klek')
+    expect(shownTown({ country: 'SE', locality: 'Malmö', postalCity: 'Limhamn' })).toBe('Malmö')
+    const row = (country: string, locality: string, postal: string | null): string => `SELECT '${country}' AS country, '${locality}' AS locality, ${lit(postal)} AS postal_city, NULL::VARCHAR AS post_town`
+    const rows = [row('NO', 'Ringerike', 'HØNEFOSS'), row('NO', 'Kristiansund', 'KRISTIANSUND N'), row('NO', 'Oslo', null), row('SE', 'Malmö', 'Limhamn')].join(' UNION ALL ')
+    const written = await Array.fromAsync(duckdbRows<{ written: string, key: string }>(`SELECT ${writtenTownSql('r')} AS written, ${keyTownSql('r')} AS key FROM (${rows}) r`))
+    expect(written.map(r => r.written).sort()).toEqual(['HØNEFOSS', 'KRISTIANSUND', 'Malmö', 'Oslo'])
+    // The street keeps its id: that is still made with the municipality.
+    expect(written.map(r => r.key).sort()).toEqual(['Kristiansund', 'Malmö', 'Oslo', 'Ringerike'])
   })
 
   it('shows a street and a ZIP code with their post town, and finds them by the municipality too', async () => {
@@ -257,4 +276,42 @@ describe('the municipality of a postcode (#319)', () => {
       expect(showsPostTown(country)).toBe(false)
     })
   }
+})
+
+describe('the post office of a Norwegian or Slovenian street (#344)', () => {
+  let dir: string
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-post-offices-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('is shown on it, and the street is found by its municipality or village too', async () => {
+    const build = async (country: string, rows: Array<[string, string, string | null, string, string | null, string, number, number]>): Promise<Array<Record<string, any>>> => {
+      const buildDir = join(dir, country)
+      const stage = join(buildDir, 'stage', `country=${country}`)
+      const slug = `overture-${country.toLowerCase()}`
+      mkdirSync(stage, { recursive: true })
+      const staged = rows.map(([id, locality, postal, postcode, street, number, lat, lon]) => {
+        const row: Partial<Record<keyof StagingRow, string>> = {
+          source_slug: lit(slug), source_id: lit(id), country: lit(country), locality: lit(locality), postal_city: lit(postal), postcode: lit(postcode),
+          street: lit(street), number: lit(number), lat: `${lat}::DOUBLE`, lon: `${lon}::DOUBLE`, placement: '\'rooftop\'', retired: 'false',
+        }
+        return `(${STAGING_COLUMN_NAMES.map(column => row[column as keyof StagingRow] ?? 'NULL::VARCHAR').join(', ')})`
+      })
+      await duckdbExec(`COPY (SELECT * FROM (VALUES ${staged.join(', ')}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+      await conflateCountry({ buildDir, country, sources: sourceTable([{ slug, provider: 'overture' }]) })
+      await clusterCountry({ buildDir, country })
+      return new TextDecoder().decode(Bun.zstdDecompressSync(await Bun.file(countryDocsFile(buildDir, country)).bytes())).trim().split('\n').map(line => JSON.parse(line))
+    }
+    const norway = await build('NO', [
+      ['a', 'RINGERIKE', 'HØNEFOSS', '3510', 'Kong Rings gate', '7', 60.1677, 10.2578],
+      ['b', 'RANA', 'MO I RANA', '8622', 'Nordahl Griegs gate', '1', 66.3128, 14.1428],
+      ['c', 'OSLO', null, '0166', 'Pilestredet', '31', 59.9188, 10.7374],
+    ])
+    expect(norway.map(d => [d.d_street, d.d_locality]).sort()).toEqual([['Kong Rings gate', 'Hønefoss'], ['Nordahl Griegs gate', 'Mo i Rana'], ['Pilestredet', 'Oslo']])
+    const kongRings = norway.find(d => d.d_street === 'Kong Rings gate')!
+    expect(kongRings.locality).toEqual(['honefoss', 'ringerike'])
+    // Made with the municipality, as in every release before.
+    expect(kongRings.id).toBe(String(streetIdOfKey(canonicalStreetKey({ country: 'NO', locality: 'RINGERIKE', street: 'Kong Rings gate' }))))
+    const slovenia = await build('SI', [['a', 'Klek', 'Trbovlje', '1420', 'Klek', '32', 46.13, 15.03], ['b', 'Dobovec', 'Trbovlje', '1420', null, '5', 46.11, 15.06]])
+    expect(slovenia.map(d => [d.d_street, d.d_locality, d.locality]).sort()).toEqual([['Dobovec', 'Dobovec', ['dobovec', 'trbovlje']], ['Klek', 'Trbovlje', ['trbovlje', 'klek']]])
+  })
 })

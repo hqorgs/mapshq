@@ -104,6 +104,19 @@ const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|plantation)$)|(^(charter
 
 export const showsPostTown = (country: string): boolean => SHOWN_IN.includes(country.toUpperCase())
 
+/**
+ * Countries that write the name of the post office, which their register gives
+ * beside the municipality or village. Norway's names 76,477 of 118,336 streets
+ * by a municipality nobody writes: Kong Rings gate, 3510 Hønefoss, lies in
+ * Ringerike, and Mosjøen in Vefsn. Klek 32, 1420 Trbovlje, is in the village
+ * of Klek (#344).
+ */
+const WRITES_POSTAL_CITY: readonly string[] = ['NO', 'SI']
+/** The part of the country in a post office's name: Kristiansand S, which people write as Kristiansand. */
+const PART_LETTER = ' [NSØV]$'
+
+const writesPostalCity = (row: string): string => `${row}.country IN (${WRITES_POSTAL_CITY.map(code => `'${code}'`).join(', ')})`
+
 const inPostTownCountry = (row: string): string => `${row}.country IN (${SHOWN_IN.map(code => `'${code}'`).join(', ')})`
 
 /** The place that tells a row's street from others of its name; null when it names none. */
@@ -112,9 +125,10 @@ export const keyTownSql = (row: string): string =>
 
 /** The town an address is written with, for a ZIP code's own towns. */
 export const writtenTownSql = (row: string): string =>
-  `CASE WHEN ${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i')) THEN coalesce(${row}.postal_city, ${row}.post_town, ${row}.locality) ELSE ${row}.locality END`
+  `CASE WHEN ${writesPostalCity(row)} THEN coalesce(regexp_replace(${row}.postal_city, '${PART_LETTER}', ''), ${row}.locality) WHEN ${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i')) THEN coalesce(${row}.postal_city, ${row}.post_town, ${row}.locality) ELSE ${row}.locality END`
 
 const division = new RegExp(DIVISION, 'i')
+const partLetter = new RegExp(PART_LETTER)
 
 export interface TownsOfStreet {
   country: string
@@ -126,10 +140,14 @@ export interface TownsOfStreet {
   municipality?: string | null
   /** The town of its ZIP code. */
   postTown?: string | null
+  /** It is a place without street names, which goes by its own name and not its post office's. */
+  village?: boolean
 }
 
 /** The town a street is shown with. */
-export function shownTown({ country, locality, postalCity, municipality, postTown }: TownsOfStreet): string | undefined {
+export function shownTown({ country, locality, postalCity, municipality, postTown, village }: TownsOfStreet): string | undefined {
+  if (postalCity && !(village && locality) && WRITES_POSTAL_CITY.includes(country))
+    return postalCity.replace(partLetter, '')
   if (!showsPostTown(country))
     return locality ?? postalCity ?? municipality ?? undefined
   const written = (town?: string | null): string | undefined => town && !division.test(town) ? town : undefined

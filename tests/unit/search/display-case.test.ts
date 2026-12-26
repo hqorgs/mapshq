@@ -19,6 +19,15 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('JAMES J STORROW MEMORIAL DRIVE', en)).toBe('James J Storrow Memorial Drive')
   })
 
+  it('writes a Scandinavian "in" and "on" in lower case, and a king\'s number as it is', () => {
+    expect(displayCase('MO I RANA', ['no'])).toBe('Mo i Rana')
+    expect(displayCase('NES PÅ HEDMARKEN', ['no'])).toBe('Nes på Hedmarken')
+    expect(displayCase('KRISTIANSAND S', ['no'])).toBe('Kristiansand S')
+    expect(displayCase('NYKØBING I ODSHERRED', ['da'])).toBe('Nykøbing i Odsherred')
+    expect(displayCase('KONG HÅKON I', ['no'])).toBe('Kong Håkon I')
+    expect(displayCase('PLAÇA JAUME I DE BARCELONA', ['ca'])).toBe('Plaça Jaume I de Barcelona')
+  })
+
   it('keeps compass points, single letters, Roman numerals and codes as written', () => {
     expect(displayCase('PENNSYLVANIA AVENUE NW', en)).toBe('Pennsylvania Avenue NW')
     expect(displayCase('E STREET SW', en)).toBe('E Street SW')
