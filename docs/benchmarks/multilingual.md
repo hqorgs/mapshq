@@ -40,7 +40,7 @@ only: no address comes from these sources.
 | Region | Source | Streets given both names in a sample |
 |---|---|---|
 | Brussels | UrbIS address layer (S50) | 1,795 of 1,818 in the centre |
-| Helsinki, Espoo, Vantaa, Kauniainen | Address catalogue (S51) | 587 of 593 in central Helsinki |
+| Finland | The population register's buildings, by street and postcode (S83, #364). Until then the Helsinki region's address catalogue (S51): 587 of 593 in central Helsinki | 33,086 streets of the 293,663 have a Swedish name |
 | South Tyrol | Official street register (S52) | 5,220 of 5,340 in the province |
 
 4,178 sampled queries in central Brussels, Helsinki and Bolzano rank no worse than without the names.

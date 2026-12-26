@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 10 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 59 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 60 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S82) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S83) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -176,8 +176,9 @@ Names only (#257): the street's other official name is searched and shown, no ad
 | Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
 |---|---|---|---|---|---|---|
 | S50 | UrbIS vector data of the Brussels-Capital Region (Paradigm), address layer: French and Dutch names of streets and their municipalities | `CC0-1.0`: "no conditions for reuse, the data is in the public domain" (stated by the download service for all its layers) | None required. Courtesy credit "Street names from UrbIS (Paradigm, Brussels-Capital Region)". Docs | Yes | Yes, unrestricted | Approved |
-| S51 | Helsinki metropolitan area address catalogue (cities of Helsinki, Espoo, Vantaa and Kauniainen, on Helsinki Region Infoshare): Finnish and Swedish street names | `CC-BY-4.0` | "Street names from the Helsinki metropolitan area address catalogue, cities of Helsinki, Espoo, Vantaa and Kauniainen (Helsinki Region Infoshare), CC BY 4.0, modified by MapsHQ". Coverage page, attribution endpoint, docs | Yes | Yes, credit travels | Approved with conditions |
+| S51 | Helsinki metropolitan area address catalogue (cities of Helsinki, Espoo, Vantaa and Kauniainen, on Helsinki Region Infoshare): Finnish and Swedish street names. No longer read: S83 has the whole country | `CC-BY-4.0` | "Street names from the Helsinki metropolitan area address catalogue, cities of Helsinki, Espoo, Vantaa and Kauniainen (Helsinki Region Infoshare), CC BY 4.0, modified by MapsHQ". Coverage page, attribution endpoint, docs | Yes | Yes, credit travels | Approved with conditions |
 | S52 | Official street register of South Tyrol (Stradario ufficiale, Provincia autonoma di Bolzano), address layer: Italian and German names of streets and their municipalities | `CC0-1.0` (stated by the province's open data catalogue) | None required. Courtesy credit "Street names from the official street register of South Tyrol (Provincia autonoma di Bolzano / Autonome Provinz Bozen)". Docs | Yes | Yes, unrestricted | Approved |
+| S83 | Finland, addresses of buildings (Rakennusten osoitetiedot, Digital and Population Data Services Agency), the last open file of 3 February 2025 as kept by FUNET: Finnish and Swedish names of streets by postcode and municipality | `CC-BY-4.0` | "Street names from Rakennusten osoitetiedot (Digital and Population Data Services Agency, 3 February 2025), CC BY 4.0, modified by MapsHQ". Coverage page, attribution endpoint, docs | Yes | Yes, credit travels | Approved with conditions |
 
 ### Streets people know
 

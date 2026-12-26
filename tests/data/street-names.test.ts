@@ -19,12 +19,42 @@ Addresses.7,Dreef,Dreef,Anderlecht,Anderlecht
 Addresses.5,Rue Neuve,Nieuwstraat,Bruxelles,Brussel
 Addresses.6,,Naamloos,Bruxelles,Brussel
 `
-const HELSINKI = `FID,katunimi,gatan,kaupunki,staden
-1,Mannerheimintie,Mannerheimvägen,Helsinki,Helsingfors
-2,Mannerheimintie,Mannerheimvägen,Helsinki,Helsingfors
-3,Asematie,Stationsvägen,Vantaa,Vanda
-4,Asematie,Järnvägsvägen,Espoo,Esbo
-`
+/** A dBASE table as Finland's buildings are published: municipality, Finnish and Swedish name, postcode. */
+function buildings(rows: [string, string, string, string][]): Uint8Array {
+  const text = new TextEncoder()
+  const fields: [string, number][] = [['sijaintiku', 3], ['katunimi_f', 53], ['katunimi_s', 43], ['postinumer', 5]]
+  const width = 1 + fields.reduce((sum, [, size]) => sum + size, 0)
+  const head = 32 + 32 * fields.length + 1
+  const bytes = new Uint8Array(head + rows.length * width + 1).fill(0x20, head)
+  const view = new DataView(bytes.buffer)
+  bytes.set([3, 125, 2, 3])
+  view.setUint32(4, rows.length, true)
+  view.setUint16(8, head, true)
+  view.setUint16(10, width, true)
+  fields.forEach(([name, size], i) => {
+    bytes.set(text.encode(name), 32 + 32 * i)
+    bytes[32 + 32 * i + 11] = 'C'.charCodeAt(0)
+    bytes[32 + 32 * i + 16] = size
+  })
+  bytes[head - 1] = 0x0D
+  rows.forEach((row, r) => {
+    let at = head + r * width + 1
+    fields.forEach(([, size], i) => {
+      bytes.set(text.encode(row[i]!), at)
+      at += size
+    })
+  })
+  bytes[bytes.length - 1] = 0x1A
+  return bytes
+}
+const FINLAND = buildings([
+  ['091', 'Mannerheimintie', 'Mannerheimvagen', '00100'], ['091', 'Mannerheimintie', 'Mannerheimvagen', '00100'], ['091', 'Mannerheimintie', 'Mannerheimv', '00100'],
+  ['092', 'Asematie', 'Stationsvagen', '01300'], ['049', 'Asematie', 'Jarnvagsvagen', '02100'],
+  // One language only, and no address at all.
+  ['837', 'Asematie', '', '33100'], ['', '', '', '25830'],
+  // A municipality outside the list keeps the town asked about.
+  ['999', 'Rantatie', 'Strandvagen', '99999'],
+])
 
 const SOUTH_TYROL = `FID,MUNI_DE,MUNI_IT,STRT_DE,STRT_IT
 Addresses.1,Bozen,Bolzano,LAUBENGASSE,VIA DEI PORTICI
@@ -32,9 +62,9 @@ Addresses.2,Karneid,Cornedo All'Isarco,EGGENBACH,VIA CONTRADA
 `
 
 let requests: string[] = []
-const answering = (body: string, status = 200) => ((url: string) => {
+const answering = (body: string | Uint8Array, status = 200) => ((url: string) => {
   requests.push(String(url))
-  return Promise.resolve(new Response(body, { status }))
+  return Promise.resolve(new Response(body as BodyInit, { status }))
 }) as unknown as typeof fetch
 
 const row = (country: string, street: string, locality: string, postcode: string): DocumentRow => ({
@@ -68,16 +98,21 @@ describe('street names in a second language (#257)', () => {
     }
   })
 
-  it('goes by the town in Finland, where two towns translate a name differently', async () => {
-    const names = (await streetNamesFor('FI', new Set(['helsinki-region-street-names-fi']), cache, answering(HELSINKI)))!
-    const street = (name: string, town: string) => toDocument(row('FI', name, town, '00100'), undefined, names)
+  it('goes by the postcode in Finland, where two towns translate a name differently (#364)', async () => {
+    const names = (await streetNamesFor('FI', new Set(['dvv-building-addresses-fi']), cache, answering(FINLAND)))!
+    const street = (name: string, town: string, postcode = '00100') => toDocument(row('FI', name, town, postcode), undefined, names)
     const mannerheim = street('Mannerheimintie', 'HELSINKI')
+    // Where a register holds two spellings, the one more buildings have.
     expect(mannerheim.name_alt).toContain('mannerheimvagen')
     expect(mannerheim.locality).toEqual(['helsinki', 'helsingfors'])
-    expect(mannerheim.d_names?.sv).toEqual({ street: 'Mannerheimvägen', locality: 'Helsingfors' })
-    expect(street('Asematie', 'VANTAA').d_names?.sv?.street).toBe('Stationsvägen')
-    expect(street('Asematie', 'ESPOO').d_names?.sv?.street).toBe('Järnvägsvägen')
-    expect(street('Asematie', 'TAMPERE').d_names?.sv).toBeUndefined()
+    expect(mannerheim.d_names?.sv).toEqual({ street: 'Mannerheimvagen', locality: 'Helsingfors' })
+    expect(mannerheim.d_names?.fi).toEqual({ street: 'Mannerheimintie', locality: 'Helsinki' })
+    expect(street('Asematie', 'VANTAA', '01300').d_names?.sv).toEqual({ street: 'Stationsvagen', locality: 'Vanda' })
+    expect(street('Asematie', 'ESPOO', '02100').d_names?.sv?.street).toBe('Jarnvagsvagen')
+    expect(street('Asematie', 'TAMPERE', '33100').d_names?.sv).toBeUndefined()
+    expect(street('Rantatie', 'Kylä', '99999').d_names?.sv).toEqual({ street: 'Strandvagen', locality: 'Kylä' })
+    // A street registered in Swedish has its Finnish name too.
+    expect(street('Stationsvagen', 'VANTAA', '01300').name_alt).toContain('asematie')
   })
 
   it('shows a South Tyrolean street in Italian or German, not in the capitals of the register', async () => {
