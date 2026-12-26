@@ -20,6 +20,12 @@
  *   - A county where the town of the mail belongs: `DENTON COUNTY` on 67,942
  *     rows, `TARRANT COUNTY` on 23,948. No post office is called so, and the
  *     row takes the one of its ZIP code. Juneau is the `City and Borough of Juneau`.
+ *   - What nobody writes for a town (#374): the post office's building
+ *     (`Maricopa Carrier Annex`, `Scottsdale Airpark`, on 154,000 rows of
+ *     Arizona) or a dispatcher's code (`ATL` on 185,841 of Georgia), which
+ *     give way to the town of the ZIP code; the state behind it without a comma
+ *     (`ALEXANDRIA KY`, 150,000 rows); the Census Bureau's `Manchester CDP`,
+ *     `VAIL AREA`. `Mclean` and `OFALLON` are McLean and O'Fallon.
  */
 
 /** Words that belong to a number before them, so the two are the street's name. */
@@ -35,13 +41,19 @@ const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || 
 const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
 
 /** What stands in a town's column for an address outside of any, or for a town the register knows by a code. */
-const NO_TOWN = '^(unknown|none|n/?a|usa?|county|rural|no town|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,2}|pl|ok|pg|tx)$'
+const NO_TOWN = '^(unknown|none|n/?a|usa?|county|rural|no town|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,2}|pl|ok|pg|tx|altu|atl|avl|pra|rgc|wilm|wmat)$'
 
 const COUNTY = '\\S (county|co|cnty|cnt|parish)\\.?$'
 
+/** A building of the post office. No town is called so. */
+const POST_BUILDING = '\\S (annex|airpark)$'
+
+/** `col` ends with its row's state. In Colorado that is a county: `LAKE CO`. */
+const endsWithState = (col: string): string => `region <> 'CO' AND length(region) = 2 AND length(trim(${col})) > 4 AND ends_with(upper(trim(${col})), ' ' || upper(region))`
+
 /** `col` as the name of a town in the United States, or NULL. */
 function town(col: 'locality' | 'postal_city'): string {
-  const none = col === 'postal_city' ? `${NO_TOWN}|${COUNTY}` : NO_TOWN
+  const none = col === 'postal_city' ? `${NO_TOWN}|${COUNTY}|${POST_BUILDING}` : NO_TOWN
   const steps: Array<[pattern: string, replacement: string]> = [
     ['^\\d{5}(-\\d{4})?$|^\\d-[A-Z]{2}-\\d+$', ''],
     ['^([^(]+?) *\\(.*$', '\\1'],
@@ -52,11 +64,13 @@ function town(col: 'locality' | 'postal_city'): string {
     ['(\\S) (?:CO|CNTY|CNT)$', '\\1 COUNTY'],
     ['(\\S) (?:Co|Cnty|Cnt)$', '\\1 County'],
     ['(\\p{L})( \\d{5}|,)$', '\\1'],
+    ['(\\S) (?:CDP|AREA|UNINCORPORATED|Unincorporated|BORO|Boro)$', '\\1'],
+    ['^(?:OFALLON|Ofallon|O Fallon|O FALLON)$', 'O\'\'FALLON'],
     ['(\\p{Lu})0(\\p{Lu}|$)', '\\1O\\2'],
     ['(\\p{Ll})0(\\p{Ll}|$)', '\\1o\\2'],
   ]
-  const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `trim(${col})`)
-  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt)$', 'i') THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
+  const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `CASE WHEN ${endsWithState(col)} THEN rtrim(left(trim(${col}), -3), ',. ') WHEN regexp_matches(${col}, '^Mc\\p{Ll}+$') THEN upper(${col}) ELSE trim(${col}) END`)
+  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt|cdp|area|unincorporated|boro)$|^mc\\p{L}+$|^o ?fallon$', 'i') OR (${endsWithState(col)}) THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
 }
 
 /** The columns of a staged row to replace, for `SELECT * REPLACE (…)`; empty for every other country. */
