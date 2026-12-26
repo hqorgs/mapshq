@@ -37,12 +37,17 @@ describe('ranking (#51)', () => {
     expect(street('berliner str 10 frankfurt', 'frankfurt am main', 'DE')).toBe(1)
     expect(street('berliner str 10 frankfurt am main', 'frankfurt am main', 'DE')).toBe(1)
     expect(street('berliner str villefranche', 'villefranche sur saone', 'FR')).toBe(1)
+    // Another word after the town says which one is meant, unless it is of the street or the region.
+    const main = (q: string) => agreementOf(q.split(' '), { name: 'berliner str', locality: ['frankfurt am main'], region: ['he'], display: { locality: 'Frankfurt am Main', region: 'HE' }, country: 'DE' })
+    expect([main('berliner str 10 frankfurt oder'), main('berliner str frankfurt oder 10'), main('berliner str frankfurt an der oder'), main('berliner str frankfurt brandenburg')]).toEqual([0.5, 0.5, 0.5, 0.5])
+    expect([main('berliner str frankfurt 10'), main('frankfurt berliner str 10'), main('berliner str frankfurt a'), main('berliner str frankfurt hessen'), main('berliner str frankfurt hess')]).toEqual([1, 1, 1, 1, 1])
     // `spring` is not Spring Valley, nor `neu` Neu Isenburg.
     expect([street('berliner str spring', 'spring valley', 'US'), street('berliner str neu isen', 'neu ulm', 'DE')]).toEqual([0.5, 0.5])
 
     const at = (id: string, town: string, importance: number): RankCandidate => ({ hit: { document: { id, kind: 'street', name: 'berliner str', locality: [town], country: 'DE', location: { lat: 50, lng: 8 }, importance, display: { locality: town } }, textScore: 1, typos: 0 } })
     const order = (q: string) => rank([at('oder', 'frankfurt', 500_000), at('main', 'frankfurt am main', 600_000)], { hasNumber: false, hasProximity: false, queryText: q, limit: 5 }).map(r => r.id)
     expect(order('berliner str frankfurt')).toEqual(['main', 'oder'])
+    expect(order('berliner str frankfurt oder')).toEqual(['oder', 'main'])
   })
 
   it('knows a town of several words by all but one of them (#320)', () => {

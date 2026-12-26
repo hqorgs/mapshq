@@ -179,6 +179,8 @@ const checks: Check[] = [
   [324, 'march road ottawa', 'ca', /^March Rd, Kanata/i],
   [324, 'portland street halifax', 'ca', /^Portland St, (Dartmouth|Halifax)/i],
   [330, 'berliner straße 10 frankfurt', 'de', /^Berliner Straße 10, .*Frankfurt am Main/i],
+  [330, 'berliner straße 10 frankfurt hessen', 'de', /^Berliner Straße 10, .*Frankfurt am Main/i],
+  [330, 'berliner straße 10 frankfurt oder', 'de', /^Berliner Straße 10, 152\d\d Frankfurt/i],
   [329, 'p.le loreto 5 milano', 'it', /^Piazzale Loreto 5, Milano/i],
   [329, 'p.tta nilo napoli', 'it', /^Piazzetta del Nilo, Napoli/i],
   [329, 'c.da san nicola melfi', 'it', /^Contrada San Nicola\b.*Melfi/i],

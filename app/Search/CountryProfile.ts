@@ -62,6 +62,12 @@ export interface CountryProfile {
   readonly numberSuffixes: ReadonlySet<string>
   /** Region code (upper case) to name. */
   readonly regions: Readonly<Record<string, string>>
+  /**
+   * What people call a region the data has only the code of, by that code.
+   * Only for telling which town is meant (`frankfurt hessen`, #330): a query's
+   * words are not read as these codes, since `by` and `st` are words.
+   */
+  readonly regionNames: Readonly<Record<string, readonly string[]>>
   /** Folded region code to region code. */
   readonly regionCodes: ReadonlyMap<string, string>
   /**
@@ -195,6 +201,8 @@ export interface ProfileDefinition {
   numberPosition: NumberPosition
   template: string
   regions?: Record<string, string>
+  /** See `CountryProfile.regionNames`. */
+  regionNames?: Record<string, readonly string[]>
   /** See `CountryProfile.regionShortForms`. */
   regionShortForms?: Record<string, string>
   /** See `CountryProfile.townNames`, here by the register's name. */
@@ -304,6 +312,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     numberMarkers: new Set(gather(NUMBER_MARKERS)),
     numberSuffixes: new Set([...gather(NUMBER_SUFFIXES), ...(def.numberSuffixes ?? [])]),
     regions,
+    regionNames: def.regionNames ?? {},
     regionCodes,
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
     townNames: new Map(Object.entries(def.townNames ?? {}).flatMap(([town, others]) => others.map(other => [foldText(other), foldText(town)] as const))),
