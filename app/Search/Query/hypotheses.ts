@@ -16,6 +16,7 @@ import type { Language } from '../profiles/languages'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
 import type { UnitTail } from './unitTail'
+import { formatPostcode } from '../../Data/PostcodePatterns'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
@@ -56,6 +57,8 @@ export type ProfileSource = 'countries' | 'unit' | 'postcode' | 'proximity' | 'i
 export interface ProfileChoice {
   profile: CountryProfile
   source: ProfileSource
+  /** Every country the address may be in, where its postcode is written as several write theirs. */
+  countries?: readonly string[]
 }
 
 export interface Hypothesis {
@@ -268,6 +271,57 @@ function countryOfPostcode({ tokens }: TokenizedQuery): string | undefined {
   return undefined
 }
 
+/**
+ * The countries that write a postcode in digits the way the query has it
+ * before its town: `40-096 katowice` is Poland, `2745-175 sintra` Portugal, and
+ * `066 01 humenne` one of four (#367). It has to stand after a comma or a
+ * house number, with a street before it: `100 20 mile rd` has none.
+ */
+function countriesOfWrittenPostcode({ tokens }: TokenizedQuery): CountryProfile[] {
+  for (let i = 1; i < tokens.length; i++) {
+    const token = tokens[i]!
+    const before = tokens[i - 1]!
+    const next = tokens[i + 1]
+    const inTwo = token.shape === 'number' && next?.shape === 'number' && next.segment === token.segment
+    const written = inTwo ? `${token.text} ${next.text}` : token.shape === 'compound' ? token.text : undefined
+    const town = tokens[i + (inTwo ? 2 : 1)]
+    if (!written || town?.segment !== token.segment || town.shape !== 'word' || (before.segment === token.segment && !/\d/.test(before.text)) || !tokens.slice(0, i).some(t => t.shape === 'word'))
+      continue
+    const digits = written.replace(/\D/g, '')
+    const countries = PROFILES.filter(p => p.postcode.full.test(digits) && formatPostcode(p.code, digits) === written)
+    if (countries.length)
+      return countries
+  }
+  return []
+}
+
+/**
+ * The language of a query in Greek or Cyrillic letters, which the street's
+ * words may not tell: `1300 kaplara, 31210 Пожега` (#367). Serbian has letters
+ * of its own, and postcodes of five digits where Bulgaria's have four.
+ */
+function languageOfScript({ raw, tokens }: TokenizedQuery): Language | undefined {
+  if (/\p{Script=Greek}/u.test(raw))
+    return 'el'
+  if (!/\p{Script=Cyrillic}/u.test(raw))
+    return undefined
+  return /[ђјљњћџ]/i.test(raw) || tokens.some(token => /^\d{5}$/.test(token.text)) ? 'sr' : 'bg'
+}
+
+/**
+ * Whether a part of the query ends in its house number, as `profile`'s country
+ * writes a street: the `11 listopada 42` of `11 listopada 42, chorzow` (#367),
+ * where `123 main st apt 5` opens with a number that is no date.
+ */
+function endsInHouseNumber({ tokens }: TokenizedQuery, profile: CountryProfile): boolean {
+  if (profile.numberPosition !== 'last')
+    return false
+  const last = tokens.findIndex((token, i) => /^\d/.test(token.text) && !!tokens[i + 1] && tokens[i + 1]!.segment !== token.segment)
+  const part = tokens.slice(0, last + 1).filter(token => token.segment === tokens[last]?.segment)
+  return part.slice(0, -1).some(token => token.shape === 'word' && token.text.length > 1)
+    && (!/^\d/.test(part[0]!.text) || isDateNumber(part.map(token => token.text), 0, profile))
+}
+
 /** Longest name of a large town, in words: `ville de quebec`, `santiago de compostela`. */
 const TOWN_WORDS = 3
 
@@ -315,10 +369,11 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * a second candidate, and so does a town in another country that speaks it.
  * A French compass word is enough of a sign when such a town is typed as well,
  * and so is a street type with a typo in it: `ulic polna warszawa` (#320), or
- * a word its language shortens: `gr. bleichen hamburg` (#333).
+ * a word its language shortens: `gr. bleichen hamburg` (#333), or a house
+ * number after the street: `11 listopada 42, chorzow` (#367).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
-  const language = queryLanguage(query)
+  const language = languageOfScript(query) ?? queryLanguage(query)
   const explicit: CountryProfile[] = []
   if (context.countries) {
     for (let i = 0; i < context.countries.length; i++) {
@@ -348,6 +403,14 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
   const postcodeProfile = profileFor(countryOfPostcode(query) ?? '')
   if (postcodeProfile)
     return [{ profile: postcodeProfile, source: 'postcode' }]
+  const writing = countriesOfWrittenPostcode(query)
+  if (writing.length) {
+    const speaking = writing.filter(profile => !!language && profile.languages.includes(language))
+    // Swedish and Greek streets mostly have a type, which tells the language; Czech and Slovak ones often have none.
+    const among = speaking.length ? speaking : [...writing].sort((a, b) => Number(b.registryNumbers) - Number(a.registryNumbers))
+    const town = countryOfTown(query, profile => among.includes(profile), context.towns)
+    return [{ profile: among.find(profile => profile.code === town) ?? among[0]!, source: 'postcode', countries: writing.map(profile => profile.code) }]
+  }
   const near = context.proximity ? countryAt(context.proximity) : null
   const nearProfile = near ? profileFor(near) : undefined
   const ipProfile = context.ipCountry ? profileFor(context.ipCountry) : undefined
@@ -367,7 +430,7 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
   else {
     const compass = hasFrenchCompass(query)
     const words = query.tokens.map(token => token.text)
-    const town = profileFor(countryOfTown(query, profile => compass ? profile.languages.includes('fr') : profile.code !== DEFAULT_COUNTRY && (hasShortenedWord(words, profile) || !!correctStreetType(classify(query, profile), query, profile)), context.towns) ?? '')
+    const town = profileFor(countryOfTown(query, profile => compass ? profile.languages.includes('fr') : profile.code !== DEFAULT_COUNTRY && (hasShortenedWord(words, profile) || endsInHouseNumber(query, profile) || !!correctStreetType(classify(query, profile), query, profile)), context.towns) ?? '')
     if (town && town !== choices[0]?.profile)
       choices.push({ profile: town, source: 'town' })
   }
@@ -609,7 +672,7 @@ function hypothesisFrom(
   }
   // As sure as the country's name: `221b baker street nw1 6xe` is in no other (#286).
   else if (choice.source === 'postcode') {
-    search.countries = [profile.code]
+    search.countries = [...(choice.countries ?? [profile.code])]
   }
   if (context.proximity)
     search.proximity = context.proximity

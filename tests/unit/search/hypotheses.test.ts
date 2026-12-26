@@ -409,6 +409,39 @@ describe('query-side canonicalization', () => {
       expect(country(q)).toBe('US')
   })
 
+  it('takes the country from the way a postcode is written before its town (#367)', () => {
+    const read = (q: string) => {
+      const [first, ...more] = buildHypotheses(q)
+      return [first!.country, first!.search.text, first!.houseNumber?.number, first!.search.countries?.slice().sort().join(' '), more.length]
+    }
+    expect(read('Štefánikova 16, 066 01 Humenné')).toEqual(['SK', 'stefanikova 06601 humenne', '16', 'SK', 0])
+    expect(read('Hlavná 951/21, 924 01 Galanta')).toEqual(['SK', 'hlavna 92401 galanta', '951', 'SE SK', 0])
+    expect(read('Hlavná 951/21 924 01 Galanta')).toEqual(['SK', 'hlavna 92401 galanta', '951', 'SE SK', 0])
+    expect(read('Komenského 376, 671 68 Šanov')).toEqual(['CZ', 'komenskeho 67168 sanov', '376', 'CZ GR SE', 0])
+    expect(read('Bublava 716, 358 01 Bublava')).toEqual(['CZ', 'bublava 35801 bublava', '716', 'CZ GR SE', 0])
+    expect(read('Storgatan 12, 111 20 Stockholm')).toEqual(['SE', 'stor gata 11120 stockholm', '12', 'CZ GR SE', 0])
+    expect(read('Mikołaja Kopernika 2, 86-100 Świecie')).toEqual(['PL', 'mikolaja kopernika 86100 swiecie', '2', 'PL', 0])
+    expect(read('3 Maja 11, 40-096 Katowice')).toEqual(['PL', '3 maja 40096 katowice', '11', 'PL', 0])
+    expect(read('Av. Miguel Bombarda 119a, 2745-175 Sintra')).toEqual(['PT', 'ave miguel bombarda 2745175 sintra', '119', 'PT', 0])
+    // Greek and Serbian letters tell the language, and so the side the number is on.
+    expect(read('Ερμού 10, 105 63 Αθήνα').slice(0, 3)).toEqual(['GR', 'ermou 10563 athina', '10'])
+    expect(read('1300 kaplara br 10, 31210 Пожега').slice(0, 3)).toEqual(['RS', '1300 kaplara br 31210 pozega', '10'])
+    // Numbers of an American address are no postcode, and the country asked for stays.
+    for (const q of ['31-10 47th Ave, Long Island City', '100 20 mile rd detroit', '123 Main St Apt 5, Chicago', 'Suite 210, 350 5th Ave, New York'])
+      expect([q, buildHypotheses(q)[0]!.country, buildHypotheses(q)[0]!.search.countries]).toEqual([q, 'US', undefined])
+    expect(buildHypotheses('Hlavná 951/21, 924 01 Galanta', { countries: ['CZ'] })[0]!.search.countries).toEqual(['CZ'])
+  })
+
+  it('takes the country from a large town after a house number at the end of its street (#367)', () => {
+    const towns = { countriesOf: (name: string) => ({ chorzow: ['PL'], kosice: ['SK'], chicago: ['US'], birmingham: ['GB'] })[name] ?? [] }
+    const read = (q: string) => buildHypotheses(q, { towns }).slice(0, 1).map(h => [h.country, h.search.text, h.houseNumber?.number])[0]
+    expect(read('11 Listopada 42, Chorzów')).toEqual(['PL', '11 listopada chorzow', '42'])
+    expect(read('Hlavná 12, Košice')).toEqual(['SK', 'hlavna kosice', '12'])
+    // A house number in front is an American address, and so is a country that writes it there.
+    expect(read('123 Kirkwood 5, Birmingham AL')![0]).toBe('US')
+    expect(read('Kirkwood 5, Birmingham')![0]).toBe('US')
+  })
+
   it('drops house-number markers', () => {
     const [h] = buildHypotheses('str lipscani nr 5 ', { countries: ['RO'] })
     expect(h!.houseNumber).toEqual({ number: '5', suffix: '' })
