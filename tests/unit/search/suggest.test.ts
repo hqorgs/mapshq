@@ -318,6 +318,10 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('marszałkowska war', 'PL'))[0]).toBe('mhq:street:9403')
     expect(await find('rue de la république mar', 'FR')).toContain('mhq:street:9412')
     expect((await find('mar', 'FR', { types: ['place'] }))[0]).toBe('mhq:place:9411')
+    // The town as it is typed, where streets write its first word short: `ft wo`.
+    const fortWorth = new BigTowns([doc('9421', 'place', 'US', 'fort worth', [], 'Fort Worth', 800_000)])
+    const typed = await suggest({ q: 'fort wo', params: params({ countries: ['US'] }) }, { index: europe, store: null, attribution, towns: fortWorth }, CONFIG)
+    expect(typed.body.results.map(r => r.id)).toEqual(['mhq:place:9421'])
     // A word of the street's own name is not a town, though one starts with it.
     expect((await find('rue du gen', 'FR'))[0]).toBe('mhq:street:9414')
     expect(asked.filter(Boolean)).toEqual([])

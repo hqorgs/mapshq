@@ -463,6 +463,9 @@ describe('a big city typed by its name (#248)', () => {
     // Main Street is as good an answer to `main` as it can get, and so it stays.
     expect(order('main', [street('main-st', 'main st', 'boston'), mainz])[0]).toBe('main-st')
     expect(order('mainz', [street('main-st', 'mainzer str', 'berlin'), mainz])[0]).toBe('mainz')
+    // A street with the letters as a word elsewhere in its name does not finish the word: Lago Di Grata Circle.
+    const sanDiego = hit('san-diego', 1, { kind: 'place', name: 'san diego', name_alt: [], region: ['california'], country: 'US', locality: ['san diego'], display: { street: 'San Diego', locality: 'San Diego' }, importance: 747_000 })
+    expect(order('san di', [street('avenue', 'san diego ave', 'san diego'), street('lago', 'lago di grata cir', 'san diego'), sanDiego])[0]).toBe('san-diego')
     // Too short, too small, or not all of the query.
     expect(order('lo', [...streets, city])[0]).not.toBe('london')
     expect(order('mai', [street('main-st', 'main st', 'boston'), hamlet])[0]).toBe('main-st')

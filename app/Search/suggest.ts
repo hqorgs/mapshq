@@ -492,13 +492,18 @@ function townBeingTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
   return undefined
 }
 
-/** The largest towns that start with all of what was typed: `mar` for Marseille (#285). */
-function townsTyped(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns: BigTowns): StreetHit[] {
+/**
+ * The largest towns that start with all of what was typed: `mar` for Marseille
+ * (#285). Also as it was typed: `fort wo` is searched as `ft wo`, as streets
+ * write it, and Fort Worth is not.
+ */
+function townsTyped(queryText: string, reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns: BigTowns): StreetHit[] {
   const { text, countries, kinds, proximity } = search
   if (search.prefix === false || reading.houseNumber || reading.postcode || text.length < MIN_TOWN_PREFIX || (kinds && !kinds.includes('place')))
     return []
   const known = new Set(hits.map(hit => hit.document.id))
-  return towns.startingWith(text, countries).slice(0, MAX_TOWNS_ASKED).filter(town => !known.has(town.id)).map(document => ({
+  const begun = new Set([text, queryText].flatMap(typed => towns.startingWith(typed, countries).slice(0, MAX_TOWNS_ASKED)))
+  return [...begun].filter(town => !known.has(town.id)).map(document => ({
     document,
     textScore: 1,
     typos: 0,
@@ -957,7 +962,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   }
   const { towns } = deps
   if (towns)
-    hitLists = hitLists.map((list, i) => [...list, ...townsTyped(hypotheses[i]!, searches[i]!, list, towns)])
+    hitLists = hitLists.map((list, i) => [...list, ...townsTyped(foldText(q), hypotheses[i]!, searches[i]!, list, towns)])
   hypotheses.push(...houses)
   hitLists.push(...villages.map((list, i) => villagesTyped(list, houses[i]!)))
   if (params.bbox)

@@ -628,18 +628,19 @@ export function isNamedCity(queryText: string, doc: Pick<StreetHit['document'], 
 /** Least letters of a big city that is still being typed: `mar` for Marseille, as many as `townsTyped` asks for. */
 const MIN_CITY_PREFIX = 3
 
-/** Whether a name has the word in full. */
-const hasWord = (doc: Pick<StreetHit['document'], 'name' | 'name_alt'>, word: string): boolean =>
-  [doc.name, ...(doc.name_alt ?? [])].some(name => ` ${name} `.includes(` ${word} `))
+/** Whether a name has the words in full, one after the other. */
+const hasWords = (doc: Pick<StreetHit['document'], 'name' | 'name_alt'>, words: string): boolean =>
+  [doc.name, ...(doc.name_alt ?? [])].some(name => ` ${name} `.includes(` ${words} `))
 
 /**
  * Whether the query's last word can only be the beginning of one: nothing
- * found has it in full. `chicag` is, `main` and `green` are not, for there is
- * a Main Street and a Green Street.
+ * found has it in full after the word before it. `chicag` is, `main` and
+ * `green` are not, for there is a Main Street and a Green Street. `san di` is,
+ * though Lago Di Grata Circle in San Diego was found.
  */
 function lastWordUnfinished(queryText: string, words: readonly string[], candidates: readonly RankCandidate[]): boolean {
   const last = words.at(-1)
-  return !!last && queryText.length >= MIN_CITY_PREFIX && /^[^\d]+$/.test(last) && !candidates.some(c => hasWord(c.hit.document, last))
+  return !!last && queryText.length >= MIN_CITY_PREFIX && /^[^\d]+$/.test(last) && !candidates.some(c => hasWords(c.hit.document, words.slice(-2).join(' ')))
 }
 
 /** Whether the query is the beginning of a big city's name, for a query whose last word is unfinished (#297). */
