@@ -35,6 +35,15 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('RD 5', en)).toBe('Rd 5')
   })
 
+  it('leaves brackets and quotes out of the word', () => {
+    expect(displayCase('CALHETA (SÃO JORGE)', ['pt'])).toBe('Calheta (São Jorge)')
+    expect(displayCase('CALLE JUAN MARTÍNEZ (PEDRO ASENSO)', ['es'])).toBe('Calle Juan Martínez (Pedro Asenso)')
+    expect(displayCase('CALLE 5 DE FEBRERO (DE LA CRUZ)', ['es'])).toBe('Calle 5 de Febrero (de la Cruz)')
+    expect(displayCase('CALLE (B)', ['es'])).toBe('Calle (B)')
+    expect(displayCase('CALLE SAETERO ANTONIO "PLAITO"', ['es'])).toBe('Calle Saetero Antonio "Plaito"')
+    expect(displayCase('ST. MARY\'S RD.', en)).toBe('St. Mary\'s Rd.')
+  })
+
   it('keeps a state before its highway, and a rural municipality', () => {
     expect(displayCase('LA HWY 1', en)).toBe('LA Hwy 1')
     expect(displayCase('OLD MS HWY 584', en)).toBe('Old MS Hwy 584')

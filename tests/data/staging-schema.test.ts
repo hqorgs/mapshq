@@ -124,10 +124,10 @@ describe('staging schema (#21)', () => {
       const [row] = await Array.fromAsync(duckdbRows<{ hit: boolean }>(`SELECT regexp_matches(upper(trim(${lit(street)})), ${lit(pattern)}) AS hit`))
       return row!.hit
     }
-    for (const [country, street] of [['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
+    for (const [country, street] of [['FR', 'Impasse à nommer (coralita)'], ['FR', 'Voie sans nom 12'], ['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['ES', 'CALLE SIN NOMBRE'], ['FI', 'Tuntematon'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
       ['US', 'Unnamed Segment'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY']] as const)
       expect([street, await said(country, street)]).toEqual([street, true])
-    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'],
+    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['FR', 'Rue Nommée'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'],
       ['US', 'Avenue S'], ['US', 'Boulevard'], ['US', 'Parkway'], ['US', 'Boulevard East'], ['US', 'South Street'], ['US', 'Street Road']] as const)
       expect([street, await said(country, street)]).toEqual([street, false])
   })
@@ -357,6 +357,20 @@ describe('staging schema (#21)', () => {
     await writeOverture(file, streets.map(([region, line], i) => [`t${String(i).padStart(2, '0')}`, 'CA', line, '12', [region, 'Town'], 'test', -75, 45]))
     const rows = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'CA' })}) ORDER BY source_id`))
     expect(rows.map(row => row.street)).toEqual(streets.map(([, , street]) => street))
+  })
+
+  it('takes a unit and leading zeros out of a house number (#307)', async () => {
+    const cases: Record<string, Array<[number: string, house: string | null, unit: string | null]>> = {
+      FR: [['239horizon51', '239', 'horizon 51'], ['152bât 47', '152', 'bât 47'], ['4bât d', '4', 'bât d'], ['40bis', '40bis', null], ['40bis 2', '40bis 2', null], ['12quater', '12quater', null], ['7a', '7a', null]],
+      ES: [['01', '1', null], ['00', null, null], ['S-N', 'S-N', null], ['10', '10', null]],
+      PT: [['05', '5', null], ['NUM 2', '2', null], ['N 19', '19', null], ['7 A', '7 A', null], ['10', '10', null]],
+    }
+    for (const [country, numbers] of Object.entries(cases)) {
+      const file = join(root, `numbers-${country}.parquet`)
+      await writeOverture(file, numbers.map(([number], i) => [`t${i}`, country, 'Rua Nova', number, ['X'], 'test', -8, 40]))
+      const rows = await Array.fromAsync(duckdbRows<{ number: string | null, unit: string | null }>(`SELECT number, unit FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country })}) ORDER BY source_id`))
+      expect(rows.map(row => [row.number, row.unit])).toEqual(numbers.map(([, house, unit]) => [house, unit]))
+    }
   })
 
   it('takes a Canadian province in the place of the town for the province (#331)', async () => {

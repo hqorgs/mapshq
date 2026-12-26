@@ -162,7 +162,10 @@ WITH source AS (
     regexp_extract(us_line, '^(.+?) ((?:(?:(?:APT|UNIT|STE|SUITE|SPC|SPACE|BLDG|BUILDING|TRLR|TRAILER|LOT)(?: ?#? ?[A-Z]{0,2}-?\d[\w\-/]*| #?[A-Z])|# ?(?:[A-Z]{0,2}-?\d[\w\-/]*|[A-Z]))(?: |$))+)$', ['street', 'unit'], 'i') AS flat,
     CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) -?(\d+[A-Z]?|[A-Z]-?\d+|(?:SPC|SPACE|STE|SUITE|APT|UNIT|BLDG|LOT|TRLR|RM|CASITA) .+)$', ['house', 'unit'], 'i')
       WHEN country = 'MX' THEN regexp_extract(trim(number), '^(\d+[A-Z]?)(?:[ -]*)((?:MZA? ?\w+ ?)?LOTE ?\w+|MZA? ?\w+|LOCAL ?\w+|ALTOS|BAJOS)$', ['house', 'unit'])
-      WHEN country = 'BE' THEN regexp_extract(trim(number), '^(\d+[A-Za-z]*)_(\w+)$', ['house', 'unit']) END AS pair
+      WHEN country = 'BE' THEN regexp_extract(trim(number), '^(\d+[A-Za-z]*)_(\w+)$', ['house', 'unit'])
+      -- A mobile home or a building of a large plot: `239horizon51`, `152bât 47` (13,500 rows). `40bis 2` is none.
+      WHEN country = 'FR' AND NOT regexp_matches(trim(number), '^\d+(bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies)( |\d)', 'i')
+      THEN regexp_extract(trim(number), '^(\d+)(\p{L}{3,} ?\d+\p{L}?|\p{L}{3,} \p{L}{1,2})$', ['house', 'unit']) END AS pair
   FROM american
 ), worded AS (
   SELECT *, str_split(coalesce(nullif(flat.street, ''), us_line), ' ') AS w FROM housed
@@ -239,7 +242,7 @@ SELECT
     WHEN country = 'BE' THEN nullif(regexp_replace(trim(street), ' ?\([A-Z]{2}\)$', ''), '')
     WHEN country = 'MX' AND split_part(trim(street), ' ', 1) = split_part(trim(street), ' ', 2) AND split_part(trim(street), ' ', 3) <> ''
     THEN trim(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 1))
-    WHEN country = 'MX' THEN nullif(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '')
+    WHEN country = 'MX' THEN nullif(regexp_replace(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '(\p{L})\(', '\1 ('), '')
     WHEN country = 'CA' AND regexp_matches(trim(street), '^\D*\p{L} \d+[A-Za-z]? (RD|LINE|HWY)( [NSEW]{1,2})?$')
       AND NOT regexp_matches(trim(street), '\b(No|Number|Line|Road|Rd|Street|St|Route|Rte|Highway|Hwy|Old|Trunk|Rang|Firelane|Fire) \d+[A-Z]? [A-Z]+( [NSEW]{1,2})?$', 'i')
     THEN regexp_replace(replace(replace(replace(trim(street), ' RD', ' Road'), ' LINE', ' Line'), ' HWY', ' Highway'), '^(\D*\p{L}) (\d+[A-Za-z]?) (Road|Line|Highway)( [NSEW]{1,2})?$', '\1 \3 \2\4')
@@ -258,7 +261,10 @@ SELECT
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit)
-    WHEN country = 'PT' THEN CASE WHEN trim(number) NOT IN ('S N', 'SN', 'S/N') THEN nullif(regexp_replace(trim(number), '^([Nn][ºo°.]*|CCI|CP) ?(\d)', '\2'), '') END
+    WHEN country = 'PT' THEN CASE WHEN trim(number) NOT IN ('S N', 'SN', 'S/N') THEN nullif(regexp_replace(trim(number), '^(?:(?:[Nn][ºo°.]*|NUM|CCI|CP) ?)?0*(\d)', '\1'), '') END
+    -- `01` is 1 and `00` none.
+    WHEN country = 'ES' AND trim(number) LIKE '0%' THEN nullif(regexp_replace(trim(number), '^0+', ''), '')
+    WHEN country = 'FR' AND pair.house <> '' THEN pair.house
     WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{8}$') THEN NULL
     WHEN country = 'AT' AND regexp_matches(trim(number), '^(GNR|Parz|Stg|Obj|bei|neben|vor|geg)\b') THEN NULL
     -- The street once more, or its number: `COCOA DR` on Cocoa Drive (33,000 rows), `1ST` on 1st Street.
@@ -275,7 +281,7 @@ SELECT
     WHEN country = 'BE' THEN nullif(trim(coalesce(nullif(pair.house, ''), number)), '') ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL
     WHEN country = 'US' THEN coalesce(nullif(trim(unit), ''), nullif(trim(flat.unit), ''), CASE WHEN pair.unit <> pair.house THEN nullif(regexp_replace(pair.unit, '^0+$', ''), '') END)
-    WHEN country IN ('CA', 'BE', 'MX') THEN nullif(concat_ws(' ', nullif(pair.unit, ''), nullif(trim(unit), '')), '')
+    WHEN country IN ('CA', 'BE', 'MX', 'FR') THEN nullif(concat_ws(' ', nullif(if(country = 'FR', regexp_replace(pair.unit, '^(\p{L}+)(\d)', '\1 \2'), pair.unit), ''), nullif(trim(unit), '')), '')
     ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,

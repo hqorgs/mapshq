@@ -160,6 +160,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     namelessStreets: {
       ES: '^(CALLE|CAMINO) SIN NOMBRE$',
       FI: '^TUNTEMATON$',
+      FR: '^\\S+ (À|A) (D[ÉE])?NOMMER\\b|^VOIE SANS NOM\\b',
       PT: '^(\\S+ )?SEM (NOME|DESIGNA[CÇ][AÃ]O)( CCI)?$',
       US: US_NAMELESS_STREET,
       MX: '^(\\S+ ){0,2}(NINGUN[OA]|SIN NOMBRE|SIN REFERENCIA|NO DISPONIBLE|NO APLICA)$|^(CALLE|AVENIDA|PRIVADA|CERRADA|ANDADOR|CALLEJÓN|CIRCUITO|CAMINO|RETORNO|PEATONAL) S/?N$|^RASGO ',

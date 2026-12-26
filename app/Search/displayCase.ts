@@ -92,7 +92,13 @@ function named(word: string, languages: readonly Language[]): string {
   return languages.includes('en') && /^MC\p{Lu}{2,}$/u.test(word) ? `Mc${capitalise(word.slice(2))}` : capitalise(word)
 }
 
-function caseWord(word: string, first: boolean, languages: readonly Language[], joining: ReadonlySet<string>, next = ''): string {
+function caseWord(written: string, first: boolean, languages: readonly Language[], joining: ReadonlySet<string>, next = ''): string {
+  // Brackets and quotes around a word are none of it: `CALHETA (SÃO JORGE)`, `NIŠ "PANTELEJ"`.
+  const [, before = '', word = '', after = ''] = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su.exec(written)!
+  return before + caseBare(word, first, languages, joining, next) + after
+}
+
+function caseBare(word: string, first: boolean, languages: readonly Language[], joining: ReadonlySet<string>, next: string): string {
   if (!HAS_LETTER.test(word))
     return word
   const ordinal = /^(\d+)(\p{Lu}+)$/u.exec(word)

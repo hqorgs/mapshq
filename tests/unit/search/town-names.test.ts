@@ -71,7 +71,7 @@ describe('the town names people write (#246)', () => {
     const kept = ['Stadt Wehlen', 'Weil der Stadt', 'Gronau (Westf.)', 'Frankfurt (Oder)', 'Burkersdorf, Mulde', 'Bad Arolsen', 'Darmstadt']
     expect(names('DE', kept)).toEqual(kept)
     expect(names('IS', ['Selfoss, dreifbýli', 'Akureyri, utan Glerár', 'Reykjavík'])).toEqual(['Selfoss', 'Akureyri', 'Reykjavík'])
-    expect(names('RS', ['Ćuprija (grad)', 'Ćuprija (van Grad)', 'Topola (varošica)', 'Topola (selo)', 'Novi Sad'])).toEqual(['Ćuprija', 'Ćuprija', 'Topola', 'Topola', 'Novi Sad'])
+    expect(names('RS', ['Ćuprija (grad)', 'Ćuprija (van Grad)', 'Topola (varošica)', 'Topola (selo)', 'Niš "Bubanj"', 'Novi Sad'])).toEqual(['Ćuprija', 'Ćuprija', 'Topola', 'Topola', 'Niš', 'Novi Sad'])
     expect(names('HR', ['Donje Vratno-dio', 'Sušobreg-dio (Donji Sušobreg)', '12 Vela Luka', '2 Korčula', 'Split'])).toEqual(['Donje Vratno', 'Sušobreg', 'Vela Luka', 'Korčula', 'Split'])
     expect(names('CH', ['Lausanne 26', 'Laax GR 2', 'Root D4', 'Biel/Bienne', 'Rüthi (Rheintal)'])).toEqual(['Lausanne', 'Laax GR', 'Root', 'Biel/Bienne', 'Rüthi (Rheintal)'])
 
