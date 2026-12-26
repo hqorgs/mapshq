@@ -5,7 +5,9 @@
 // the home page's demo key: its visitors share one monthly allowance (#359).
 //   gh workflow run load.yml -f checks=true
 //   gh workflow run load.yml -f queries='mx:reforma 222|:paris'
-// QUERIES asks only those searches, each "country:text", and shows the answers.
+//   gh workflow run load.yml -f queries='us@41.88,-87.63:main s|us/address:high st'
+// QUERIES asks only those searches, each "country:text" with an optional point
+// (`@lat,lng`) and types (`/address`), and shows the answers and the API's time.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const BASE = process.env.BASE ?? 'https://api.mapshq.org'
@@ -302,10 +304,14 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
   [275, 53.4808, -2.2426, 'street', /Manchester/],
 ]
 
+/** What the API said its last answer took; a cached answer says nothing. */
+let apiTime = ''
 const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
   const response = await fetch(url, { headers: { 'X-MapsHQ-Key': KEY, ...ORIGIN }, signal: AbortSignal.timeout(15_000) })
+  const stages = [...(response.headers.get('server-timing') ?? '').matchAll(/;dur=([\d.]+)/g)].map(([, ms]) => Number(ms))
+  apiTime = stages.length ? `${stages.reduce((sum, ms) => sum + ms, 0).toFixed(1)} ms` : ''
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return ((await response.json()) as { results?: Array<{ text: string }> }).results?.map(r => r.text) ?? []
@@ -325,9 +331,10 @@ const record = async (issue: number, q: string, n: number, expect: RegExp, run: 
 }
 for (const query of QUERIES) {
   const at = query.indexOf(':')
-  const [countries, q] = [query.slice(0, Math.max(0, at)), query.slice(at + 1).trim()]
-  const got = await ask('/v1/suggest', { q, countries, limit: '5' }).catch(error => [String(error)])
-  console.log([`${q} [${countries}]`, ...got.map(text => `    ${text}`)].join('\n'))
+  const [scope, q] = [query.slice(0, Math.max(0, at)), query.slice(at + 1).trim()]
+  const [, countries = '', proximity = '', types = ''] = /^([a-z,]*)(?:@([-\d.,]+))?(?:\/([a-z,]+))?$/.exec(scope) ?? []
+  const got = await ask('/v1/suggest', { q, countries, proximity, types, limit: '5' }).catch(error => [String(error)])
+  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`)].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = ''] of checks)

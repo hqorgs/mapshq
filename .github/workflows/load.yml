@@ -25,7 +25,7 @@ on:
         type: boolean
         default: false
       queries:
-        description: Answer only these searches from production, as "country:text" separated by "|" (mx:reforma 222|:paris)
+        description: Answer only these searches from production, as "country:text" separated by "|" (mx:reforma 222|us@41.88,-87.63/street:main s)
         type: string
         default: ''
 
