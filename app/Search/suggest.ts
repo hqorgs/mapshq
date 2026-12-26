@@ -45,6 +45,7 @@ import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
 import { goesBy, hasTellingWord, isCalled, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
+import { otherSpellings } from './shortWords'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
 
@@ -722,13 +723,15 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // those in the town typed are left: `roberta hira iela` is no Rue Jean Robert
   // Hira, while Santa Barbara has a Calle Real. And ask without the small words:
   // `avenida de los insurgentes sur` is Avenida Insurgentes Sur (#325). This
-  // time a word of four letters may have a typo too: `mian street` (#326).
+  // time a word of four letters may have a typo too: `mian street` (#326), and
+  // a shortened word is asked for in its other form: `gl. kongevej` (#333).
   const { spokenIn } = hypotheses[0]!
   const again = !tier1Result.degraded && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
     ? searches.flatMap((typed, i) => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
-        return [...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
+        const spellings = otherSpellings(typed.text, hypotheses[i]!.country, typed.prefix !== false)
+        return [...spellings.map(text => ({ i, search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : []
   if (again.length) {

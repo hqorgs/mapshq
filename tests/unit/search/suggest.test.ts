@@ -717,6 +717,34 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('krems donau', 'AT', { types: ['street'] })).not.toContain('mhq:place:8301')
   })
 
+  it('gl. kongevej: the street by the other form of a shortened word, only when nothing has all of them (#333)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, country: string, shown: string, town: string, importance = 500_000) => {
+      const { name, alt } = canonicalStreet(shown, profileFor(country)!)
+      return { ...base, id, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes: [], importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('shortened')
+    await index.import('shortened', [
+      street('8401', 'DK', 'Gammel Kongevej', 'København'), street('8402', 'DK', 'Ny Kongevej', 'København', 700_000), street('8403', 'DK', 'Gl. Landevej', 'Herning'), street('8404', 'DK', 'Skt. Pauls Gade', 'Aarhus'),
+      street('8405', 'GB', 'Great Portland Street', 'London'), street('8406', 'GB', 'Portland Street', 'London', 700_000),
+      street('8407', 'IT', 'Via Santa Agnese', 'Roma'),
+    ])
+    await index.activate('shortened')
+    let searches = 0
+    const search = index.search.bind(index)
+    index.search = (hypotheses, options) => (searches++, search(hypotheses, options))
+    const first = async (q: string, country: string) => {
+      searches = 0
+      return (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    }
+    for (const [q, country, id] of [['gl. kongevej københavn', 'DK', '8401'], ['sankt pauls gade aarhus', 'DK', '8404'], ['gt portland st london', 'GB', '8405'], ['via s. agnese roma', 'IT', '8407']] as const)
+      expect([q, await first(q, country)]).toEqual([q, `mhq:street:${id}`])
+    // A register's own short form is found at once.
+    expect(await first('gl. landevej herning', 'DK')).toBe('mhq:street:8403')
+    expect(searches).toBe(1)
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })

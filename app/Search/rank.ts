@@ -33,6 +33,7 @@ import { editDistance } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
+import { spelledAsNamed } from './shortWords'
 import { numberWords } from './Query/numberParts'
 import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies, tellingTownName } from './profiles/languages'
 
@@ -460,6 +461,14 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
         const spelled = spelledAs(indexed, name)
         if (spelled)
           score = Math.max(score, MISSPELLED * nameAgreement(spelled, [name], doc))
+      }
+    }
+    // `gl kongevej` names Gammel Kongevej as much as the word written out does (#333).
+    if (score < 0.5 && doc.country) {
+      for (const name of names) {
+        const spelled = spelledAsNamed(indexed, name, doc.country)
+        if (spelled)
+          score = Math.max(score, nameAgreement(spelled, [name], doc))
       }
     }
   }

@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'bun:test'
+import { otherSpellings, spelledAsNamed } from '../../../app/Search/shortWords'
+
+describe('words people shorten inside a street\'s name (#333)', () => {
+  it('asks with the other form, in either direction, as the index spells it', () => {
+    expect(otherSpellings('gl konge vej kobenhavn', 'DK', false)[0]).toBe('gammel konge vej kobenhavn')
+    expect(otherSpellings('sankt pauls gata aarhus', 'DK', false)).toContain('skt pauls gata aarhus')
+    expect(otherSpellings('gt portland st london', 'GB', false)).toEqual(['great portland st london'])
+    expect(otherSpellings('via f lli bandiera roma', 'IT', false)).toEqual(['via fratelli bandiera roma'])
+    expect(otherSpellings('o z voorburgwal amsterdam', 'NL', false)).toEqual(['oudezijds voorburgwal amsterdam'])
+    expect(otherSpellings('via s vitale bologna', 'IT', false)).toEqual(['via san vitale bologna', 'via santa vitale bologna', 'via sant vitale bologna'])
+  })
+
+  it('writes out a glued ending once, for the street and not its town', () => {
+    expect(otherSpellings('bogstadvn oslo', 'NO', false)).toEqual(['bogstad vej oslo'])
+    expect(otherSpellings('kungsg goteborg', 'SE', false)).toEqual(['kungs gata goteborg'])
+  })
+
+  it('has nothing for a name without such a word, one still being typed, or another country', () => {
+    expect(otherSpellings('marien pl munchen', 'DE', false)).toEqual([])
+    expect(otherSpellings('rue du gal', 'FR', true)).toEqual([])
+    expect(otherSpellings('gl konge vej kobenhavn', 'FR', false)).toEqual([])
+    expect(otherSpellings('gt portland st london', 'XX', false)).toEqual([])
+  })
+
+  it('spells a query as the street\'s name does, or leaves it', () => {
+    expect(spelledAsNamed(['gl', 'konge', 'vej', 'kobenhavn'], 'gammel konge vej', 'DK')).toEqual(['gammel', 'konge', 'vej', 'kobenhavn'])
+    expect(spelledAsNamed(['via', 's', 'agnese'], 'via santa agnese', 'IT')).toEqual(['via', 'santa', 'agnese'])
+    expect(spelledAsNamed(['gl', 'land', 'vej'], 'gl land vej', 'DK')).toBeNull()
+    expect(spelledAsNamed(['gl', 'konge', 'vej'], 'ny konge vej', 'DK')).toBeNull()
+  })
+})
