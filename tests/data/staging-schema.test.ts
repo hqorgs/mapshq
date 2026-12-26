@@ -497,6 +497,8 @@ describe('staging schema (#21)', () => {
       ['LUGAR CHOUSELAS, AS - PQ BOLMEN', 'Sober', 'LUGAR AS CHOUSELAS - PQ BOLMEN', null],
       ['CAMINO MORALES, DE LOS (CENERO)', 'Gijón', 'CAMINO DE LOS MORALES (CENERO)', null],
       ['AVENIDA ROBLES DE LOS', 'Torrelodones', 'AVENIDA DE LOS ROBLES', null],
+      ['AVENIDA ARAGO D\'', 'Sant Boi de Llobregat', 'AVENIDA D\'ARAGO', null],
+      ['CALLE ESCORIAL DE L\'', 'Moià', 'CALLE DE L\'ESCORIAL', null],
       ['CALLE LOMA (DE LA)', 'Benahavís', 'CALLE DE LA LOMA', null],
       ['CALLEJA, CALLEJON SEVILLANAS (DE LAS)', 'Pilas', 'CALLEJON DE LAS SEVILLANAS', 'CALLEJA DE LAS SEVILLANAS'],
       ['CALLE A (VEGA)', 'Gijón', 'CALLE A (VEGA)', null],
