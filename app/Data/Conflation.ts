@@ -46,7 +46,7 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { municipalitySourceOf } from './LocalityTable'
 import { findMissingPlaces, placedRowsSql, type PlaceColumn } from './MissingPlaces'
 import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type PostcodeFiles } from './MissingPostcodes'
-import { keyTownSql, postTownRowsSql, showsPostTown } from './PostTowns'
+import { keyTownSql, postTownRowsSql, showsPostTown, townOfFilledCodeSql } from './PostTowns'
 import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
 import { type Settlement, writeSettlementTowns } from './Settlements'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
@@ -67,9 +67,10 @@ import { freshWriter } from './sink'
  * 8: a house without a postcode takes the one another source gives it, and two sources' spellings of a street share its key, #331;
  * 9: `post_town` is a postcode's municipality in Finland, Switzerland, Luxembourg and Denmark, #319;
  * 10: Germany's, Italy's and Serbia's addresses without a postcode take one from their town and the businesses around,
- * and Estonia's from its register's own file, #348; `post_town` is the municipality in Portugal and Croatia too, #357).
+ * and Estonia's from its register's own file, #348; `post_town` is the municipality in Portugal and Croatia too, #357;
+ * 11: a US address without any town takes that of the ZIP code found for it, #314).
  */
-export const CONFLATION_VERSION = 10
+export const CONFLATION_VERSION = 11
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -463,7 +464,9 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
         ? await findRegisterPostcodes(rows, options.postcodes, postcodesFound)
         : await findMissingPostcodes(rows, options.postcodes, postcodesFound)
       if (filledPostcodes.filled) {
-        await duckdbExec(`SET preserve_insertion_order=true; COPY (SELECT * FROM ${apart ? registerFilledRowsSql(rows, postcodesFound) : filledRowsSql(rows, postcodesFound)} ${CONFLATED_ORDER}) TO ${quoteSql(filledTmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`)
+        const filled = apart ? registerFilledRowsSql(rows, postcodesFound) : filledRowsSql(rows, postcodesFound)
+        const named = postTowns && showsPostTown(country) ? townOfFilledCodeSql(filled, postTowns) : filled
+        await duckdbExec(`SET preserve_insertion_order=true; COPY (SELECT * FROM ${named} ${CONFLATED_ORDER}) TO ${quoteSql(filledTmp)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000);`)
         renameSync(filledTmp, tmp)
       }
     }

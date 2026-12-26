@@ -13,7 +13,8 @@
  * register does name a postal city, since registers often write the suburb
  * there: 2727 South Hurstbourne Parkway, 40220, is filed under Jeffersontown,
  * and its people write Louisville (#370). One without a ZIP code either takes that of its nearest
- * neighbour (app/Data/MissingPlaces.ts).
+ * neighbour (app/Data/MissingPlaces.ts), and where none is near that of the ZIP code
+ * the Census blocks around it give it (`townOfFilledCodeSql`).
  *
  * It is shown where the register names a county, a township or a borough, or
  * nothing. A municipality people write stays: an address in Amherst, NY 14226
@@ -250,6 +251,15 @@ export async function withPostalFile(options: Pick<PostTownOptions, 'country' | 
   finally {
     for (const f of [zip, text]) rmSync(f, { force: true })
   }
+}
+
+/**
+ * `rows` (a FROM clause) whose missing postcodes are filled in, with the town of the new code where a
+ * row had no town at all (#314). Streets are keyed before, so their ids stay. Joined by an equality.
+ */
+export function townOfFilledCodeSql(rows: string, postTowns: string): string {
+  return `(SELECT s.* REPLACE (coalesce(s.post_town, CASE WHEN t.region IS NULL OR s.region IS NULL OR t.region = s.region THEN t.town END) AS post_town) FROM ${rows} s
+    LEFT JOIN read_parquet(${quoteSql(postTowns)}) t ON t.postcode = CASE WHEN s.post_town IS NULL AND s.locality IS NULL AND s.postal_city IS NULL THEN left(trim(s.postcode), 5) END)`
 }
 
 /**

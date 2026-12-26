@@ -25,7 +25,7 @@ function idOf(name: string, held = false): string {
   }
 }
 
-interface House { street: string, number: string, town: string, lat: number, lon: number, postcode?: string }
+interface House { street: string, number: string, town: string | null, lat: number, lon: number, postcode?: string }
 interface Shop { code: string, lat: number, lon: number, dataset?: string, held?: boolean }
 
 describe('postcodes for registers without them (#348)', () => {
@@ -50,7 +50,7 @@ describe('postcodes for registers without them (#348)', () => {
     return (await postcodeFiles({ country, cacheDir, approved: new Set(['geonames-global']), businesses: { places, release: '2026-12-16.0' }, fetch: answer, minCodes: 1 }))!
   }
 
-  async function conflate(name: string, country: string, houses: House[], postcodes?: PostcodeFiles) {
+  async function conflate(name: string, country: string, houses: House[], postcodes?: PostcodeFiles, postTowns?: string) {
     const buildDir = join(dir, name, postcodes ? 'with' : 'without')
     const stage = join(buildDir, 'stage', `country=${country}`)
     mkdirSync(stage, { recursive: true })
@@ -62,8 +62,8 @@ describe('postcodes for registers without them (#348)', () => {
       return `(${STAGING_COLUMN_NAMES.map(column => row[column as keyof StagingRow] ?? 'NULL::VARCHAR').join(', ')})`
     })
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${staged.join(', ')}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
-    const { report } = await conflateCountry({ buildDir, country, sources: sourceTable([{ slug: 'reg', provider: 'national' }]), postcodes })
-    const rows = await Array.fromAsync(duckdbRows<{ id: string, street: string, number: string, postcode: string | null }>(`SELECT CAST(street_id AS VARCHAR) AS id, street, number, postcode FROM read_parquet('${conflatedFile(buildDir, country)}') ORDER BY source_id`))
+    const { report } = await conflateCountry({ buildDir, country, sources: sourceTable([{ slug: 'reg', provider: 'national' }]), postcodes, postTowns })
+    const rows = await Array.fromAsync(duckdbRows<{ id: string, street: string, number: string, postcode: string | null, post_town: string | null }>(`SELECT CAST(street_id AS VARCHAR) AS id, street, number, postcode, post_town FROM read_parquet('${conflatedFile(buildDir, country)}') ORDER BY source_id`))
     const keys = await Array.fromAsync(duckdbRows<{ street_key: string }>(`SELECT street_key FROM read_parquet('${streetKeysFile(buildDir, country)}') ORDER BY street_key`))
     return { report, rows, keys: keys.map(k => k.street_key) }
   }
@@ -151,6 +151,13 @@ describe('postcodes for registers without them (#348)', () => {
     const known = await conflate('us-known', 'US', houses.slice(3), blocks)
     expect(known.report.postcodes!.checked).toBeLessThanOrEqual(1)
     expect(known.rows[0]!.postcode).toBe('78130-4512')
+    // An address without any town takes the one of the ZIP code found for it, and its street keeps its id (#314).
+    const towns = join(dir, 'towns.parquet')
+    await duckdbExec(`COPY (SELECT '78130' AS postcode, 'New Braunfels' AS town, 'TX' AS region) TO '${towns}' (FORMAT parquet)`)
+    const nowhere = houses.slice(0, 3).map(house => ({ ...house, town: null }))
+    const [lone, named] = [await conflate('us-lone', 'US', nowhere, blocks), await conflate('us-named', 'US', nowhere, blocks, towns)]
+    expect(named.rows.map(r => [r.postcode, r.post_town])).toEqual([['78130', 'New Braunfels'], [null, null], [null, null]])
+    expect(named.rows.map(r => r.id)).toEqual(lone.rows.map(r => r.id))
     expect(await blockPostcodes('PR', ranges, join(dir, 'other.parquet'))).toBeUndefined()
     expect(await blockPostcodes('US', join(dir, 'none.parquet'), join(dir, 'other.parquet'))).toBeUndefined()
   })
