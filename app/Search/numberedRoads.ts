@@ -11,19 +11,25 @@ import { NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 
 /** What may stand before a road's kind: `Old US Hwy 70`, `N County Rd 12`. */
 const BEFORE_ROAD = '((?:old )?(?:(?:n|s|e|w|ne|nw|se|sw) )?(?:old )?)'
-/** A road's number, or the letters Wisconsin and Minnesota give theirs (`County Rd MM`, `Co Rd C2 W`), then nothing but a compass word. */
-const ROAD_NUMBER_OR_LETTERS = '(?=\\d|[a-z]{1,2}\\d?(?: (?:n|s|e|w))?$)'
+/** A road's number, or the letters that Wisconsin and Minnesota give theirs (`County Rd MM`, `Co Rd C2 W`) and others put before the number (`County Rd N3101`), then nothing but a compass word. */
+const ROAD_NUMBER_OR_LETTERS = '(?=\\d|[a-z]{1,2}\\d{0,5}[a-z]?(?: (?:n|s|e|w))?$)'
 /** States whose registers or whose Census files name a state road by the state (`Old NC 20 Hwy`), but for codes that are street words (`Ct`, `Co`). */
 const STATE_ROAD_CODES = 'al|az|ar|ca|fl|ga|id|il|ks|ky|md|mi|mn|mo|ms|mt|nc|nd|ne|nh|nj|nm|nv|ny|oh|ok|pa|ri|sc|sd|tn|tx|ut|va|vt|wa|wi|wv|wy'
 const STATE_CODES: ReadonlySet<string> = new Set(STATE_ROAD_CODES.split('|'))
 
 /** How a road number is written, and the one form it is compared in. */
 const ROAD_NUMBER_FORMS: readonly [RegExp, string][] = [
-  [new RegExp(`^${BEFORE_ROAD}(?:(?:co|county)(?: trunk)? (?:rd|hwy|rte)|cr|c r|cth) ${ROAD_NUMBER_OR_LETTERS}`), '$1county rd '],
-  [new RegExp(`^${BEFORE_ROAD}(?:u s|us|united states)(?: (?:hwy|rte))? (?=\\d)`), '$1us hwy '],
-  [new RegExp(`^${BEFORE_ROAD}(?:(?:(?:state|st)(?: trunk)?|${STATE_ROAD_CODES}) (?:hwy|rte|rd)|${STATE_ROAD_CODES}|sr|sh|sth) (?=\\d)`), '$1state hwy '],
+  [new RegExp(`^${BEFORE_ROAD}(?:(?:co|county)(?: trunk| state aid)? (?:rd|hwy|rte|rt)|cr|c r|crd|cord|cth|csah) ${ROAD_NUMBER_OR_LETTERS}`), '$1county rd '],
+  [new RegExp(`^${BEFORE_ROAD}(?:u s|us|united states)(?: (?:hwy|rte|rt))? (?=\\d)`), '$1us hwy '],
+  [new RegExp(`^${BEFORE_ROAD}(?:(?:(?:state|st)(?: trunk)?|${STATE_ROAD_CODES}) (?:hwy|rte|rt|rd)|${STATE_ROAD_CODES}|sr|sh|sth) (?=\\d)`), '$1state hwy '],
   [/^()(?:interstate(?: hwy)?|ih|i) (?=\d)/, '$1i '],
-  [/^()(?:farm to market(?: rd)?|fm rd) (?=\d)/, '$1fm '],
+  [new RegExp(`^${BEFORE_ROAD}(?:farm to market(?: rd)?|fm rd|f m) (?=\\d)`), '$1fm '],
+  [new RegExp(`^${BEFORE_ROAD}(?:ranch to market(?: rd)?|ranch rd|rm rd|r m) (?=\\d)`), '$1rm '],
+  [new RegExp(`^${BEFORE_ROAD}(?:(?:township|twp) (?:rd|hwy)|twp|tr) (?=\\d)`), '$1township rd '],
+  [new RegExp(`^${BEFORE_ROAD}(?:private rd|pvt rd|pr) (?=\\d)`), '$1private rd '],
+  [/^()(?:national forest(?: service)?(?: development)? rd|(?:us )?forest(?: service)? rd|(?:usfs|nfs|nf|fs)(?: rd)?) (?=\d)/, '$1forest rd '],
+  [/^()(?:bureau of indian affairs(?: (?:rte|rt|rd|hwy))?|bia(?: (?:rte|rt|rd|hwy))?|indian(?: service)? (?:rte|rt)) (?=\d)/, '$1bia rte '],
+  [/^()rt (?=\d)/, '$1rte '],
 ]
 /** The word some write after the number as well: `United States Highway 70 Highway`. */
 const HIGHWAY_AFTER = /((?:us|state) hwy (?:\d+[a-z]? ?)+?) hwy$/
@@ -38,7 +44,7 @@ export function roadNumberKey(name: string): string {
 }
 
 /** A match key that is a road number (`us hwy 60`, `i 95`, `county rd 12`), the number in its group. */
-export const ROAD_NUMBER = /^(?:old |bus |alt )*(?:county rd|us hwy|state hwy|i|fm|rm|m|hwy|rte|loop|spur) (\d+[a-z]?)(?: |$)/
+export const ROAD_NUMBER = /^(?:old |bus |alt )*(?:county rd|township rd|private rd|forest rd|bia rte|us hwy|state hwy|i|fm|rm|m|hwy|rte|loop|spur) (\d+[a-z]?)(?: |$)/
 
 /**
  * What people write for each kind of road, by the kind's key. `Highway 22` and
@@ -51,6 +57,12 @@ const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   'county rd': ['county rd', 'county hwy', 'county rte', 'co rd', 'cr'],
   'i': ['interstate', 'i', 'ih', 'interstate hwy'],
   'fm': ['fm', 'farm to market', 'farm to market rd', 'fm rd'],
+  'rm': ['rm', 'ranch rd', 'ranch to market', 'ranch to market rd', 'rr'],
+  'township rd': ['township rd', 'twp rd', 'tr', 'township hwy'],
+  'private rd': ['private rd', 'pr', 'pvt rd'],
+  'forest rd': ['forest rd', 'forest service rd', 'usfs rd', 'nf', 'fs', 'fs rd'],
+  'bia rte': ['bia rte', 'bia', 'indian rte', 'bureau of indian affairs rte'],
+  'loop': ['loop', 'state loop', 'state hwy loop'],
   'hwy': ['hwy', 'rte', 'us hwy', 'us', 'state hwy', 'state rte', 'sr'],
   'rte': ['rte', 'hwy', 'us hwy', 'us', 'state hwy', 'state rte', 'sr'],
 }
@@ -58,7 +70,18 @@ const COMPASS = [...new Set(Object.values(NORTH_AMERICAN_DIRECTIONALS).flat())].
 /** Compass words and `old` before the road's kind. */
 const BEFORE = new RegExp(`^(?:(?:old|${COMPASS}) )*`)
 /** A road's key: its kind, its number, and what may follow. A street type there makes it another name: `US 1 Ave` is no US Highway 1. */
-const ROAD = new RegExp(`^(${Object.keys(WRITTEN).join('|')}) (\\d+[a-z]?|[a-z]{1,2}\\d?)((?: (?:${COMPASS}|(?:north|south|east|west)bound|hwy|rd|bus|business|byp|bypass|alt|alternate))*)$`)
+const ROAD = new RegExp(`^(${Object.keys(WRITTEN).join('|')}) (\\d+[a-z]?|[a-z]{1,2}\\d{0,5}[a-z]?)((?: (?:${COMPASS}|(?:north|south|east|west)bound|hwy|rd|bus|business|byp|bypass|alt|alternate))*)$`)
+
+/**
+ * Arkansas names a county's road after the county: `Craighead 534 Road` and `Madison 8501` are
+ * County Road 534 in Craighead County and 8501 in Madison, on about 100,000 addresses. So does Lee
+ * County, Alabama: `Lee Rd 137`. Arkansas County itself is left out: `Arkansas 5` is the state's road.
+ */
+const ARKANSAS_COUNTIES = 'ashley|baxter|benton|boone|bradley|calhoun|carroll|chicot|clark|clay|cleburne|cleveland|columbia|conway|craighead|crawford|crittenden|cross|dallas|desha|drew|faulkner|franklin|fulton|garland|grant|greene|hempstead|hot spring|howard|independence|izard|jackson|jefferson|johnson|lafayette|lawrence|lee|lincoln|little river|logan|lonoke|madison|marion|miller|mississippi|monroe|montgomery|nevada|newton|ouachita|perry|phillips|pike|poinsett|polk|pope|prairie|pulaski|randolph|(?:st|saint) francis|saline|scott|searcy|sebastian|sevier|sharp|stone|union|van buren|washington|white|woodruff|yell'
+const COUNTY_NAMED: Readonly<Record<string, RegExp>> = {
+  ar: new RegExp(`^(?:${ARKANSAS_COUNTIES})(?: county)?(?: (?:rd|hwy))? (\\d+[a-z]?)(?: rd)?$`),
+  al: /^lee(?: county)? rd (\d+[a-z]?)$/,
+}
 
 /**
  * The other names of a folded US street name that is a road's number, in the
@@ -66,8 +89,10 @@ const ROAD = new RegExp(`^(${Object.keys(WRITTEN).join('|')}) (\\d+[a-z]?|[a-z]{
  */
 export function numberedRoadForms(name: string, state?: string | null): string[] {
   const before = BEFORE.exec(name)![0]
-  // Texas has `I H 20` too.
-  const [, kind = '', number = '', after = ''] = ROAD.exec(roadNumberKey(name.slice(before.length).replace(/^i h (?=\d)/, 'i '))) ?? []
+  // Texas has `I H 20` too, and Ohio `Tr542` and `Cr12`.
+  const road = name.slice(before.length).replace(/^i h (?=\d)/, 'i ').replace(/^(tr|twp|cr|rt|sr|sh|us|fm|rm|ih?)(?=\d+[a-z]?(?: |$))/, '$1 ').replace(/^state (?:hwy )?(?=loop \d)/, '')
+  const ofCounty = COUNTY_NAMED[state?.toLowerCase() ?? '']?.exec(road)?.[1]
+  const [, kind = '', number = '', after = ''] = ROAD.exec(ofCounty ? `county rd ${ofCounty}` : roadNumberKey(road)) ?? []
   // Only a county gives its roads letters: `Highway A` is a name.
   if (!kind || (!/^\d/.test(number) && kind !== 'county rd'))
     return []

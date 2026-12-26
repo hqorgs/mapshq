@@ -33,8 +33,30 @@ describe('the names of a numbered road in the United States (#362)', () => {
     expect(numberedRoadForms('county hwy mm', 'WI')).toContain('county rd mm')
   })
 
+  it('finds an Arkansas county road that has the county\'s name (#368)', () => {
+    for (const name of ['craighead 534 rd', 'craighead 534', 'baxter county 534 rd', 'polk rd 534', 'st francis 534 rd', 'craighead rd 534'])
+      expect(numberedRoadForms(name, 'AR'), name).toEqual(expect.arrayContaining(['county rd 534', 'cr 534', 'co rd 534']))
+    expect(numberedRoadForms('lee rd 137', 'AL')).toContain('county rd 137')
+    for (const [name, state] of [['madison 8501', 'WI'], ['lee rd 137', 'FL'], ['union 5 st', 'AR'], ['washington ave', 'AR'], ['grant 5 dr', 'AR']] as const)
+      expect(numberedRoadForms(name, state), name).toEqual([])
+    expect(numberedRoadForms('arkansas 5', 'AR').some(form => form.startsWith('county'))).toBe(false)
+  })
+
+  it('knows township, private, ranch, forest and reservation roads (#368)', () => {
+    expect(numberedRoadForms('twp rd 581', 'OH')).toEqual(expect.arrayContaining(['township rd 581', 'tr 581']))
+    expect(numberedRoadForms('tr 366', 'OH')).toEqual(expect.arrayContaining(['township rd 366', 'twp rd 366']))
+    expect(numberedRoadForms('w twp 30', 'OH')).toContain('w township rd 30')
+    expect(numberedRoadForms('private rd 4422', 'TX')).toContain('pr 4422')
+    expect(numberedRoadForms('ranch rd 620 n', 'TX')).toEqual(expect.arrayContaining(['rm 620 n', 'ranch to market rd 620 n']))
+    expect(numberedRoadForms('usfs rd 7175', 'WA')).toEqual(expect.arrayContaining(['forest rd 7175', 'forest service rd 7175']))
+    expect(numberedRoadForms('bureau of indian affairs rte 7', 'ND')).toEqual(expect.arrayContaining(['bia 7', 'indian rte 7']))
+    expect(numberedRoadForms('state loop 1604 w', 'TX')).toContain('loop 1604 w')
+    for (const [name, form] of [['st rt 132', 'sr 132'], ['rt 422', 'us 422'], ['cord 231', 'county rd 231'], ['county state aid hwy 6', 'cr 6'], ['county rd n3101', 'cr n3101'], ['f m 2019', 'fm 2019'], ['tr542', 'tr 542'], ['rt422 e', 'us 422 e']] as const)
+      expect(numberedRoadForms(name, 'OH'), name).toContain(form)
+  })
+
   it('leaves names that only look like one alone', () => {
-    for (const name of ['us 1 ave', 'sr 5 blvd', 'hwy a', 'highway park dr', 'county line rd', 'state st', '5 ave', 'ave i', 'rte des lacs', 'interstate park rd'])
+    for (const name of ['us 1 ave', 'sr 5 blvd', 'hwy a', 'highway park dr', 'county line rd', 'state st', '5 ave', 'ave i', 'rte des lacs', 'interstate park rd', 'private rd sw 53rd st', 'forest rd', 'twp line rd', 'loop rd', 'indian creek rd', 'park rd 37', 'county rd no 5'])
       expect(numberedRoadForms(name, 'NY')).toEqual([])
   })
 
