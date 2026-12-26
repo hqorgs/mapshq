@@ -62,6 +62,18 @@ export function buildableCountries(candidates: readonly string[], sources: reado
   return candidates.filter(c => addressSources(sources, c).some(s => ingested(s.status)))
 }
 
+/**
+ * The countries that take longest, longest first: the ones with the most
+ * addresses. The United States alone hold two in five.
+ */
+const LONGEST = ['US', 'IT', 'FR', 'DE', 'CA', 'ES', 'MX', 'NL', 'PL', 'BE']
+
+/** `countries` in the order to build them: started last, a long one would keep a single worker busy after the others are done (#369). */
+export function longestFirst(countries: readonly string[]): string[] {
+  const place = (country: string): number => LONGEST.includes(country) ? LONGEST.indexOf(country) : LONGEST.length
+  return [...countries].sort((a, b) => place(a) - place(b))
+}
+
 /** One staging run of a build: a mapping over one country, from one pinned source release. */
 export interface PinnedStage {
   country: string

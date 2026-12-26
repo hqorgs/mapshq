@@ -10,10 +10,10 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { startBuild } from '../../app/Commands/MapsBuild'
 import { ARTIFACT_DISK, readLatest } from '../../app/Data/Artifacts'
 import { alreadyPassed } from '../../app/Data/BuildState'
-import { markStep, parseSteps } from '../../app/Data/BuildProgress'
+import { enterStatus, markStep, parseSteps, stepTimes } from '../../app/Data/BuildProgress'
 import { duckdbExec } from '../../app/Data/duckdb'
 import { readManifest } from '../../app/Data/Manifest'
-import { BuildRefused, buildableCountries, countryDone, parseCountries, pendingCountries, pinSources, stagingVersions, unfinishedSummary } from '../../app/Data/Orchestration'
+import { BuildRefused, buildableCountries, countryDone, longestFirst, parseCountries, pendingCountries, pinSources, stagingVersions, unfinishedSummary } from '../../app/Data/Orchestration'
 import { gateAndPublish } from '../../app/Data/Publish'
 import { checkRefreshFreshness, decideRefresh, startRefresh } from '../../app/Data/Refresh'
 import { stagedFile } from '../../app/Data/Staging'
@@ -129,6 +129,42 @@ describe('orchestration helpers (#37)', () => {
       await os.delete()
       await other.delete()
     }
+  })
+
+  it('starts the longest countries first and leaves the others in their order (#369)', () => {
+    expect(longestFirst(['AT', 'BE', 'DE', 'FR', 'LU', 'US'])).toEqual(['US', 'FR', 'DE', 'BE', 'AT', 'LU'])
+  })
+
+  it('never takes a build back when countries move it at the same time (#369)', async () => {
+    const build = await IndexBuild.create({ release: 'test-status-race' })
+    await enterStatus(build, 'staging')
+    await enterStatus(build, 'conflating')
+    await enterStatus(build, 'clustering')
+    // Other countries' jobs, each still holding the row as it was at the start.
+    await Promise.all([enterStatus(build, 'staging'), enterStatus(build, 'emitting'), enterStatus(build, 'conflating'), enterStatus(build, 'staging')])
+    const after = IndexBuild.find(build.id as number)!
+    expect(after.status).toBe('emitting')
+    expect(after.startedAt).toBeTruthy()
+    await after.delete()
+  })
+
+  it('adds up how long the steps of each country took (#369)', async () => {
+    const build = await IndexBuild.create({ release: 'test-step-times' })
+    // Two sources of one country are staged one after the other.
+    for (const ms of [120, 120]) {
+      await markStep(build, 'FR', 'staging', 'running')
+      await Bun.sleep(ms)
+      await markStep(build, 'FR', 'staging', 'done')
+    }
+    await markStep(build, 'LU', 'staging', 'running')
+    await markStep(build, 'LU', 'staging', 'failed')
+    // Recorded as done without ever running here, as a resumed build's steps are.
+    await markStep(build, 'AT', 'staging', 'done')
+    const times = stepTimes('test-step-times')
+    expect(times.map(t => t.country)).toEqual(['FR', 'LU'])
+    expect(times[0]!.steps.staging).toBeGreaterThanOrEqual(0.2)
+    expect(stepTimes('test-never-built')).toEqual([])
+    await build.delete()
   })
 
   it('keeps every step when countries record them at the same time', async () => {
@@ -276,10 +312,13 @@ describe('scheduled refresh (#42)', () => {
     const failedReport = JSON.parse(String(failedBuild.report))
     expect(failedReport).toMatchObject({ release: '2026-12-16.0', trigger: 'refresh', outcome: 'failed', previous: 'test-orchestrated' })
     expect(failedReport.problems.join(' ')).toContain('FR: clean recall@1')
+    expect(failedReport.times.map((t: { country: string }) => t.country).sort()).toEqual(['FR', 'LU'])
+    expect(Object.keys(failedReport.times[0].steps).sort()).toEqual(Object.keys(FULL_STEPS).sort())
     expect(failedReport.countries.find((c: { country: string }) => c.country === 'LU').metrics.find((m: { metric: string }) => m.metric === 'addressPoints')).toMatchObject({ previous: 3, current: 3, change: 0 })
     const failedMail = emailsTo(OPS).find(m => String(m.subject).includes('2026-12-16.0'))!
     expect(String(failedMail.subject)).toBe('MapsHQ build 2026-12-16.0: failed')
     expect(String(failedMail.text ?? failedMail.html)).toContain('FR: clean recall@1')
+    expect(String(failedMail.text ?? failedMail.html)).toMatch(/The countries that took longest:\s*(<[^>]+>\s*)*- (France|Luxembourg)/)
 
     // A failed refresh is not retried by itself: its release counts as built until someone resumes it.
     expect(await decideRefresh({ fetch: december })).toMatchObject({ action: 'none', pinned: '2026-12-16.0' })

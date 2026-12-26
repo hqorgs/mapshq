@@ -841,6 +841,11 @@ const envSchema = defineEnv({
     validation: schema.string(),
     default: 'true',
   },
+  // How many countries the builder machine builds at once (#369, scripts/index-build.sh).
+  MAPS_BUILD_WORKERS: {
+    validation: schema.string(),
+    default: '3',
+  },
 
   // MapsHQ Studio releases (#139, config/desktop.ts), set by the release workflow.
   STUDIO_VERSION: {

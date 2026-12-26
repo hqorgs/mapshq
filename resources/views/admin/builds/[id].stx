@@ -18,9 +18,11 @@ if (!build)
 const pageTitle = build ? `Build ${build.release}` : 'Build'
 const navActive = '/admin/builds'
 const statusBadge = badge(build?.status ?? '')
+const took = new Map((build?.report?.times ?? []).map(t => [t.country, duration(t.seconds)]))
 const timeline = build
   ? Object.entries(build.steps).sort(([a], [b]) => a.localeCompare(b)).map(([country, steps]) => ({
       country,
+      took: took.get(country) ?? '',
       steps: Object.entries(steps)
         .sort(([a], [b]) => STEP_ORDER.indexOf(a) - STEP_ORDER.indexOf(b))
         .map(([step, state]) => ({ step, state, badge: badge(state) })),
@@ -194,6 +196,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         @foreach(row.steps as step)
           <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ step.badge }}" data-step="{{ step.step }}" data-state="{{ step.state }}">{{ step.step }}: {{ step.state }}</span>
         @endforeach
+        @if(row.took)<span class="text-fg-muted text-xs tabular-nums" data-admin="took">{{ row.took }}</span>@endif
       </li>
     @endforeach
   </ul>

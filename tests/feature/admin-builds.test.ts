@@ -333,13 +333,16 @@ describe('admin: builds, sources and coverage (#126)', () => {
     const report = {
       release: '2027-02-10.0', trigger: 'refresh', outcome: 'awaiting_approval', previous: '2026-10-21.0', at: '2027-02-11T09:00:00.000Z', startedAt: '2027-02-11 06:00:00', durationMinutes: 180, costUsd: 1.2, problems: [], warnings: gate.warnings, override: null,
       countries: [{ country: 'FR', name: 'France (FR)', metrics: [{ metric: 'addressPoints', previous: 26_000_000, current: 26_100_000, change: 100_000 / 26_000_000, verdict: 'ok' }], golden: { clean: 0.97, typo: 0.88 }, coverage: { sampled: 2000, top1: 0.955, top5: 0.99, passed: true } }],
+      times: [{ country: 'FR', seconds: 7500, steps: { staging: 1500, clustering: 6000 } }],
     }
-    const gated = await IndexBuild.create({ release: '2027-02-10.0', status: 'gating', trigger: 'refresh', startedAt: '2027-02-11 06:00:00', gate: JSON.stringify(gate), report: JSON.stringify(report) })
+    const gated = await IndexBuild.create({ release: '2027-02-10.0', status: 'gating', trigger: 'refresh', startedAt: '2027-02-11 06:00:00', steps: JSON.stringify({ FR: { staging: 'done', clustering: 'done' }, LU: { staging: 'done' } }), gate: JSON.stringify(gate), report: JSON.stringify(report) })
     const { status, html } = await page('admin/builds/[id].stx', { id: String(gated.id) })
     expect(status).toBe(200)
     expect(html).toContain('data-admin="trigger">Scheduled refresh')
     expect(html).toContain('data-admin="outcome">Passed; waiting for approval (buddy maps:gate), compared with 2026-10-21.0. Ran 3 h 0 min, about $1.20.')
     expect(html).toContain('data-admin="gate"')
+    // Luxembourg was not built in this run, so it has no time.
+    expect(html.match(/data-admin="took">[^<]*/g)).toEqual(['data-admin="took">2 h 5 min'])
     expect(html).toMatch(/data-country="FR">[\s\S]*?95\.5%[\s\S]*?99\.0%/)
     expect(html).toContain('97.0%')
     expect(html).toContain('data-admin="cancel-form"')

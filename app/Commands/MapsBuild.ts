@@ -17,7 +17,7 @@ import { Batch, batchable } from '@stacksjs/queue'
 import { ExitCode } from '@stacksjs/types'
 import { OPTIONAL_PARTS } from '../Data/Assemble'
 import { buildConfig, buildDir, parseSteps } from '../Data/BuildProgress'
-import { attachSourceReleases, BuildRefused, buildableCountries, parseCountries, pendingCountries, pinSources, stagingVersions } from '../Data/Orchestration'
+import { attachSourceReleases, BuildRefused, buildableCountries, longestFirst, parseCountries, pendingCountries, pinSources, stagingVersions } from '../Data/Orchestration'
 import AssembleReleaseJob from '../Jobs/AssembleReleaseJob'
 import BuildBoundaryIndexJob from '../Jobs/BuildBoundaryIndexJob'
 import BuildCountryJob from '../Jobs/BuildCountryJob'
@@ -117,7 +117,7 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
     return { buildId, countries, dispatched: [], batchId: null }
   }
 
-  const jobs = pending.map(country => batchable(BuildCountryJob, {
+  const jobs = longestFirst(pending).map(country => batchable(BuildCountryJob, {
     indexBuildId: buildId,
     country,
     overtureRelease: overture,
