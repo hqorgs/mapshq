@@ -862,12 +862,20 @@ describe('suggest pipeline (#53)', () => {
       // Lithuania's register has the town in another case.
       { ...street('8609', 'Pylimo g.', 'Vilniaus m.', ['01307']), country: 'LT', name: 'pylimo g' },
       { ...street('8610', 'x', 'Vilnius', []), country: 'LT', kind: 'place' as const, name: 'vilnius', name_alt: [] },
+      street('8611', 'An der Springlake', 'Geseke', []), { ...street('8612', 'x', 'Geseke', []), kind: 'place' as const, name: 'geseke', name_alt: [] },
       { ...street('8607', 'x', 'Nienburg', []), kind: 'place' as const, name: 'nienburg', name_alt: [] },
       { ...street('8608', 'x', 'Burgdorf', []), kind: 'place' as const, name: 'burgdorf', name_alt: [] },
     ])
     await index.activate('postcodes')
     const find = async (q: string, country = 'DE') => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect((await find('Hafenstraße 5, 31582 Nienburg'))[0]).toBe('mhq:street:8601')
+    // Its name is written another way as well: asked for so without the postcode, for the engine leaves words out from the end only.
+    const asked: string[] = []
+    const search = index.search.bind(index)
+    index.search = (hypotheses, options) => (asked.push(...hypotheses.map(h => h.text)), search(hypotheses, options))
+    expect((await find('An d. Springlake 22, 59590 Geseke'))[0]).toBe('mhq:street:8611')
+    index.search = search
+    expect(asked).toContain('an der springlake geseke')
     expect((await find('Pylimo g. 58, 01337 Vilnius', 'LT'))[0]).toBe('mhq:street:8609')
     expect((await find('Gedimino pr. 10, 01103 Vilnius', 'LT'))[0]).toBe('mhq:place:8610')
     expect((await find('Graniczna 26, 40019 Katowice'))[0]).toBe('mhq:street:8603')

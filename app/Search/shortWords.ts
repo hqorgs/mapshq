@@ -14,13 +14,13 @@ import { profileFor } from './profiles'
 
 /** Forms of one word by language, folded, the short one first; a register may have any of them. */
 const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly string[]>>>> = {
-  da: [['gl', 'gammel', 'gamle'], ['ndr', 'nordre'], ['sdr', 'sondre', 'sonder'], ['nr', 'norre'], ['vestr', 'vestre'], ['ostr', 'ostre'], ['kgs', 'kongens'], ['skt', 'sankt', 'sct'], ['st', 'store'], ['ll', 'lille']],
+  da: [['gl', 'gammel', 'gamle'], ['ndr', 'nordre'], ['sdr', 'sondre', 'sonder'], ['nr', 'norre'], ['vestr', 'vestre'], ['ostr', 'ostre'], ['kgs', 'kongens'], ['skt', 'sankt', 'sct', 'sanct'], ['st', 'store'], ['ll', 'lille']],
   no: [['gl', 'gamle'], ['st', 'sankt', 'store'], ['ndr', 'nordre'], ['sdr', 'sondre'], ['kr', 'kristian']],
   sv: [['n', 'norra'], ['s', 'sodra'], ['o', 'ostra'], ['v', 'vastra'], ['st', 'stora', 'sankt'], ['s t', 'sankt', 'st'], ['l', 'lilla'], ['g', 'gamla']],
   nl: [['mgr', 'monseigneur'], ['nwe', 'nieuwe'], ['nz', 'nieuwezijds'], ['n z', 'nieuwezijds'], ['oz', 'oudezijds'], ['o z', 'oudezijds'], ['gr', 'grote'], ['kl', 'kleine'], ['burg', 'burgemeester'], ['gen', 'generaal'], ['kon', 'koningin', 'koning'], ['prof', 'professor'], ['ds', 'dominee'], ['dr', 'doctor', 'dokter']],
-  de: [['fr', 'friedrich'], ['gr', 'grosse', 'grosser'], ['kl', 'kleine', 'kleiner'], ['gen', 'general'], ['dr', 'doktor'], ['prof', 'professor'], ['bgm', 'burgermeister']],
-  en: [['gt', 'great'], ['grt', 'great'], ['upr', 'upper'], ['lwr', 'lower'], ['lr', 'lower'], ['lt', 'little'], ['nth', 'north'], ['sth', 'south']],
-  fr: [['gal', 'general'], ['gen', 'general'], ['mal', 'marechal'], ['cdt', 'commandant'], ['cne', 'capitaine'], ['col', 'colonel'], ['lt', 'lieutenant'], ['dr', 'docteur'], ['prof', 'professeur'], ['pdt', 'president'], ['gd', 'grand'], ['gde', 'grande'], ['pt', 'petit'], ['pte', 'petite'], ['vx', 'vieux'], ['n d', 'notre dame'], ['nd', 'notre dame']],
+  de: [['fr', 'friedrich'], ['gr', 'grosse', 'grosser'], ['kl', 'kleine', 'kleiner'], ['gen', 'general'], ['dr', 'doktor'], ['prof', 'professor'], ['bgm', 'burgermeister'], ['d', 'der', 'den', 'dem']],
+  en: [['gt', 'great'], ['grt', 'great'], ['upr', 'upper'], ['lwr', 'lower'], ['lr', 'lower'], ['lt', 'little'], ['nth', 'north'], ['sth', 'south'], ['twp', 'township'], ['co', 'county'], ['cr', 'county road'], ['sr', 'state route', 'state road']],
+  fr: [['gal', 'general'], ['gen', 'general'], ['mal', 'marechal'], ['cdt', 'commandant'], ['cne', 'capitaine'], ['col', 'colonel'], ['lt', 'lieutenant'], ['dr', 'docteur'], ['prof', 'professeur'], ['pdt', 'president'], ['gd', 'grand'], ['gde', 'grande'], ['pt', 'petit'], ['pte', 'petite'], ['vx', 'vieux'], ['n d', 'notre dame'], ['nd', 'notre dame'], ['2', 'deux'], ['3', 'trois'], ['4', 'quatre'], ['5', 'cinq'], ['7', 'sept'], ['9', 'neuf'], ['12', 'douze']],
   it: [['s', 'san', 'santa', 'sant'], ['f lli', 'fratelli'], ['gen', 'generale'], ['dott', 'dottor'], ['prof', 'professor'], ['cap', 'capitano'], ['col', 'colonnello'], ['mons', 'monsignor'], ['card', 'cardinale']],
   es: [['s', 'san'], ['sta', 'santa'], ['sto', 'santo'], ['gral', 'general'], ['dr', 'doctor'], ['cap', 'capitan'], ['cmte', 'comandante'], ['ntra', 'nuestra'], ['sra', 'senora'], ['prof', 'profesor'], ['pdte', 'presidente'], ['ing', 'ingeniero'], ['lic', 'licenciado'], ['hnos', 'hermanos'], ['fco', 'francisco']],
   pt: [['s', 'sao', 'santo'], ['sta', 'santa'], ['sto', 'santo'], ['dr', 'doutor'], ['gen', 'general'], ['prof', 'professor'], ['eng', 'engenheiro'], ['alm', 'almirante'], ['mal', 'marechal'], ['n s', 'nossa senhora']],
@@ -105,9 +105,9 @@ function shortenedIn(words: readonly string[], languages: readonly Language[]): 
   return found
 }
 
-/** Whether one of the words, all but the last, is one that people shorten in the languages of the country, in any of its forms (`gr`, `grosse`). */
+/** Whether one of the words, all but the last, is one that people shorten in the languages of the country, in any of its forms (`gr`, `grosse`). A number is of no language. */
 export function hasShortenedWord(words: readonly string[], { languages }: CountryProfile): boolean {
-  return shortenedIn(words.slice(0, -1), languages).length > 0
+  return shortenedIn(words.slice(0, -1), languages).some(({ at }) => !/^\d/.test(words[at]!))
 }
 
 function replaced(words: readonly string[], shortened: readonly Shortened[], choose: (others: readonly string[]) => string | undefined): string[] {

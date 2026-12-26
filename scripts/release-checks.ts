@@ -208,6 +208,10 @@ const checks: Check[] = [
   [346, 'Henryka Sienkiewicza 57, 15-002 Białystok', 'pl', /Sienkiewicza 57\b.*Białystok/i],
   [346, 'Janka Kráľa 727, 905 01 Senica', 'sk', /^J\. Kráľa 727\b.*Senica/i],
   [346, 'Hugona Kołłątaja 5, 76-200 Słupsk', 'pl', /Kołłątaja 5\b.*Słupsk/i],
+  // Another spelling and a postcode the register lacks.
+  [333, 'An d. Springlake 22, 59590 Geseke', 'de', /^An der Springlake 22/i],
+  [333, '33 Rue des Quatre Vents, 29620 Lanmeur', 'fr', /^33 Rue des 4 Vents/i],
+  [333, 'Sanct Bendtsgade 6 Ringsted', 'dk', /^Sct Bendtsgade 6/i],
   // Short words of Croatia and Serbia, in either form.
   [333, 'Šetalište Marka Marojice 24, Mlini', 'hr', /^Šet\. Marka Marojice 24/i],
   [333, 'Obala svetog Jurja 29, Vis', 'hr', /^Obala sv\. Jurja 29/i],
