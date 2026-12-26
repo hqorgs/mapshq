@@ -10,6 +10,7 @@ import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, rep
 import { clusterCountry, clusterDir, emitShards, shardOf } from '../Data/Clustering'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
 import { geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
+import { knownStreetsOf } from '../Data/KnownStreets'
 import { LocalityPopulations } from '../Data/Populations'
 import { previousStreets } from '../Data/PreviousStreets'
 import { stagedSources } from '../Data/Staging'
@@ -67,6 +68,7 @@ export default new Job({
         country,
         populations: cities && new LocalityPopulations(country, cities),
         streetNames,
+        knownStreets: knownStreetsOf(country),
         ...(previous ? { previous } : {}),
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `clustering ${message}`),
       }).finally(() => previous?.close())
