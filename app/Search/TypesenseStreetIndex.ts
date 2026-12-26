@@ -661,8 +661,9 @@ export class TypesenseStreetIndex implements StreetIndex {
    * Elm Streets. Only names, because every street of Oak Park has `oak` too.
    * Near a point, enough around it are an answer, beside what the country's
    * page has: towns come first there, and many are called Cedar or Washington.
-   * So without a point the next pages are looked through too, where the first
-   * has a share of the names wanted. Else (`via po`) the search goes on as typed.
+   * So the next pages are looked through too, where the first has a share of the
+   * names wanted: those near the point where it has more than a page. Else
+   * (`via po`) the search goes on as typed.
    */
   private async namesFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<{ answered: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, towns: Map<StreetHypothesis, StreetHit[]> }> {
     const answered = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
@@ -693,7 +694,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const wanted = (entry: Plan, own: readonly SearchEngineMultiSearchResult[]): number =>
       new Set(named(entry, own).map(hit => hit.document.id)).size
     const isAll = (result: SearchEngineMultiSearchResult): boolean => totalHits(result) <= (result.hits?.length ?? 0)
-    const further: Array<{ entry: Plan, own: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[] }> = []
+    const further: Array<{ entry: Plan, counted: SearchEngineMultiSearchResult[], rest: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[] }> = []
     for (const entry of plan) {
       const largest = entry.towns === undefined ? undefined : results[entry.towns]
       if (largest) towns.set(entry.h, named(entry, [largest]).slice(0, MAX_TOWNS_BEGUN).map(hit => ({ ...hit, textScore: 1 })))
@@ -702,22 +703,29 @@ export class TypesenseStreetIndex implements StreetIndex {
       const enough = enoughFor(entry)
       const near = own.length > 1 ? own[0]! : undefined
       const country = own.at(-1)!
-      if (near && wanted(entry, [near]) >= enough)
+      if (near && wanted(entry, [near]) >= enough) {
         answered.set(entry.h, own)
-      // More of them may be near than the page has.
-      else if (near && !isAll(near))
         continue
-      else if (wanted(entry, [country]) >= enough || (isAll(country) && wanted(entry, own) >= enough))
+      }
+      // More of them may be near than the page has, so the country's do not answer then.
+      const nearer = !!near && !isAll(near)
+      if (!nearer && (wanted(entry, [country]) >= enough || (isAll(country) && wanted(entry, own) >= enough))) {
         answered.set(entry.h, own)
-      else if (!isAll(country) && !country.error && country.processingTimeMs <= this.settings.letterHintPageMs && wanted(entry, [country]) * most >= enough)
-        further.push({ entry, own, searches: Array.from({ length: most - 1 }, (_, page) => ({ ...searches[entry.indices.at(-1)!]!, offset: (page + 1) * depth })) })
+        continue
+      }
+      const first = nearer ? near : country
+      if (!isAll(first) && !first.error && first.processingTimeMs <= this.settings.letterHintPageMs && wanted(entry, [first]) * most >= enough) {
+        const search = searches[entry.indices.at(nearer ? 0 : -1)!]!
+        further.push({ entry, counted: nearer ? [first] : own, rest: nearer ? [country] : [], searches: Array.from({ length: most - 1 }, (_, page) => ({ ...search, offset: (page + 1) * depth })) })
+      }
     }
     if (further.length) {
       const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal), options.signal)
-      for (const { entry, own, searches: asked } of further) {
-        const all = [...own, ...again.results.splice(0, asked.length)]
-        if (all.every(result => !result.error) && wanted(entry, all) >= enoughFor(entry))
-          answered.set(entry.h, all)
+      for (const { entry, counted, rest, searches: asked } of further) {
+        const pages = again.results.splice(0, asked.length)
+        if (pages.every(result => !result.error) && wanted(entry, [...counted, ...pages]) >= enoughFor(entry))
+          // The country's after all near the point: the list is cut before it is sorted by distance.
+          answered.set(entry.h, [...counted, ...pages, ...rest])
       }
     }
     return { answered, towns }

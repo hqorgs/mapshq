@@ -426,9 +426,15 @@ describe('Typesense adapter (#46)', () => {
     const allNear = await asked(s => page(isNear(s) ? 'Elm Street' : 'North Elm Street', isNear(s) ? 3 : 14), undefined)
     expect(allNear.calls).toHaveLength(1)
     expect(allNear.list).toHaveLength(10)
-    // With more of them near than the page has, there may be others.
-    const moreNear = await asked(s => page('Elm Street', isNear(s) ? 3 : 14), 4000)
-    expect(moreNear.calls).toHaveLength(2)
+    // With more of them near than the page has, the next pages near have the others: Elm Park took the places.
+    const moreNear = await asked(s => isNear(s) ? s.offset ? page(`Elm Street ${s.offset}`, 4) : [...page('Elm Park', 47), ...page('Elm Street', 3)] : String(s.filter_by).startsWith('kind') ? [] : page('Elm Street far', 14).map(d => ({ ...d, location: [40.71, -74.01] })), 4000)
+    expect(moreNear.calls.map(c => c.map(s => [s.q, isNear(s), s.offset]))).toEqual([
+      [['elm', true, undefined], ['elm', false, undefined], ['elm', false, undefined]], [['elm', true, 50], ['elm', true, 100], ['elm', true, 150]]])
+    expect(moreNear.list.filter(hit => /^Elm Street \d/.test(hit.document.name)).length).toBeGreaterThan(0)
+    expect(moreNear.list.some(hit => hit.document.name === 'Elm Street far')).toBe(false)
+    // Not when those have too few either: the rest of the country does not make up for them.
+    const fewNear = await asked(s => page('Elm Street', isNear(s) ? 3 : 14), 4000)
+    expect(fewNear.calls.map(c => c[0]!.q)).toEqual(['elm', 'elm', 'elm st'])
     // Enough near are an answer, though the country's page is full of towns called so.
     const towns = await asked(s => isNear(s) ? page('Elm Street', 12) : page('Elm Springs', 50), 4000)
     expect(towns.calls).toHaveLength(1)
