@@ -1,4 +1,5 @@
 import type { SearchEngineDriver } from '@stacksjs/types'
+import type { StreetHypothesis } from '../../../app/Search/StreetIndex'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,7 +9,7 @@ import { tsCloud } from '../../../config/cloud'
 import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
 import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
-import { cellsInBbox, collectionName, geoCell, letterHint, releaseOfCollection, townKey, twoLetterStart, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
+import { cellsInBbox, collectionName, geoCell, letterHint, onlyCommon, releaseOfCollection, townKey, twoLetterStart, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
 function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number } = {}) {
@@ -394,6 +395,39 @@ describe('Typesense adapter (#46)', () => {
     // Whole words and a lone letter go to the engine as typed.
     await index.search([{ text: 'main str' }, { text: 'r' }])
     expect(calls[1]!.map(c => [c.q, c.prefix])).toEqual([['main str', 'true,true,true,true,false'], ['r', 'true,true,true,true,false']])
+  })
+
+  it('asks near the point first for a word that every street has (#343)', async () => {
+    for (const [text, words, start] of [['rue', 'rue'], ['calle', 'calle'], ['rue de', 'rue', 'de'], ['rue de la', 'rue de', 'la'], ['via r', 'via', 'r'], ['w m', 'w', 'm'], ['st ma', 'st', 'ma']] as Array<[string, string, string?]>)
+      expect(onlyCommon(text.split(' '), true)).toEqual({ words: words.split(' '), ...(start ? { start } : {}) })
+    // Another word, the beginning of any, and letters that every name found has.
+    for (const text of ['rivoli', 'rue rivoli', 'elm st', 'de', 'n', 'via v', 'rue 5'])
+      expect(onlyCommon(text.split(' '), true)).toBeUndefined()
+
+    const doc = (n: number, name: string, kind = 'street', country = 'FR') => ({ id: `${name}${n}`, kind, name, locality: ['Paris'], country, location: [48.86, 2.35], importance: 0.5, _meta: { textMatch: 100 } })
+    const page = (name: string, count: number) => Array.from({ length: count }, (_, n) => doc(n, name))
+    const filterOf = (s: Record<string, unknown>) => String(s.filter_by).split(':')[0]
+    const asked = async (text: string, near: (s: Record<string, unknown>) => ReturnType<typeof page>, more: Partial<StreetHypothesis> = {}) => {
+      const { driver, calls } = fakeDriver({ found: 4000, hits: s => filterOf(s) === 'cell' ? near(s) : filterOf(s) === 'kind' ? [doc(0, 'Rue', 'place')] : page('Rue de Loin', 50) })
+      const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, proximity: { lat: 48.86, lng: 2.35 }, dropTokens: true, limit: 12, ...more }])
+      return { names: new Set(list!.map(hit => hit.document.name)), calls: calls.map(c => c.map(s => [s.q, s.prefix, filterOf(s)])), first: calls[0]! }
+    }
+    const rue = await asked('rue', () => page('Rue de Rivoli', 50))
+    expect(rue.calls).toEqual([[['rue', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
+    expect(rue.names).toEqual(new Set(['Rue', 'Rue de Rivoli']))
+
+    // The engine looks for the letters: every Rue near is too many to look through.
+    const de = await asked('rue de', () => page('Rue de Rivoli', 50))
+    expect(de.calls).toEqual([[['rue', 'false,false', 'cell'], ['rue', 'false,false', 'kind']]])
+    expect(String(de.first[0]!.filter_by)).toEndWith(' && (name: de* || name_alt: de*)')
+    expect(de.names).toEqual(new Set(['Rue de Rivoli']))
+
+    // Too few near, or none of the country asked for: the search as typed, near and everywhere.
+    expect((await asked('rue', () => page('Rue de Rivoli', 3))).calls[1]!.map(s => s[2])).toEqual(['cell', 'undefined'])
+    expect((await asked('rue', () => page('Rue de Rivoli', 50), { countries: ['BE'] })).calls[1]!.map(s => s[2])).toEqual(['cell', 'country'])
+    // Without a point nothing is near.
+    const nowhere = await asked('rue', () => [], { proximity: undefined })
+    expect(nowhere.calls).toHaveLength(1)
   })
 
   it('answers two trailing letters from the names with the words before them, when a page has enough (#343)', async () => {

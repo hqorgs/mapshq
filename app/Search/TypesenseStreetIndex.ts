@@ -23,7 +23,7 @@ import { config } from '@stacksjs/config'
 import { useSearchEngine } from '@stacksjs/search-engine'
 import { tokenize, tokenMatch } from './MemoryStreetIndex'
 import { foldText } from './normalize'
-import { PROFILE_COUNTRIES } from './profiles'
+import { PROFILE_COUNTRIES, PROFILES } from './profiles'
 import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, MIN_SHORT_TYPO_LETTERS, ownTowns, STREET_FIELDS } from './StreetIndex'
 
 /** 0.5° (~55 km) grid cell id packed into a positive int32: `(latIdx << 10) | lngIdx`. */
@@ -294,6 +294,9 @@ const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
  */
 const NOT_EXACT = { prioritize_exact_match: false } as const
 
+/** A hypothesis answered before the search as typed, and the letters its last word begins with. */
+interface Answer { results: SearchEngineMultiSearchResult[], start?: string }
+
 /** Most towns that join the streets of a query that ends in two letters (`townsPage`). */
 const MAX_TOWNS_BEGUN = 5
 
@@ -332,6 +335,32 @@ export function twoLetterStart(tokens: readonly string[], prefix: boolean): stri
   return prefix && last !== undefined && /^[a-z]{2}$/.test(last) && words.some(word => word !== 'st') && !words.some(word => word.startsWith(last))
     ? last
     : undefined
+}
+
+/** Words that name no street: its type, a direction, an article (`rue`, `via`, `n`, `de`), in any country's writing. */
+const COMMON_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
+  ...profile.streetTypes,
+  ...profile.words,
+  ...profile.optionalWords.between,
+  ...profile.optionalWords.articles,
+].flat()).map(foldText).filter(word => /^[a-z]+$/.test(word)))
+
+/**
+ * What a query of nothing but such words asks for (`nearFirst`): the names with
+ * all of `words`, and a word that begins with `start` where the last one is a
+ * letter or two (`rue de`, `via r`). Undefined for any other query, where one
+ * of the words begins with those letters itself, as every name then does, and
+ * for a last word of two letters alone, which may become any other (`de`).
+ */
+export function onlyCommon(tokens: readonly string[], prefix: boolean): { words: string[], start?: string } | undefined {
+  const last = tokens[tokens.length - 1]
+  const begun = prefix && tokens.length > 1 && /^[a-z]{1,2}$/.test(last!)
+  const words = begun ? tokens.slice(0, -1) : [...tokens]
+  if (!words.length || !words.every(word => COMMON_WORDS.has(word)) || (!begun && last!.length < 3))
+    return undefined
+  if (!begun)
+    return { words }
+  return words.some(word => word.startsWith(last!)) ? undefined : { words, start: last }
 }
 
 /** Typesense's filter for documents with a word starting with `start` in one of `fields`: what `startsAWord` checks. */
@@ -653,6 +682,55 @@ export class TypesenseStreetIndex implements StreetIndex {
   }
 
   /**
+   * The hypotheses of only common words (`onlyCommon`) that the names near the
+   * point answer, each with its results. Millions of streets have `rue` or
+   * `via`, so a page of the whole index takes most of a second, and near a point
+   * it adds nothing: nine tenths of the time of such a search went into it
+   * (#6, #343). The towns with that name are asked for beside it. Where too few
+   * are near, the search goes on as typed.
+   */
+  private async nearFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<{ answered: Map<StreetHypothesis, Answer>, towns: Map<StreetHypothesis, StreetHit[]> }> {
+    const answered = new Map<StreetHypothesis, Answer>()
+    const towns = new Map<StreetHypothesis, StreetHit[]>()
+    const searches: SearchEngineMultiSearchQuery[] = []
+    const plan = hypotheses.flatMap((h) => {
+      const tokens = tokenize(h.text)
+      const fields = nameFields(h)
+      const common = fields.length && h.town === undefined && !h.categories?.length ? onlyCommon(tokens, h.prefix ?? true) : undefined
+      const boxCells = common && h.bbox ? cellsInBbox(h.bbox) : undefined
+      const near = common ? cellsNear(h, boxCells) : []
+      if (!common || !near.length) return []
+      const { words, start } = common
+      const names = this.namesPage(h, words, near, options.cutoffMs)
+      const page = start
+        ? { ...names, filter_by: and(names.filter_by, prefixFilter(start, fields)), max_filter_by_candidates: this.settings.maxCandidates }
+        // The word may be the beginning of another (`rue`: Rueil).
+        : { ...names, prefix: String(names.prefix).replaceAll('false', h.prefix ?? true ? 'true' : 'false') }
+      const largest = this.townsPage(h, words, boxCells, options.cutoffMs)
+      return [{
+        h,
+        tokens,
+        start,
+        fields,
+        page: searches.push({ index: collection, ...page }) - 1,
+        ...(largest ? { towns: searches.push({ index: collection, ...largest }) - 1 } : {}),
+      }]
+    })
+    if (!plan.length) return { answered, towns }
+    const { results } = await this.guarded('search', signal => this.askPages(searches, signal), options.signal)
+    for (const { h, tokens, start, fields, page, towns: largest } of plan) {
+      const named = (result: SearchEngineMultiSearchResult | undefined): StreetHit[] => !result || result.error
+        ? []
+        : this.toHits((result.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false)
+            .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && (!start || startsAWord(hit.document, fields, start)))
+      if (named(results[page]).length < Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)) continue
+      answered.set(h, { results: [results[page]!], start })
+      towns.set(h, named(largest === undefined ? undefined : results[largest]).slice(0, MAX_TOWNS_BEGUN).map(hit => ({ ...hit, textScore: 1 })))
+    }
+    return { answered, towns }
+  }
+
+  /**
    * The hypotheses that end in two letters and that the names with the words
    * before them answer, each with its results. The engine tries every word such
    * letters start and joins it with the rest: `elm st` takes it half a second,
@@ -747,7 +825,10 @@ export class TypesenseStreetIndex implements StreetIndex {
     const asked = prepared.filter(p => (p.tokens.length || p.h.categories?.length) && (p.h.town === undefined || towns))
     if (!asked.length) return hypotheses.map(() => [])
     const { cutoffMs } = options
-    const { answered: early, towns: begun } = await this.namesFirst(collection, asked.map(p => p.h), options)
+    const { answered: early, towns: begun } = await this.nearFirst(collection, asked.map(p => p.h), options)
+    const byName = await this.namesFirst(collection, asked.map(p => p.h).filter(h => !early.has(h)), options)
+    for (const [h, found] of byName.answered) early.set(h, { results: found, start: twoLetterStart(tokenize(h.text), true) })
+    for (const [h, found] of byName.towns) begun.set(h, found)
     const searchable = asked.filter(p => !early.has(p.h))
 
     // Build one multi-search request per keystroke. When a hypothesis requests
@@ -935,7 +1016,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     for (const p of asked) {
       const found = early.get(p.h)
       if (found)
-        plan.push({ p: { ...p, hint: twoLetterStart(p.tokens, true) }, indices: found.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: true, namesOnly: true })
+        plan.push({ p: { ...p, hint: found.start }, indices: found.results.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: !!found.start, namesOnly: true })
     }
 
     // Normalize textMatch across ALL hypotheses together so a weak match in one
