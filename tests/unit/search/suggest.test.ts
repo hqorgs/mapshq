@@ -777,6 +777,10 @@ describe('suggest pipeline (#53)', () => {
       doc('9106', 'street', 'PT', 'Rua Concelho Murça', 'Vila Real', vilaReal), doc('9107', 'place', 'PT', 'Porto', 'Porto', porto, ['porto'], 900_000),
       // Named after a town far from it: the street comes first, as before.
       doc('9108', 'place', 'PT', 'Falcão', 'Falcão', [38.7, -9.1]), doc('9109', 'street', 'PT', 'Rua Falcão', 'Porto', porto),
+      // A street of the town's name on the other island, or called as the town is, and one of a small street far from a larger town.
+      doc('9121', 'place', 'MT', 'Fgura', 'Fgura', [35.87, 14.52]), doc('9122', 'street', 'MT', 'Sqaq il-Fgura', 'Kerċem', [36.04, 14.22], [], 260_000),
+      doc('9123', 'place', 'MT', 'Żabbar', 'Żabbar', [35.87, 14.53]), doc('9124', 'street', 'MT', 'Zabbar', 'Fgura', [35.87, 14.52], [], 260_000),
+      doc('9125', 'place', 'FR', 'Clichy', 'Clichy', [48.9, 2.31]), doc('9126', 'street', 'FR', 'Allée Clichy', 'Domont', [49.03, 2.33], [], 300_000),
       // A part of a town with the name of its street.
       doc('9110', 'place', 'GB', 'Piccadilly', 'Piccadilly', [51.51, -0.14]), doc('9111', 'street', 'GB', 'Piccadilly', 'London', [51.51, -0.14]),
     ]
@@ -786,12 +790,15 @@ describe('suggest pipeline (#53)', () => {
     await index.activate('named')
     onlyStreetsAtFirst(index)
     const towns = new BigTowns(documents.filter(d => d.kind === 'place'))
-    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
+    const find = async (q: string, country: string, proximity?: { lat: number, lng: number }) => (await suggest({ q, params: params({ countries: [country], ...(proximity ? { proximity } : {}) }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const [q, country, id] of [
+      ['fgura', 'MT', '9121'], ['żabbar', 'MT', '9123'], ['clichy', 'FR', '9125'],
       ['gudja', 'MT', '9101'], ['gudjq', 'MT', '9101'], ['san ġil', 'MT', '9103'], ['san ġiljn', 'MT', '9103'],
       ['murça vila re', 'PT', '9104'], ['murça vila real', 'PT', '9104'], ['murçm vila real', 'PT', '9104'], ['murça vila rela', 'PT', '9104'],
     ] as const)
       expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:place:${id}`])
+    // Beside the street, it is the one meant.
+    expect((await find('clichy', 'FR', { lat: 49.03, lng: 2.33 }))[0]).toBe('mhq:street:9126')
     expect((await find('falcão', 'PT')).slice(0, 2)).toEqual(['mhq:street:9109', 'mhq:place:9108'])
     expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')

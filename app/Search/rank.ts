@@ -827,12 +827,25 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const leadsToTown = (doc: StreetHit['document']): boolean => towns.some(town => town.country === doc.country
     && allNames(town).some(name => doc.name !== name && allNames(doc).some(own => ` ${own} `.includes(` ${name} `)))
     && haversineMeters(town.location, doc.location) <= NAMED_AFTER_TOWN_M)
+  /** The most important town typed of each country, and how near the user is to one. */
+  const townImportance = new Map<string, number>()
+  for (const { country, importance } of towns) townImportance.set(country, Math.max(importance, townImportance.get(country) ?? 0))
+  const townDistance = Math.min(...candidates.filter(({ hit }) => towns.includes(hit.document)).map(({ hit }) => hit.distanceMeters ?? Number.POSITIVE_INFINITY))
+  /**
+   * Whether the town says more than a street of its name somewhere else:
+   * Clichy comes before Allée Clichy in Domont and Fgura before Sqaq il-Fgura
+   * on the other island, while Rua Falcão in Porto comes before a hamlet. A
+   * street nearer to the user than the town may be the one meant.
+   */
+  const isLessThanTown = ({ document: doc, distanceMeters }: StreetHit): boolean => doc.importance < (townImportance.get(doc.country) ?? 0)
+    && !(hasProximity && distanceMeters !== undefined && distanceMeters < townDistance)
   /** A street that only lies in the town typed, or has a part of its name, comes after the town. */
-  const isNamedSo = (doc: StreetHit['document']): boolean => allNames(doc).some(own => townNames.some(name => ` ${own} `.includes(` ${name} `)) || (!!meant && ` ${own}`.includes(` ${queryText}`))) && !leadsToTown(doc)
-  const withStreets = (doc: StreetHit['document']): boolean => {
+  const isNamedSo = (hit: StreetHit): boolean => allNames(hit.document).some(own => townNames.some(name => ` ${own} `.includes(` ${name} `)) || (!!meant && ` ${own}`.includes(` ${queryText}`))) && !leadsToTown(hit.document) && !isLessThanTown(hit)
+  const withStreets = (hit: StreetHit): boolean => {
+    const doc = hit.document
     if (doc.kind !== 'street')
       return (!isPlaceName && isBeforeRegion(doc)) || !!(meant?.withRegion && meant.fits(doc)) || isNamedCity(queryText, doc) || (!isPlaceName && unfinished && isCityBeingTyped(queryText, doc))
-    return isPlaceName || (meant && !meant.withRegion) ? isNamedSo(doc) : true
+    return isPlaceName || (meant && !meant.withRegion) ? isNamedSo(hit) : true
   }
   const otherWords = ctx.otherTexts?.map(text => text?.split(' '))
   /** The words a hit has to agree with: the query's, or those of the other spelling that found it. */
@@ -858,7 +871,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
     if (isPlace ? meant?.fits(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
-    const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
+    const tier = bucket * 2 + (withStreets(c.hit) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
     const d = c.hit.distanceMeters
@@ -909,7 +922,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const beforeRegion = isPlace && isTop(doc)
       const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
       if (isPlace ? meant?.fits(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
-      const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
+      const tier = bucket * 2 + (withStreets(entry.hit) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)
       const d = entry.hit.distanceMeters
