@@ -644,8 +644,10 @@ export class TypesenseStreetIndex implements StreetIndex {
    * near a point a second, and typing like that was 71% of its time (#6, #343).
    * The names with `elm` take a few milliseconds, and a page of them is full of
    * Elm Streets. Only names, because every street of Oak Park has `oak` too.
-   * Where a page has too few (`via po`), the search goes on as typed, unless
-   * the page is all there is: a point has only so many Elm Streets around it.
+   * Near a point, enough around it are an answer, beside what the country's
+   * page has: towns come first there, and many are called Cedar or Washington.
+   * So without a point the next pages are looked through too, where the first
+   * has a share of the names wanted. Else (`via po`) the search goes on as typed.
    */
   private async namesFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<Map<StreetHypothesis, SearchEngineMultiSearchResult[]>> {
     const answered = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
@@ -664,15 +666,38 @@ export class TypesenseStreetIndex implements StreetIndex {
         searches.push({ index: collection, ...this.namesPage(h, tokens.slice(0, -1), cells, options.cutoffMs) }) - 1) }
     })
     const { results } = await this.guarded('search', signal => this.askPages(searches, signal), options.signal)
-    for (const { h, tokens, start, fields, indices } of plan) {
-      const own = indices.map(i => results[i]!)
-      const enough = Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
+    const { letterHintDepth: depth, letterHintPages: most, letterHintEnough, perPage } = this.settings
+    type Plan = typeof plan[number]
+    const enoughFor = ({ h }: Plan): number => Math.min(h.limit ?? perPage, letterHintEnough)
+    const wanted = ({ h, tokens, start, fields }: Plan, own: readonly SearchEngineMultiSearchResult[]): number =>
+      new Set(own.flatMap(result => this.toHits((result.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false))
+        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, start))
+        .map(hit => hit.document.id)).size
+    const isAll = (result: SearchEngineMultiSearchResult): boolean => totalHits(result) <= (result.hits?.length ?? 0)
+    const further: Array<{ entry: Plan, own: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[] }> = []
+    for (const entry of plan) {
+      const own = entry.indices.map(i => results[i]!)
       if (own.some(result => !result || result.error)) continue
-      const found = own.map(result => this.toHits(result.hits as Array<Record<string, any>>, h, tokens, 1, false)
-        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, start)))
-      const streets = new Set(found.flat().map(hit => hit.document.id))
-      if (streets.size >= enough && own.every((result, i) => found[i]!.length >= enough || totalHits(result) <= (result.hits?.length ?? 0)))
-        answered.set(h, own)
+      const enough = enoughFor(entry)
+      const near = own.length > 1 ? own[0]! : undefined
+      const country = own.at(-1)!
+      if (near && wanted(entry, [near]) >= enough)
+        answered.set(entry.h, own)
+      // More of them may be near than the page has.
+      else if (near && !isAll(near))
+        continue
+      else if (wanted(entry, [country]) >= enough || (isAll(country) && wanted(entry, own) >= enough))
+        answered.set(entry.h, own)
+      else if (!isAll(country) && !country.error && country.processingTimeMs <= this.settings.letterHintPageMs && wanted(entry, [country]) * most >= enough)
+        further.push({ entry, own, searches: Array.from({ length: most - 1 }, (_, page) => ({ ...searches[entry.indices.at(-1)!]!, offset: (page + 1) * depth })) })
+    }
+    if (further.length) {
+      const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal), options.signal)
+      for (const { entry, own, searches: asked } of further) {
+        const all = [...own, ...again.results.splice(0, asked.length)]
+        if (all.every(result => !result.error) && wanted(entry, all) >= enoughFor(entry))
+          answered.set(entry.h, all)
+      }
     }
     return answered
   }
@@ -763,14 +788,15 @@ export class TypesenseStreetIndex implements StreetIndex {
     // for avenue). If not ("west k"), the engine looks for the letter itself,
     // as a filter: a page of a word this common costs as much as the first, and
     // three more of them left no time for an answer (#262).
-    const fillsAnswer = (entry: typeof plan[number], i: number): boolean => {
-      const hits = (results[i]?.hits ?? []) as Array<Record<string, any>>
-      if (totalHits(results[i]) <= hits.length) return true
+    const hasEnough = (entry: typeof plan[number], i: number): boolean => {
       const { h, tokens, hint } = entry.p
-      return this.toHits(hits, h, tokens, 1, false)
+      return this.toHits((results[i]?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false)
         .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, nameFields(h), hint!))
         .length >= Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
     }
+    const fillsAnswer = (entry: typeof plan[number], i: number): boolean => totalHits(results[i]) <= (results[i]?.hits?.length ?? 0) || hasEnough(entry, i)
+    // Enough around the point are an answer, beside the country's first page (#343).
+    const isAnswered = (entry: typeof plan[number]): boolean => (entry.indices.length > 1 && hasEnough(entry, entry.indices[0]!)) || entry.indices.every(i => fillsAnswer(entry, i))
     const prefixFields = (h: StreetHypothesis): Array<typeof PREFIX_FIELDS[number]> => PREFIX_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const depth = this.settings.letterHintDepth
     type Asked = { i: number, search: SearchEngineMultiSearchQuery }
@@ -795,7 +821,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const found = Math.max(...entry.indices.map(i => totalHits(results[i])))
       if (found <= depth) continue
       if (found > depth * this.settings.letterHintPages) {
-        entry.namesOnly = entry.indices.every(i => fillsAnswer(entry, i))
+        entry.namesOnly = isAnswered(entry)
         if (entry.namesOnly) continue
         const letter = prefixFilter(entry.p.hint!, prefixFields(entry.p.h))
         for (const i of entry.indices.filter(i => !fillsAnswer(entry, i))) {
@@ -810,7 +836,7 @@ export class TypesenseStreetIndex implements StreetIndex {
           // looked through before the filter, which takes near a point up to a second (#343).
           const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.namesPage(entry.p.h, entry.p.engine.tokens)
           if (search.query_by === query_by || !query_by) add(i, filtered)
-          else add(i, { ...search, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold }, () => fillsAnswer(entry, i) ? [] : [{ i, search: filtered }])
+          else add(i, { ...search, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold }, () => fillsAnswer(entry, i) || isAnswered(entry) ? [] : [{ i, search: filtered }])
         }
       }
       else {
@@ -866,7 +892,7 @@ export class TypesenseStreetIndex implements StreetIndex {
           asked.forEach((f, n) => f.more?.(again.results[n]!).forEach(({ i, search }) => add(i, search)))
         }
         for (const entry of unsettled)
-          entry.namesOnly = entry.indices.some(i => totalHits(results[i]) > depth * this.settings.letterHintPages) && entry.indices.every(i => fillsAnswer(entry, i))
+          entry.namesOnly = entry.indices.some(i => totalHits(results[i]) > depth * this.settings.letterHintPages) && isAnswered(entry)
       }
       catch (error) {
         // Out of time (#262): the first page may hold matches, so those are the

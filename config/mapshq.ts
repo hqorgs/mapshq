@@ -326,6 +326,12 @@ const mapshq = {
     letterHintEnough: 10,
     letterHintDepth: 50,
     letterHintPages: 4,
+    /**
+     * Two letters (`elm st`): the other pages of names are asked for only when
+     * the first took the engine at most this many milliseconds. `elm` takes 60,
+     * `rue` 800, and there the search as typed is no slower than three more.
+     */
+    letterHintPageMs: 100,
     perPage: 20,
     /**
      * The most hits the server answers per page, its `max-per-page` flag in

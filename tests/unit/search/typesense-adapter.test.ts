@@ -417,14 +417,29 @@ describe('Typesense adapter (#46)', () => {
     expect(elms).toHaveLength(10)
 
     // Few near the point, but all there are, and the rest of the country has enough.
-    const allNear = fakeDriver({ hits: s => page('Elm Street', String(s.filter_by).startsWith('cell') ? 3 : 14).map((d, n) => ({ ...d, id: `${String(s.filter_by).slice(0, 4)}${n}` })) })
-    const [some] = await new TypesenseStreetIndex(allNear.driver, { release: 'r1' }).search([{ text: 'elm st', ...near }])
+    const isNear = (s: Record<string, unknown>) => String(s.filter_by).startsWith('cell')
+    const asked = async (hits: (s: Record<string, unknown>) => ReturnType<typeof page>, found: number | undefined, point = true) => {
+      const { driver, calls } = fakeDriver({ hits, found })
+      const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'elm st', ...near, ...(point ? {} : { proximity: undefined }) }])
+      return { list: list!, calls }
+    }
+    const allNear = await asked(s => page(isNear(s) ? 'Elm Street' : 'North Elm Street', isNear(s) ? 3 : 14), undefined)
     expect(allNear.calls).toHaveLength(1)
-    expect(some).toHaveLength(10)
+    expect(allNear.list).toHaveLength(10)
     // With more of them near than the page has, there may be others.
-    const moreNear = fakeDriver({ hits: s => page('Elm Street', String(s.filter_by).startsWith('cell') ? 3 : 14), found: 4000 })
-    await new TypesenseStreetIndex(moreNear.driver, { release: 'r1' }).search([{ text: 'elm st', ...near }])
+    const moreNear = await asked(s => page('Elm Street', isNear(s) ? 3 : 14), 4000)
     expect(moreNear.calls).toHaveLength(2)
+    // Enough near are an answer, though the country's page is full of towns called so.
+    const towns = await asked(s => isNear(s) ? page('Elm Street', 12) : page('Elm Springs', 50), 4000)
+    expect(towns.calls).toHaveLength(1)
+    expect(towns.list.every(h => h.document.name === 'Elm Street')).toBe(true)
+    // Without a point, the next pages have the rest.
+    const later = await asked(s => s.offset ? page(`Elm Street ${s.offset}`, 4) : [...page('Elm Springs', 46), ...page('Elm Street', 4)], 4000, false)
+    expect(later.calls.map(c => c.map(s => [s.q, s.offset]))).toEqual([[['elm', undefined]], [['elm', 50], ['elm', 100], ['elm', 150]]])
+    expect(later.list).toHaveLength(10)
+    // Not when the first has hardly any.
+    const rare = await asked(() => [...page('Elm Springs', 48), ...page('Elm Street', 2)], 4000, false)
+    expect(rare.calls.map(c => c.map(s => s.q))).toEqual([['elm'], ['elm st']])
 
     // Too few: the search as typed, and nothing of the page before it.
     const few = fakeDriver({ hits: s => s.q === 'via' ? page('Via Pola', 3) : [doc(0, 'Via Po')] })
