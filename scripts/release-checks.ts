@@ -208,6 +208,10 @@ const checks: Check[] = [
   [346, 'Henryka Sienkiewicza 57, 15-002 Białystok', 'pl', /Sienkiewicza 57\b.*Białystok/i],
   [346, 'Janka Kráľa 727, 905 01 Senica', 'sk', /^J\. Kráľa 727\b.*Senica/i],
   [346, 'Hugona Kołłątaja 5, 76-200 Słupsk', 'pl', /Kołłątaja 5\b.*Słupsk/i],
+  // Short words of Croatia and Serbia, in either form.
+  [333, 'Šetalište Marka Marojice 24, Mlini', 'hr', /^Šet\. Marka Marojice 24/i],
+  [333, 'Obala svetog Jurja 29, Vis', 'hr', /^Obala sv\. Jurja 29/i],
+  [333, 'vojv. putnika kikinda', 'rs', /^Vojvode Putnika/i],
   // The municipality typed for the settlement, with the settlement's postcode.
   [339, 'Ulica svete Ane 11, 31207 Osijek', 'hr', /svete Ane 11, 31207/i],
   [339, 'Palit 230, 51280 Rab', 'hr', /^Palit 230, 51280/i],

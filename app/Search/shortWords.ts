@@ -27,6 +27,10 @@ const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly stri
   pl: [['sw', 'swietego', 'swietej'], ['ks', 'ksiedza'], ['bp', 'biskupa'], ['gen', 'generala'], ['marsz', 'marszalka'], ['dr', 'doktora'], ['prof', 'profesora'], ['plk', 'pulkownika'], ['por', 'porucznika'], ['kpt', 'kapitana'], ['mjr', 'majora']],
   cs: [['sv', 'svateho', 'svate'], ['gen', 'generala'], ['dr', 'doktora'], ['kpt', 'kapitana'], ['plk', 'plukovnika']],
   sk: [['sv', 'svateho', 'svatej'], ['gen', 'generala'], ['dr', 'doktora'], ['kpt', 'kapitana'], ['plk', 'plukovnika']],
+  // Croatia's register has `Šet. Marka Marojice` and `Ob. kneza Domagoja` beside the words in full.
+  hr: [['sv', 'svetog', 'svete', 'svetoga', 'sveti', 'sveta'], ['dr', 'doktora'], ['kr', 'kralja'], ['kn', 'kneza'], ['gen', 'generala'], ['prof', 'profesora'], ['bl', 'blazenog', 'blazene'], ['set', 'setaliste'], ['ob', 'obala']],
+  sl: [['sv', 'svetega', 'svete', 'sveti', 'sveta'], ['dr', 'doktorja'], ['gen', 'generala'], ['prof', 'profesorja'], ['n h', 'narodnega heroja'], ['nh', 'narodnega heroja']],
+  sr: [['sv', 'svetog', 'svete', 'sveti', 'sveta'], ['dr', 'doktora'], ['kr', 'kralja'], ['kn', 'kneza'], ['gen', 'generala'], ['prof', 'profesora'], ['vojv', 'vojvode']],
 }
 
 /** Shortened endings of a glued name that other names end in as well (`Nyhavn`), with the ending in full. */
@@ -128,9 +132,11 @@ export function otherSpellings(text: string, country: string, typing: boolean): 
   const shortened = profile ? shortenedIn(done, profile.languages) : []
   if (!profile || !shortened.length)
     return []
-  const spellings = Array.from({ length: MAX_OTHER_SPELLINGS }, (_, n) =>
-    canonicalWords([...replaced(done, shortened, others => others[n] ?? others[0]), ...words.slice(done.length)], profile, { keepLast: typing }).join(' '))
-  return [...new Set(spellings)].filter(spelling => spelling !== text)
+  const spelled = (which: readonly Shortened[], n: number): string =>
+    canonicalWords([...replaced(done, which, others => others[n] ?? others[0]), ...words.slice(done.length)], profile, { keepLast: typing }).join(' ')
+  // Every such word in its other form, or one alone: the register has `Obala sv. Jurja`.
+  const spellings = [spelled(shortened, 0), ...shortened.map(one => spelled([one], 0)), ...Array.from({ length: MAX_OTHER_SPELLINGS - 1 }, (_, n) => spelled(shortened, n + 1))]
+  return [...new Set(spellings)].filter(spelling => spelling !== text).slice(0, MAX_OTHER_SPELLINGS)
 }
 
 /** The words of a query with those it shortens, or writes out, in the form a street's name has them, or null when that changes nothing. */

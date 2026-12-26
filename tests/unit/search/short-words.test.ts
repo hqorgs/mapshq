@@ -11,6 +11,14 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(otherSpellings('via s vitale bologna', 'IT', false)).toEqual(['via san vitale bologna', 'via santa vitale bologna', 'via sant vitale bologna'])
   })
 
+  it('knows the short words of Croatia, Slovenia and Serbia', () => {
+    expect(otherSpellings('setaliste marka marojice mlini', 'HR', false)).toEqual(['set marka marojice mlini'])
+    expect(otherSpellings('obala svetog jurja vis', 'HR', false)).toContain('obala sv jurja vis')
+    expect(otherSpellings('ob kneza domagoja zadar', 'HR', false)).toContain('obala kneza domagoja zadar')
+    expect(otherSpellings('sv petra izola', 'SI', false)).toEqual(['svetega petra izola', 'svete petra izola', 'sveti petra izola'])
+    expect(otherSpellings('vojv putnika kikinda', 'RS', false)).toEqual(['vojvode putnika kikinda'])
+  })
+
   it('writes out a glued ending once, for the street and not its town', () => {
     expect(otherSpellings('bogstadvn oslo', 'NO', false)).toEqual(['bogstad vej oslo'])
     expect(otherSpellings('kungsg goteborg', 'SE', false)).toEqual(['kungs gata goteborg'])
