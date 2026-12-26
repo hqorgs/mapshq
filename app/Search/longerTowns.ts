@@ -24,8 +24,10 @@ export interface ShorterTown {
 
 /** The names of the state a street is in, folded; empty when its record has none. */
 export function regionsOf({ region, display, country }: { region?: readonly string[], display?: { region?: string }, country?: string }): string[] {
-  const names = country ? profileFor(country)?.regionNames[display?.region ?? ''] : undefined
-  return [...region ?? [], ...(names ?? []).map(name => foldText(name))]
+  const known = country ? profileFor(country)?.regionNames : undefined
+  // By its code too: `sn` is Sachsen, also where nothing is shown of it.
+  const codes = new Set([display?.region, ...region ?? []].flatMap(code => code ? [code.toUpperCase()] : []))
+  return [...region ?? [], ...[...codes].flatMap(code => known?.[code] ?? []).map(name => foldText(name))]
 }
 
 /** The text with less of its town's name, the likeliest first; empty when nothing in it says where a town lies. */

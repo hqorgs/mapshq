@@ -821,7 +821,7 @@ describe('suggest pipeline (#53)', () => {
       street('8501', 'Jahnstraße', 'Bernau'), street('8502', 'Jahnstraße', 'Berlin', 900_000), street('8503', 'Jahnstraße', 'Nauen', 800_000),
       street('8504', 'Bahnhofstraße', 'Kempten (Allgäu)'), street('8505', 'Bahnhofstraße', 'Wangen im Allgäu', 900_000),
       street('8506', 'Marktplatz', 'Weiden i.d. OPf.'), street('8507', 'Marktplatz', 'Neumarkt in der Oberpfalz', 900_000),
-      street('8508', 'Gewerbering', 'Frankenberg'), street('8509', 'Gewerbering', 'Sachsen bei Ansbach', 900_000),
+      { ...street('8508', 'Gewerbering', 'Frankenberg'), region: ['sn'] }, street('8509', 'Gewerbering', 'Sachsen bei Ansbach', 900_000),
       street('8510', 'Lindenweg', 'Neustadt an der Weinstraße', 900_000),
       { ...street('8513', 'Berliner Straße', 'Frankfurt am Main', 400_000), region: ['hessen'] },
       { ...street('8514', 'Berliner Straße', 'Frankfurt', 900_000), region: ['brandenburg'] },
