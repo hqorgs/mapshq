@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { askAgainAfter, engineMs, engineTimes, HELD_OUT, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
+import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
@@ -83,6 +83,17 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
     expect(first.filter(line => line.startsWith('US'))).toHaveLength(15)
     expect(first.filter(line => line.startsWith('DE'))).toHaveLength(3)
     expect(await draw()).toEqual(first)
+  })
+
+  it('takes a house nearby for the one asked for only on the same street', () => {
+    const has = (country: string, line: string, street: string | null, number: string | null = '7'): boolean => dataHasHouse({ country, line, street, number })
+    expect(has('DE', 'Hauptstr. 7', 'Hauptstraße')).toBe(true)
+    expect(has('MX', 'Av. Lic. Benito Juárez García 7', 'AVENIDA BENITO JUÁREZ')).toBe(true)
+    expect(has('CA', '7 Main St', 'Main Street')).toBe(true)
+    // The number of another street, the same kind of street, no house at all.
+    expect(has('MX', 'Calle Iturbide 7', 'CALLE HIDALGO')).toBe(false)
+    expect(has('US', '7 Guthrie St', 'Ontario Street')).toBe(false)
+    expect(has('DE', 'Hauptstr. 7', null, null)).toBe(false)
   })
 
   it('tells what the data lacks from what the search misses, worst country first', () => {

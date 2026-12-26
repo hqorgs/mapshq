@@ -10,6 +10,8 @@
  *
  * Only the address and the position are read, never a business's name.
  */
+import { canonicalText } from '../../Search/CountryProfile'
+import { profileFor } from '../../Search/profiles'
 import { haversineMeters } from '../../Search/StreetIndex'
 import { quoteSql } from '../Staging'
 import { overturePath } from './streets'
@@ -62,6 +64,27 @@ const digits = (text: string): string[] => text.match(/\d+/g) ?? []
 /** What the person would type to find it. */
 export function recallQuery(address: RecallAddress): string {
   return [address.line, [address.postcode, address.town].filter(Boolean).join(' '), ['US', 'CA'].includes(address.country) ? address.region : null].filter(Boolean).join(', ')
+}
+
+/** How much of a street's own name the address must name for the house to be the one meant: people leave out first names and titles. */
+const SAME_STREET_SHARE = 0.6
+
+/**
+ * Whether the house the open data has nearby is the one asked for. Some street
+ * has the number within 400 m nearly everywhere in a city: `Calle Iturbide 11`
+ * near the shop at `Calle Hidalgo 11` says nothing about Hidalgo's.
+ */
+export function dataHasHouse(address: Pick<RecallAddress, 'country' | 'line' | 'street' | 'number'>): boolean {
+  const profile = profileFor(address.country)
+  if (!address.number || !address.street || !profile)
+    return false
+  const types = new Set(profile.streetTypes.values())
+  const all = canonicalText(address.street, profile).split(' ')
+  const own = all.filter(word => !types.has(word))
+  const words = own.length ? own : all
+  const asked = new Set(canonicalText(address.line, profile).split(' '))
+  const length = (list: readonly string[]): number => list.reduce((sum, word) => sum + word.length, 0)
+  return length(words.filter(word => asked.has(word))) >= SAME_STREET_SHARE * length(words)
 }
 
 /** Judged by number and position only, so a street the two sources spell differently still counts. */
@@ -153,7 +176,7 @@ export interface RecallSummary {
   street: number
   /** Houses found without the country. */
   worldwide: number
-  /** Of the houses the open data has nearby: how many there are, and how many were found. */
+  /** Of the houses the open data has nearby, on the street asked for: how many there are, and how many were found. */
   known: number
   knownFound: number
 }
@@ -167,7 +190,7 @@ export function summarizeRecall(rows: readonly RecallRow[]): RecallSummary[] {
     if (row.verdict === 'house') s.house++
     if (row.verdict === 'street') s.street++
     if (row.worldwide === 'house') s.worldwide++
-    if (row.number) {
+    if (dataHasHouse(row)) {
       s.known++
       if (row.verdict === 'house') s.knownFound++
     }
