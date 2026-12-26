@@ -126,6 +126,8 @@ try {
     await studio.picture('keys')
     await studio.press('nav-playground')
     await studio.see('playground-title')
+    // Our own tiles, not the system's map.
+    await studio.until('tiles for the playground map', () => server.tilesFetched() > 0)
     await studio.picture('playground')
     await searchPlayground(studio)
 
