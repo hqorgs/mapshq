@@ -9,10 +9,14 @@
  */
 
 import type { StreetDocument, StreetIndex } from './StreetIndex'
+import { editDistance } from './MemoryStreetIndex'
 import { PROFILE_COUNTRIES } from './profiles'
 
 /** How many towns are kept of each country: down to about 100,000 people in a large one. */
 export const BIG_TOWNS_PER_COUNTRY = 50
+
+/** Least letters of a region's name that may have one wrong. */
+const MIN_MISSPELT_REGION = 4
 
 export class BigTowns {
   private readonly towns: ReadonlyArray<{ document: StreetDocument, names: readonly string[] }>
@@ -30,6 +34,11 @@ export class BigTowns {
   /** The countries with a town of this name (folded). */
   countriesOf(name: string): string[] {
     return [...new Set(this.towns.filter(({ names }) => names.includes(name)).map(({ document }) => document.country))]
+  }
+
+  /** Whether `text` (folded) begins the name of a region of the country, or is one with a letter wrong: `bragan`, `jonkkoping`. */
+  hasRegionLike(text: string, country: string): boolean {
+    return this.towns.some(({ document }) => document.country === country && !!document.region?.some(region => region.startsWith(text) || (text.length >= MIN_MISSPELT_REGION && editDistance(text, region, 1) === 1)))
   }
 
   /** Towns with a name that starts with `text` (folded), the largest first. */

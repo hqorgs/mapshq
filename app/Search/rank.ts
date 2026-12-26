@@ -647,6 +647,59 @@ function isCityBeingTyped(queryText: string, doc: Pick<StreetHit['document'], 'k
   return doc.kind === 'place' && doc.importance >= NAMED_CITY_IMPORTANCE && [doc.name, ...(doc.name_alt ?? [])].some(name => name.startsWith(queryText))
 }
 
+/** A street this near to a town whose name it has is named after it: Triq il-Gudja leads to Gudja (#358). */
+const NAMED_AFTER_TOWN_M = 10_000
+
+/** Least letters of a town's name, or of a town and its region, that may have one wrong. */
+const MIN_MISSPELT = 5
+
+type Named = Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country'>
+
+const allNames = ({ name, name_alt }: Pick<Named, 'name' | 'name_alt'>): string[] => [name, ...(name_alt ?? [])]
+
+/** Whether the query is a place's name with one letter wrong: `zejtuo` for Zejtun. */
+function isMisspelt(queryText: string, doc: Named): boolean {
+  return doc.kind === 'place' && queryText.length >= MIN_MISSPELT && allNames(doc).some(name => editDistance(queryText, name, 1) === 1)
+}
+
+/** Whether it is a place's name and its region with one letter wrong: `mirarndela braganca`. */
+function isMisspeltBeforeRegion(queryText: string, doc: Named): boolean {
+  return doc.kind === 'place' && queryText.length >= MIN_MISSPELT && allNames(doc).some(name => !!doc.region?.some(region => editDistance(queryText, `${name} ${region}`, 1) === 1))
+}
+
+/** Whether it is the beginning of a place's name: `san gil` for San Giljan. */
+function isBegun(queryText: string, doc: Named): boolean {
+  return doc.kind === 'place' && queryText.length >= MIN_CITY_PREFIX && allNames(doc).some(name => name.startsWith(queryText))
+}
+
+/** Whether the query can mean a place: by all of its name or the beginning, with its region or without, with a letter wrong or none. */
+export function meansTown(queryText: string, doc: Named): boolean {
+  return isCalled(queryText, doc) || isPlaceBeforeRegion(queryText, doc) || isBegun(queryText, doc) || isMisspelt(queryText, doc) || isMisspeltBeforeRegion(queryText, doc)
+}
+
+/** Whether nothing found has one of the query's words, in its name or where it lies: a letter in it is wrong. */
+function hasStrangeWord(words: readonly string[], candidates: readonly RankCandidate[]): boolean {
+  return words.some(word => !candidates.some(({ hit: { document: doc } }) =>
+    [doc.name, ...(doc.name_alt ?? []), ...doc.locality, ...(doc.region ?? []), ...(doc.postcodes ?? [])].some(text => ` ${text} `.includes(` ${word} `))))
+}
+
+/**
+ * How the places found are meant by a query that no place is called: begun,
+ * or with a letter wrong, alone or before its region. Undefined when none is.
+ */
+function townMeant(queryText: string, words: readonly string[], candidates: readonly RankCandidate[], unfinished: boolean): { fits: (doc: Named) => boolean, withRegion: boolean } | undefined {
+  const found = (means: (queryText: string, doc: Named) => boolean): boolean => candidates.some(({ hit }) => means(queryText, hit.document))
+  if (found(isPlaceBeforeRegion))
+    return undefined
+  if (unfinished && found(isBegun))
+    return { fits: doc => isBegun(queryText, doc), withRegion: false }
+  if (!hasStrangeWord(words, candidates))
+    return undefined
+  if (found(isMisspeltBeforeRegion))
+    return { fits: doc => isMisspeltBeforeRegion(queryText, doc), withRegion: true }
+  return found(isMisspelt) ? { fits: doc => isMisspelt(queryText, doc), withRegion: false } : undefined
+}
+
 /** How far apart two streets that read the same may be to be shown as one: the two sides of a town, not two towns. */
 const SAME_STREET_M = 10_000
 
@@ -757,9 +810,26 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   // `baden baden` is Baden-Baden where there is one, not Baden in Baden-Württemberg.
   const isPlaceName = !hasNumber && candidates.some(({ hit }) => isCalled(queryText, hit.document))
   const isBeforeRegion = (doc: StreetHit['document']): boolean => isPlaceName ? isCalled(queryText, doc) : isPlaceBeforeRegion(queryText, doc)
+  // The town begun or misspelt, where none is called what was typed.
+  const meant = isPlaceName || hasNumber ? undefined : townMeant(queryText, words, candidates, unfinished)
+  const isTop = (doc: StreetHit['document']): boolean => isBeforeRegion(doc) || !!meant?.fits(doc)
+  const towns = isPlaceName || meant ? candidates.map(({ hit }) => hit.document).filter(isTop) : []
+  const townNames = meant ? [...new Set(towns.flatMap(allNames))] : [queryText]
+  /**
+   * Whether a street leads to the town: it is near, and has the town's name
+   * beside other words. Triq il-Gudja comes after Gudja, while Piccadilly
+   * comes before the part of town that is called so too.
+   */
+  const leadsToTown = (doc: StreetHit['document']): boolean => towns.some(town => town.country === doc.country
+    && allNames(town).some(name => doc.name !== name && allNames(doc).some(own => ` ${own} `.includes(` ${name} `)))
+    && haversineMeters(town.location, doc.location) <= NAMED_AFTER_TOWN_M)
   /** A street that only lies in the town typed, or has a part of its name, comes after the town. */
-  const isNamedSo = (doc: StreetHit['document']): boolean => [doc.name, ...(doc.name_alt ?? [])].some(name => ` ${name} `.includes(` ${queryText} `))
-  const withStreets = (doc: StreetHit['document']): boolean => isPlaceName ? (doc.kind === 'street' ? isNamedSo(doc) : isNamedCity(queryText, doc)) : doc.kind === 'street' || isBeforeRegion(doc) || isNamedCity(queryText, doc) || (unfinished && isCityBeingTyped(queryText, doc))
+  const isNamedSo = (doc: StreetHit['document']): boolean => allNames(doc).some(own => townNames.some(name => ` ${own} `.includes(` ${name} `)) || (!!meant && ` ${own}`.includes(` ${queryText}`))) && !leadsToTown(doc)
+  const withStreets = (doc: StreetHit['document']): boolean => {
+    if (doc.kind !== 'street')
+      return (!isPlaceName && isBeforeRegion(doc)) || !!(meant?.withRegion && meant.fits(doc)) || isNamedCity(queryText, doc) || (!isPlaceName && unfinished && isCityBeingTyped(queryText, doc))
+    return isPlaceName || (meant && !meant.withRegion) ? isNamedSo(doc) : true
+  }
   const otherWords = ctx.otherTexts?.map(text => text?.split(' '))
   /** The words a hit has to agree with: the query's, or those of the other spelling that found it. */
   const wordsFor = (hypothesis: number | undefined): readonly string[] => (hypothesis === undefined ? undefined : otherWords?.[hypothesis]) ?? words
@@ -779,11 +849,11 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     if (bucket < 0) bucket = 0
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
-    const beforeRegion = isPlace && isBeforeRegion(doc)
+    const beforeRegion = isPlace && isTop(doc)
     const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
-    if (!isPlace && agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+    if (isPlace ? meant?.fits(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
@@ -832,9 +902,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       if (bucket < 0) bucket = 0
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
-      const beforeRegion = isPlace && isBeforeRegion(doc)
+      const beforeRegion = isPlace && isTop(doc)
       const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
-      if (!isPlace && agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+      if (isPlace ? meant?.fits(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(doc) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)

@@ -99,6 +99,9 @@ describe('golden-query suite (#59)', () => {
   })
 
   it('judges a query asked as written by itself, outside the sampled recall', async () => {
+    // The street, once a release has it, or its town until then.
+    const either: GoldenRow = { q: 'grafton street dublin', class: 'clean', country: 'IE', expectText: 'Dublin, Leinster', orText: ['Grafton Street, Dublin'] }
+    expect(['Dublin, Leinster', 'Grafton Street, Dublin 2', 'Grafton Road, Dublin'].map(text => rankOf([{ text }], either))).toEqual([1, 1, null])
     const sampled: GoldenRow = { q: '8 rue de miromesnil paris', class: 'clean', country: 'FR', expectText: 'Miromesnil' }
     const landmark: GoldenRow = { q: 'tour eiffel', class: 'clean', country: 'FR', expectText: 'Eiffel', pinned: true, asWritten: true }
     const [report] = await evaluateGolden([sampled, landmark], async () => [{ text: '8 Rue de Miromesnil, Paris' }])

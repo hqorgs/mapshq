@@ -659,6 +659,44 @@ describe('suggest pipeline (#53)', () => {
     expect(searches).toBe(1)
   })
 
+  it('gudja: a town before the streets named after it nearby, also half typed, misspelt or before its region (#358)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    type At = readonly [lat: number, lng: number]
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, [lat, lng]: At, region: string[] = [], importance = kind === 'place' ? 500_000 : 600_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region, postcodes: [], importance, addresses: 0, location: { lat, lng }, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const [gudja, ghaxaq, giljan, porto, murca, vilaReal] = [[35.85, 14.5], [35.845, 14.52], [35.92, 14.49], [41.15, -8.61], [41.41, -7.45], [41.3, -7.74]] as const
+    const documents = [
+      doc('9101', 'place', 'MT', 'Gudja', 'Gudja', gudja), doc('9102', 'street', 'MT', 'Triq il-Gudja', 'Għaxaq', ghaxaq),
+      doc('9103', 'place', 'MT', 'San Ġiljan', 'San Ġiljan', giljan),
+      ...Array.from({ length: 6 }, (_, i) => doc(`911${i}`, 'street', 'MT', `Triq Numru${i}`, 'San Ġiljan', giljan)),
+      ...Array.from({ length: 6 }, (_, i) => doc(`912${i}`, 'street', 'MT', `Triq Dahla${i}`, 'Gudja', gudja)),
+      // A region of its own, and a street named after the town in another.
+      doc('9104', 'place', 'PT', 'Murça', 'Murça', murca, ['vila real']), doc('9105', 'place', 'PT', 'Vila Real', 'Vila Real', vilaReal, ['vila real'], 700_000),
+      doc('9106', 'street', 'PT', 'Rua Concelho Murça', 'Vila Real', vilaReal), doc('9107', 'place', 'PT', 'Porto', 'Porto', porto, ['porto'], 900_000),
+      // Named after a town far from it: the street comes first, as before.
+      doc('9108', 'place', 'PT', 'Falcão', 'Falcão', [38.7, -9.1]), doc('9109', 'street', 'PT', 'Rua Falcão', 'Porto', porto),
+      // A part of a town with the name of its street.
+      doc('9110', 'place', 'GB', 'Piccadilly', 'Piccadilly', [51.51, -0.14]), doc('9111', 'street', 'GB', 'Piccadilly', 'London', [51.51, -0.14]),
+    ]
+    const index = new MemoryStreetIndex()
+    await index.createRelease('named')
+    await index.import('named', documents)
+    await index.activate('named')
+    onlyStreetsAtFirst(index)
+    const towns = new BigTowns(documents.filter(d => d.kind === 'place'))
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, country, id] of [
+      ['gudja', 'MT', '9101'], ['gudjq', 'MT', '9101'], ['san ġil', 'MT', '9103'], ['san ġiljn', 'MT', '9103'],
+      ['murça vila re', 'PT', '9104'], ['murça vila real', 'PT', '9104'], ['murçm vila real', 'PT', '9104'], ['murça vila rela', 'PT', '9104'],
+    ] as const)
+      expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:place:${id}`])
+    expect((await find('falcão', 'PT')).slice(0, 2)).toEqual(['mhq:street:9109', 'mhq:place:9108'])
+    expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
+    expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
+  })
+
   it('krems: the town that goes by the start of its official name, second at the latest (#312)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const town = (id: string, country: string, shown: string, importance = 520_000) => ({ ...base, id, kind: 'place' as const, name: foldText(shown), name_alt: [], country, locality: [], region: [], postcodes: [], importance, addresses: 0, display: { locality: shown } })

@@ -33,6 +33,8 @@ export interface GoldenRow {
   expectIds?: string[]
   /** …or text the result's `text` must contain, compared folded (case, accents and script: `svetog save` finds `Светог Саве`). */
   expectText?: string
+  /** Texts that are right as well: the house or street, once a release has it, where an older one can only answer its town. */
+  orText?: string[]
   /** Highest acceptable rank, 1-based. Default 1. */
   maxRank?: number
   /** Must pass regardless of thresholds (the ADR reference queries). */
@@ -72,6 +74,8 @@ export interface GoldenThresholds {
 export const DEFAULT_GOLDEN_THRESHOLDS: GoldenThresholds = { clean: 0.95, typo: 0.85 }
 
 function matches(hit: GoldenHit, row: GoldenRow): boolean {
+  if (row.orText?.some(text => foldText(hit.text).includes(foldText(text))))
+    return true
   if (row.expectId)
     return hit.id === row.expectId
   if (row.expectIds?.length)

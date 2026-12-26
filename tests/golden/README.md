@@ -35,6 +35,7 @@ Run against the sample release: `buddy maps:sample --load && buddy maps:golden -
   rows are pinned by hand from the full release (#40): `1600 pennsylvania ave nw washington` is the
   White House; without the quadrant the query means 1600 Pennsylvania Avenue NW or SE alike (the
   release has no landmark data to tell them apart), so that row lists both in `expectIds`.
+  A row whose house or street only newer releases have names that answer in `orText`, beside the town an older one gives.
   Below them are addresses as people type them (#239), New York City's included: its register writes
   `5 Avenue`, so a sampled row never asks for `5th ave`.
 - `gb.jsonl`, `nl.jsonl`, `ie.jsonl`: hand-pinned rows from production: Downing Street asked from
