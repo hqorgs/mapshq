@@ -138,8 +138,8 @@ const CYPRIOT_KEYS = new Map(Object.entries(CYPRIOT_TOWNS).map(([greek, english]
 const cypriotTownKey = (town: string): string => CYPRIOT_KEYS.get(greekKey(town)) ?? greekKey(town)
 const MALTESE_TOWNS: Readonly<Record<string, string>> = { 'San Ġiljan': 'St Julian\'s', 'San Pawl il-Baħar': 'St Paul\'s Bay', 'Birgu': 'Vittoriosa', 'Bormla': 'Cospicua', 'Isla': 'Senglea' }
 
-/** Many Maltese towns are written with an article or `Ħal`: `Ħaż-Żabbar`, `Il-Ħamrun`, `Tal-Pietà`. */
-const malteseTownKey = (town: string): string => foldText(town).replace(/^(?:ha[lzstd]|h|i?[lzsnxrtd]|tal)\s(?=[a-z]{3})/, '')
+/** Many Maltese towns are written with an article or `Ħal`: `Ħaż-Żabbar`, `Il-Ħamrun`, `Tal-Pietà`, `Tas-Sliema`; and some with `St`. */
+const malteseTownKey = (town: string): string => foldText(town).replace(/^(?:ha[lzstd]|h|i?[lzsnxrtd]|ta[lszxrntd]?)\s(?=[a-z]{3})(?!xbiex)/, '').replace(/^sta?\s(?=venera|lucija)/, 'santa ')
 
 const RULES: Readonly<Record<string, StreetRules>> = {
   SE: {
@@ -276,6 +276,9 @@ export function readBusinessLine(country: string, line: string, town?: string): 
 /** The line without the town at its end, in any of its spellings: `Democratias 21 Ayia Napa`. */
 function withoutTown(country: string, text: string, town: string): string {
   const key = townKey(country, town)
+  // Malta's postcode letters behind the town, or in its place: `Triq il-Qadi Żejtun ZTN` (#375).
+  if (country === 'MT')
+    text = text.replace(/(?<=\p{L}{3}.*)(?:[\s,]+(?:MT|Malta))?[\s,]+(?!MLA\b)[A-Z]{3}(?:\s?\d{4})?$/u, '')
   const starts = [...text.matchAll(/(?<=[\s,])[^\s,]+/g)].slice(-4).map(match => match.index)
   const at = starts.find(start => townKey(country, text.slice(start)) === key)
   return at === undefined ? text : text.slice(0, at).replace(/[\s,]+$/, '')
