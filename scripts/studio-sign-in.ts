@@ -84,6 +84,8 @@ async function searchPlayground(studio: Studio): Promise<void> {
     throw new Error(`Enter picked "${value}" in the playground for "hauptstr 12"`)
   // The map flies there and loads what it shows.
   await Bun.sleep(5000)
+  // Markers are views of the map's own, which only a picture of the screen has.
+  Bun.spawnSync(['screencapture', '-x', join(output, 'playground-result-screen.png')])
   await studio.picture('playground-result')
 }
 
