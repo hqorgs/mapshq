@@ -16,8 +16,8 @@ licence, the row says so and the source is blocked until someone does.
 
 | Status | Rows | Meaning |
 |---|---|---|
-| Approved | 8 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 47 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved | 9 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
+| Approved with conditions | 49 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S68) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S71) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -93,6 +93,8 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S08 | Canada, Statistics Canada (Overture's national source) | Statistics Canada Open Licence (not the same text as `OGL-Canada-2.0`). Proposed `LicenseRef-StatCan-Open-Licence` | Exact notice: "Source: Statistics Canada, *product*, *reference date*. Reproduced and distributed on an 'as is' basis with the permission of Statistics Canada." For adapted data: "Adapted from Statistics Canada, *product*, *reference date*. This does not constitute an endorsement by Statistics Canada of this product." Response and docs | Yes: "use, reproduce, publish, freely distribute, or sell", sublicensing allowed on consistent terms | Yes. Customer terms must pass on the ban on merging or linking the data "with any other databases" to identify individuals, businesses or organisations | Approved with conditions |
 | S09 | Canada, Québec (Ministère des Ressources naturelles et des Forêts) | `CC-BY-4.0` | "Government of Le ministère des Ressources naturelles et des Forêts" (Overture's line), licence link. Response, docs | Yes | Yes, credit travels | Approved with conditions |
 | S10 | Canada, Yukon | Open Government Licence – Yukon, named on the dataset itself (read 2026-12-25). The licence page returned 403; not read | Unknown | Unknown | Unknown | Blocked (licence unread: needs a person with a browser) |
+| S70 | Canada, Region of Peel ON with Mississauga, Brampton and Caledon (address points) | The Region's Open Data Licence, version 1.0, after the UK Open Government Licence: "worldwide, royalty-free, perpetual, non-exclusive license" to copy, publish, distribute, adapt and "exploit the Information commercially". Not for personal information | Optional; its own line is used: "Contains public sector Information made available under The Regional Municipality of Peel's Open Data Licence - Version 1.0." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
+| S71 | Canada, Norfolk County ON (civic addresses) | The county's Open Data Licence Agreement: "worldwide, royalty-free, perpetual, non-exclusive licence", commercial use and adaptation included | Optional; its own line is used: "Contains public sector Information made available under Norfolk County's Open Data Licence", removed if the county asks. No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
 | S11 | Mexico, INEGI | INEGI Términos de Libre Uso. Proposed `LicenseRef-INEGI-Libre-Uso` | Must credit INEGI as author and, where technically possible, "Fuente: INEGI, *product*" with the update date (Overture's credit names "Censos Económicos"). Must tell the end user about any analysis or transformation and not present it as INEGI's. Copies must not alter or remove INEGI's metadata. Response (credit and a "transformed by MapsHQ" note), docs | Yes: commercial exploitation "as an input to generate other products or services" is expressly allowed | Yes; credit and transformation notice should travel. INEGI may change the terms at any time; disputes go to Mexico City federal courts | Approved with conditions |
 
 ### Overture addresses: Europe (including Greenland and the Faroe Islands)
@@ -165,6 +167,14 @@ Names only (#257): the street's other official name is searched and shown, no ad
 | S50 | UrbIS vector data of the Brussels-Capital Region (Paradigm), address layer: French and Dutch names of streets and their municipalities | `CC0-1.0`: "no conditions for reuse, the data is in the public domain" (stated by the download service for all its layers) | None required. Courtesy credit "Street names from UrbIS (Paradigm, Brussels-Capital Region)". Docs | Yes | Yes, unrestricted | Approved |
 | S51 | Helsinki metropolitan area address catalogue (cities of Helsinki, Espoo, Vantaa and Kauniainen, on Helsinki Region Infoshare): Finnish and Swedish street names | `CC-BY-4.0` | "Street names from the Helsinki metropolitan area address catalogue, cities of Helsinki, Espoo, Vantaa and Kauniainen (Helsinki Region Infoshare), CC BY 4.0, modified by MapsHQ". Coverage page, attribution endpoint, docs | Yes | Yes, credit travels | Approved with conditions |
 | S52 | Official street register of South Tyrol (Stradario ufficiale, Provincia autonoma di Bolzano), address layer: Italian and German names of streets and their municipalities | `CC0-1.0` (stated by the province's open data catalogue) | None required. Courtesy credit "Street names from the official street register of South Tyrol (Provincia autonoma di Bolzano / Autonome Provinz Bozen)". Docs | Yes | Yes, unrestricted | Approved |
+
+### Streets people know
+
+A sign of how well known a street is (#328), for the order of streets of one name: no name, address or place is taken from it.
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S69 | Wikidata: streets and squares of the launch countries, their names and position, and how many Wikipedia articles there are about each. Not the articles, which are `CC-BY-SA-4.0` | `CC0-1.0` for all structured data in the main namespace (https://www.wikidata.org/wiki/Wikidata:Licensing) | None required. Docs | Yes | Yes, unrestricted | Approved |
 
 ### United Kingdom open data
 
@@ -401,6 +411,8 @@ Mitigations and fallback:
 | #33 Conflation | All except S31 | S31 is never matched or merged |
 | #323 Streets and houses in Sweden, Hungary, Romania, Bulgaria, Ireland, Cyprus and Malta | S48, without Foursquare's records | Number, street, town, postcode and point of businesses; answered as approximate, credited to `overture-business-<cc>` |
 | #322 House numbers from business addresses | S48, without Foursquare's records | Attached to streets of the build, answered as approximate, credited to `overture-places-<cc>` |
+| #328 Streets people know | S69 | Counts of articles only, for the order of results; never shown |
+| #331 Canadian municipalities' own files | S70, S71 | Credit given though optional; nothing that suggests endorsement |
 | #145 Points of interest | S48 | Open, named, categorized places above the confidence and importance cut-offs; Foursquare's NOTICE in docs/api/pois.md |
 
 ## Questions for counsel
@@ -550,6 +562,11 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - DeKalb County (S66): https://www.arcgis.com/sharing/rest/content/items/4e2dcd52f44945ba8ee47bdd49a25391?f=json
 - Athens-Clarke County (S67): https://www.arcgis.com/sharing/rest/content/items/63ac622f811944588fb87371542e2979?f=json
 - Ottawa County (S68): https://www.arcgis.com/sharing/rest/content/items/efe5cb49d9a04486a2e4c202e7c0b8b7?f=json
+- Region of Peel (S70): https://data.peelregion.ca/pages/license, its text at
+  https://www.arcgis.com/sharing/rest/content/items/a03e28df41e5423abea4beb34d975961/data?f=json
+- Norfolk County (S71): https://www.arcgis.com/sharing/rest/content/items/05c74eeabb454f54b9f50ca1b0dd5326?f=json
+- Wikidata (S69), "All structured data from the main, Property, Lexeme, and EntitySchema namespaces is available under the
+  Creative Commons CC0 License": https://www.wikidata.org/wiki/Wikidata:Licensing
 
 Could not be read (the rows that depend on them are blocked or marked): Yukon OGL
 (https://open.yukon.ca/open-government-licence-yukon, 403), Kent

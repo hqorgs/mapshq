@@ -83,28 +83,30 @@ export interface UsCitySource {
   sql: (path: (name: string) => string) => string
   /** It writes street names in capitals. They are recased here: a town's other sources may outnumber them, and then `capitalsSql` leaves them. */
   capitals?: true
+  /** Words of its names that stay in capitals when the rest is recased. */
+  codes?: readonly string[]
   /** Fewer addresses than this is a changed or cut-off file, not the city. */
   minRows: number
 }
 
-const caseSql = (value: string, words: Iterable<readonly [string, string]>, otherwise?: string): string =>
+export const caseSql = (value: string, words: Iterable<readonly [string, string]>, otherwise?: string): string =>
   `CASE ${value} ${[...words].map(([code, word]) => `WHEN ${quoteSql(code)} THEN ${quoteSql(word)}`).join(' ')}${otherwise ? ` ELSE ${otherwise}` : ''} END`
 
 const COMPASS: Readonly<Record<string, string>> = { N: 'North', S: 'South', E: 'East', W: 'West', NE: 'Northeast', NW: 'Northwest', SE: 'Southeast', SW: 'Southwest' }
 /** `N` as the word the National Address Database writes, so a street that crosses a city's limits is one street. */
-const compassSql = (column: string): string => caseSql(`upper(trim(${column}))`, Object.entries(COMPASS))
+export const compassSql = (column: string): string => caseSql(`upper(trim(${column}))`, Object.entries(COMPASS))
 
 const TYPE_WORDS: readonly (readonly [string, string])[] = [...US_TYPES_AFTER].map(([code, word]) => [code.toUpperCase(), word[0]!.toUpperCase() + word.slice(1)])
 /** `BLVD` as `Boulevard`; a word that is no short form stays as it is. `own` are the city's own codes. */
-const typeSql = (word: string, own: Readonly<Record<string, string>> = {}): string =>
+export const typeSql = (word: string, own: Readonly<Record<string, string>> = {}): string =>
   caseSql(`upper(${word})`, new Map([...TYPE_WORDS, ...Object.entries(own)]), word)
 
 /** The rows of a `CityLayer`'s file, every field as text. */
-const layerRows = (path: string, { fields }: CityLayer): string =>
+export const layerRows = (path: string, { fields }: CityLayer): string =>
   `read_json(${quoteSql(path)}, format = 'newline_delimited', columns = {${fields.map(f => `${f}: 'VARCHAR'`).join(', ')}, lon: 'DOUBLE', lat: 'DOUBLE'})`
 
 /** A field without its empty strings, which `concat_ws` would give a space of their own. */
-const text = (column: string): string => `nullif(trim(${column}), '')`
+export const text = (column: string): string => `nullif(trim(${column}), '')`
 
 /** Milwaukee's street types, from the city's data dictionary: `PK` is a parkway there, `LA` a lane. */
 export const MILWAUKEE_STREET_TYPES: Readonly<Record<string, string>> = {
@@ -382,6 +384,21 @@ export function usCityRules(sources: readonly UsCitySource[] = US_CITY_SOURCES):
   return sources.map(s => ({ pattern: s.sourceKey, slug: s.slug }))
 }
 
+/** The city files of one country: a staging mapping, and a snapshot, of their own. */
+export interface CitySet {
+  /** The mapping's name, `us-cities`; the snapshot's file is called after it. */
+  mapping: string
+  /** The country in a message, `US`. */
+  label: string
+  /** The setting that names the snapshot. */
+  setting: string
+  versionKey: string
+  listKey: string
+  sources: readonly UsCitySource[]
+}
+
+const US_CITY_SET: CitySet = { mapping: 'us-cities', label: 'US', setting: 'MAPS_US_CITIES_VERSION', versionKey: US_CITIES_VERSION_KEY, listKey: US_CITIES_LIST_KEY, sources: US_CITY_SOURCES }
+
 const listOf = (sources: readonly UsCitySource[]): string => sources.map(s => s.sourceKey).sort().join(',')
 
 export interface PrepareUsCitiesOptions {
@@ -447,33 +464,36 @@ async function downloadLayer(source: CityLayer, to: string, get: typeof fetch, n
 }
 
 /** `file` with its streets out of capitals, as a SELECT; `names` is where the pairs of names go. */
-async function recasedSql(file: string, names: string): Promise<string> {
+async function recasedSql(file: string, names: string, codes: readonly string[] = []): Promise<string> {
   const sink = Bun.file(names).writer()
   for await (const { street } of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet(${quoteSql(file)}) WHERE street IS NOT NULL`))
-    sink.write(`${JSON.stringify({ street, cased: displayCase(street, ['en'], { capitals: true }) })}\n`)
+    sink.write(`${JSON.stringify({ street, cased: displayCase(street, ['en'], { capitals: true }).split(' ').map(word => codes.includes(word.toUpperCase()) ? word.toUpperCase() : word).join(' ') })}\n`)
   await sink.end()
   return `SELECT rows.* REPLACE (names.cased AS street) FROM read_parquet(${quoteSql(file)}) rows LEFT JOIN read_json(${quoteSql(names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', cased: 'VARCHAR'}) names USING (street)`
 }
 
-/** One snapshot of every listed city as Parquet (see the module comment); returns the file's path. */
-export async function prepareUsCities(options: PrepareUsCitiesOptions): Promise<string> {
+export const prepareUsCities = (options: PrepareUsCitiesOptions): Promise<string> => prepareCities(US_CITY_SET, options)
+
+/** One snapshot of every city of `set` as Parquet (see the module comment); returns the file's path. */
+export async function prepareCities(set: CitySet, options: PrepareUsCitiesOptions): Promise<string> {
   const { version, dir } = options
-  const sources = options.sources ?? US_CITY_SOURCES
-  const out = join(dir, US_CITIES_FILE)
+  const sources = options.sources ?? set.sources
+  const name = `${set.mapping}.parquet`
+  const out = join(dir, name)
   if (existsSync(out))
     return out
-  const kept = options.kept === undefined ? keptSource('us-cities', version, US_CITIES_FILE) : options.kept
+  const kept = options.kept === undefined ? keptSource(set.mapping, version, name) : options.kept
   const progress = async (m: string): Promise<void> => { await options.onProgress?.(m) }
   const work = join(dir, '.work')
   rmSync(work, { recursive: true, force: true })
   mkdirSync(work, { recursive: true })
-  const part = join(work, US_CITIES_FILE)
+  const part = join(work, name)
   try {
     if (await kept?.fetch(part)) {
-      const [held] = await Array.fromAsync(duckdbRows<{ list: string }>(`SELECT decode(value) AS list FROM parquet_kv_metadata(${quoteSql(part)}) WHERE decode(key) = ${quoteSql(US_CITIES_LIST_KEY)}`))
+      const [held] = await Array.fromAsync(duckdbRows<{ list: string }>(`SELECT decode(value) AS list FROM parquet_kv_metadata(${quoteSql(part)}) WHERE decode(key) = ${quoteSql(set.listKey)}`))
       if (held?.list !== listOf(sources))
-        throw new SourceMappingError(`The kept US city files of ${version} hold ${held?.list || 'no list of cities'}, not ${listOf(sources)}. Set MAPS_US_CITIES_VERSION to today to take a new snapshot`)
-      await progress(`using the kept US city files of ${version}`)
+        throw new SourceMappingError(`The kept ${set.label} city files of ${version} hold ${held?.list || 'no list of cities'}, not ${listOf(sources)}. Set ${set.setting} to today to take a new snapshot`)
+      await progress(`using the kept ${set.label} city files of ${version}`)
       renameSync(part, out)
       return out
     }
@@ -482,13 +502,13 @@ export async function prepareUsCities(options: PrepareUsCitiesOptions): Promise<
     for (const [i, source] of sources.entries()) {
       await progress(`downloading ${source.sourceKey}`)
       const paths = new Map<string, string>()
-      for (const [name, file] of Object.entries(source.files)) {
+      for (const [key, file] of Object.entries(source.files)) {
         const to = join(work, `${i}-${file.file}`)
         if ('layer' in file)
           await downloadLayer(file, to, options.fetch ?? fetch, source.sourceKey)
         else
           await download(file.url, to, options.fetch ?? fetch, source.sourceKey)
-        paths.set(name, to)
+        paths.set(key, to)
       }
       const city = join(work, `${i}.parquet`)
       const columns = Object.keys(US_CITIES_INPUT_COLUMNS).filter(c => c !== 'source_key')
@@ -497,9 +517,9 @@ export async function prepareUsCities(options: PrepareUsCitiesOptions): Promise<
       if (Number(counted?.n ?? 0) < source.minRows)
         throw new SourceMappingError(`${source.sourceKey} gave ${Number(counted?.n ?? 0)} addresses, fewer than the ${source.minRows} expected; review its files and its mapping`)
       await progress(`${source.sourceKey}: ${Number(counted!.n)} addresses`)
-      selects.push(source.capitals ? await recasedSql(city, join(work, `${i}-names.ndjson`)) : `SELECT * FROM read_parquet(${quoteSql(city)})`)
+      selects.push(source.capitals ? await recasedSql(city, join(work, `${i}-names.ndjson`), source.codes) : `SELECT * FROM read_parquet(${quoteSql(city)})`)
     }
-    await duckdbExec(`COPY (SELECT * FROM (${selects.join(' UNION ALL ')}) ORDER BY source_key, street, number, unit, source_id) TO ${quoteSql(part)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(US_CITIES_VERSION_KEY)}: ${quoteSql(version)}, ${quoteSql(US_CITIES_LIST_KEY)}: ${quoteSql(listOf(sources))} })`)
+    await duckdbExec(`COPY (SELECT * FROM (${selects.join(' UNION ALL ')}) ORDER BY source_key, street, number, unit, source_id) TO ${quoteSql(part)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(set.versionKey)}: ${quoteSql(version)}, ${quoteSql(set.listKey)}: ${quoteSql(listOf(sources))} })`)
     renameSync(part, out)
   }
   finally {

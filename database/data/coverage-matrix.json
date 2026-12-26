@@ -26,13 +26,17 @@
       "address": {
         "sources": [
           "overture-ca-statcan",
-          "overture-ca-qc"
+          "overture-ca-qc",
+          "ca-on-peel",
+          "ca-on-norfolk"
         ]
       },
       "street": {
         "sources": [
           "overture-ca-statcan",
-          "overture-ca-qc"
+          "overture-ca-qc",
+          "ca-on-peel",
+          "ca-on-norfolk"
         ]
       },
       "postcode": {
@@ -65,13 +69,17 @@
       "licences": [
         "CC-BY-4.0",
         "CDLA-Permissive-2.0",
+        "LicenseRef-Norfolk-County-ON-Open-Data",
+        "LicenseRef-Peel-Open-Data-1.0",
         "LicenseRef-StatCan-Open-Licence"
       ],
       "licenceRows": [
         "S08",
         "S09",
         "S30",
-        "S48"
+        "S48",
+        "S70",
+        "S71"
       ]
     },
     {
@@ -2861,6 +2869,38 @@
       "attributionText": "Yukon data from Government of Yukon",
       "region": "CA-YT",
       "notes": "Licence page returned 403; blocked until read. Must be filtered out of Overture rows at staging."
+    },
+    {
+      "shareAlike": false,
+      "slug": "ca-on-peel",
+      "name": "Region of Peel, Ontario (Mississauga, Brampton, Caledon): address points",
+      "country": "CA",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S70",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-Peel-Open-Data-1.0",
+      "licenseName": "Open Data Licence for The Regional Municipality of Peel (Version 1.0)",
+      "licenseUrl": "https://data.peelregion.ca/pages/license",
+      "attributionText": "Contains public sector Information made available under The Regional Municipality of Peel's Open Data Licence - Version 1.0.",
+      "region": "CA-ON",
+      "notes": "The credit is optional and given anyway. Nothing may suggest that the Region endorses us. Caledon's houses take their village from the nearest registered house."
+    },
+    {
+      "shareAlike": false,
+      "slug": "ca-on-norfolk",
+      "name": "Norfolk County, Ontario: civic addresses",
+      "country": "CA",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S71",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-Norfolk-County-ON-Open-Data",
+      "licenseName": "Norfolk County Open Data Licence Agreement",
+      "licenseUrl": "https://www.arcgis.com/home/item.html?id=05c74eeabb454f54b9f50ca1b0dd5326",
+      "attributionText": "Contains public sector Information made available under Norfolk County's Open Data Licence",
+      "region": "CA-ON",
+      "notes": "The credit is optional and given anyway, and has to go if the county asks. Campsites, boathouses and hydrants are left out."
     },
     {
       "shareAlike": false,

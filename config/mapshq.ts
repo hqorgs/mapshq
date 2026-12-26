@@ -729,6 +729,8 @@ const mapshq = {
      * files as they are and keeps them; a changed list of cities needs a new one.
      */
     usCitiesVersion: env.MAPS_US_CITIES_VERSION ?? '2026-12-26',
+    /** The same for the address files Canadian municipalities publish themselves (#331). */
+    caCitiesVersion: env.MAPS_CA_CITIES_VERSION ?? '2026-12-26',
     /**
      * The week (`YYYY-MM-DD`) of Bavaria's landscape model its streets are
      * staged from (#25). The state serves only the latest, new every Sunday; the

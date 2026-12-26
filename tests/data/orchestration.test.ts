@@ -116,7 +116,7 @@ describe('orchestration helpers (#37)', () => {
     try {
       expect(buildableCountries(['GB', 'PT'])).toEqual(['GB'])
       const versions = stagingVersions('2026-11-18.0')
-      expect(versions).toEqual({ 'overture-addresses': '2026-11-18.0', 'business-streets': '2026-11-18.0', 'os-open-names': config.mapshq.build.osOpenNamesVersion, 'us-nad': config.mapshq.build.usNadVersion, 'us-cities': config.mapshq.build.usCitiesVersion, 'de-by-streets': config.mapshq.build.bavariaStreetsVersion, 'openaddresses': '2026-09-29' })
+      expect(versions).toEqual({ 'overture-addresses': '2026-11-18.0', 'business-streets': '2026-11-18.0', 'os-open-names': config.mapshq.build.osOpenNamesVersion, 'us-nad': config.mapshq.build.usNadVersion, 'us-cities': config.mapshq.build.usCitiesVersion, 'ca-cities': config.mapshq.build.caCitiesVersion, 'de-by-streets': config.mapshq.build.bavariaStreetsVersion, 'openaddresses': '2026-09-29' })
       const { stages, releaseIds } = await pinSources(['GB'], versions)
       expect(stages.map(s => [s.country, s.mapping])).toEqual([['GB', 'os-open-names']])
       const release = SourceRelease.find(releaseIds[0]!)!

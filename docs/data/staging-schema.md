@@ -99,6 +99,7 @@ After writing, the file's own schema is checked again before it is moved into pl
 | `os-open-names` | `national`, slug `os-open-names-gb` only | OS Open Names named roads, release from `MAPS_OS_OPEN_NAMES_VERSION` (`YYYY-MM`); see below |
 | `us-nad` | `nad`, slug `nad-us` only | The USDOT NAD, compile from `MAPS_US_NAD_VERSION`; see docs/data/us-coverage.md |
 | `us-cities` | `national`, the slugs in `US_CITY_SOURCES` only | Address files US cities publish themselves, snapshot from `MAPS_US_CITIES_VERSION`; see docs/data/us-coverage.md |
+| `ca-cities` | `national`, the slugs in `CA_CITY_SOURCES` only | Address files Canadian municipalities publish themselves, snapshot from `MAPS_CA_CITIES_VERSION`; a village municipality's rows name no place and take the nearest registered house's |
 | `openaddresses` | `openaddresses` | One pinned file per source with its SHA-256, `app/Data/sources/openaddresses.ts`; see docs/data/openaddresses-europe.md |
 
 ### OS Open Names (#26)
