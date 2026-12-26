@@ -1,10 +1,16 @@
 // Checks of the issues that wait for a full data build, against any MapsHQ API.
 //   BASE=http://localhost:3008 KEY_FILE=/path/to/key bun scripts/release-checks.ts [--json out.json]
-// KEY_FILE holds a key of that server. Reads only; a request every PAUSE ms (default 350).
+// KEY_FILE holds a key of that server, or MAPSHQ_KEY is one. Reads only; a request every PAUSE ms (default 350).
+// Against production run it as a workflow, which has an internal key. Never use
+// the home page's demo key: its visitors share one monthly allowance (#359).
+//   gh workflow run load.yml -f checks=true
+//   gh workflow run load.yml -f queries='mx:reforma 222|:paris'
+// QUERIES asks only those searches, each "country:text", and shows the answers.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const BASE = process.env.BASE ?? 'https://api.mapshq.org'
-const KEY = process.env.KEY_FILE ? readFileSync(process.env.KEY_FILE, 'utf8').trim() : ''
+const KEY = (process.env.KEY_FILE ? readFileSync(process.env.KEY_FILE, 'utf8') : process.env.MAPSHQ_KEY ?? '').trim()
+const QUERIES = (process.env.QUERIES ?? '').split('|').map(query => query.trim()).filter(Boolean)
 const PAUSE = Number(process.env.PAUSE ?? 350)
 /** A publishable key answers a site it is meant for; a secret key is refused from any. */
 const ORIGIN: Record<string, string> = KEY.startsWith('mapshq_sk_') ? {} : { Origin: 'https://mapshq.org' }
@@ -317,6 +323,13 @@ const record = async (issue: number, q: string, n: number, expect: RegExp, run: 
   rows.push({ issue, q, ok, got: got.slice(0, 3) })
   console.log(`${ok === null ? 'ERROR' : ok ? 'ok   ' : 'MISS '} #${issue} ${q.padEnd(36)} ${got.slice(0, 2).join(' || ').slice(0, 130)}`)
 }
+for (const query of QUERIES) {
+  const at = query.indexOf(':')
+  const [countries, q] = [query.slice(0, Math.max(0, at)), query.slice(at + 1).trim()]
+  const got = await ask('/v1/suggest', { q, countries, limit: '5' }).catch(error => [String(error)])
+  console.log([`${q} [${countries}]`, ...got.map(text => `    ${text}`)].join('\n'))
+}
+if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = ''] of checks)
   await record(issue, q, n, expect, () => ask('/v1/suggest', { q, countries, types, limit: String(Math.max(5, n)) }))
 for (const [issue, lat, lng, types, expect] of reverse)

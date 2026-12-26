@@ -20,6 +20,14 @@ on:
         description: Run only the recall measurement on the live release
         type: boolean
         default: false
+      checks:
+        description: Run only the open issues' searches (scripts/release-checks.ts) against production
+        type: boolean
+        default: false
+      queries:
+        description: Answer only these searches from production, as "country:text" separated by "|" (mx:reforma 222|:paris)
+        type: string
+        default: ''
 
 concurrency:
   group: loadtest-${{ github.ref }}
@@ -31,7 +39,7 @@ permissions:
 jobs:
   smoke:
     name: Local smoke loadtest
-    if: ${{ github.event.schedule != '0 5 * * 0' && !inputs.during_import && !inputs.relevance }}
+    if: ${{ github.event.schedule != '0 5 * * 0' && !inputs.during_import && !inputs.relevance && !inputs.checks && !inputs.queries }}
     runs-on: ubuntu-latest
 
     steps:
@@ -51,7 +59,7 @@ jobs:
 
   nightly:
     name: Nightly latency budget
-    if: ${{ vars.LOADTEST_BASE_URL != '' && github.event.schedule != '0 5 * * 0' && !inputs.during_import && !inputs.relevance }}
+    if: ${{ vars.LOADTEST_BASE_URL != '' && github.event.schedule != '0 5 * * 0' && !inputs.during_import && !inputs.relevance && !inputs.checks && !inputs.queries }}
     runs-on: ubuntu-latest
 
     steps:
@@ -114,6 +122,39 @@ jobs:
         run: |
           [ -f golden.txt ] || exit 0
           { echo '### Recall on the live release'; echo; echo '```text'; cat golden.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # The searches of the open issues, or a few of one's own, asked with the
+  # internal key: it is on no plan, so a check never spends the allowance of the
+  # home page's demo key (#359).
+  checks:
+    name: Searches against production
+    if: ${{ vars.LOADTEST_BASE_URL != '' && (inputs.checks || inputs.queries) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Pantry
+        uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
+        with:
+          version: '0.11.231'
+
+      - name: Ask production
+        env:
+          BASE: ${{ vars.LOADTEST_BASE_URL }}
+          MAPSHQ_KEY: ${{ secrets.LOADTEST_API_KEY }}
+          QUERIES: ${{ inputs.queries }}
+        run: |
+          set -o pipefail
+          bun scripts/release-checks.ts --json checks.json | tee checks.txt
+
+      - name: Write the summary
+        if: always()
+        run: |
+          [ -f checks.txt ] || exit 0
+          { echo '### Searches against production'; echo; echo '```text'; cat checks.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   # The budget has to hold while a new index loads beside the live one. This
   # runs on the runner's own Typesense, so it catches a change that makes an

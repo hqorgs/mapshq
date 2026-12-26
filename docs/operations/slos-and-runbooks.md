@@ -52,6 +52,10 @@ Every Sunday the same workflow also runs the golden queries against the live rel
 recall by country in the run's summary (#59). To run it by hand:
 `buddy maps:golden --base-url <url> --key <key>`, or `gh workflow run load.yml -f relevance=true`.
 
+The searches of the open issues run against production with `gh workflow run load.yml -f checks=true`, and
+single ones with `-f queries='mx:reforma 222|:paris'`. Both use the internal key below. Never test with the
+home page's demo key: all its visitors share one monthly allowance (#359).
+
 - **The key:** use one from `buddy maps:internal-key`. Its `internal` scope is never metered and never held
   to the team plan's rate (`mapshq.internal.perSecond` instead), so the run measures search rather than
   the limiter. A run with more than 1% of requests refused (429) fails, because refusals answer at once
