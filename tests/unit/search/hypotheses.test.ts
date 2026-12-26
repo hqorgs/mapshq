@@ -293,6 +293,10 @@ describe('query-side canonicalization', () => {
     expect(text('ES', 'la rambla 50 barcelona')).toBe('rambla barcelona')
     expect(text('ES', 'ronda de la universitat 10 barcelona')).toBe('rda universitat barcelona')
     expect(text('ES', 'la rambla barc')).toBe('rambla barc')
+    // Galician. Not "dos", which is two in Spanish.
+    expect(text('ES', 'as teixugueiras 32 vigo')).toBe('teixugueiras vigo')
+    expect(text('ES', 'rua das teixugueiras 32 vigo')).toBe('rua teixugueiras vigo')
+    expect(text('ES', 'calle dos de mayo 3 madrid')).toBe('calle dos mayo madrid')
     expect(text('ES', 'la cor')).toBe('la cor')
     expect(text('ES', 'la ')).toBe('la')
     expect(text('PL', 'ul. florianska 10 krakow')).toBe('florianska krakow')
