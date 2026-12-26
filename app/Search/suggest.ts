@@ -436,6 +436,18 @@ function otherTypeTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
   return found.length ? found : splits
 }
 
+/**
+ * The same address with the type the register gives any street, where the one
+ * typed opens the query: `av miguel angel de quevedo` as `calle miguel angel
+ * de quevedo`. Undefined where the country's register has no such habit.
+ */
+function underRegisterType(reading: Hypothesis, search: StreetHypothesis): string | undefined {
+  const profile = profileFor(reading.country)
+  const [first, ...rest] = search.text.split(' ')
+  const type = first && profile?.streetTypes.has(first)
+  return type && first !== profile?.registerType && profile?.registerType && tellingWords(rest, reading.country).length ? [profile.registerType, ...rest].join(' ') : undefined
+}
+
 /** Most names of towns a street is looked for in, when the town is still being typed. */
 const MAX_TOWNS_ASKED = 3
 
@@ -959,10 +971,10 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       ...(config.rank ? { weights: config.rank } : {}),
     }).map(r => r.hit)
   const namesOf = ({ document }: StreetHit): string[] => [document.name, ...(document.name_alt ?? [])]
-  const probes: StreetRef[] = []
+  let probes: StreetRef[] = []
   const probeKey = (id: string, hn: string): string => `${id}\u0000${hn}`
   const seen = new Set<string>()
-  if (wantsAddress) {
+  const addProbes = (): void => {
     hypotheses.forEach((h, i) => {
       if (!h.houseNumber)
         return
@@ -976,10 +988,14 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       }
     })
   }
+  if (wantsAddress)
+    addProbes()
   const matches = new Map<string, NonNullable<StreetLookup & { status: 'ok' }>['streets'][number]>()
   let degraded = false
   let release: string | undefined = deps.release
-  if (probes.length) {
+  const lookUp = async (): Promise<void> => {
+    if (!probes.length)
+      return
     const lookup = deps.store ? await deps.store.lookupStreets(probes) : { status: 'unavailable' as const, reason: 'closed' as const }
     if (lookup.status === 'ok') {
       release = lookup.release || release
@@ -987,6 +1003,41 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     }
     else {
       degraded = true
+    }
+  }
+  await lookUp()
+  // The number itself, also with a letter that was not typed.
+  const hasHouse = (street: ReturnType<typeof matches.get>): boolean => !!street?.match && street.match.exact.length + street.match.sameNumber.length > 0
+  // No street of the typed type has the house: the one the register calls by its usual type may.
+  if (wantsAddress && !degraded && !tier1Result.degraded && ![...matches.values()].some(hasHouse)) {
+    const renamed = searches.flatMap((search, i) => {
+      const text = hypotheses[i]!.houseNumber ? underRegisterType(hypotheses[i]!, search) : undefined
+      return text ? [{ i, search: { ...search, text, kinds: ['street' as const], typos: false, dropTokens: false } }] : []
+    })
+    if (renamed.length) {
+      try {
+        const more = await searchTier1(deps, renamed.map(r => r.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+        const known = new Set(hitLists.flat().map(hit => hit.document.id))
+        const found = renamed.map((_, n) => more.hitLists[n]!.filter(hit => !known.has(hit.document.id) && (!params.bbox || inBbox(hit, params.bbox))))
+        townsDegraded ||= more.degraded
+        const before = hitLists
+        hitLists = hitLists.map(() => [])
+        renamed.forEach(({ i }, n) => { hitLists[i] = found[n]! })
+        probes = []
+        addProbes()
+        hitLists = before
+        await lookUp()
+        // Only those that have the house: the others are streets nobody asked for.
+        renamed.forEach(({ i }, n) => {
+          const number = hypotheses[i]!.houseNumber!
+          hitLists[i] = [...hitLists[i]!, ...found[n]!.filter(hit => hasHouse(matches.get(probeKey(hit.document.id, numberOnStreet(number, namesOf(hit))))))]
+        })
+      }
+      catch (error) {
+        // The streets found are still an answer, only not one to keep.
+        if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
+        townsDegraded = true
+      }
     }
   }
   lap('tier2')

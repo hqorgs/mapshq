@@ -10,6 +10,7 @@ export default defineProfile({
   numberedStreets: true,
   template: '{street} {number} {unit}, {postcode} {city}, {state}',
   openingTypes: { c: 'calle' },
+  registerType: 'calle',
   regions: {
     AGS: 'Aguascalientes',
     BC: 'Baja California',

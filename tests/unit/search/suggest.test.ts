@@ -659,6 +659,52 @@ describe('suggest pipeline (#53)', () => {
     expect(searches).toBe(1)
   })
 
+  it('av. miguel angel de quevedo 4040: the house the Mexican register has under Calle', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, country: string, street: string, town: string, lat: number, lng: number) => {
+      const { name, alt } = canonicalStreet(street, profileFor(country)!)
+      return { ...base, id, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes: [], importance: 100, location: { lat, lng }, display: { street, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('types')
+    await index.import('types', [
+      doc('9201', 'MX', 'Avenida Miguel Ángel de Quevedo', 'Coyoacán', 19.34, -99.16), doc('9202', 'MX', 'Calle Miguel Angel de Quevedo', 'Veracruz', 19.18, -96.14),
+      doc('9203', 'MX', 'Calle Miguel Ángel de Quevedo', 'Guadalajara', 20.67, -103.38),
+      doc('9204', 'US', 'Lombard Street', 'San Francisco', 37.8, -122.42), doc('9205', 'US', 'Lombard Avenue', 'San Francisco', 37.7, -122.4),
+    ])
+    await index.activate('types')
+    let searches = 0
+    const search = index.search.bind(index)
+    index.search = (hypotheses, options) => {
+      searches += 1
+      return search(hypotheses, options)
+    }
+    const houses = new Map([['9201', '120'], ['9202', '4040'], ['9203', '8'], ['9204', '500'], ['9205', '7']].map(([id, houseNumber]) =>
+      [id!, decodeStreet(encodeStreet([{ houseNumber: houseNumber!, unit: null, postcode: null, placement: 'rooftop', sourceId: 0, latE6: fromDegrees(19.18), lngE6: fromDegrees(-96.14) }]), ['register'])]))
+    const store = {
+      lookupStreets: async (refs: ReadonlyArray<{ id: string | bigint, houseNumber?: string }>) => ({
+        status: 'ok',
+        release: 'types',
+        streets: refs.map(r => ({ id: String(r.id), found: true, addresses: 1, match: findHouseNumber(houses.get(String(r.id))!, r.houseNumber!) })),
+      }),
+    } as unknown as NonNullable<Parameters<typeof suggest>[1]['store']>
+    const find = async (q: string, country: string) => {
+      searches = 0
+      const { body } = await suggest({ q, params: params({ countries: [country] }) }, { index, store, attribution }, CONFIG)
+      return body.results.map(r => r.text)
+    }
+    const found = await find('av. miguel angel de quevedo 4040', 'MX')
+    expect(found[0]).toStartWith('Calle Miguel Angel de Quevedo 4040, Veracruz')
+    // The avenue typed is still offered, a street elsewhere without the house is not.
+    expect(found.some(text => text.startsWith('Avenida Miguel Ángel de Quevedo, Coyoacán'))).toBeTrue()
+    expect(found.some(text => text.includes('Guadalajara'))).toBeFalse()
+    // Nothing more is asked where the avenue has the house.
+    expect((await find('av. miguel angel de quevedo 120', 'MX'))[0]).toStartWith('Avenida Miguel Ángel de Quevedo 120')
+    expect(searches).toBe(1)
+    // In the US a street and an avenue of one name are two streets.
+    expect((await find('lombard ave 500 san francisco', 'US')).some(text => text.includes('Street'))).toBeFalse()
+  })
+
   it('gudja: a town before the streets named after it nearby, also half typed, misspelt or before its region (#358)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     type At = readonly [lat: number, lng: number]

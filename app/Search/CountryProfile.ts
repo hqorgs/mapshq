@@ -94,6 +94,12 @@ export interface CountryProfile {
   /** One-letter street types that open a line, to their canonical form: Spain's `C/ Mayor`, Italy's `V. Dante`. A letter anywhere else is a letter. */
   readonly openingTypes: ReadonlyMap<string, string>
   /**
+   * The type the register gives a street whatever it is called: many a
+   * Mexican `Avenida` is a `CALLE` there. A house that no street of the typed
+   * type has is looked for under this one.
+   */
+  readonly registerType?: string
+  /**
    * Words a query may have and the register leave out, so a search does not
    * ask for them: the `de` of `Passeig de Gràcia` (registered `PASEO GRACIA`)
    * anywhere before the word being typed, the article of `Paseo de la
@@ -217,6 +223,8 @@ export interface ProfileDefinition {
   blockStreets?: boolean
   /** See `CountryProfile.openingTypes`. */
   openingTypes?: Record<string, string>
+  /** See `CountryProfile.registerType`. */
+  registerType?: string
   /** See `CountryProfile.optionalWords`. */
   optionalWords?: { between?: string[], articles?: string[], openingType?: string }
   /** See `CountryProfile.cityRegions`. */
@@ -328,6 +336,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     blockStreets: def.blockStreets ?? false,
     streetPostcodeArea: def.streetPostcodeArea ?? false,
     openingTypes: new Map(Object.entries(def.openingTypes ?? {})),
+    ...(def.registerType ? { registerType: def.registerType } : {}),
     optionalWords: { between: new Set(def.optionalWords?.between ?? []), articles: new Set(def.optionalWords?.articles ?? []), ...(def.optionalWords?.openingType ? { openingType: def.optionalWords.openingType } : {}) },
     cityRegions: def.cityRegions ?? {},
     cityDistricts: def.cityDistricts ?? [],
