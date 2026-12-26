@@ -94,6 +94,11 @@ function billingMeterOf(unit: BillableUnit, meter: EndpointMeter): BillingMeter 
  * with 429 `quota_exceeded`; a paid team is served and `X-HQ-Usage` reports
  * `over`. A call inside a running session costs nothing and is never refused.
  *
+ * The home page's demo key is every visitor's, so its typeahead sessions are
+ * limited per visitor (config/security.ts) and take nothing from the team's
+ * month (#359). They are in the key's daily rows. Everything else that key
+ * can call counts as it does for any key.
+ *
  * Once the answer is known (the router's after-response callbacks) the
  * admission is settled: kept for a success billed as admitted, given back
  * for anything but a 2xx, or a call that turned out to cost nothing. Recording
@@ -117,7 +122,7 @@ export default new Middleware({
     const billed: MeteredKey = { teamId: context.teamId, projectId: context.projectId, keyId: context.key.id, source: context.source }
     const [, predicted] = await Promise.all([primeTeam(context.teamId), predictUnit(req, session)])
     let admission: Admission | null = null
-    if (predicted !== 'none') {
+    if (predicted !== 'none' && !(context.demo && predicted === 'session')) {
       const billingMeter = billingMeterOf(predicted, meter)
       const granted = context.entitlements
       admission = await admitUnit(context.teamId, billingMeter, allowanceOf(granted, billingMeter), quotaPolicy(granted))
@@ -184,7 +189,10 @@ export default new Middleware({
       // what was actually spent. The request was served; it is billed.
       if (admission)
         releaseUnit(admission)
-      recordUsage(billed, spent, quantity)
+      if (context.demo && spent === 'suggest_sessions')
+        recordDaily(billed, spent, quantity)
+      else
+        recordUsage(billed, spent, quantity)
     })
   },
 })

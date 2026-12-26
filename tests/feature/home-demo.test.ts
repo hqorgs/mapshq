@@ -2,13 +2,15 @@ import type { AnalyticsHqEventInput } from '@stacksjs/analytics'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { createApiKey } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
+import { invalidateEntitlements } from '@stacksjs/payments'
 import { resetRateLimiters } from '@stacksjs/router'
 import { http } from '@stacksjs/testing'
 import { setProductEventSender } from '../../app/Analytics/events'
+import { flushUsage, usageCounter } from '../../app/Billing/meter'
 import { demoKeyOptions } from '../../app/Commands/MapsDemoKey'
 import { demoKeyId, resetDemoKey } from '../../app/Support/demoKey'
 import { freshBillingState } from '../fixtures/billing'
-import { featureProject, testKey } from '../fixtures/keys'
+import { testKey, testProject } from '../fixtures/keys'
 
 /**
  * The home page's live demo (#115) on the server: the key `buddy
@@ -24,6 +26,7 @@ const original = { siteId: analytics.drivers.analyticshq.siteId, key: demo.key, 
 let previousSender: ReturnType<typeof setProductEventSender>
 let demoKey = ''
 let demoKeyRecordId = 0
+let demoTeamId = 0
 let secretHeaders: Record<string, string> = {}
 
 const fromSite = (ip: string, token = crypto.randomUUID()) => ({
@@ -40,7 +43,9 @@ beforeAll(async () => {
     sent.push(input)
     return { sent: true, status: 202 }
   })
-  const { projectId } = await featureProject()
+  // A Free team, like the one the site's key belongs to.
+  const { projectId, teamId } = await testProject('Home demo')
+  demoTeamId = teamId
   const created = await createApiKey(demoKeyOptions(projectId))
   demoKey = created.plaintext
   demoKeyRecordId = created.key.id
@@ -103,6 +108,28 @@ describe('the demo key (#115)', () => {
     expect(res.status).toBe(200)
     await settle()
     expect(demoQueries()).toEqual([])
+  })
+
+  it('is never refused a typeahead session for the month, and is for anything else (#359)', async () => {
+    const free = (config.saas as unknown as { plans: Array<{ key: string, limits: Record<string, number | null> }> }).plans.find(p => p.key === 'free')!.limits
+    const before = { ...free }
+    Object.assign(free, { sessions: 1, requests: 1 })
+    invalidateEntitlements()
+    try {
+      const sessions = await usageCounter.read(demoTeamId, 'sessions')
+      for (const ip of ['203.0.113.21', '203.0.113.22', '203.0.113.23'])
+        expect((await http.get('/v1/suggest', fromSite(ip))).status).toBe(200)
+      await flushUsage()
+      expect(await usageCounter.read(demoTeamId, 'sessions')).toBe(sessions)
+      // Without a session each call is a request, which the month still limits.
+      const { headers } = fromSite('203.0.113.24')
+      const plain = async () => (await http.get('/v1/suggest', { query: { q: 'pennsy', key: demoKey }, headers })).status
+      expect([await plain(), await plain()]).toEqual([200, 429])
+    }
+    finally {
+      Object.assign(free, before)
+      invalidateEntitlements()
+    }
   })
 
   it('gives each visitor a budget of their own', async () => {
