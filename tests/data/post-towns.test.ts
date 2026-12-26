@@ -48,7 +48,7 @@ const ROWS: Row[] = [
   ['tx1', 'RI', null, null, null, 'Hopkins Hill Road', '7', 41.6927, -71.57],
   ['tx2', 'RI', null, null, null, 'Harkney Hill Road', '7', 41.71, -71.57],
   ['nyc', 'NY', null, null, '11367', 'Kissena Boulevard', '1', 40.73, -73.81],
-  // The register's own postal city stays.
+  // The register's own postal city stays, and the city of the ZIP code finds it too.
   ['own', 'NY', 'Amherst', 'Amherst', '14226', 'Bailey Avenue', '1', 42.97, -78.8],
   // A code of another state is a mistake in the row, not its town.
   ['typo', 'NY', 'Greece', null, '22182', 'Long Pond Road', '1', 43.2, -77.7],
@@ -175,6 +175,7 @@ describe('US post towns (#314)', () => {
     const found = (street: string, town: string): string[] => docs.find(d => d.d_street === street && d.d_locality === town)!.locality
     // The municipality and the post town both find it, the shown one first.
     expect(found('Main Street', 'Amherst')).toEqual(['amherst', 'buffalo'])
+    expect(found('Bailey Avenue', 'Amherst')).toEqual(['amherst', 'buffalo'])
     expect(found('Towers Crescent Drive', 'Vienna')[0]).toBe('vienna')
     expect(found('Towers Crescent Drive', 'Vienna')).toContain('fairfax county')
     // The neighbour lends its town, and no ZIP code it might not share.

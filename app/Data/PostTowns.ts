@@ -8,9 +8,11 @@
  * 2026-12-16.6 with a town and a ZIP code, 24.7M named another town than the
  * post does, every one in Virginia and New Jersey among them.
  *
- * An address that names no postal city gets the town of its ZIP code, from
- * GeoNames' postal code file (licence row S30), in a column of its own,
- * `post_town`. One without a ZIP code either takes that of its nearest
+ * An address gets the town of its ZIP code, from GeoNames' postal code file
+ * (licence row S30), in a column of its own, `post_town`; also one whose
+ * register does name a postal city, since registers often write the suburb
+ * there: 2727 South Hurstbourne Parkway, 40220, is filed under Jeffersontown,
+ * and its people write Louisville (#370). One without a ZIP code either takes that of its nearest
  * neighbour (app/Data/MissingPlaces.ts).
  *
  * It is shown where the register names a county, a township or a borough, or
@@ -248,14 +250,14 @@ export async function withPostalFile(options: Pick<PostTownOptions, 'country' | 
 
 /**
  * `rows` (a FROM clause) with a `post_town` column: the municipality of its settlement from
- * `settlementTowns` (app/Data/Settlements.ts), else the town of its code, where it is shown only for
- * a row that names no postal city. Each file has a key once. The joins have equalities only: with any other condition in
+ * `settlementTowns` (app/Data/Settlements.ts), else the town of its code. `shownTown` shows it only
+ * for a street with no other name. Each file has a key once. The joins have equalities only: with any other condition in
  * a left join DuckDB compares every row with every code, which 100M rows never get through.
  */
 export function postTownRowsSql(rows: string, postTowns?: string, settlementTowns?: string): string {
   const length = `CASE s.country ${Object.entries(POST_TOWN_COUNTRIES).map(([code, { codeLength }]) => `WHEN '${code}' THEN ${codeLength}`).join(' ')} END`
   const code = `regexp_replace(trim(s.postcode), ${quoteSql(`^(${Object.values(POST_TOWN_COUNTRIES).flatMap(({ codePrefix }) => codePrefix ?? []).join('|')})`)}, '')`
-  const ofCode = postTowns && `CASE WHEN (s.postal_city IS NULL OR NOT ${inPostTownCountry('s')}) AND (s.region IS NULL OR coalesce(t.region, s.region) = s.region) THEN t.town END`
+  const ofCode = postTowns && `CASE WHEN (s.region IS NULL OR coalesce(t.region, s.region) = s.region) THEN t.town END`
   const towns = [settlementTowns && 'm.town', ofCode].filter(Boolean)
   return `(SELECT s.*, ${towns.length ? `coalesce(${[...towns, 'NULL'].join(', ')})` : 'CAST(NULL AS VARCHAR)'} AS post_town FROM ${rows} s${settlementTowns
     ? ` LEFT JOIN read_parquet(${quoteSql(settlementTowns)}) m ON m.locality = s.locality AND m.postcode = coalesce(s.postcode, '') AND m.cell_lat = ${settlementCell('s.lat')} AND m.cell_lon = ${settlementCell('s.lon')}`
