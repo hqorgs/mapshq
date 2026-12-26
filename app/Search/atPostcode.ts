@@ -8,6 +8,8 @@
 import type { BigTowns } from './BigTowns'
 import type { Hypothesis } from './Query/hypotheses'
 import type { StreetHit } from './StreetIndex'
+import { withoutOpeningType } from './CountryProfile'
+import { profileFor } from './profiles'
 import { haversineMeters } from './StreetIndex'
 
 /** Farther than this from a large town, a street is not in what people call by its name. */
@@ -15,7 +17,9 @@ const MAX_TOWN_METERS = 50_000
 
 /** The words of `text` that are no part of the street, its town, its region or its postcode; undefined when its name was not typed in full. */
 function wordsLeft(words: readonly string[], { document }: StreetHit, postcode: string, prefix: boolean): { left: number[], name: number[] } | undefined {
-  const names = [document.name, ...(document.name_alt ?? [])].map(name => name.split(' ').map(word => words.indexOf(word)))
+  // `svete ane` is all of Ulica svete Ane: a query is searched without its `ulica`.
+  const profile = profileFor(document.country)
+  const names = [document.name, ...(document.name_alt ?? [])].map(name => (profile && withoutOpeningType(name, profile)) ?? name).map(name => name.split(' ').map(word => words.indexOf(word)))
   const name = names.filter(at => at.every(i => i >= 0)).sort((a, b) => b.length - a.length)[0]
   if (!name)
     return undefined

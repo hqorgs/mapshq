@@ -94,6 +94,16 @@ describe('Typesense adapter (#46)', () => {
     expect(abroad.calls.map(searches => searches.map(s => s.filter_by))).toEqual([['kind:=[`place`]'], ['kind:=[`place`] && country:=[`SI`]']])
     expect(towns!.every(h => h.document.country === 'SI') && towns!.length > 0).toBe(true)
 
+    // A record of another kind has every word typed, so the engine left none out: the street without `rab` is asked for (#339).
+    const other = fakeDriver({ hits: s => [hit('1', String(s.filter_by).includes('kind') ? 'street' : 'postcode')] })
+    const alone = new TypesenseStreetIndex(other.driver, { release: 'r1' })
+    const [palit] = await alone.search([{ text: 'klek 51280 rab', countries: ['SI'], kinds: ['street'], prefix: false, dropTokens: true }])
+    expect(other.calls.map(searches => searches.map(s => s.filter_by))).toEqual([['country:=[`SI`]'], ['country:=[`SI`] && kind:=[`street`]']])
+    expect(palit!.map(h => h.document.kind)).toEqual(['street'])
+    // Every word as typed, or nothing.
+    await alone.search([{ text: 'klek', countries: ['SI'], kinds: ['street'], prefix: false, typos: false }])
+    expect(other.calls).toHaveLength(3)
+
     // A page full of other kinds: the streets are asked for after all.
     const page = (kind: string) => Array.from({ length: 50 }, (_, n) => hit(`${kind}${n}`, kind))
     const many = fakeDriver({ found: 5000, hits: s => page(String(s.filter_by).includes('kind') ? 'street' : 'poi') })

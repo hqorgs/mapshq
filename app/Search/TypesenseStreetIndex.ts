@@ -477,15 +477,21 @@ export class TypesenseStreetIndex implements StreetIndex {
   /**
    * The search with the filters its hits do not fit, when those filled its
    * page and there are more: with that many hits a second filter costs little.
+   * Also when none of its hits fits, unless a search beside it covers for it
+   * (`alone`): the engine leaves out a word or tries a typo only when nothing
+   * matches, and `palit 51280 rab` matched a postcode's record, so the street
+   * Palit at that postcode was never looked for (#339).
    */
-  private crowdedOut(h: StreetHypothesis, leftOut: ReadonlyArray<'country' | 'kind'>, result: SearchEngineMultiSearchResult | undefined): string[] {
+  private crowdedOut(h: StreetHypothesis, leftOut: ReadonlyArray<'country' | 'kind'>, result: SearchEngineMultiSearchResult | undefined, alone = false): string[] {
     const hits = (result?.hits ?? []) as Array<Record<string, any>>
-    if (totalHits(result) <= hits.length)
+    const more = totalHits(result) > hits.length
+    const looser = alone && (!!h.dropTokens || h.typos !== false)
+    if (!hits.length || (!more && !looser))
       return []
     const asked = { country: (h.countries ?? []) as readonly string[], kind: (h.kinds ?? []) as readonly string[] }
     const missed = leftOut.filter(field => hits.some(hit => !asked[field].includes(hit[field])))
     const fitting = hits.filter(hit => missed.every(field => asked[field].includes(hit[field]))).length
-    return fitting < Math.min(hits.length, h.limit ?? this.settings.perPage) ? missed.map(field => listFilter(field, asked[field])) : []
+    return (more ? fitting < Math.min(hits.length, h.limit ?? this.settings.perPage) : !fitting) ? missed.map(field => listFilter(field, asked[field])) : []
   }
 
   private searchParams(h: StreetHypothesis, tokens: string[], cells?: readonly number[], cutoffMs?: number): SearchEngineSearchParams {
@@ -656,7 +662,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const crowded: number[] = []
     for (const { p, indices } of plan) {
       for (const i of indices) {
-        const missing = this.crowdedOut(p.engine.h, later.get(i) ?? [], results[i])
+        const missing = this.crowdedOut(p.engine.h, later.get(i) ?? [], results[i], i === indices.at(-1))
         if (!missing.length) continue
         crowded.push(i)
         searches[i] = { ...searches[i]!, filter_by: missing.reduce(and, searches[i]!.filter_by as string) }

@@ -761,6 +761,7 @@ describe('suggest pipeline (#53)', () => {
       doc('8603', 'street', 'LU', 'Rue de la Gare', 'Helmsange', ['7228'], 49.6), doc('8604', 'place', 'LU', 'Walferdange', 'Walferdange', [], 49.6, 900_000),
       doc('8605', 'street', 'DE', 'Hauptstraße', 'Schöneberg', ['10827'], 52.5), doc('8606', 'place', 'DE', 'München', 'München', [], 48.1, 900_000),
       doc('8607', 'street', 'LU', 'Rue de la Gare', 'Diekirch', ['9233'], 49.8, 800_000),
+      doc('8608', 'street', 'HR', 'Ulica svete Ane', 'Tenja', ['31207'], 45.5), doc('8609', 'place', 'HR', 'Osijek', 'Osijek', [], 45.55, 900_000),
     ]
     const inner = new MemoryStreetIndex()
     await inner.createRelease('postcode')
@@ -781,7 +782,7 @@ describe('suggest pipeline (#53)', () => {
       const { body } = await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, towns, attribution }, CONFIG)
       return body.results[0]?.id
     }
-    for (const [q, country, id] of [['Pramonės g. 6, 78148 Šiauliai', 'LT', '8601'], ['Pramonės g. 6, 78148 Šiaul', 'LT', '8601'], ['17 Rue de la Gare, 7228 Walferdange', 'LU', '8603']] as const) {
+    for (const [q, country, id] of [['Pramonės g. 6, 78148 Šiauliai', 'LT', '8601'], ['Pramonės g. 6, 78148 Šiaul', 'LT', '8601'], ['17 Rue de la Gare, 7228 Walferdange', 'LU', '8603'], ['Ulica svete Ane 11, 31207 Osijek', 'HR', '8608']] as const) {
       expect([q, await find(q, country)]).toEqual([q, `mhq:street:${id}`])
       expect([q, rounds]).toEqual([q, 1])
     }
