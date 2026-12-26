@@ -157,6 +157,17 @@ function linkedLanguages(languages: readonly Language[], tokens: TokenizedQuery[
 }
 
 /**
+ * Where the code of an American state ends the address, or its ZIP does after
+ * it: `100 Dauphin, Mobile AL` and `Homewood, AL 35209` are no Polish `al.`,
+ * which has its name after it (#367).
+ */
+function stateCodeAt(tokens: TokenizedQuery['tokens']): number {
+  const zip = /^\d{5}(?:-\d{4})?$/.test(tokens.at(-1)?.text ?? '')
+  const at = tokens.length - (zip ? 2 : 1)
+  return at > 1 && (zip || /^\d/.test(tokens[0]!.text)) && profileFor(DEFAULT_COUNTRY)!.regionCodes.has(tokens[at]!.text) ? at : -1
+}
+
+/**
  * Which language the street words of the query are in, if any: each
  * street-type form counts for the languages that use it, weighted by how
  * specific it is (`rue` is French only; `pl` is shared by many). A word
@@ -178,10 +189,11 @@ export function queryLanguage(query: TokenizedQuery): Language | undefined {
     }
   }
   const tokens = query.tokens
+  const state = stateCodeAt(tokens)
   const written = tokens.filter(token => token.shape === 'word' && !token.partial && token.text.length >= MIN_WRITTEN_TYPE).flatMap(token => FORM_LANGUAGES.get(token.text) ?? [])
   for (let ti = 0; ti < tokens.length; ti++) {
     const token = tokens[ti]!
-    if (token.shape !== 'word')
+    if (token.shape !== 'word' || ti === state)
       continue
     const weight = token.partial ? 0.5 : 1
     const next = tokens[ti + 1]

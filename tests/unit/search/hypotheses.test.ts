@@ -442,6 +442,14 @@ describe('query-side canonicalization', () => {
     expect(read('Kirkwood 5, Birmingham')![0]).toBe('US')
   })
 
+  it('takes AL at the end of an American address for Alabama, not for a Polish avenue (#367)', () => {
+    const country = (q: string) => buildHypotheses(q)[0]!.country
+    for (const q of ['100 Dauphin, Mobile AL', '200 Broadway, Homewood, AL 35209', 'Broadway, Homewood AL 35209', '1 Dexter, Montgomery, AL '])
+      expect([q, country(q)]).toEqual([q, 'US'])
+    for (const q of ['al. Jerozolimskie 44, Warszawa', 'Warszawa, al. Jerozolimskie 44', 'Warszawa al'])
+      expect([q, country(q)]).toEqual([q, 'PL'])
+  })
+
   it('drops house-number markers', () => {
     const [h] = buildHypotheses('str lipscani nr 5 ', { countries: ['RO'] })
     expect(h!.houseNumber).toEqual({ number: '5', suffix: '' })
