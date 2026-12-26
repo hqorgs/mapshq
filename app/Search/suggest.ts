@@ -30,6 +30,7 @@ import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
+import { isAtPostcode } from './atPostcode'
 import { resolveLocation } from './location'
 import type { ShorterTown } from './longerTowns'
 import { isInShorterTown, shorterTowns } from './longerTowns'
@@ -729,7 +730,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // a shortened word is asked for in its other form: `gl. kongevej` (#333). Nor
   // may the register have all of the town's name: `bernau bei berlin` (#337).
   const { spokenIn } = hypotheses[0]!
-  const again = !tier1Result.degraded && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
+  // The street at the postcode typed is the answer, whatever its town is called: no more searches (#339).
+  const settled = hitLists.some((list, i) => list.some(hit => isAtPostcode(hit, hypotheses[i]!, searches[i]!.prefix !== false, deps.towns)))
+  const again = !tier1Result.degraded && !settled && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
     ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown }> => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
@@ -759,7 +762,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       townsDegraded = true
     }
   }
-  if (!tier1Result.degraded && (!kinds || kinds.includes('place'))) {
+  if (!tier1Result.degraded && !settled && (!kinds || kinds.includes('place'))) {
     const nothing = hitLists.every((list, i) => missed(found(list, i), searches[i]!.text))
     const words = addressWords(hypotheses[0]!, searches[0]!)
     const hits = hitLists.flatMap((list, i) => found(list, i))
@@ -770,7 +773,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
     }
   }
-  if (!tier1Result.degraded) {
+  if (!tier1Result.degraded && !settled) {
     const typedWords = addressWords(hypotheses[0]!, searches[0]!)
     const streetInTown = hitLists.some(list => list.some(hit => hit.document.kind === 'street' && isWhereTyped(hit, typedWords, searches[0]!.prefix !== false)))
     const inTown = searches.flatMap((search, i) => {
@@ -794,7 +797,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       }
     }
   }
-  if (!tier1Result.degraded && (!kinds || kinds.includes('place'))) {
+  if (!tier1Result.degraded && !settled && (!kinds || kinds.includes('place'))) {
     const asked = searches.flatMap((search, i) => {
       const hits = hitLists[i] ?? []
       const typed: Array<{ town: string, region?: string, text?: string } | undefined> = [townBeforeRegion(hypotheses[i]!, search, hits), townNamed(foldText(q), hypotheses[i]!, hits)]

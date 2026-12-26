@@ -1,7 +1,7 @@
 import type { GeoParams } from '../../../app/Search/params'
 import type { StreetIndex } from '../../../app/Search/StreetIndex'
 import { beforeAll, describe, expect, it } from 'bun:test'
-import { loadBigTowns } from '../../../app/Search/BigTowns'
+import { BigTowns, loadBigTowns } from '../../../app/Search/BigTowns'
 import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { isInShorterTown, shorterTowns } from '../../../app/Search/longerTowns'
@@ -744,6 +744,46 @@ describe('suggest pipeline (#53)', () => {
     // A register's own short form is found at once.
     expect(await first('gl. landevej herning', 'DK')).toBe('mhq:street:8403')
     expect(searches).toBe(1)
+  })
+
+  it('78148 šiauliai: the street at the postcode typed, whatever its town is called (#339)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, postcodes: string[], lat: number, importance = 500_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes, importance, location: { lat, lng: 13 }, display: { street: shown, locality: town } }
+    }
+    const documents = [
+      doc('8601', 'street', 'LT', 'Pramonės g.', 'Šiaulių m.', ['78148'], 55.9), doc('8602', 'place', 'LT', 'Šiauliai', 'Šiauliai', [], 55.9, 900_000),
+      doc('8603', 'street', 'LU', 'Rue de la Gare', 'Helmsange', ['7228'], 49.6), doc('8604', 'place', 'LU', 'Walferdange', 'Walferdange', [], 49.6, 900_000),
+      doc('8605', 'street', 'DE', 'Hauptstraße', 'Schöneberg', ['10827'], 52.5), doc('8606', 'place', 'DE', 'München', 'München', [], 48.1, 900_000),
+      doc('8607', 'street', 'LU', 'Rue de la Gare', 'Diekirch', ['9233'], 49.8, 800_000),
+    ]
+    const inner = new MemoryStreetIndex()
+    await inner.createRelease('postcode')
+    await inner.import('postcode', documents)
+    await inner.activate('postcode')
+    let rounds = 0
+    const index = new Proxy(inner, { get(target, key) {
+      const value = Reflect.get(target, key, target) as unknown
+      if (typeof value !== 'function') return value
+      return (...args: unknown[]) => {
+        if (key === 'search') rounds++
+        return (value as (...args: unknown[]) => unknown).apply(target, args)
+      }
+    } })
+    const towns = new BigTowns(documents.filter(d => d.kind === 'place'))
+    const find = async (q: string, country: string) => {
+      rounds = 0
+      const { body } = await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, towns, attribution }, CONFIG)
+      return body.results[0]?.id
+    }
+    for (const [q, country, id] of [['Pramonės g. 6, 78148 Šiauliai', 'LT', '8601'], ['Pramonės g. 6, 78148 Šiaul', 'LT', '8601'], ['17 Rue de la Gare, 7228 Walferdange', 'LU', '8603']] as const) {
+      expect([q, await find(q, country)]).toEqual([q, `mhq:street:${id}`])
+      expect([q, rounds]).toEqual([q, 1])
+    }
+    // The postcode is the mistake, or another street is meant.
+    expect(await find('Hauptstraße 5, 10827 München', 'DE')).toBe('mhq:place:8606')
+    expect(await find('17 Rue de la Gare Prolongée, 7228 Walferdange', 'LU')).toBe('mhq:place:8604')
   })
 
   it('bernau bei berlin: the street in a town typed with more of its name than the register has (#337)', async () => {
