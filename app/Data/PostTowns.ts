@@ -37,12 +37,17 @@
  * Croatia's names the settlement, and its people write the municipality or the
  * post office: Palit 230 is written 51280 Rab. A Croatian settlement's
  * municipality (app/Data/Settlements.ts) goes before its post office (#357).
+ *
+ * Belgium's names today's municipality, and people write the one before the
+ * mergers of 1977: 2100 Deurne is in Antwerpen, 3001 Heverlee in Leuven (#361).
+ * A code that several of those share tells none of them.
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { geonamesSourceFor } from './GeoNames'
+import { settlementCell } from './Settlements'
 import { quoteSql } from './Staging'
 import { findZipEntry, zipEntryStream } from './ZipEntry'
 
@@ -106,6 +111,7 @@ const POST_TOWN_COUNTRIES: Readonly<Record<string, PostTownCountry>> = {
   DK: { minCodes: 1_000, codeLength: 4, column: 'column05', shown: false, town: municipality },
   PT: { minCodes: 180_000, codeLength: 8, column: 'column05', shown: false, town: municipality },
   HR: { minCodes: 290, codeLength: 5, column: 'column07', shown: false, town: croatianTown },
+  BE: { minCodes: 550, codeLength: 4, shown: false },
 }
 const SHOWN_IN = Object.keys(POST_TOWN_COUNTRIES).filter(code => POST_TOWN_COUNTRIES[code]!.shown)
 
@@ -252,6 +258,6 @@ export function postTownRowsSql(rows: string, postTowns?: string, settlementTown
   const ofCode = postTowns && `CASE WHEN (s.postal_city IS NULL OR NOT ${inPostTownCountry('s')}) AND (s.region IS NULL OR coalesce(t.region, s.region) = s.region) THEN t.town END`
   const towns = [settlementTowns && 'm.town', ofCode].filter(Boolean)
   return `(SELECT s.*, ${towns.length ? `coalesce(${[...towns, 'NULL'].join(', ')})` : 'CAST(NULL AS VARCHAR)'} AS post_town FROM ${rows} s${settlementTowns
-    ? ` LEFT JOIN read_parquet(${quoteSql(settlementTowns)}) m ON m.locality = s.locality AND m.postcode = coalesce(s.postcode, '')`
+    ? ` LEFT JOIN read_parquet(${quoteSql(settlementTowns)}) m ON m.locality = s.locality AND m.postcode = coalesce(s.postcode, '') AND m.cell_lat = ${settlementCell('s.lat')} AND m.cell_lon = ${settlementCell('s.lon')}`
     : ''}${postTowns ? ` LEFT JOIN read_parquet(${quoteSql(postTowns)}) t ON t.postcode = left(${code}, ${length})` : ''})`
 }

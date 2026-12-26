@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clusterCountry, countryDocsFile } from '../../app/Data/Clustering'
 import { conflateCountry } from '../../app/Data/Conflation'
-import { duckdbExec } from '../../app/Data/duckdb'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { postTownsFile } from '../../app/Data/PostTowns'
-import { settlementsOf } from '../../app/Data/Settlements'
+import { settlementsOf, writeSettlementTowns } from '../../app/Data/Settlements'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { canonicalStreetKey, streetIdOfKey } from '../../app/Data/StreetKey'
@@ -113,5 +113,44 @@ describe('the municipality of a Croatian settlement (#357)', () => {
   it('has nothing for a country whose register names the municipality, or without the source', async () => {
     expect(await settlementsOf({ country: 'FR', cacheDir: dir, approved: APPROVED, fetch: answer })).toBeUndefined()
     expect(await settlementsOf({ country: 'HR', cacheDir: dir, approved: new Set(), fetch: answer })).toBeUndefined()
+  })
+})
+
+describe('the municipality of a Serbian settlement (#361)', () => {
+  let dir: string
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-serbia-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  const row = (id: number, name: string, feature: string, municipality: string, lat: number, lng: number): string =>
+    [id, name, name, '', lat, lng, feature === 'ADM3' ? 'A' : 'P', feature, 'RS', '', 'VO', '1', municipality, '', 0, '', '', 'Europe/Belgrade', '2026-01-01'].join('\t')
+  // The municipalities come after their settlements, as they may in the file.
+  const TABLE = [
+    row(1, 'Subotica', 'PPLA2', '80438', 46.1, 19.6667), row(2, 'Palić', 'PPL', '80438', 46.1065, 19.7565), row(3, 'Kelebija', 'PPL', '80438', 46.163, 19.62),
+    row(4, 'Zemun', 'PPLA3', '70157', 44.8458, 20.4011), row(5, 'Batajnica', 'PPL', '70157', 44.9033, 20.2803),
+    row(6, 'Niš', 'PPLA2', '', 43.3247, 21.9033), row(7, 'Brzi Brod', 'PPL', '71331', 43.308, 21.97),
+    row(8, 'Trnava', 'PPL', '70033', 43.95, 20.4), row(9, 'Trnava', 'PPL', '80438', 45.99, 19.55),
+    row(20, 'Opština Subotica', 'ADM3', '80438', 46.05, 19.65), row(21, 'Opština Beograd-Zemun', 'ADM3', '70157', 44.88, 20.3), row(22, 'Opština Niš-Medijana', 'ADM3', '71331', 43.31, 21.94), row(23, 'Čačak-grad', 'ADM3', '70033', 43.9, 20.35),
+  ].join('\n')
+  const fetchTable = (async (url: string) => String(url).endsWith('dump/RS.zip') ? new Response(zipBytes([{ name: 'RS.txt', text: TABLE }]).buffer as ArrayBuffer) : new Response('', { status: 404 })) as unknown as typeof fetch
+
+  it('comes from the table of the country, whatever the name has around it', async () => {
+    const settlements = await settlementsOf({ country: 'RS', cacheDir: dir, approved: APPROVED, fetch: fetchTable })
+    expect(settlements!.map(({ key, municipality }) => [key, municipality])).toEqual([
+      ['subotica', 'Subotica'], ['palic', 'Subotica'], ['kelebija', 'Subotica'], ['zemun', 'Zemun'], ['batajnica', 'Zemun'], ['brzi brod', 'Niš'], ['trnava', 'Čačak'], ['trnava', 'Subotica'],
+    ])
+  })
+
+  it('tells namesakes apart without a postcode, and asks the settlements around where none has the name', async () => {
+    const settlements = (await settlementsOf({ country: 'RS', cacheDir: dir, approved: APPROVED, fetch: fetchTable }))!
+    const rows = [
+      ['PALIĆ', 46.1, 19.76], ['PALIĆ', 46.11, 19.77], ['SUBOTICA', 46.1, 19.66], ['DONJI GRAD', 46.08, 19.66], ['BATAJNICA', 44.9, 20.28],
+      ['TRNAVA', 43.951, 20.401], ['TRNAVA', 45.991, 19.551],
+      // In no table: three settlements of Subotica are nearest to the first, and too few are near the second.
+      ['ŠUPLJAK', 46.13, 19.7], ['NIGDE', 43.31, 21.95],
+    ].map(([town, lat, lon]) => `('${town}', NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE)`).join(', ')
+    const out = join(dir, 'towns.parquet')
+    expect(await writeSettlementTowns('RS', `(SELECT * FROM (VALUES ${rows}) t(locality, postcode, lat, lon))`, settlements, out)).toBe(5)
+    const towns = await Array.fromAsync(duckdbRows<{ locality: string, town: string }>(`SELECT locality, town FROM read_parquet('${out}') ORDER BY locality, cell_lat`))
+    expect(towns.map(({ locality, town }) => [locality, town])).toEqual([['BATAJNICA', 'Zemun'], ['PALIĆ', 'Subotica'], ['TRNAVA', 'Čačak'], ['TRNAVA', 'Subotica'], ['ŠUPLJAK', 'Subotica']])
   })
 })

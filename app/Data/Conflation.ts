@@ -294,7 +294,7 @@ export interface ConflateReport {
   superseded?: Record<string, number>
   /** Staged rows that name no place, and how many took a neighbour's (#242). Absent for a country with a municipality source and no post towns, and before conflation version 5. */
   placeless?: { missing: number, placed: number }
-  /** Settlements told apart by their postcode that lie in a municipality of another name (#357). Absent for other countries. */
+  /** Settlements, told apart by their postcode and cell, that lie in a municipality of another name (#357). Absent for other countries. */
   settlementTowns?: number
   /** Rows without a postcode and how many were given one (#348). Absent for the other countries, and before conflation version 10. */
   postcodes?: FilledPostcodes
@@ -390,7 +390,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     const { postTowns } = options
     // A country with municipality polygons (#29) reads the place from them at clustering, which is exact, but not its post town.
     missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns }), placesFile, placeColumn(country, postTowns))
-    settlementTowns = options.settlements && await writeSettlementTowns(stagedRowsSql(staged, copies), options.settlements, settlementsFile)
+    settlementTowns = options.settlements && await writeSettlementTowns(country, stagedRowsSql(staged, copies), options.settlements, settlementsFile)
     const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns, settlementTowns: settlementTowns ? settlementsFile : undefined }
 
     await progress(5, `${country}: listing street keys`)

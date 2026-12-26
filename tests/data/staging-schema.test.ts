@@ -683,6 +683,21 @@ describe('staging schema (#21)', () => {
     expect(await read('RS')).toEqual([{ street: 'ŠIRINE 3', number: '3', locality: '1 PETROVARADIN' }])
   })
 
+  it('reads a Serbian town without the part of the cadastre (#361)', async () => {
+    const file = join(root, 'serbia.parquet')
+    const towns = {
+      'KRAGUJEVAC III': 'KRAGUJEVAC', 'NOVI SAD I': 'NOVI SAD', 'GROŠNICA 1': 'GROŠNICA', 'NIŠ "ĆELE KULA"': 'NIŠ', 'PIROT-GRAD': 'PIROT', 'PIROT-VAN VAROŠ': 'PIROT', 'ĆIĆEVAC -GRAD': 'ĆIĆEVAC',
+      'ĆUPRIJA (VAN GRAD)': 'ĆUPRIJA', 'TOPOLA (VAROŠICA)': 'TOPOLA', 'KOCELJEVA-VAROŠICA': 'KOCELJEVA', 'PROKUPLJE GRAD': 'PROKUPLJE', 'ALEKSINAC VAN VAROŠ': 'ALEKSINAC',
+      // Names that only look like it, and villages beside a town.
+      'STARI GRAD': 'STARI GRAD', 'NOVA VAROŠ': 'NOVA VAROŠ', 'VAROŠ': 'VAROŠ', 'NOVO SELO': 'NOVO SELO', 'TOPOLA (SELO)': 'TOPOLA (SELO)', 'KOSTOLAC SELO': 'KOSTOLAC SELO', 'DIMITROVGRAD': 'DIMITROVGRAD',
+      'BALUGA (TRNAVSKA)': 'BALUGA (TRNAVSKA)', 'VIGOŠTE-POGLED': 'VIGOŠTE-POGLED', '1 PETROVARADIN': '1 PETROVARADIN',
+    }
+    await writeOverture(file, Object.keys(towns).map((town, i) => [`r${String(i).padStart(2, '0')}`, 'RS', 'GLAVNA', '4', [town], 'rs/countrywide', 20.9, 44]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'RS' })
+    const rows = await Array.fromAsync(duckdbRows<{ locality: string }>(`SELECT locality FROM (${sql}) ORDER BY source_id`))
+    expect(rows.map(row => row.locality)).toEqual(Object.values(towns))
+  })
+
   it('files a Greenland address under its town, and its building number is not a flat (#245)', async () => {
     const file = join(root, 'greenland.parquet')
     await writeOverture(file, [

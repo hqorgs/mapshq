@@ -54,6 +54,8 @@ export interface CountryPlaces {
   places: GeoNamesPlace[]
   /** Each place's second-level division (`GB.ENG.D4`), by GeoNames id. */
   districts: Map<number, string>
+  /** The name of each place's third-level division (`Opština Subotica`), by GeoNames id, where the table has one. */
+  municipalities: Map<number, string>
 }
 
 /** The populated places of `country`, of any size (#356), its table downloaded once into `cacheDir`. */
@@ -75,8 +77,18 @@ export async function countryPlaces(cacheDir: string, country: string, fetchImpl
     throw new Error(`${file} holds no ${code}.txt`)
   const places: GeoNamesPlace[] = []
   const districts = new Map<number, string>()
-  // Most lines are streams, hills and farms: only class P is parsed.
+  const municipalityNames = new Map<string, string>()
+  const municipalityCodes = new Map<number, string>()
+  // Most lines are streams, hills and farms: only class P is parsed, and the names of municipalities are read.
   const take = (lines: string[]): void => {
+    for (const line of lines) {
+      const f = line.split('\t', 13)
+      const code = f[12] && `${f[10]}.${f[11]}.${f[12]}`
+      if (code && f[7] === 'ADM3')
+        municipalityNames.set(code, f[1]!)
+      else if (code && f[6] === 'P')
+        municipalityCodes.set(Number(f[0]), code)
+    }
     const populated = lines.filter(line => line.split('\t', 7)[6] === 'P').join('\n')
     const codes = parsePlaceDistricts(populated)
     for (const place of parseGeoNamesCities(populated)) {
@@ -95,7 +107,13 @@ export async function countryPlaces(cacheDir: string, country: string, fetchImpl
     take(lines)
   }
   take([rest])
-  return { places, districts }
+  const municipalities = new Map<number, string>()
+  for (const { id } of places) {
+    const name = municipalityNames.get(municipalityCodes.get(id) ?? '')
+    if (name)
+      municipalities.set(id, name)
+  }
+  return { places, districts, municipalities }
 }
 
 /** The approved GeoNames `DataSource` slug a country's records count under; undefined when none may be ingested. */

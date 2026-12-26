@@ -242,7 +242,7 @@ describe('the former towns of Canadian cities (production: "boulevard saint-jose
   })
 })
 
-describe('the municipality of a postcode (#319, #357)', () => {
+describe('the municipality of a postcode (#319, #357, #361)', () => {
   let dir: string
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-municipalities-')) })
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -264,6 +264,8 @@ describe('the municipality of a postcode (#319, #357)', () => {
       line('HR', '23210', 'Turanj', '', 'Biograd na Moru'),
       line('HR', '23210', 'Biograd na Moru', '', 'Biograd na moru '),
     ],
+    // Two former municipalities share 9050, so it names neither.
+    BE: [line('BE', '2100', 'Deurne', 'Antwerp', 'Arrondissement Antwerpen'), line('BE', '9050', 'Ledeberg', 'East Flanders'), line('BE', '9050', 'Gentbrugge', 'East Flanders'), line('BE', '3001', 'Heverlee', 'Provincie Vlaams-Brabant')],
   }
   const TOWNS_OF: Record<string, Record<string, string>> = {
     FI: { 60510: 'Seinäjoki', 62185: 'Lapua' },
@@ -272,6 +274,7 @@ describe('the municipality of a postcode (#319, #357)', () => {
     DK: { 8520: 'Aarhus', 2300: 'København' },
     PT: { '3850-401': 'Albergaria-a-Velha', '8400-303': 'Lagoa' },
     HR: { 44250: 'Petrinja', 52440: 'Poreč', 21238: 'Otok', 10040: 'Zagreb', 23210: 'Biograd na Moru' },
+    BE: { 2100: 'Deurne', 3001: 'Heverlee' },
   }
 
   for (const country of Object.keys(LINES)) {

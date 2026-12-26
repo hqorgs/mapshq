@@ -279,6 +279,8 @@ SELECT
     -- New Brunswick's `Dsl de Drummond` is the land around Drummond, and `Harvey York Co` one of two Harveys (#331).
     WHEN country = 'CA' AND address_levels[1].value = 'NB' THEN nullif(regexp_replace(regexp_replace(trim(address_levels[len(address_levels)].value), '^DSL (?:de |d'')', '', 'i'), '(.) (?:York|Kings|Queens|Carleton|Charlotte|Sunbury|Westmorland|Northumb|Northumberland|Gloucester|Restigouche|Albert|Kent|Victoria|Madawaska|Saint John) Co(?:unty)?$', '\1', 'i'), '')
     WHEN country = 'EE' THEN nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 1)), '')
+    -- Serbia's cadastre cuts a town in parts: `KRAGUJEVAC III`, `PIROT-GRAD` and `PIROT-VAN VAROŠ`, `NIŠ "BUBANJ"`. `TOPOLA (SELO)` is a village of its own (#361).
+    WHEN country = 'RS' THEN nullif(regexp_replace(regexp_replace(trim(address_levels[len(address_levels)].value), '^(PROKUPLJE|ALEKSINAC) (?:VAN )?(?:GRAD|VAROŠ)$', '\1', 'i'), '(\p{L})(?: \((?:VAN )?(?:GRAD|VAROŠ|VAROŠICA)\)| ?-(?:VAN )?(?:GRAD|VAROŠ|VAROŠICA)| "[^"]+"| (?:[IVX]+|1))$', '\1', 'i'), '')
     WHEN len(address_levels) >= 2 OR country NOT IN ('US', 'CA', 'DE') THEN nullif(trim(address_levels[len(address_levels)].value), '') END AS locality,
   CASE WHEN country = 'BE' AND nullif(trim(postal_city), '') IS NULL AND address_levels[len(address_levels)].value = 'Charleroi'
     THEN CASE regexp_extract(trim(street), ' \(([A-Z]{2})\)$', 1)

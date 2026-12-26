@@ -21,5 +21,11 @@ export default defineProfile({
       'Mirijevo', 'Novi Beograd', 'Palilula', 'Rakovica Selo', 'Resnik', 'Savski Venac', 'Stara Rakovica', 'Stari Grad',
       'Veliki Mokri Lug', 'Višnjica', 'Voždovac', 'Vračar', 'Zemun', 'Zemun Polje', 'Zvezdara', 'Železnik',
     ],
+  }, {
+    // Nobody writes these three: Subotica is the town of an address there (#361).
+    names: ['Subotica'],
+    box: [19.58, 46.03, 19.76, 46.15],
+    districts: ['Donji Grad', 'Novi Grad', 'Stari Grad'],
+    isTown: true,
   }],
 })

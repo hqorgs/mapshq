@@ -80,6 +80,13 @@ describe('the town names people write (#246)', () => {
     expect(hannover.found[0]).toBe('hannover')
   })
 
+  it('shows a street in a part of Subotica in the city, and Belgrade\'s Stari Grad as it was (#361)', () => {
+    const at = (lat: number, lon: number, town: string): string => profileFor('RS')!.townName(town, { at: { lat, lon } })
+    expect(['Donji Grad', 'Novi Grad', 'Stari Grad'].map(town => at(46.1, 19.67, town))).toEqual(['Subotica', 'Subotica', 'Subotica'])
+    expect(at(46.1036, 19.7775, 'Palić')).toBe('Palić')
+    expect(at(44.82, 20.46, 'Stari Grad')).toBe('Stari Grad')
+  })
+
   it('writes an Austrian town as its municipality does (#316)', () => {
     const shown = (name: string, municipality: string): string => profileFor('AT')!.townName(name, { region: municipality })
     for (const [name, municipality] of [
