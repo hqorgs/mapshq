@@ -73,6 +73,9 @@ export interface GoldenThresholds {
 
 export const DEFAULT_GOLDEN_THRESHOLDS: GoldenThresholds = { clean: 0.95, typo: 0.85 }
 
+/** Folded text with every ordinal as its number: `350 5th Avenue` is the answer `350 5 Avenue` was (#372). */
+const comparable = (text: string): string => foldText(text).replace(/\b(\d+)(?:st|nd|rd|th)\b/g, '$1')
+
 function matches(hit: GoldenHit, row: GoldenRow): boolean {
   if (row.orText?.some(text => foldText(hit.text).includes(foldText(text))))
     return true
@@ -80,7 +83,7 @@ function matches(hit: GoldenHit, row: GoldenRow): boolean {
     return hit.id === row.expectId
   if (row.expectIds?.length)
     return !!hit.id && row.expectIds.includes(hit.id)
-  return !!row.expectText && foldText(hit.text).includes(foldText(row.expectText))
+  return !!row.expectText && comparable(hit.text).includes(comparable(row.expectText))
 }
 
 /** 1-based rank of the expected result, or null when absent. */

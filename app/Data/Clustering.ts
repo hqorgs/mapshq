@@ -46,7 +46,7 @@ import { streetDocumentProblems } from './StreetDocument'
 import { canonicalStreet, inCityBox, placeNameForms, withoutOpeningType } from '../Search/CountryProfile'
 import { displayCase } from '../Search/displayCase'
 import { numberedRoadForms } from '../Search/numberedRoads'
-import { numberedForms } from '../Search/numberedStreets'
+import { numberedForms, writtenNumber } from '../Search/numberedStreets'
 import { princelyForms } from '../Search/princelyStreets'
 import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
@@ -597,7 +597,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
     importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: population, name: name || foldText(dLocality), articles }),
     n_addr: Number(row.n_addr),
-    d_street: village ? displayCase(dLocality, profile?.languages) : displayCase(display, profile?.languages, { types: profile?.streetTypes, capitals: row.capitals ?? false }),
+    d_street: village ? displayCase(dLocality, profile?.languages) : displayCase(writtenNumber(display, row.country, row.region, profile), profile?.languages, { types: profile?.streetTypes, capitals: row.capitals ?? false }),
     d_locality: displayCase(dLocality, profile?.languages),
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',

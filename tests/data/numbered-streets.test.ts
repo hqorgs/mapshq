@@ -10,7 +10,7 @@ import { toPlaceDocument } from '../../app/Data/Places'
 import { toSearchDocument } from '../../app/Data/StreetDocument'
 import { canonicalStreet } from '../../app/Search/CountryProfile'
 import { MemoryStreetIndex } from '../../app/Search/MemoryStreetIndex'
-import { numberedForms, ordinalOf } from '../../app/Search/numberedStreets'
+import { numberedForms, ordinalOf, writtenNumber } from '../../app/Search/numberedStreets'
 import { profileFor } from '../../app/Search/profiles'
 import { SqliteStreetIndex } from '../../app/Search/SqliteStreetIndex'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../app/Search/suggest'
@@ -39,6 +39,21 @@ describe('numbered streets (#239)', () => {
     for (const street of ['Highway 5', 'US Highway 1', 'County Road 12', '5 Mile Road', 'Avenue 5', 'Main Street', '5rd Avenue', 'Second Hand Lane', '1600 Avenue'])
       expect(forms(street)).toEqual([])
     expect(forms('5. Straße', 'DE')).toEqual([])
+  })
+
+  it('finds the streets of New York\'s named grids by either spelling', () => {
+    expect(forms('Beach 116 Street')).toEqual(['beach 116th st'])
+    expect(forms('Brighton 5th Street')).toEqual(['brighton 5 st', 'brighton fifth st'])
+    for (const street of ['Bay Street', 'Beach Fifth Street', 'Lot 5 Lane'])
+      expect(forms(street)).toEqual([])
+  })
+
+  it('shows a number as people write it where the register writes them all bare', () => {
+    const shown = (street: string, region = 'NY', country = 'US'): string => writtenNumber(street, country, region, profileFor(country))
+    expect(['5 Avenue', 'West 34 Street', 'EAST 2 STREET', 'Beach 116 Street', '72 Road'].map(street => shown(street))).toEqual(['5th Avenue', 'West 34th Street', 'EAST 2nd STREET', 'Beach 116th Street', '72nd Road'])
+    for (const street of ['Highway 5', '5 Mile Road', 'Avenue 5', '5th Avenue', 'Main Street', 'Bay Street', ''])
+      expect(shown(street)).toBe(street)
+    expect([shown('24 Road', 'CO'), shown('5 Avenue SW', 'AB', 'CA')]).toEqual(['24 Road', '5 Avenue SW'])
   })
 
   it('files an address for verification under each spelling', () => {
@@ -101,12 +116,12 @@ for (const [engine, create] of [
 
     it('finds an avenue however its number is typed, in the city that was named', async () => {
       for (const q of ['350 Fifth Ave New York', '350 5th Ave New York NY', '350 5th Avenue, New York, NY 10118', '350 5 Ave New York', '5th ave new york', 'fifth avenue new york'])
-        expect([q, await first(q)]).toEqual([q, expect.stringContaining('5 Avenue, New York')])
+        expect([q, await first(q)]).toEqual([q, expect.stringContaining('5th Avenue, New York')])
     })
 
     it('finds streets by the city their register leaves out', async () => {
       expect(await first('11 Wall Street New York')).toContain('Wall Street, New York')
-      expect(await first('20 W 34th St New York')).toContain('West 34 Street, New York')
+      expect(await first('20 W 34th St New York')).toContain('West 34th Street, New York')
     })
 
     it('still finds a namesake in the city that was named', async () => {
