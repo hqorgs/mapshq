@@ -315,8 +315,9 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
   const response = await fetch(url, { headers: { 'X-MapsHQ-Key': KEY, ...ORIGIN }, signal: AbortSignal.timeout(15_000) })
-  const stages = [...(response.headers.get('server-timing') ?? '').matchAll(/;dur=([\d.]+)/g)].map(([, ms]) => Number(ms))
-  apiTime = stages.length ? `${stages.reduce((sum, ms) => sum + ms, 0).toFixed(1)} ms` : ''
+  const stages = [...(response.headers.get('server-timing') ?? '').matchAll(/(\w+);dur=([\d.]+)/g)].map(([, stage, ms]) => ({ stage, ms: Number(ms) }))
+  const slow = stages.filter(({ ms }) => ms >= 5).map(({ stage, ms }) => `${stage} ${Math.round(ms)}`)
+  apiTime = stages.length ? `${stages.reduce((sum, { ms }) => sum + ms, 0).toFixed(1)} ms${slow.length ? ` (${slow.join(', ')})` : ''}` : ''
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return ((await response.json()) as { results?: Array<{ text: string }> }).results?.map(r => r.text) ?? []
