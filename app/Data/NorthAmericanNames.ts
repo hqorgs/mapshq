@@ -6,7 +6,8 @@
  *   - The house number again before the street: `712068 Range Road 74` at
  *     712068, on 31,000 rows. A street that begins with the number by chance
  *     keeps it: 200 Street NW, 500 West Street, 100 Mile House Road.
- *     A star behind the name (`CR 1515*`) is a note to someone else.
+ *     A star behind the name (`CR 1515*`) is a note to someone else, and so is
+ *     the village in `North St(GREENWICH)`. `State Highway Highway 86` is one.
  *   - `520 -1/2` and `13759 -A` for 520 1/2 and 13759 A (17,000 rows).
  *   - A town with its state, its ZIP code, a remark or a stray mark:
  *     `SILVER CITY, NM`, `MIDKIFF 79755`, `DRAPER CITY (SL CO)`, `HOLLISTER,`.
@@ -36,7 +37,9 @@ const rest = 'trim(substr(street, length(number) + 2))'
 const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || ' ')
       AND regexp_matches(${rest}, '^\\p{L}\\S* +\\S')
       AND NOT regexp_matches(${rest}, '^(${NUMBERED})\\b|^(${SIDE}) \\S+$', 'i')
-    THEN ${rest} WHEN ends_with(street, '*') THEN rtrim(street, '* ') ELSE street END AS street`
+    THEN ${rest} WHEN ends_with(street, '*') THEN rtrim(street, '* ')
+    WHEN regexp_matches(street, '\\S\\([A-Z .]+\\)$') THEN regexp_replace(street, '\\([A-Z .]+\\)$', '')
+    WHEN regexp_matches(street, '\\b(highway|hwy) (highway|hwy) \\d', 'i') THEN regexp_replace(street, '\\b(highway|hwy) (highway|hwy) ', 'Highway ', 'i') ELSE street END AS street`
 
 const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
 

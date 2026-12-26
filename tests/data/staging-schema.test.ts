@@ -570,6 +570,21 @@ describe('staging schema (#21)', () => {
     expect(new Set(rows.map(row => row.street))).toEqual(new Set(['Alte Straße']))
   })
 
+  it('takes a street without the letters of its district, or its kind said twice (#375)', async () => {
+    const read = async (country: string, town: string, streets: string[]): Promise<string[]> => {
+      const file = join(root, `marks-${country}-${town.length}.parquet`)
+      await writeOverture(file, streets.map((street, i) => [`t${String(i).padStart(2, '0')}`, country, street, '1', ['X', town], 'de/bw/statewide', 7.62, 47.59]))
+      const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country })
+      return (await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${sql}) ORDER BY source_id`))).map(row => row.street)
+    }
+    expect(await read('DE', 'Köln', ['Germaniastr. Po', 'Hohe Str. En', 'Trankgasse Zü', 'Gerhart-Hauptmann-Str. We', 'An der Au', 'Hohe Straße', 'Im Zi']))
+      .toEqual(['Germaniastr.', 'Hohe Str.', 'Trankgasse', 'Gerhart-Hauptmann-Str.', 'An der Au', 'Hohe Straße', 'Im Zi'])
+    expect(await read('DE', 'Aurich', ['Esenser Postweg-Df-', 'Moordorfer Straße -Ge-', 'Germaniastr. Po', 'Karl-May-Weg'])).toEqual(['Esenser Postweg', 'Moordorfer Straße', 'Germaniastr. Po', 'Karl-May-Weg'])
+    expect(await read('IT', 'Camposano', ['VIA PROVINCIALE PROVINCIALE', 'VIA VECCHIA VECCHIA PER CASTELLO', 'VIA ERCOLE ERCOLE', 'VIA PROVINCIALE', 'PIAZZA LIBERTA\'']))
+      .toEqual(['VIA PROVINCIALE', 'VIA VECCHIA PER CASTELLO', 'VIA ERCOLE ERCOLE', 'VIA PROVINCIALE', 'PIAZZA LIBERTÀ'])
+    expect(await read('MX', 'Chetumal', ['CALLE CEDR0', 'CALLE LAG0 DE CATEMACO', 'CALLE 10', 'CALLE GIRAS0LES'])).toEqual(['CALLE CEDRO', 'CALLE LAGO DE CATEMACO', 'CALLE 10', 'CALLE GIRASOLES'])
+  })
+
   it('writes Spanish streets forwards, with one type or none', async () => {
     const file = join(root, 'spain.parquet')
     const streets: Array<[string, string, string, string | null, number?, number?]> = [
@@ -577,6 +592,8 @@ describe('staging schema (#21)', () => {
       ['CALLEJA, CALLEJON DEL MONTE', 'Melilla', 'CALLEJON DEL MONTE', 'CALLEJA DEL MONTE'],
       ['PASAJE, PASADIZO DIAZ, LOS', 'Cartagena', 'PASAJE LOS DIAZ', 'PASADIZO LOS DIAZ'],
       ['CALLE CAÑADA, LA', 'San Javier', 'CALLE LA CAÑADA', null],
+      ['CALLE UNICA; VILAMUR', 'Soriguera', 'CALLE UNICA (VILAMUR)', null],
+      ['CALLE CARME;GUARDIA DE TREMP', 'Castell de Mur', 'CALLE CARME (GUARDIA DE TREMP)', null],
       ['CALLE GARDENIA, DE LA', 'Montserrat', 'CALLE DE LA GARDENIA', null],
       ['CALLE FALLA, MANUEL DE', 'Huesca', 'CALLE MANUEL DE FALLA', null],
       ['LUGAR PARRES, SAN JUAN DE', 'Parres', 'LUGAR SAN JUAN DE PARRES', null],

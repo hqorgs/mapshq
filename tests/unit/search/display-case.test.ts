@@ -89,6 +89,35 @@ describe('display case for names in capitals only (#52)', () => {
     expect(cased('Straße der OPFER', ['de'])).toBe('Straße der OPFER')
   })
 
+  it('begins a name in quotes with a capital (#375)', () => {
+    expect(displayCase('URBANIZACION "EL PLA"', ['es'])).toBe('Urbanizacion "El Pla"')
+  })
+
+  it('gives a word behind a dot its space and its capital (#375)', () => {
+    expect(['VIA A.BULGARELLI', 'VIALE S.MARGHERITA'].map(name => displayCase(name, ['it']))).toEqual(['Via A. Bulgarelli', 'Viale S. Margherita'])
+    expect(displayCase('ΛΕΩΦ.ΜΕΣΟΓΕΙΩΝ', ['el'])).toBe('Λεωφ. Μεσογειων')
+    expect(['1.mája', 'M.R.Štefánika', 'Sv.Ladislava', 'Kpt.Nálepku'].map(name => displayCase(name, ['sk']))).toEqual(['1. mája', 'M.R. Štefánika', 'Sv. Ladislava', 'Kpt. Nálepku'])
+    expect(displayCase('BULEVAR 12.FEBRUAR', ['sr'])).toBe('Bulevar 12. Februar')
+    expect(['O.L.Vrouwestraat', 'St.-Annaparochie', 'Dr. H. Colijnlaan', 'Pierre J.B.'].map(name => displayCase(name, ['nl']))).toEqual(['O.L. Vrouwestraat', 'St.-Annaparochie', 'Dr. H. Colijnlaan', 'Pierre J.B.'])
+  })
+
+  it('cases a name without any capital, where names have them (#375)', () => {
+    const types = new Set(['rue'])
+    expect(['rue du général lambert', 'les baux', 'rue François Perrin', 'les Trémières', 'l\'église'].map(name => displayCase(name, ['fr'], { types }))).toEqual(['Rue du Général Lambert', 'Les Baux', 'Rue François Perrin', 'Les Trémières', 'L\'Église'])
+    expect(['rue des Bruyères', 'de Merodelei'].map(name => displayCase(name, ['fr', 'nl', 'de'], { types }))).toEqual(['Rue des Bruyères', 'de Merodelei'])
+    expect(displayCase('rue Sherbrooke O', ['en', 'fr'], { types })).toBe('rue Sherbrooke O')
+    expect(displayCase('třída 5. května', ['cs'])).toBe('třída 5. května')
+    expect(displayCase('am alten markt', ['de'])).toBe('am alten markt')
+  })
+
+  it('keeps initials of consonants only, where words have vowels (#375)', () => {
+    expect(['NÁMESTIE SNP', 'SNP', 'KPT. NÁLEPKU'].map(name => displayCase(name, ['sk']))).toEqual(['Námestie SNP', 'SNP', 'Kpt. Nálepku'])
+    expect(['PTTK', 'PCK', 'MJR HUBALA'].map(name => displayCase(name, ['pl']))).toEqual(['PTTK', 'PCK', 'Mjr Hubala'])
+    expect(['SMRK', 'SRCH'].map(name => displayCase(name, ['cs']))).toEqual(['Smrk', 'Srch'])
+    expect(displayCase('BOULEVARD CTM', ['es'])).toBe('Boulevard CTM')
+    expect(displayCase('Strada NEDA MARINESCU', ['ro'], { types: new Set(['strada']) })).toBe('Strada Neda Marinescu')
+  })
+
   it('writes ordinals with the ending in lower case', () => {
     expect(displayCase('WEST 42ND STREET', en)).toBe('West 42nd Street')
     expect(displayCase('1ST AVENUE', en)).toBe('1st Avenue')

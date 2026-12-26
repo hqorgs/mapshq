@@ -56,6 +56,9 @@
 -- Baden-Württemberg gives a building without a house number eight digits of its own (`Alte Straße`,
 -- 49532163; 291,793 rows). It has a street and no number.
 --
+-- Cologne puts the letters of its district behind a name that several have (`Germaniastr. Po` in Porz, 24,000 rows on
+-- 600 streets), and Aurich and its neighbours put them between dashes (`Esenser Postweg-Df-`). Nobody writes them (#375).
+--
 -- Austria gives a plot without a house number the number of its parcel (`GNR 4600/3`), or says what it is near
 -- (`neben 11d`): 18,700 rows with a street and no number.
 --
@@ -72,13 +75,14 @@
 --   * Zaragoza and Lugo file people by surname: `CALLE UNAMUNO, MIGUEL DE`. Elsewhere what follows the comma goes
 --     first when it ends in `DE` (`CALLE ORDESA, VALLE DE`) or starts with a first name or a title (`CALLE FLEMING, DOCTOR`).
 --   * A type given twice is one: `DISEMINADOS DISEMINADO P019`.
+--   * The village is behind a semicolon (`CALLE UNICA; VILAMUR`): it goes in brackets, `Calle Unica (Vilamur)`.
 --   * Two languages in one name (62,000 rows in València and Navarre) are the street's name and its other one.
 -- What was left out is kept in `street_alt`, for search only.
 --
 -- Italy's register types an accent as an apostrophe or a backtick after the letter: `PIAZZA LIBERTA'`,
 -- `LOCALITA' CANNAS`, `VIA NICOLO` FERRACCIU` (1.03M of 26.8M rows). Words of four letters and more get their
 -- accent back; `CA'`, `DE'` and `FRA'` are shortened words that end in an apostrophe. `D' UNGHERIA` is D'Ungheria.
--- Folding drops accents and apostrophes alike, so the street ids stay.
+-- Folding drops accents and apostrophes alike, so the street ids stay. `VIA PROVINCIALE PROVINCIALE` says its kind twice.
 --
 -- US counties and states pack more into a line than its street (#307), and the steps from `us_line` on take it apart:
 --   * The flat: `CENTRAL PARK DR APT 2421` was a street of its own, 29,000 of them in California and Florida.
@@ -293,11 +297,14 @@ SELECT
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
     WHEN country = 'CZ' AND nullif(trim(street), '') IS NULL
     THEN CASE WHEN lower(trim(postal_city)) <> lower(trim(address_levels[len(address_levels)].value)) THEN nullif(trim(postal_city), '') END
-    WHEN country = 'ES' THEN nullif(es_street, '')
-    WHEN it_street <> '' THEN it_street
+    WHEN country = 'ES' THEN nullif(regexp_replace(es_street, ' *; *(\p{L}.*)$', ' (\1)'), '')
+    WHEN country = 'IT' THEN nullif(regexp_replace(coalesce(nullif(it_street, ''), trim(street)), '\b(?:PROVINCIALE (PROVINCIALE)|VECCHIA (VECCHIA)|PRIVATA (PRIVATA)|COMUNALE (COMUNALE)|STATALE (STATALE)|NAZIONALE (NAZIONALE))\b', '\1\2\3\4\5\6'), '')
+    WHEN country = 'DE' AND address_levels[len(address_levels)].value = 'Köln' AND NOT regexp_matches(trim(street), '\b(der|den|dem|im|am|zur|zum|in|an|auf|vor|bei) \S+$', 'i')
+    THEN nullif(regexp_replace(trim(street), '^(.*\S) \p{Lu}\p{Ll}$', '\1'), '')
+    WHEN country = 'DE' THEN nullif(regexp_replace(trim(street), '^(.*[^\s-]) *-\p{Lu}\p{Ll}-$', '\1'), '')
     WHEN country = 'US' THEN nullif(array_to_string(us_words, ' '), '')
     WHEN country = 'BE' THEN nullif(regexp_replace(trim(street), ' ?\([A-Z]{2}\)$', ''), '')
-    WHEN country = 'MX' THEN nullif(regexp_replace(coalesce(mx_street, mx_register), '(\p{L})\(', '\1 ('), '')
+    WHEN country = 'MX' THEN nullif(regexp_replace(regexp_replace(coalesce(mx_street, mx_register), '(\p{L})\(', '\1 ('), '(\p{Lu}{2})0(\p{Lu}| |$)', '\1O\2', 'g'), '')
     WHEN country = 'CA' AND regexp_matches(trim(street), '^\D*\p{L} \d+[A-Za-z]? (RD|LINE|HWY)( [NSEW]{1,2})?$')
       AND NOT regexp_matches(trim(street), '\b(No|Number|Line|Road|Rd|Street|St|Route|Rte|Highway|Hwy|Old|Trunk|Rang|Firelane|Fire) \d+[A-Z]? [A-Z]+( [NSEW]{1,2})?$', 'i')
     THEN regexp_replace(replace(replace(replace(trim(street), ' RD', ' Road'), ' LINE', ' Line'), ' HWY', ' Highway'), '^(\D*\p{L}) (\d+[A-Za-z]?) (Road|Line|Highway)( [NSEW]{1,2})?$', '\1 \3 \2\4')

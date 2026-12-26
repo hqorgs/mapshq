@@ -378,6 +378,15 @@ const checks: Check[] = [
   [372, '350 5th ave new york', 'us', /^350 5th Ave[a-z]*, New York/],
   [372, 'beach 116th street rockaway park', 'us', /^Beach 116th St/],
   [373, 'metsa tn 4 harku', 'ee', /^Metsa tänav 4\b.*Tabasalu/],
+  [374, 'main street alexandria ky', 'us', /^Main St[a-z]*, Alexandria, KY/, 3],
+  [374, 'peachtree street atlanta ga', 'us', /Peachtree St.*, Atlanta, GA/],
+  [374, 'main st ofallon mo', 'us', /Main St.*, O'Fallon, MO/],
+  [374, 'cave creek rd cave creek az', 'us', /^(?!.*Annex).*Cave Creek R.*, AZ/],
+  [375, 'cedar avenue scranton pa', 'us', /^Cedar Ave[a-z]*, Scranton, PA/],
+  [375, 'bojnická cesta prievidza', 'sk', /^Bojnická cesta, .*Prievidza$/],
+  [375, 'germaniastr köln', 'de', /^Germaniastr\.?, \d{5} Köln/],
+  [375, 'bulevar 12 februar niš', 'rs', /^Bulevar 12\. Februar\b/],
+  [375, 'via a bulgarelli', 'it', /^Via (A\. |[A-Z][a-z]+ )?Bulgarelli/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

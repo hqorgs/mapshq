@@ -19,6 +19,10 @@
  * `Mc` and `O'` names in English (`McDonald`, `O'Brien`); elided articles in
  * French and Italian (`l'Église`, `d'Arc`). `St. John'S`, as software writes
  * that takes the apostrophe for a word's end, is St. John's in any language.
+ *
+ * A word behind a dot is a word of its own (#375): `VIA A.BULGARELLI` is Via A.
+ * Bulgarelli and `1.mája` 1. mája, by their initials as by a number. A name with no
+ * capital at all (`rue du général lambert`, in France) is cased like one in capitals.
  */
 
 import type { Language } from './profiles/languages'
@@ -64,7 +68,16 @@ const WORDLIKE_INITIALS = new Set([
   'UNLV', 'UPS', 'URSS', 'USA', 'USAA', 'USAF', 'USF', 'USFS', 'USGS', 'USMC', 'WPA', 'YMCA', 'YWCA', 'ZAC', 'ZAE', 'ZAET', 'ZUP',
 ])
 /** Languages whose registers write the name in capitals beside a type that is not. Elsewhere such a word is an abbreviation (Croatia's `ZAVNOH`). */
-const SHOUTING: readonly Language[] = ['en', 'fr', 'es']
+const SHOUTING: readonly Language[] = ['en', 'fr', 'es', 'hu', 'ro', 'sv']
+/** Languages that write a name's words with capitals; Czech and Croatian ones (`třída 5. května`) do without. */
+const TITLED: readonly Language[] = ['ca', 'en', 'es', 'fr', 'it', 'nl', 'pt']
+/** Where three or four consonants are initials: Námestie SNP, Ulica PTTK, Avenida CTM. No R or L, which stand for a vowel (`SMRK`). */
+const CONSONANTS = /^[BCDFGHJKMNPQSTVWXZ]{3,4}$/
+const SAID_BY_LETTER: readonly Language[] = ['cs', 'es', 'pl', 'sk']
+/** Short forms of a rank or a type, which are no initials. */
+const SHORTENED = new Set(['BVD', 'CJN', 'CMN', 'KPT', 'PSJ', 'SKPT'])
+/** A dot with a word right behind it, initials aside (`J.M.Thieles Vej`). */
+const RUN_ON = /(?<=[\p{L}\d]\.)(?=\p{L}{3})/gu
 /** Three letters alone say little; these are street names. */
 const SHORT_NAMES = new Set(['ANN', 'ASH', 'BAY', 'BIG', 'DRY', 'ELK', 'ELM', 'FIR', 'FOX', 'IVY', 'JAY', 'LEE', 'OAK', 'OLD', 'OWL', 'RAY', 'RED', 'RIO', 'SKY', 'SUN'])
 /** Road classes written as a code before the road's number (`FM 1960`, `CR 12`). */
@@ -76,6 +89,7 @@ const NO_STATE = new Set(['ST', 'CO'])
 /** Missouri and Wisconsin name roads by a letter or the letter doubled (`Highway EE`). */
 const LETTERED_ROUTE = /^(\p{Lu})\1$/u
 const HAS_LOWER = /\p{Ll}/u
+const HAS_UPPER = /\p{Lu}/u
 const CAPITAL_POSSESSIVE = /(?<=\p{Ll}['’])S(?!\p{L})/gu
 const HAS_LETTER = /\p{L}/u
 /** Serbian `Љ`, `Њ` and `Џ` in capitals, transliterated as if they began a word: `VELjKA`, `NjEGOŠEVA`, `DžONA`. */
@@ -120,6 +134,8 @@ function caseBare(word: string, first: boolean, languages: readonly Language[], 
   if (languages.includes('en') && (INITIALS.has(word) || LETTERED_ROUTE.test(word) || (ROUTE_CODES.has(word) && /^\d+\p{L}?$/u.test(next)) || (RURAL.has(word) && next.toUpperCase() === 'OF')
     || (/^\p{Lu}{2}$/u.test(word) && !NO_STATE.has(word) && /^(?:HWY|HIGHWAY)$/i.test(next))))
     return word
+  if (CONSONANTS.test(word) && !SHORTENED.has(word) && languages.some(l => SAID_BY_LETTER.includes(l)))
+    return word
   const lower = word.toLowerCase()
   if (!first && joining.has(lower))
     return lower
@@ -147,9 +163,15 @@ export interface DisplayCaseOptions {
  * country profile's.
  */
 export function displayCase(written: string, languages: readonly Language[] = [], options: DisplayCaseOptions = {}): string {
-  const text = written?.replace(CAPITAL_POSSESSIVE, 's')
+  const text = written?.replace(CAPITAL_POSSESSIVE, 's').replace(RUN_ON, ' ')
   if (!text || !HAS_LETTER.test(text))
     return text
+  // Upper-casing would lose an `ß`.
+  if (!HAS_UPPER.test(text) && !text.includes('ß') && languages.some(l => TITLED.includes(l)))
+    return displayCase(text.toUpperCase(), languages, options)
+  // `rue François Perrin` among a town's `Rue …`. Belgium's `de Merodelei` begins with a person's name.
+  if (languages[0] === 'fr' && /^\p{Ll}/u.test(text) && (languages.length === 1 || options.types?.has(/^\p{L}+/u.exec(text)![0])))
+    return displayCase(text[0]!.toUpperCase() + text.slice(1), languages, options)
   if (languages.includes('sr') && HAS_LOWER.test(text)) {
     // Capitals but for those pairs is a name in capitals (27,248 Serbian addresses, #242).
     const capitals = text.replace(SERBIAN_PAIR, letter => letter.toUpperCase())
@@ -183,8 +205,8 @@ export function displayCase(written: string, languages: readonly Language[] = []
       if (j % 2 === 1)
         return part
       const first = seen++ === 0
-      // What follows a dash starts anew: `Le Cardenal - La Sesquiere`.
-      const starts = first || (j === 0 && /^-+$/.test(tokens[i - 2] ?? ''))
+      // What follows a dash or an opening quote starts anew: `Le Cardenal - La Sesquiere`, `Urbanización "El Pla"`.
+      const starts = first || (j === 0 && (/^-+$/.test(tokens[i - 2] ?? '') || /^["“«]/.test(part)))
       return kept(part, first) ? part : caseWord(part, starts, languages, joining, tokens[i + 2])
     }).join('')
   }).join('')

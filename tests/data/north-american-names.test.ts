@@ -18,7 +18,10 @@ describe('what American registers write into the wrong column (#307)', () => {
       .toEqual([['712068', 'Range Road 74', 'Wembley'], ...kept.map(([n, s]) => [n, s, 'X'])])
     expect(await cleaned('US', [['7390', '7390 MS HWY 584', 'X'], ['12', 'CR 1515*', 'X'], [null, 'Main St', 'X']]))
       .toEqual([['7390', 'MS HWY 584', 'X'], ['12', 'CR 1515', 'X'], [null, 'Main St', 'X']])
+    expect((await cleaned('US', [['5', 'North St(GREENWICH)', 'X'], ['5', 'State Highway Highway 86 North', 'X'], ['5', 'US Highway 86', 'X']])).map(row => row[1])).toEqual(['North St', 'State Highway 86 North', 'US Highway 86'])
     expect(await cleaned('FR', [['712', '712 Rue Haute', 'X']])).toEqual([['712', '712 Rue Haute', 'X']])
+    // A stray mark behind a name, in any country (#375).
+    expect((await cleaned('FR', [['1', 'chemin de fabre a gavet *', 'X'], ['1', 'Cole Ave,', 'X'], ['1', 'Rue du Pourquoi Pas ?', 'X']])).map(row => row[1])).toEqual(['chemin de fabre a gavet', 'Cole Ave', 'Rue du Pourquoi Pas ?'])
   })
 
   it('joins a fraction or a letter to its number', async () => {

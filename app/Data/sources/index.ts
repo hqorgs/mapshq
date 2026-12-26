@@ -158,7 +158,9 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     checkSchemaVersion: checkOvertureSchemaVersion,
     // Mexico: `CALLE NINGUNO`, `PRIVADA SIN NOMBRE`, `CALLE SN`; `RASGO ARROYO` is a feature (here a stream), not a street.
     // Not France's `Rue Sans Nom` or Italy's `Via None`: those are names.
+    // Germany's `fiktiver Straßenschlüssel` is a made-up street number.
     namelessStreets: {
+      DE: '^FIKTIVER STRA(ß|ẞ|SS)ENSCHL',
       ES: '^(CALLE|CAMINO) SIN NOMBRE$',
       FI: '^TUNTEMATON$',
       FR: '^\\S+ (À|A) (D[ÉE])?NOMMER\\b|^VOIE SANS NOM\\b',
