@@ -12,7 +12,7 @@ import type { Token, TokenizedQuery } from './types'
 export interface UnitTail {
   query: TokenizedQuery
   /** The unit folded, as the registers' are compared (`1 tv`, `a 12`), and as it was typed (`1. tv`, `A 12`). */
-  unit?: { value: string, typed: string, designator?: string }
+  unit?: { value: string, typed: string, designator?: string, floor?: true }
 }
 
 /** Ground floor and basements. */

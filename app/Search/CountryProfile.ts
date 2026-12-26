@@ -569,10 +569,16 @@ export function unitAsWritten(typed: string, profile: CountryProfile): string {
   }).join(' ')
 }
 
+/** A floor, by its number and its word, or one that is a word of its own. */
+const FLOOR = /^(?:\d{1,3}(?:\.|[º°ª]|\p{L}{1,4})? \p{L}{2,}\.?|[EDUO]G)$/u
+
 /** The house number with its unit as the country writes them together, or null where the template places them. */
 function writtenWithUnit(parts: AddressParts, profile: CountryProfile): string | null {
   const number = parts.number?.trim()
   const unit = parts.unit?.trim()
+  // A floor is no part of the number, `Hauptstraße 5, 3. OG`; Denmark and Spain have a form of their own.
+  if (number && unit && profile.numberPosition === 'last' && profile.unitStyle !== 'floor' && profile.unitStyle !== 'comma' && FLOOR.test(unit))
+    return `${number}, ${unit}`
   if (!profile.unitStyle || !number || !unit)
     return null
   switch (profile.unitStyle) {

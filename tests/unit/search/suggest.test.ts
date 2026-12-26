@@ -819,11 +819,15 @@ describe('suggest pipeline (#53)', () => {
       street('8506', 'Marktplatz', 'Weiden i.d. OPf.'), street('8507', 'Marktplatz', 'Neumarkt in der Oberpfalz', 900_000),
       street('8508', 'Gewerbering', 'Frankenberg'), street('8509', 'Gewerbering', 'Sachsen bei Ansbach', 900_000),
       street('8510', 'Lindenweg', 'Neustadt an der Weinstraße', 900_000),
+      { ...street('8511', 'x', 'Kempten (Allgäu)'), kind: 'place' as const, name: 'kempten allgau', name_alt: [] },
+      { ...street('8512', 'x', 'Wangen im Allgäu', 900_000), kind: 'place' as const, name: 'wangen im allgau', name_alt: [] },
     ])
     await index.activate('longer')
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const [q, id] of [['Jahnstraße Bernau bei Berlin', '8501'], ['Bahnhofstraße Kempten im Allgäu', '8504'], ['Marktplatz Weiden in der Oberpfalz', '8506'], ['Gewerbering Frankenberg/Sachsen', '8508'], ['Jahnstraße Berlin', '8502']] as const)
       expect([q, (await find(q))[0]]).toEqual([q, `mhq:street:${id}`])
+    // Where the street is not known, the town typed and not another with the same last words.
+    expect(await find('Rosenweg Kempten im Allgäu').then(ids => ids[0])).toBe('mhq:place:8511')
     // What follows the name in the register has to be what was typed.
     const lindenweg = { kind: 'street' as const, country: 'DE', locality: ['neustadt an der weinstrasse'], display: { locality: 'Neustadt an der Weinstraße' } }
     const [aisch] = shorterTowns('linden weg neustadt an der aisch', 'DE')

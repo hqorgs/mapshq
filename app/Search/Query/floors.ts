@@ -58,6 +58,17 @@ const knows = (words: Partial<Record<Language, readonly string[]>>, word: string
   profile.languages.some(language => words[language]?.includes(word))
 const hasDigit = (token: Token | undefined): boolean => !!token && /\d/.test(token.text)
 
+/** Floors that are written in capitals: `3. OG`, `EG`. */
+const CAPITALS = /^(?:og|ug|eg|dg|rdc)$/
+/** Those written with a capital letter: English and German ones. */
+const CAPITALISED: ReadonlySet<string> = new Set([...FLOOR_WORDS.en!, ...FLOOR_NAMES.en!, ...WHOLE_FLOORS.en!, ...WHOLE_FLOORS.de!, 'obergeschoss', 'stock', 'stockwerk', 'untergeschoss'])
+
+/** A floor as people write it, whatever the letter case it was typed in: `34th Floor`, `3. OG`, `2e étage`. */
+export function floorAsWritten(typed: string): string {
+  return typed.toLowerCase().split(' ').map(word =>
+    CAPITALS.test(word) ? word.toUpperCase() : CAPITALISED.has(word) || word === 'etage' ? word.replace(/^\p{L}/u, letter => letter.toUpperCase()) : word).join(' ')
+}
+
 /** How many tokens from `i` are a floor, 0 when none. */
 function floorAt(tokens: readonly Token[], i: number, profile: CountryProfile): number {
   const token = tokens[i]!
@@ -102,7 +113,7 @@ export function splitFloor(query: TokenizedQuery, profile: CountryProfile): Unit
       continue
     const taken = tokens.slice(i, i + length)
     const value = taken.filter((_, n) => n !== 1).map(token => FLOOR_NUMBER.exec(token.text)?.[1] ?? token.text).join(' ')
-    const unit = { value, typed: taken.map(token => token.raw).join(' '), ...(taken[1] ? { designator: taken[1].text } : {}) }
+    const unit = { value, typed: taken.map(token => token.raw).join(' '), floor: true as const, ...(taken[1] ? { designator: taken[1].text } : {}) }
     return { query: { ...query, tokens: rest.map((token, index) => ({ ...token, index })) }, unit }
   }
   return { query }

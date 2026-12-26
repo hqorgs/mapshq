@@ -73,6 +73,8 @@ export interface Hypothesis {
   unit?: { designator: string, value: string }
   /** The unit as it was typed (`Top 5`, `3º B`), to show when the register does not know it. */
   unitText?: string
+  /** The unit is a floor (`floors.ts`). */
+  floor?: true
   /** Region code (upper case) typed in the query; it also stays in `search.text`. */
   regionCode?: string
   /**
@@ -830,7 +832,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
 
   const { query: joined, unit } = withoutUnit(query, primary!.profile)
   // Of `suite 100, 34th floor` the suite is the unit.
-  const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail && !(tail.designator !== undefined && h.unit?.value) ? { ...h, unit: { designator: tail.designator ?? '', value: tail.value }, unitText: tail.typed } : h
+  const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail && !(tail.floor && h.unit?.value) ? { ...h, unit: { designator: tail.designator ?? '', value: tail.value }, unitText: tail.typed, ...(tail.floor ? { floor: true as const } : {}) } : h
   const classified = classify(joined, primary!.profile)
   const reading = read(classified, primary!.profile)
   add(withUnit(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context), unit))

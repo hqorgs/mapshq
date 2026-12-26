@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { profileFor } from '../../../app/Search/profiles'
+import { floorAsWritten } from '../../../app/Search/Query/floors'
 import { formatAddress, unitAsWritten } from '../../../app/Search/CountryProfile'
 import { buildHypotheses } from '../../../app/Search/Query/hypotheses'
 import { matchUnit } from '../../../app/Search/tier2/UnitCodec'
@@ -99,6 +100,12 @@ describe('the flat after a house number', () => {
     expect(line('ES', 'Calle Mayor', 'D')).toBe('Calle Mayor 50 D')
     expect(line('EE', 'Lai tänav', '21')).toBe('Lai tänav 50-21')
     expect(line('EE', 'Lai tänav', 'Kontor')).toBe('Lai tänav 50 Kontor')
+    // A floor stands apart from the number (#338).
+    expect(line('DE', 'Hauptstraße', floorAsWritten('3. og'))).toBe('Hauptstraße 50, 3. OG')
+    expect(line('DE', 'Hauptstraße', floorAsWritten('eg'))).toBe('Hauptstraße 50, EG')
+    expect(line('NL', 'Kalverstraat', floorAsWritten('2E Verdieping'))).toBe('Kalverstraat 50, 2e verdieping')
+    expect(line('PL', 'ulica Polna', floorAsWritten('2 piętro'))).toBe('ulica Polna 50, 2 piętro')
+    expect(floorAsWritten('34TH FLOOR')).toBe('34th Floor')
     for (const unit of ['1 tv', '2 12', 'st a19', 'kl mf'])
       expect(read('DK', `${line('DK', 'Nørrebrogade', unit)}, 2200 København`)[2]).toBe(unit)
   })
