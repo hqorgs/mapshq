@@ -34,6 +34,7 @@ import { isAtPostcode } from './atPostcode'
 import { resolveLocation } from './location'
 import { floorAsWritten } from './Query/floors'
 import type { OtherName } from './givenNames'
+import type { SpareWord } from './spareWords'
 import type { ShorterTown } from './longerTowns'
 import { otherNameFits, otherNames } from './givenNames'
 import { isInShorterTown, shorterTowns, wholeTowns } from './longerTowns'
@@ -51,6 +52,7 @@ import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
 import { goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
+import { spareWords } from './spareWords'
 import { otherSpellings } from './shortWords'
 import { toDegrees } from './tier2/codec'
 import { matchUnit } from './tier2/UnitCodec'
@@ -838,7 +840,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const settled = hitLists.some((list, i) => list.some(hit => isAtPostcode(hit, hypotheses[i]!, searches[i]!.prefix !== false, deps.towns)
     || (!!hypotheses[i]!.nameWords && hit.droppedTokens === hypotheses[i]!.nameWords && hit.document.kind === 'street')))
   const again = !tier1Result.degraded && !settled && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
-    ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName }> => {
+    ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName, spare?: SpareWord }> => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
         const { country, alsoIn } = hypotheses[i]!
@@ -847,15 +849,18 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         // `an d. springlake 59590 geseke`: a register without the postcode typed can have another spelling as well.
         const spellings = [...new Set([country, ...(alsoIn ? [alsoIn] : [])].flatMap(code => otherSpellings(noPostcode ?? typed.text, code, typed.prefix !== false)))]
         const names = otherNames(typed.text, hypotheses[i]!.country)
-        return [...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
+        const spare = spareWords(typed.text, hypotheses[i]!.country)
+        return [...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : []
   if (again.length) {
     try {
       const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
       const known = there.hitLists.map((hits, n) => {
-        const { i, search, shorter, noPostcode, named } = again[n]!
+        const { i, search, shorter, noPostcode, named, spare } = again[n]!
         const list = search.text === searches[i]!.text ? hits : asTyped(hits)
+        if (spare)
+          return list.filter(hit => hit.document.kind === 'street' && spare.fits(hit.document)).map(hit => lackingWords(hit, searches[i]!, 1))
         if (named)
           return list.flatMap((hit) => {
             const fits = otherNameFits(hit.document, searches[i]!.text, named)
@@ -870,7 +875,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const list = lists[i]!
         const words = addressWords(hypotheses[i]!, searches[i]!)
         // Sienkiewicza in the town typed before Henryka Sienkiewicza in another.
-        const inTown = spokenIn || again.some(({ i: of, named }, n) => of === i && named && known[n]!.length)
+        const inTown = spokenIn || again.some(({ i: of, named, spare }, n) => of === i && (named || spare) && known[n]!.length)
         return distinctHits([...list, ...before.filter(hit => !inTown || !list.length || isWhereTyped(hit, words, searches[i]!.prefix !== false))])
       })
       townsDegraded = there.degraded

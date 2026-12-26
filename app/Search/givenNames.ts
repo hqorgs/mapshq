@@ -30,6 +30,11 @@ const GIVEN_NAMES: Readonly<Partial<Record<Language, readonly string[]>>> = {
   sr: ['cara', 'djordja', 'ive', 'jovana', 'mihajla', 'milosa', 'nikole', 'petra', 'stefana', 'vuka'],
 }
 
+/** Whether `word` is a first name many streets have, in one of the languages. */
+export function isGivenName(word: string, languages: readonly Language[]): boolean {
+  return languages.some(language => GIVEN_NAMES[language]?.includes(word))
+}
+
 /** `n main st` is North Main Street, and nobody's initial. */
 const DIRECTIONS: ReadonlySet<string> = new Set(Object.values(NORTH_AMERICAN_DIRECTIONALS))
 

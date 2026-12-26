@@ -659,6 +659,28 @@ describe('suggest pipeline (#53)', () => {
     expect(searches).toBe(1)
   })
 
+  it('state highway 35 s palacios: the street without a word its register lacks (#360)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, country: string, street: string, town: string) => {
+      const { name, alt } = canonicalStreet(street, profileFor(country)!)
+      return { ...base, id, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes: [], importance: 100, display: { street, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('spare')
+    await index.import('spare', [
+      doc('9301', 'US', 'State Highway 35', 'Palacios'), doc('9302', 'US', 'State Highway 35 South', 'Port Lavaca'),
+      doc('9303', 'US', 'North Main Street', 'Fargo'), doc('9304', 'US', 'Main Street', 'Moorhead'),
+      doc('9305', 'HR', 'Trg Nikole Zrinskog', 'Zagreb'), doc('9306', 'HR', 'Trg Nikole Tesle', 'Zagreb'), doc('9307', 'HR', 'Trg Nikole Šubića Zrinskog', 'Split'),
+      doc('9308', 'IT', 'Via Giuseppe Verdi', 'Milano'),
+    ])
+    await index.activate('spare')
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('state highway 35 s palacios', 'US'))[0]).toBe('mhq:street:9301')
+    expect((await find('state highway 35 s port lavaca', 'US'))[0]).toBe('mhq:street:9302')
+    expect((await find('trg nikole šubića zrinskog zagreb', 'HR'))[0]).toBe('mhq:street:9305')
+    expect((await find('trg nikole šubića zrinskog split', 'HR'))[0]).toBe('mhq:street:9307')
+  })
+
   it('high st: asks nothing where only houses are wanted and no number is typed (#343)', async () => {
     const counting = new MemoryStreetIndex()
     await counting.createRelease('sample')
