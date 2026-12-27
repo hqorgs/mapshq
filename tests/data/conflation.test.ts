@@ -228,6 +228,34 @@ describe('conflation (#33)', () => {
     expect(joined(['reg', 'city'], ['Main ST', 'reg'], ['Main Street', 'reg'])).toEqual(['main st', 'main street'])
   })
 
+  it('keeps the register\'s house and not a business\'s, where both are on the parcel (#396)', async () => {
+    const stageIn = async (dir: string, country: string, rows: Array<[string, string, string, number]>) => {
+      const stage = join(dir, 'stage', `country=${country}`)
+      mkdirSync(stage, { recursive: true })
+      const values = rows.map(([slug, id, num, lat]) =>
+        `(${lit(slug)}, ${lit(id)}, ${lit(country)}, NULL::VARCHAR, NULL::VARCHAR, 'Cork', NULL::VARCHAR, NULL::VARCHAR, 'Oliver Plunkett Street', ${lit(num)}, NULL::VARCHAR, ${lat}::DOUBLE, -8.4700::DOUBLE, 'parcel', false, NULL::VARCHAR)`).join(', ')
+      await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+    }
+    // A national register, and one read through OpenAddresses, whose name also comes after the businesses'.
+    for (const [country, slug, provider] of [['IE', 'tailte-ie-valuation', 'national'], ['HU', 'register-hu', 'openaddresses']] as const) {
+      const business = `overture-business-${country.toLowerCase()}`
+      const dir = join(root, `business-${country}`)
+      await stageIn(dir, country, [[business, 'b1', '5', 51.89800], [slug, 'r1', '5', 51.89810], [business, 'b2', '7', 51.89820]])
+      const { report } = await conflateCountry({ buildDir: dir, country, sources: sourceTable([{ slug: business, provider: 'overture' }, { slug, provider }]) })
+      const kept = await Array.fromAsync(duckdbRows<{ source_id: string }>(`SELECT source_id FROM '${conflatedFile(dir, country)}' WHERE NOT duplicate ORDER BY source_id`))
+      expect([country, kept.map(r => r.source_id)]).toEqual([country, ['b2', 'r1']])
+      expect([report.pairs, report.streets]).toEqual([[{ kept: slug, removed: business, rows: 1 }], 1])
+    }
+  })
+
+  it('ranks a business\'s address below every register, and above a guess on a range (#396)', () => {
+    const { rank } = sourceTable([
+      ...['national', 'overture', 'nad', 'openaddresses', 'tiger', 'osm'].map(provider => ({ slug: provider, provider })),
+      { slug: 'overture-business-ie', provider: 'overture' },
+    ])
+    expect([...rank].sort((a, b) => a[1] - b[1]).map(([slug]) => slug)).toEqual(['national', 'overture', 'nad', 'openaddresses', 'overture-business-ie', 'tiger', 'osm'])
+  })
+
   it('refuses a source without a priority', () => {
     expect(() => sourceTable([{ slug: 'x', provider: 'mystery' }])).toThrow('No source priority')
   })

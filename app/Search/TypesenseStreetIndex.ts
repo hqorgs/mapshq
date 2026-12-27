@@ -19,9 +19,12 @@
 
 import type { SearchCollectionSchema, SearchEngineDriver, SearchEngineMultiSearchQuery, SearchEngineMultiSearchResult, SearchEngineSearchParams } from '@stacksjs/types'
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
+import { LruCacheStore } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
 import { useSearchEngine } from '@stacksjs/search-engine'
-import { tokenize, tokenMatch } from './MemoryStreetIndex'
+import { KeptAnswers } from './KeptAnswers'
+import { tokenize, tokenMatch, typoBudget } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { PROFILE_COUNTRIES, PROFILES } from './profiles'
 import { compareHits, haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, isInTown, MIN_SHORT_TYPO_LETTERS, ownTowns, STREET_FIELDS, STREET_KINDS } from './StreetIndex'
@@ -298,17 +301,51 @@ const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
 const NOT_EXACT = { prioritize_exact_match: false } as const
 
 /** Whether a street has every word as typed, the last one perhaps begun. Misspelt ones are the engine's to find. */
-const isWhole = (hit: StreetHit): boolean => !hit.droppedTokens && !hit.typos && hit.matchedFields !== undefined
+const isWhole = (hit: StreetHit): boolean => isNear(hit) && !hit.typos
+
+/** The same, with the typos a search allows. */
+const isNear = (hit: StreetHit): boolean => !hit.droppedTokens && hit.matchedFields !== undefined
+
+/**
+ * The streets with the name typed (`allNamed`), or with all words but the last
+ * (`allWith`), and whether they are spelled otherwise. With `none`, no street
+ * has the last word as well, and `pages` is what is left without it.
+ */
+interface Named { pages: SearchEngineMultiSearchResult[], misspelt: boolean, none?: boolean }
 
 /** Most pages read to know every street with the words typed (`allNamed`). */
-const MAX_NAMED_PAGES = 10
+const MAX_NAMED_PAGES = 20
+
+/** The same before a lone letter (`allWith`), which the search as typed looks for in 100 to 150 ms. */
+const MAX_LETTER_PAGES = 5
+
+/** Pages that take the engine no longer than the first: it keeps the 250 best as it goes. */
+const MAX_QUICK_PAGES = 5
+
+/** How long the engine takes for so many pages, going by the first: four times as long for each past those. */
+const readingMs = (first: { processingTimeMs: number }, pages: number): number =>
+  first.processingTimeMs * (Math.min(pages, MAX_QUICK_PAGES) + 4 * Math.max(0, pages - MAX_QUICK_PAGES))
+
+/**
+ * Countries of up to 30,000 streets (docs/benchmarks/b0.md). Gathering them all
+ * takes no time, and walking through every word of the index that begins as
+ * typed for the few that are there takes 200 to 800 ms (#343).
+ */
+const SMALL_COUNTRIES: ReadonlySet<string> = new Set(['CY', 'EE', 'FO', 'GL', 'IS', 'LI', 'LU', 'LV', 'MT', 'SI', 'SK'])
+
+/** An answer of the engine as it is kept (`costly`), and back. */
+const pack = (answer: SearchEngineMultiSearchResult): Uint8Array => Bun.zstdCompressSync(JSON.stringify(answer))
+const unpack = (kept: Uint8Array | undefined): SearchEngineMultiSearchResult | undefined => kept && JSON.parse(new TextDecoder().decode(Bun.zstdDecompressSync(kept)))
+
+/** How often new answers are written to disk (`rememberIn`). */
+const FLUSH_MS = 5_000
 
 /** Pages of streets read near the point for a query of only common words (`nearFirst`). */
 const NEAR_PAGES = 2
 
 /**
- * For a search near a point whose words every street has. By default Typesense
- * checks the filter street by street as it walks through those with the words
+ * For a search near a point or in a country whose words every street has. By
+ * default Typesense checks the filter street by street as it walks through those with the words
  * (`enable-lazy-filter`, config/cloud.ts), which is quick for a rare word and
  * takes a second for `rue`: longer than without a filter. Gathering the cells'
  * streets first takes a quarter of that or less (#343).
@@ -341,25 +378,27 @@ function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS
 
 /**
  * The letter a query ends in after whole words, when it is typed as a prefix
- * (#6): `hopeman c` ends in `c`. Not for a lone letter, which has no words to
+ * (#6): `hopeman c` ends in `c`. Or two of them after a word that tells streets
+ * apart (`avenue franklin ro`), which the engine looks for as long as for one,
+ * unless they are a word themselves (`main st`, #343). Not for a lone letter, which has no words to
  * search instead. `foldText` leaves only a to z and digits, in any script.
  */
 export function letterHint(tokens: readonly string[], prefix: boolean): string | undefined {
   const last = tokens[tokens.length - 1]
-  return prefix && tokens.length >= 2 && last !== undefined && /^[a-z0-9]$/.test(last) ? last : undefined
+  if (!prefix || tokens.length < 2 || last === undefined) return undefined
+  const two = /^[a-z]{2}$/.test(last) && !COMMON_WORDS.has(last) && tokens.slice(0, -1).some(word => !COMMON_WORDS.has(word))
+  return two || /^[a-z0-9]$/.test(last) ? last : undefined
 }
 
 /**
- * The two letters a query ends in after whole words (`elm st`), when the names
- * with those words may answer it (`namesFirst`). Not when one of the words
- * starts with the letters itself, which every name found then has, nor after
- * `st` alone: every street has that word, and a page of it takes a second.
- * One letter is `letterHint`'s.
+ * The letter or two a query ends in after whole words (`elm st`), when the
+ * names with those words may answer it (`namesFirst`). Not after `st` alone:
+ * every street has that word, and a page of it takes a second.
  */
-export function twoLetterStart(tokens: readonly string[], prefix: boolean): string | undefined {
+export function begunWord(tokens: readonly string[], prefix: boolean): string | undefined {
   const last = tokens[tokens.length - 1]
   const words = tokens.slice(0, -1)
-  return prefix && last !== undefined && /^[a-z]{2}$/.test(last) && words.some(word => word !== 'st') && !words.some(word => word.startsWith(last))
+  return prefix && last !== undefined && /^[a-z]{1,2}$/.test(last) && words.some(word => word !== 'st')
     ? last
     : undefined
 }
@@ -371,6 +410,13 @@ const COMMON_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
   ...profile.optionalWords.between,
   ...profile.optionalWords.articles,
 ].flat()).map(foldText).filter(word => /^[a-z]+$/.test(word)))
+
+/** Of those, the types and the words between: a type and its articles are in more names than any other word (`rue de la`). */
+const TYPES_AND_ARTICLES: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
+  ...profile.streetTypes,
+  ...profile.optionalWords.between,
+  ...profile.optionalWords.articles,
+].flat()).map(foldText))
 
 /**
  * What a query of nothing but such words asks for (`nearFirst`): the names with
@@ -393,14 +439,31 @@ const STREET_TYPE_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile 
 /**
  * The words before the last one, where they may be a street's whole name
  * (`allNamed`): a type, a word that tells it from others, and two letters or
- * more of what follows. Without a type a town may come first (`wien ma`).
+ * more of what follows. Without a type a town may come first (`wien ma`),
+ * except in four words or more (`cote du beaver hall`).
  */
 export function wholeName(tokens: readonly string[], prefix: boolean): string[] | undefined {
   const words = tokens.slice(0, -1)
-  return prefix && words.length >= 2 && tokens.at(-1)!.length >= 2 && words.some(word => STREET_TYPE_WORDS.has(word)) && words.some(word => !COMMON_WORDS.has(word))
+  return prefix && words.length >= 2 && tokens.at(-1)!.length >= 2 && (words.length >= 4 || words.some(word => STREET_TYPE_WORDS.has(word))) && words.some(word => !COMMON_WORDS.has(word))
     ? words
     : undefined
 }
+
+/** What a reading looks for beside its words: two that share it are spellings of one another. */
+const readingOf = (h: StreetHypothesis): string => JSON.stringify([tokenize(h.text).at(-1), h.countries, h.kinds, h.proximity, h.bbox])
+
+/** The words of each name a street has. */
+const namesOf = (document: StreetDocument): string[][] => [document.name, ...(document.name_alt ?? [])].map(own => tokenize(foldText(own)))
+
+/** Whether the name of a street goes on after `words` with the word begun: Docteur-Penfield for `docteur pe`. Not after a type or `st`, which may begin a town (`rue principale st an`). */
+const goesOn = ({ document }: StreetHit, words: readonly string[], begun: string): boolean =>
+  !COMMON_WORDS.has(words.at(-1)!) && namesOf(document).some(called => ` ${called.join(' ')}`.includes(` ${words.join(' ')} ${begun}`))
+
+/** Whether a street is called what was typed, and the last word begins its type: Camden Street for `camden st`. */
+const isNamedWithType = ({ document }: StreetHit, tokens: readonly string[], misspelt = false): boolean => namesOf(document).some((called) => {
+  const type = called.at(-1)!
+  return called.length === tokens.length && type.startsWith(tokens.at(-1)!) && STREET_TYPE_WORDS.has(type) && (misspelt || called.slice(0, -1).every((word, i) => word === tokens[i]))
+})
 
 /** Whether each of `tokens` is in the names of a large share of all streets: a common word, or while typing the first letter or two of any. */
 const everyStreetHas = (tokens: readonly string[], prefix: boolean): boolean => tokens.length > 0
@@ -443,6 +506,16 @@ export class TypesenseStreetIndex implements StreetIndex {
   private consecutiveFailures = 0
   private townsIn: { collection: string, kept: boolean } | undefined
   private circuitOpenUntil = 0
+  /**
+   * The answers that took the engine long (`costlyMs`). It keeps the 1,000 it
+   * gave last, a few seconds of traffic, so the `calle` everyone in Spain types
+   * first would cost it 350 ms again and again. The release is in the key.
+   * Compressed: fifty streets are 25 KB of JSON and a tenth of that packed, and
+   * unpacking them takes a fraction of a millisecond.
+   */
+  private readonly costly = new LruCacheStore({ maxKeys: config.mapshq.typesense.costlyEntries, maxBytes: config.mapshq.typesense.costlyBytes, sizeOf: value => (value as Uint8Array).byteLength, useClones: false })
+  /** The same on disk, for the next version (`rememberIn`). */
+  private onDisk?: { kept: KeptAnswers, timer: Timer }
   /** Calls Typesense is working on, answered or not: see `acquire`. */
   private inFlight = 0
   private readonly waiting: Array<() => void> = []
@@ -451,6 +524,38 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   constructor(private readonly driver: SearchEngineDriver = useSearchEngine(), options: { release?: string | null } = {}) {
     this.active = options.release ?? null
+  }
+
+  /**
+   * Begins with the answers a process before this one kept in `file`, and
+   * keeps its own there. Returns how many it found.
+   */
+  async rememberIn(file: string): Promise<number> {
+    const { costlyEntries, costlyBytes, costlyMaxAgeMs } = this.settings
+    const kept = new KeptAnswers(file, { maxEntries: costlyEntries, maxBytes: costlyBytes, maxAgeMs: costlyMaxAgeMs })
+    const count = await kept.recall((key, answer) => this.costly.set(key, answer))
+    let failing = false
+    const timer = setInterval(() => {
+      try {
+        kept.flush()
+        failing = false
+      }
+      catch (error) {
+        if (!failing) log.warn(`[search] could not write ${file}; the next version starts without the latest answers`, error)
+        failing = true
+      }
+    }, FLUSH_MS)
+    timer.unref()
+    this.onDisk = { kept, timer }
+    return count
+  }
+
+  /** Leaves the file: another release serves. */
+  stopRemembering(): void {
+    if (!this.onDisk) return
+    clearInterval(this.onDisk.timer)
+    this.onDisk.kept.close()
+    this.onDisk = undefined
   }
 
   private get settings() {
@@ -664,14 +769,16 @@ export class TypesenseStreetIndex implements StreetIndex {
       cache_ttl: s.cacheTtlSeconds,
       sort_by: sort.join(','),
       ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
-      ...(cells?.length && filters.length === 1 && everyStreetHas(tokens, prefix) ? FILTER_FIRST : {}),
+      ...(filters.length === 1 && (cells?.length || filters[0]!.startsWith('country:')) && (everyStreetHas(tokens, prefix) || (!cells?.length && h.countries!.every(country => SMALL_COUNTRIES.has(country)))) ? FILTER_FIRST : {}),
     }
   }
 
   /**
    * One request to the engine, a result per search. The server refuses a whole
    * search that asks for more than a page (`max-per-page`, config/cloud.ts), so
-   * one that does is asked page by page in the same request.
+   * one that does is asked page by page in the same request. What two readings
+   * share is asked once: `avenida doctor k` and `avenida dr k` both look for
+   * the `k`, and the engine works through a request one search at a time.
    */
   private async askPages(searches: SearchEngineMultiSearchQuery[], signal: AbortSignal, { onEngineSearches }: SearchOptions = {}): Promise<{ results: SearchEngineMultiSearchResult[] }> {
     const size = this.settings.maxPerPage
@@ -682,12 +789,28 @@ export class TypesenseStreetIndex implements StreetIndex {
         : Array.from({ length: count }, (_, page) => ({ of, search: { ...search, limit: size, offset: (search.offset ?? 0) + page * size } }))
     })
     const asked = performance.now()
-    const answers = (await this.driver.multiSearch(pages.map(p => p.search), {}, { signal })).results
+    const keys = pages.map(({ search }) => JSON.stringify(search))
+    const kept = await Promise.all(keys.map(async key => unpack(await this.costly.get<Uint8Array>(key))))
+    const firstOf = new Map<string, number>()
+    const missing = pages.filter((_, i) => !kept[i] && !firstOf.has(keys[i]!) && !!firstOf.set(keys[i]!, firstOf.size))
+    const found = missing.length ? (await this.driver.multiSearch(missing.map(p => p.search), {}, { signal })).results : []
+    const answers = kept.map((answer, i) => answer ?? found[firstOf.get(keys[i]!)!]!)
+    const isAsked = (i: number): boolean => !kept[i] && keys.indexOf(keys[i]!) === i
+    for (const [i, answer] of answers.entries()) {
+      if (kept[i]) {
+        this.onDisk?.kept.touch(keys[i]!)
+      }
+      else if (isAsked(i) && answer && !answer.error && answer.processingTimeMs >= this.settings.costlyMs) {
+        const packed = pack(answer)
+        await this.costly.set(keys[i]!, packed)
+        this.onDisk?.kept.add(keys[i]!, packed)
+      }
+    }
     onEngineSearches?.({
       ms: performance.now() - asked,
       searches: pages.map(({ search }, i) => {
         const answer = answers[i]
-        return { q: String(search.q), fields: String(search.query_by), prefix: String(search.prefix), ...(search.filter_by ? { filter: String(search.filter_by) } : {}), found: totalHits(answer), ms: answer && !answer.error ? answer.processingTimeMs : 0 }
+        return { q: String(search.q), fields: String(search.query_by), prefix: String(search.prefix), ...(search.filter_by ? { filter: String(search.filter_by) } : {}), found: totalHits(answer), ms: answer && !answer.error && isAsked(i) ? answer.processingTimeMs : 0, ...(kept[i] ? { kept: true as const } : {}) }
       }),
     })
     if (pages.length === searches.length)
@@ -768,9 +891,13 @@ export class TypesenseStreetIndex implements StreetIndex {
         typed: words,
         start,
         fields,
+        inAWord,
+        names,
+        near,
         words: start && !inAWord
           ? { ...this.searchParams({ ...h, fields, prefix: true, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, [...words, start], near, options.cutoffMs), ...NOT_EXACT }
-          : { ...names, limit: this.settings.letterHintDepth * (inAWord ? this.settings.letterHintPages : 1) },
+          // Every one of them matches as well, so for a letter the most important are read, as above.
+          : { ...names, ...(inAWord ? { sort_by: STREETS_FIRST, limit: this.settings.letterHintDepth * NEAR_PAGES } : {}) },
         pages: Array.from({ length: NEAR_PAGES }, (_, page) => searches.push({ index: collection, ...streets, offset: page * this.settings.letterHintDepth }) - 1),
         ...(largest ? { towns: searches.push({ index: collection, ...largest }) - 1 } : {}),
       }]
@@ -794,7 +921,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const answer = (entry: Plan, near: StreetHit[]): void => {
       answered.set(entry.h, [...largest(entry), ...near.sort((a, b) => compareHits(a, b, buckets))].slice(0, entry.h.limit ?? perPage))
     }
-    const short: Array<{ entry: Plan, read: Array<SearchEngineMultiSearchResult | undefined> }> = []
+    let short: Array<{ entry: Plan, read: Array<SearchEngineMultiSearchResult | undefined> }> = []
     for (const entry of plan) {
       const read = entry.pages.map(i => results[i])
       const near = nearOf(entry, read)
@@ -802,18 +929,73 @@ export class TypesenseStreetIndex implements StreetIndex {
       // Where the pages have every street there is, no search finds more.
       else if (read.every(result => result && !result.error) && totalHits(read[0]) > read.reduce((sum, result) => sum + (result?.hits?.length ?? 0), 0)) short.push({ entry, read })
     }
-    if (short.length) {
-      const again = await this.guarded('search', signal => this.askPages(short.map(({ entry }) => ({ index: collection, ...entry.words })), signal, options), options.signal)
-      short.forEach(({ entry, read }, i) => {
-        const near = nearOf(entry, [...read, again.results[i]])
+    // Outside the largest cities a few hundred streets near the point are called avenue, or `ulica`: they are read, all of
+    // them. Looking for a word that begins with `k` beside it takes the engine up to 900 ms there, and finds no other
+    // (#343). A letter may be short for a type as well (`piazza del f`), and two of them are in too many names (`rue de`).
+    const begun = short.filter(({ entry }) => entry.start && !entry.inAWord && (entry.start.length === 1 || !COMMON_WORDS.has(entry.start)))
+    if (begun.length) {
+      const known = await this.allNear(collection, begun.map(({ entry }) => entry), options)
+      for (const { entry, read } of begun) {
+        const pages = known.get(entry)
+        const near = pages ? nearOf(entry, [...read, ...pages]) : []
+        if (near.length >= enoughFor(entry)) answer(entry, near)
+      }
+      short = short.filter(({ entry }) => !known.has(entry))
+    }
+    for (let asked = short, offset = 0; asked.length; offset += NEAR_PAGES * this.settings.letterHintDepth) {
+      const again = await this.guarded('search', signal => this.askPages(asked.map(({ entry }) => ({ index: collection, ...entry.words, ...(offset ? { offset } : {}) })), signal, options), options.signal)
+      asked.forEach(({ entry, read }, i) => {
+        read.push(again.results[i])
+        const near = nearOf(entry, read)
         if (near.length >= enoughFor(entry)) answer(entry, near)
       })
+      // Every street found has the letter of `rue r` in `rue`, so twice as many are read when the first have few in another word.
+      asked = offset ? [] : asked.filter(({ entry }, i) => entry.inAWord && !answered.has(entry.h) && !again.results[i]?.error)
     }
     return answered
   }
 
   /**
-   * The hypotheses that end in two letters and that the names with the words
+   * Every street near the point with a name that has the words typed, where
+   * they are few enough to read. A page past the 250 best takes the engine four
+   * times as long as the ones before it, so more than that are read cell by
+   * cell: 750 avenues in nine cells are 80 in each. Undefined where a cell has
+   * more, as in Paris.
+   */
+  private async allNear<T extends { h: StreetHypothesis, typed: string[], near: readonly number[], names: SearchEngineSearchParams }>(collection: string, entries: readonly T[], options: SearchOptions): Promise<Map<T, SearchEngineMultiSearchResult[]>> {
+    const { letterHintDepth: depth } = this.settings
+    const most = depth * MAX_QUICK_PAGES
+    const ask = async (searches: SearchEngineSearchParams[]): Promise<SearchEngineMultiSearchResult[]> => searches.length
+      ? (await this.guarded('search', signal => this.askPages(searches.map(search => ({ index: collection, ...search })), signal, options), options.signal)).results
+      : []
+    const whole = await ask(entries.map(({ names }) => names))
+    type Part = { entry: T, search: SearchEngineSearchParams, page?: SearchEngineMultiSearchResult }
+    const parts = entries.flatMap((entry, i): Part[] => {
+      const page = whole[i]
+      if (!page || page.error || totalHits(page) > most * entry.near.length / 2) return []
+      return totalHits(page) <= most
+        ? [{ entry, search: entry.names, page }]
+        : entry.near.map(cell => ({ entry, search: this.namesPage(entry.h, entry.typed, [cell], options.cutoffMs) }))
+    })
+    const cells = await ask(parts.filter(part => !part.page).map(part => part.search))
+    const read = parts.map(part => ({ ...part, page: part.page ?? cells.shift() }))
+    const unread = new Set(read.filter(({ page }) => !page || page.error || totalHits(page) > most).map(({ entry }) => entry))
+    const rest = read.filter(({ entry }) => !unread.has(entry)).flatMap(({ entry, search, page }) =>
+      Array.from({ length: Math.max(0, Math.ceil(totalHits(page) / depth) - 1) }, (_, n) => ({ entry, search: { ...search, offset: (n + 1) * depth } })))
+    const others = await ask(rest.map(({ search }) => search))
+    const known = new Map<T, SearchEngineMultiSearchResult[]>()
+    for (const { entry, page } of read) {
+      if (page && !unread.has(entry)) known.set(entry, [...known.get(entry) ?? [], page])
+    }
+    rest.forEach(({ entry }, i) => {
+      if (others[i]!.error) known.delete(entry)
+      known.get(entry)?.push(others[i]!)
+    })
+    return known
+  }
+
+  /**
+   * The hypotheses that end in a letter or two and that the names with the words
    * before them answer, each with its results. The engine tries every word such
    * letters start and joins it with the rest: `elm st` takes it half a second,
    * near a point a second, and typing like that was 71% of its time (#6, #343).
@@ -822,19 +1004,30 @@ export class TypesenseStreetIndex implements StreetIndex {
    * Near a point, enough around it are an answer, beside what the country's
    * page has: towns come first there, and many are called Cedar or Washington.
    * So the next pages are looked through too, where the first has a share of the
-   * names wanted: those near the point where it has more than a page. Else
-   * (`via po`) the search goes on as typed.
+   * names wanted: those near the point where it has more than a page. Fewer
+   * are an answer when they are all there is and one is called just that
+   * (Camden Street for `camden st`), or goes on so (Grand Trunk Avenue for
+   * `grand tr`), no town has the words for its name, and none called just the
+   * words before is in a town so begun. Else (`via po`) the
+   * search goes on as typed. `read` gets the hypotheses whose names are all
+   * known, and `many` those with too many names to know. One letter is answered
+   * here only where more names have the words than `search` looks through
+   * (`west r`: 5,000 names take 40 ms, and all streets with `west` 260).
    */
-  private async namesFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<{ answered: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, towns: Map<StreetHypothesis, StreetHit[]> }> {
+  private async namesFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions, read: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, many: Set<StreetHypothesis>): Promise<{ answered: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, towns: Map<StreetHypothesis, StreetHit[]>, looked: Set<StreetHypothesis> }> {
     const answered = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
     const towns = new Map<StreetHypothesis, StreetHit[]>()
+    const looked = new Set<StreetHypothesis>()
     const short = hypotheses.flatMap((h) => {
       const tokens = tokenize(h.text)
-      const start = twoLetterStart(tokens, h.prefix ?? true)
+      const start = begunWord(tokens, h.prefix ?? true)
       const fields = nameFields(h)
-      return start && fields.length && h.town === undefined && !h.categories?.length ? [{ h, tokens, start, fields }] : []
+      if (!start || !fields.length || h.town !== undefined || h.categories?.length) return []
+      // Half a country is called avenue, and few of the first go on with `at`: that page is not worth its price.
+      const common = tokens.slice(0, -1).every(word => TYPES_AND_ARTICLES.has(word)) && (start.length === 1 || !COMMON_WORDS.has(start))
+      return common && !cellsNear(h, h.bbox ? cellsInBbox(h.bbox) : undefined).length ? [] : [{ h, tokens, start, fields }]
     })
-    if (!short.length) return { answered, towns }
+    if (!short.length) return { answered, towns, looked }
     const searches: SearchEngineMultiSearchQuery[] = []
     const plan = short.map(({ h, tokens, start, fields }) => {
       const boxCells = h.bbox ? cellsInBbox(h.bbox) : undefined
@@ -850,20 +1043,45 @@ export class TypesenseStreetIndex implements StreetIndex {
     const enoughFor = ({ h }: Plan): number => Math.min(h.limit ?? perPage, letterHintEnough)
     const named = ({ h, tokens, start, fields }: Plan, own: readonly SearchEngineMultiSearchResult[]): StreetHit[] =>
       own.flatMap(result => this.toHits((result.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false))
-        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, start))
+        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, start, tokens.slice(0, -1)))
     const wanted = (entry: Plan, own: readonly SearchEngineMultiSearchResult[]): number =>
       new Set(named(entry, own).map(hit => hit.document.id)).size
     const isAll = (result: SearchEngineMultiSearchResult): boolean => totalHits(result) <= (result.hits?.length ?? 0)
-    const further: Array<{ entry: Plan, counted: SearchEngineMultiSearchResult[], rest: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[] }> = []
+    // Readings that may be a town's streets, under any of their spellings.
+    const mayBeTown = new Set(plan.filter((entry) => {
+      const places = entry.towns === undefined ? undefined : results[entry.towns]
+      return !places || !!places.error || (places.hits as Array<Record<string, any>>).some(hit => namesOf(fromEngine(hit)).some(called => called.join(' ') === entry.tokens.slice(0, -1).join(' ')))
+    }).map(({ h }) => readingOf(h)))
+    // Piazza Dante in Rome is meant by `piazza dante ro` as well as Piazza Dante Rosati: `allNamed` has both, from the same pages.
+    const isInTownBegun = ({ h, tokens, start }: Plan, own: readonly SearchEngineMultiSearchResult[]): boolean => {
+      const words = tokens.slice(0, -1)
+      return !!wholeName(tokens, true) && own.flatMap(result => (result.hits ?? []) as Array<Record<string, any>>).map(fromEngine).some(document =>
+        namesOf(document).some(called => called.join(' ') === words.join(' ')) && startsAWord(document, PREFIX_FIELDS.filter(f => !h.fields || h.fields.includes(f)), start, words))
+    }
+    const isCalledThat = (entry: Plan, own: readonly SearchEngineMultiSearchResult[]): boolean => {
+      const hits = named(entry, own)
+      if (hits.some(hit => isNamedWithType(hit, entry.tokens))) return true
+      return !mayBeTown.has(readingOf(entry.h)) && hits.some(hit => goesOn(hit, entry.tokens.slice(0, -1), entry.start)) && !isInTownBegun(entry, own)
+    }
+    const further: Array<{ entry: Plan, counted: SearchEngineMultiSearchResult[], rest: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[], isAll: boolean }> = []
     for (const entry of plan) {
       const largest = entry.towns === undefined ? undefined : results[entry.towns]
-      if (largest) towns.set(entry.h, named(entry, [largest]).slice(0, MAX_TOWNS_BEGUN).map(hit => ({ ...hit, textScore: 1 })))
+      const single = entry.start.length === 1
+      if (largest && !single) towns.set(entry.h, named(entry, [largest]).slice(0, MAX_TOWNS_BEGUN).map(hit => ({ ...hit, textScore: 1 })))
       const own = entry.indices.map(i => results[i]!)
       if (own.some(result => !result || result.error)) continue
       const enough = enoughFor(entry)
       const near = own.length > 1 ? own[0]! : undefined
       const country = own.at(-1)!
+      if (totalHits(country) > depth * MAX_NAMED_PAGES) many.add(entry.h)
+      if (single && totalHits(country) <= depth * most) continue
+      looked.add(entry.h)
       if (near && wanted(entry, [near]) >= enough) {
+        answered.set(entry.h, own)
+        continue
+      }
+      if (isAll(country)) read.set(entry.h, own)
+      if (isAll(country) && isCalledThat(entry, own)) {
         answered.set(entry.h, own)
         continue
       }
@@ -874,21 +1092,26 @@ export class TypesenseStreetIndex implements StreetIndex {
         continue
       }
       const first = nearer ? near : country
-      if (!isAll(first) && !first.error && first.processingTimeMs <= this.settings.letterHintPageMs && wanted(entry, [first]) * most >= enough) {
+      if (isAll(first) || first.error || first.processingTimeMs > this.settings.letterHintPageMs) continue
+      // All of them where they are few and quick to read (`white co`, 452 in Canada), or else some, where that promises enough.
+      const all = Math.ceil(totalHits(first) / depth)
+      const count = !single && all <= MAX_NAMED_PAGES && readingMs(first, all) <= this.settings.letterHintPageMs ? all : most
+      if (count === all || wanted(entry, [first]) * most >= enough) {
         const search = searches[entry.indices.at(nearer ? 0 : -1)!]!
-        further.push({ entry, counted: nearer ? [first] : own, rest: nearer ? [country] : [], searches: Array.from({ length: most - 1 }, (_, page) => ({ ...search, offset: (page + 1) * depth })) })
+        further.push({ entry, isAll: !nearer && count === all, counted: nearer ? [first] : own, rest: nearer ? [country] : [], searches: Array.from({ length: count - 1 }, (_, page) => ({ ...search, offset: (page + 1) * depth })) })
       }
     }
     if (further.length) {
       const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal, options), options.signal)
-      for (const { entry, counted, rest, searches: asked } of further) {
+      for (const { entry, counted, rest, searches: asked, isAll } of further) {
         const pages = again.results.splice(0, asked.length)
-        if (pages.every(result => !result.error) && wanted(entry, [...counted, ...pages]) >= enoughFor(entry))
+        if (isAll && pages.every(result => !result.error)) read.set(entry.h, [...counted, ...pages])
+        if (pages.every(result => !result.error) && (wanted(entry, [...counted, ...pages]) >= enoughFor(entry) || (isAll && isCalledThat(entry, [...counted, ...pages]))))
           // The country's after all near the point: the list is cut before it is sorted by distance.
           answered.set(entry.h, [...counted, ...pages, ...rest])
       }
     }
-    return { answered, towns }
+    return { answered, towns, looked }
   }
 
   /**
@@ -897,30 +1120,112 @@ export class TypesenseStreetIndex implements StreetIndex {
    * The engine finds Canada's ten in a millisecond, and then takes 350 to try
    * every word that starts with `mo` in five fields (#343). So the names are
    * read, all of them, and those with the last word anywhere are the answer.
-   * Not when none is called just what was typed: `saint` in `rue principale
-   * saint an` begins the town, and a street that has it is another one.
+   * Not when none is called just what was typed, or goes on with the word begun
+   * (`docteur pe`, Docteur-Penfield): `saint` in `rue principale saint an`
+   * begins the town, and a street that has it is another one. With `misspelt`,
+   * those spelled almost like it (`rue de la cathedale mo`, `wialton st`). The
+   * names in `read` are known already, and those read here are added to it.
    */
-  private async allNamed(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<Map<StreetHypothesis, SearchEngineMultiSearchResult[]>> {
-    const answered = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
+  private async allNamed(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions, read: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, misspelt = false, many?: Set<StreetHypothesis>): Promise<Map<StreetHypothesis, Named>> {
+    const answered = new Map<StreetHypothesis, Named>()
     const plan = hypotheses.flatMap((h) => {
       const tokens = tokenize(h.text)
-      const words = wholeName(tokens, h.prefix ?? true)
+      const whole = wholeName(tokens, h.prefix ?? true)
+      const words = whole ?? (misspelt && tokens.length === 2 ? tokens.slice(0, 1) : undefined)
       if (!words || !nameFields(h).length || h.town !== undefined || h.categories?.length) return []
-      return [{ h, tokens, name: words.join(' '), search: { index: collection, ...this.namesPage(h, words, h.bbox ? cellsInBbox(h.bbox) : undefined, options.cutoffMs) } }]
+      const cells = h.bbox ? cellsInBbox(h.bbox) : undefined
+      const names = this.namesPage(h, words, cells, options.cutoffMs)
+      const typos = misspelt ? { num_typos: this.settings.numTypos } : {}
+      return [{ h, tokens, words, search: { index: collection, ...names, ...typos } }]
+    })
+    const { letterHintDepth: depth, letterHintPageMs } = this.settings
+    const settle = (entry: typeof plan[number], pages: SearchEngineMultiSearchResult[]): void => {
+      const { h, tokens, words } = entry
+      read.set(h, pages)
+      const having = this.toHits(pages.flatMap(page => page.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true).filter(misspelt ? isNear : isWhole)
+      const isIt = (hit: StreetHit): boolean => misspelt
+        ? isNamedWithType(hit, tokens, true) || (words.length > 1 && namesOf(hit.document).some(called => called.length === words.length))
+        : goesOn(hit, words, tokens.at(-1)!) || namesOf(hit.document).some(called => called.join(' ') === words.join(' '))
+      if (having.some(isIt)) answered.set(h, { pages, misspelt })
+    }
+    const asked = plan.filter((entry) => {
+      const pages = read.get(entry.h)
+      if (pages) settle(entry, pages)
+      return !pages
+    })
+    if (!asked.length) return answered
+    const { results } = await this.guarded('search', signal => this.askPages(asked.map(p => p.search), signal, options), options.signal)
+    const further = asked.flatMap((entry, i) => {
+      const first = results[i]
+      if (!first || first.error) return []
+      const pages = Math.ceil(totalHits(first) / depth)
+      if (pages <= 1) settle(entry, [first])
+      if (pages > MAX_NAMED_PAGES) many?.add(entry.h)
+      return pages > 1 && pages <= MAX_NAMED_PAGES && readingMs(first, pages) <= letterHintPageMs ? [{ entry, first, pages }] : []
+    })
+    if (further.length) {
+      const again = await this.guarded('search', signal => this.askPages(further.flatMap(({ entry, pages }) =>
+        Array.from({ length: pages - 1 }, (_, page) => ({ ...entry.search, offset: (page + 1) * depth }))), signal, options), options.signal)
+      for (const { entry, first, pages } of further) {
+        const rest = again.results.splice(0, pages - 1)
+        if (rest.every(result => !result.error)) settle(entry, [first, ...rest])
+      }
+    }
+    return answered
+  }
+
+  /**
+   * The hypotheses whose words before the last one few enough records have, in
+   * any field, to read them all (`ashdown close milton ke`: one). Those with the
+   * last word begun are all there is: the search as typed finds the same after
+   * trying every word that begins with `ke`, 180 ms in any country (#343). Where
+   * none has it and no word is long enough to be misspelt, nothing has, and
+   * what is left is the words without it. With `misspelt`, the records with the
+   * words almost as typed (`treharme road barri ba`), for those that none has as
+   * typed. Not the ones in `many`. `read` gets every hypothesis read to the end,
+   * and `absent` those whose words nothing has, where some may be dropped.
+   */
+  private async allWith(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions, read: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, many: ReadonlySet<StreetHypothesis>, absent: Set<StreetHypothesis>, misspelt = false): Promise<Map<StreetHypothesis, Named>> {
+    const answered = new Map<StreetHypothesis, Named>()
+    const plan = hypotheses.flatMap((h) => {
+      const tokens = tokenize(h.text)
+      const words = tokens.slice(0, -1)
+      const small = !!h.countries?.length && h.countries.every(country => SMALL_COUNTRIES.has(country))
+      const mayErr = h.typos !== false && words.some(word => typoBudget(word, h.shortTypos) > 0)
+      // A longer last word begins few others, and words that every street has are never few, but in a small country.
+      const begun = /^[a-z0-9]{1,2}$/.test(tokens.at(-1) ?? '')
+      const worth = (begun && words.some(word => !COMMON_WORDS.has(word))) || (small && tokens.at(-1)!.length > 1)
+      if (h.prefix === false || !words.length || many.has(h) || h.town !== undefined || h.categories?.length || (misspelt && !mayErr) || !worth) return []
+      const search = this.searchParams({ ...h, prefix: false, typos: misspelt, dropTokens: false, limit: this.settings.letterHintDepth }, words, h.bbox ? cellsInBbox(h.bbox) : undefined, options.cutoffMs)
+      return [{ h, tokens, mayErr, search: { index: collection, ...search, limit: this.settings.letterHintDepth } }]
     })
     if (!plan.length) return answered
     const { letterHintDepth: depth, letterHintPageMs } = this.settings
-    const { results } = await this.guarded('search', signal => this.askPages(plan.map(p => p.search), signal, options), options.signal)
-    const settle = ({ h, tokens, name }: typeof plan[number], pages: SearchEngineMultiSearchResult[]): void => {
-      const having = this.toHits(pages.flatMap(page => page.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true).filter(isWhole)
-      if (having.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some(own => tokenize(foldText(own)).join(' ') === name))) answered.set(h, pages)
+    const settle = ({ h, tokens, mayErr }: typeof plan[number], pages: SearchEngineMultiSearchResult[]): void => {
+      read.set(h, pages)
+      const hits = this.toHits(pages.flatMap(page => page.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true)
+      const last = tokens.at(-1)!
+      // The letter has to begin another word. An answer here ends the search for other spellings, and `ø. farimagsgade
+      // københavn k` has its `ø` in København Ø and its `k` in København: `østr` was not looked for in København K.
+      const elsewhere = last.length > 2 || hits.some(hit => isNear(hit) && startsAWord(hit.document, PREFIX_FIELDS, last, tokens.slice(0, -1)))
+      if (hits.some(misspelt ? isNear : isWhole)) {
+        if (elsewhere) answered.set(h, { pages, misspelt })
+      }
+      else if (!pages.some(page => totalHits(page)) && (misspelt || !mayErr)) {
+        // One word that nothing has leaves nothing to drop.
+        if (h.dropTokens && tokens.length > 2) absent.add(h)
+        else answered.set(h, { pages, misspelt, none: true })
+      }
+      else if (!mayErr && hits.some(isNear)) answered.set(h, { pages, misspelt: true })
+      else if (!mayErr) answered.set(h, { pages, misspelt: false, none: true })
     }
+    const { results } = await this.guarded('search', signal => this.askPages(plan.map(p => p.search), signal, options), options.signal)
     const further = plan.flatMap((entry, i) => {
       const first = results[i]
       if (!first || first.error) return []
       const pages = Math.ceil(totalHits(first) / depth)
       if (pages <= 1) settle(entry, [first])
-      return pages > 1 && pages <= MAX_NAMED_PAGES && first.processingTimeMs * pages <= letterHintPageMs ? [{ entry, first, pages }] : []
+      return pages > 1 && pages <= (entry.tokens.at(-1)!.length === 1 ? MAX_LETTER_PAGES : MAX_NAMED_PAGES) && readingMs(first, pages) <= letterHintPageMs ? [{ entry, first, pages }] : []
     })
     if (further.length) {
       const again = await this.guarded('search', signal => this.askPages(further.flatMap(({ entry, pages }) =>
@@ -938,27 +1243,61 @@ export class TypesenseStreetIndex implements StreetIndex {
     const prepared = hypotheses.map((h) => {
       const tokens = tokenize(h.text)
       const hint = letterHint(tokens, h.prefix ?? true)
-      // A trailing letter is searched as the words before it, whole and deeper;
+      // A trailing letter or two are searched as the words before them, whole and deeper;
       // `toHits` keeps the hits with a word starting with it.
-      const engine = hint
+      // A number of a digit or two is searched whole first: the engine takes 220 ms for every number `83` begins, postcodes too (#343).
+      const number = tokens.length === 1 && (h.prefix ?? true) && /^\d{1,2}$/.test(tokens[0]!)
+      const engine = number ? { h: { ...h, prefix: false }, tokens } : hint
         ? { h: { ...h, prefix: false, limit: Math.max(h.limit ?? this.settings.perPage, this.settings.letterHintDepth) }, tokens: tokens.slice(0, -1) }
         : { h, tokens }
-      return { h, tokens, hint, engine }
+      return { h, tokens, hint, engine, number }
     })
     const towns = prepared.some(p => p.h.town !== undefined) && await this.keepsTowns(collection, options.signal)
     const asked = prepared.filter(p => (p.tokens.length || p.h.categories?.length) && (p.h.town === undefined || towns))
     if (!asked.length) return hypotheses.map(() => [])
     const { cutoffMs } = options
     const nearby = await this.nearFirst(collection, asked.map(p => p.h), options)
-    const { answered: early, towns: begun } = await this.namesFirst(collection, asked.map(p => p.h).filter(h => !nearby.has(h)), options)
-    const known = await this.allNamed(collection, asked.map(p => p.h).filter(h => !nearby.has(h) && !early.has(h)), options)
+    const read = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
+    const many = new Set<StreetHypothesis>()
+    const { answered: early, towns: begun, looked } = await this.namesFirst(collection, asked.map(p => p.h).filter(h => !nearby.has(h)), options, read, many)
+    const known = new Map<StreetHypothesis, Named>()
+    const open = (): StreetHypothesis[] => asked.map(p => p.h).filter(h => !nearby.has(h) && !early.has(h) && !known.has(h))
+    // Another spelling (`harbor st` for `harbour st`) adds only the names it has, once one is answered.
+    const addSpellings = (names: ReadonlyMap<StreetHypothesis, SearchEngineMultiSearchResult[]>, misspelt = false): void => {
+      const answered = new Set([...early.keys(), ...[...known].filter(([, { none }]) => !none).map(([h]) => h)].map(readingOf))
+      for (const h of open()) {
+        const pages = names.get(h)
+        if (pages && answered.has(readingOf(h))) known.set(h, { pages, misspelt })
+      }
+    }
+    addSpellings(read)
+    for (const [h, names] of await this.allNamed(collection, open(), options, read, false, many)) known.set(h, names)
+    addSpellings(read)
+    const withWords = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
+    const absent = new Set<StreetHypothesis>()
+    for (const [h, names] of await this.allWith(collection, open(), options, withWords, many, absent)) known.set(h, names)
+    addSpellings(withWords)
+    const unknown = open().filter(h => h.typos !== false && read.get(h)?.every(page => totalHits(page) === 0))
+    if (unknown.length) {
+      const near = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
+      for (const [h, names] of await this.allNamed(collection, unknown, options, near, true)) known.set(h, names)
+      addSpellings(near, true)
+    }
+    const nowhere = open().filter(h => withWords.get(h)?.every(page => totalHits(page) === 0))
+    if (nowhere.length) {
+      const near = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
+      for (const [h, names] of await this.allWith(collection, nowhere, options, near, many, absent, true)) known.set(h, names)
+      addSpellings(near, true)
+    }
+    // Nothing has the words before the last, so it is dropped whatever it begins, and trying that takes 130 ms or more.
     const searchable = asked.filter(p => !early.has(p.h) && !nearby.has(p.h) && !known.has(p.h))
+      .map(p => absent.has(p.h) && !p.hint ? { ...p, engine: { h: { ...p.h, prefix: false }, tokens: p.tokens.slice(0, -1) } } : p)
 
     // Build one multi-search request per keystroke. When a hypothesis requests
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
-    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean, named?: boolean }> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean, named?: Named }> = []
     const later = new Map<number, Array<'country' | 'kind'>>()
     const push = (p: typeof searchable[number], cells: readonly number[] | undefined): number => {
       const idx = searches.length
@@ -987,7 +1326,23 @@ export class TypesenseStreetIndex implements StreetIndex {
       }
     }
 
-    const results = searches.length ? [...(await this.guarded('search', signal => this.askPages(searches, signal, options), options.signal)).results] : []
+    const results: SearchEngineMultiSearchResult[] = []
+    const ask = async (indices: number[]): Promise<void> => {
+      if (!indices.length) return
+      const answers = await this.guarded('search', signal => this.askPages(indices.map(i => searches[i]!), signal, options), options.signal)
+      indices.forEach((i, n) => { results[i] = answers.results[n]! })
+    }
+    // Three words or more are often all of an address, and then a page has every street with them, wherever the point
+    // is: `rue de téhéran paris 8e arro` takes the engine 6 ms, and another 110 to look for more near by (#343).
+    const byPoint = new Map(plan.filter(({ p, indices, hinted }) => indices.length > 1 && !hinted && p.engine.tokens.length > 2).map(entry => [entry.indices[0]!, entry]))
+    await ask(searches.map((_, i) => i).filter(i => !byPoint.has(i)))
+    for (const [i, { p, indices }] of byPoint) {
+      const all = results[indices[1]!]
+      if (!all || all.error || totalHits(all) > all.hits.length || !this.toHits(all.hits as Array<Record<string, any>>, p.h, p.tokens, 1, true).some(isWhole)) continue
+      byPoint.delete(i)
+      results[i] = { ...all, hits: [], estimatedTotalHits: 0 }
+    }
+    await ask([...byPoint.keys()])
 
     // Other kinds or countries took places on a full page (`starbucks`): ask
     // with the filter after all. With this many hits it costs little.
@@ -996,9 +1351,14 @@ export class TypesenseStreetIndex implements StreetIndex {
     for (const { p, indices } of plan) {
       for (const i of indices) {
         const missing = this.crowdedOut(p.engine.h, later.get(i) ?? [], results[i], i === indices.at(-1))
-        if (!missing.length) continue
+        const tooFew = p.number && indices.every(n => totalHits(results[n]) < (p.h.limit ?? this.settings.perPage))
+        if (!missing.length && !tooFew) continue
         crowded.push(i)
-        searches[i] = { ...searches[i]!, filter_by: missing.reduce(and, searches[i]!.filter_by as string) }
+        searches[i] = {
+          ...searches[i]!,
+          ...(missing.length ? { filter_by: missing.reduce(and, searches[i]!.filter_by as string) } : {}),
+          ...(tooFew ? { prefix: this.searchParams(p.h, p.tokens).prefix } : {}),
+        }
       }
     }
     if (crowded.length) {
@@ -1021,18 +1381,20 @@ export class TypesenseStreetIndex implements StreetIndex {
     // for avenue). If not ("west k"), the engine looks for the letter itself,
     // as a filter: a page of a word this common costs as much as the first, and
     // three more of them left no time for an answer (#262).
-    const hasEnough = (entry: typeof plan[number], i: number): boolean => {
+    const enoughFor = ({ p }: typeof plan[number]): number => Math.min(p.h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
+    const namesWith = (entry: typeof plan[number], result: (typeof results)[number] | undefined): number => {
       const { h, tokens, hint } = entry.p
-      return this.toHits((results[i]?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false)
+      return this.toHits((result?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false)
         .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, nameFields(h), hint!, tokens.slice(0, -1)))
-        .length >= Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
+        .length
     }
+    const hasEnough = (entry: typeof plan[number], i: number): boolean => namesWith(entry, results[i]) >= enoughFor(entry)
     const fillsAnswer = (entry: typeof plan[number], i: number): boolean => totalHits(results[i]) <= (results[i]?.hits?.length ?? 0) || hasEnough(entry, i)
     // Enough around the point are an answer, beside the country's first page (#343).
     const isAnswered = (entry: typeof plan[number]): boolean => (entry.indices.length > 1 && hasEnough(entry, entry.indices[0]!)) || entry.indices.every(i => fillsAnswer(entry, i))
     const prefixFields = (h: StreetHypothesis): Array<typeof PREFIX_FIELDS[number]> => PREFIX_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const depth = this.settings.letterHintDepth
-    type Asked = { i: number, search: SearchEngineMultiSearchQuery }
+    type Asked = { i: number, search: SearchEngineMultiSearchQuery, more?: (r: (typeof results)[number]) => Asked[] }
     const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void, more?: (r: (typeof results)[number]) => Asked[] }> = []
     const add = (i: number, search: SearchEngineMultiSearchQuery, more?: (r: (typeof results)[number]) => Asked[]): void => {
       followUps.push({
@@ -1075,10 +1437,21 @@ export class TypesenseStreetIndex implements StreetIndex {
             max_filter_by_candidates: this.settings.maxCandidates,
           }
           // The page may be full of the streets of a town with that word (Oak Park for "oak s"), so the names are
-          // looked through before the filter, which takes near a point up to a second (#343).
+          // looked through before the filter, which takes near a point up to a second (#343). Then three more pages
+          // of them, where one is quick and has its share: for "rue d" in Canada 60 ms each, and the filter 525.
           const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.namesPage(entry.p.h, entry.p.engine.tokens)
-          if (search.query_by === query_by || !query_by) add(i, filtered)
-          else add(i, { ...search, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold }, () => fillsAnswer(entry, i) || isAnswered(entry) ? [] : [{ i, search: filtered }])
+          const names = { ...search, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold }
+          const asTyped = (): Asked[] => fillsAnswer(entry, i) || isAnswered(entry) ? [] : [{ i, search: filtered }]
+          const deeper = (first: (typeof results)[number]): Asked[] => {
+            if (first.error || totalHits(first) <= depth || first.processingTimeMs > this.settings.letterHintPageMs || Number(search.limit) !== depth
+              || namesWith(entry, first) * this.settings.letterHintPages < enoughFor(entry)) return asTyped()
+            const count = Math.min(this.settings.letterHintPages, Math.ceil(totalHits(first) / depth)) - 1
+            // Once, after the last of them.
+            return asTyped().length ? Array.from({ length: count }, (_, page) => ({ i, search: { ...names, offset: (page + 1) * depth }, ...(page === count - 1 ? { more: asTyped } : {}) })) : []
+          }
+          // `namesFirst` looked through them already, but for a point near which it had to look too.
+          if (search.query_by === query_by || !query_by || (looked.has(entry.p.h) && entry.indices.length === 1)) add(i, filtered)
+          else add(i, names, deeper)
         }
       }
       else {
@@ -1131,7 +1504,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         for (let asked = followUps.splice(0); asked.length; asked = followUps.splice(0)) {
           const again = await this.guarded('search', signal => this.askPages(asked.map(f => f.search), signal, options), options.signal)
           asked.forEach((f, n) => f.apply(again.results[n]!))
-          asked.forEach((f, n) => f.more?.(again.results[n]!).forEach(({ i, search }) => add(i, search)))
+          asked.forEach((f, n) => f.more?.(again.results[n]!).forEach(({ i, search, more }) => add(i, search, more)))
         }
         for (const entry of unsettled)
           entry.namesOnly = entry.indices.some(i => totalHits(results[i]) > depth * this.settings.letterHintPages) && isAnswered(entry)
@@ -1148,10 +1521,10 @@ export class TypesenseStreetIndex implements StreetIndex {
     for (const p of asked) {
       const found = early.get(p.h)
       if (found)
-        plan.push({ p: { ...p, hint: twoLetterStart(p.tokens, true) }, indices: found.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: true, namesOnly: true })
+        plan.push({ p: { ...p, hint: begunWord(p.tokens, true) }, indices: found.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: true, namesOnly: true })
       const all = known.get(p.h)
       if (all)
-        plan.push({ p: { ...p, hint: undefined }, indices: all.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: false, completed: true, named: true })
+        plan.push({ p: { ...p, hint: undefined }, indices: all.pages.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: false, completed: true, named: all })
     }
 
     // Normalize textMatch across ALL hypotheses together so a weak match in one
@@ -1197,9 +1570,15 @@ export class TypesenseStreetIndex implements StreetIndex {
         const limit = entry.p.h.limit ?? this.settings.perPage
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
-      // Only the words before the last were searched for, and `allNamed` saw that some have it too.
+      // Only the words before the last were searched for, and `allNamed` or `allWith` saw whether some have it too.
       if (entry.named)
-        hits = hits.filter(isWhole)
+        hits = hits.filter(entry.named.none ? hit => !!hit.droppedTokens : entry.named.misspelt ? isNear : isWhole)
+      const last = entry.p.tokens.at(-1) ?? ''
+      if (entry.named && !entry.named.none && last.length <= 2) {
+        // As above: in a word not typed yet, where one has it.
+        const other = hits.filter(hit => startsAWord(hit.document, prefixFields(entry.p.h), last, entry.p.tokens.slice(0, -1)))
+        if (other.length) hits = other
+      }
       if (entry.completed) {
         const full = hits.filter(hit => !hit.droppedTokens)
         if (full.length) hits = full

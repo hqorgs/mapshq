@@ -28,6 +28,7 @@ import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
 import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
+import { hostReport } from '../Support/hostReport'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { isAtPostcode } from './atPostcode'
@@ -121,7 +122,7 @@ export interface SuggestRequest {
   params: GeoParams
   /** Attach ranking score parts (secret keys only; the action decides). */
   debug?: boolean
-  /** Also answer what the engine was asked and how long it took (`debug_searches`): for MapsHQ's own keys. */
+  /** Also answer what the engine was asked and how long it took (`debug_searches`), and what the host is short of (`debug_host`): for MapsHQ's own keys. */
   engine?: boolean
   /**
    * The query is finished, not being typed (`/v1/search`): its last word is
@@ -473,6 +474,8 @@ function namesOf(town: StreetDocument, typed: string): string[] {
  * Sainte-Marie, for the engine completes a word to a few of those that start
  * with it. Undefined when most of the streets found have the word in their
  * name: `rue du gen` is General de Gaulle's street, not one in Gennevilliers.
+ * Two letters count where a street is named before them in a known country
+ * (`rue victor hugo pa`), and they are no region's code (`main st il`, #394).
  */
 function townBeingTyped(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns: BigTowns): { towns: string[], street: string } | undefined {
   if (search.prefix === false)
@@ -483,7 +486,9 @@ function townBeingTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
     if (n >= words.length)
       continue
     const tail = words.slice(-n).join(' ')
-    if (tail.length < MIN_TOWN_PREFIX || !/^[a-z]/.test(tail))
+    const two = /^[a-z]{2}$/.test(tail) && words.length > 2 && !!(search.countries?.length || reading.spokenIn?.length)
+      && !streets.some(({ document }) => document.region?.includes(tail))
+    if ((tail.length < MIN_TOWN_PREFIX && !two) || !/^[a-z]/.test(tail))
       continue
     const all = towns.startingWith(tail, search.countries)
     if (!all.length)
@@ -1231,7 +1236,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (request.debug)
     (body as ResultEnvelope & { debug?: DebugEntry[] }).debug = ranked.slice(0, publicIds.length).map((r, i) => debugEntry(r, publicIds[i]!, hypotheses[r.hypothesis ?? 0]))
   if (request.engine)
-    (body as ResultEnvelope & { debug_searches?: EngineRound[] }).debug_searches = engine
+    Object.assign(body, { debug_searches: engine, debug_host: hostReport() })
   lap('format')
 
   return { body, timings, degraded: tier1Result.degraded || townsDegraded || degraded || unitsDegraded, ...(release ? { release } : {}) }

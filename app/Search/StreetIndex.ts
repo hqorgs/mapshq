@@ -178,7 +178,8 @@ export interface StreetHit {
 export interface EngineRound {
   /** Its whole time, the wait for the engine included. */
   ms: number
-  searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number }>
+  /** `kept`: answered from what the engine said before, without asking it. */
+  searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number, kept?: true }>
 }
 
 export interface SearchOptions {

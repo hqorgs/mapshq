@@ -244,7 +244,11 @@ async function buildCoverageReport(): Promise<CoverageReport> {
       ? row.level as ReportLevel
       : 'not_covered'
 
-    const knownGaps = [...(plan?.knownGaps ?? [])]
+    // The matrix describes the next build: what it says of a source holds once the live release has it.
+    const knownGaps = [
+      ...(plan?.knownGaps ?? []),
+      ...(plan?.sourceGaps ?? []).filter(gap => gap.sources.every(slug => usable.includes(slug))).map(gap => gap.text),
+    ]
     const blocked = named.filter(slug => !credits.has(slug))
     if (blocked.length)
       knownGaps.push(`Left out because the licence review did not approve them: ${blocked.map(s => matrixSources.get(s)?.name ?? s).join(', ')}.`)

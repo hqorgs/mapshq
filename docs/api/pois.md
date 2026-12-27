@@ -144,7 +144,8 @@ https://opensource.foursquare.com/places-notice-txt/ and is reproduced here as p
 
 **Changes made by MapsHQ.** Overture transformed Foursquare's records to the Overture places schema
 and conflated them with its other sources. MapsHQ then keeps only places that are open, named,
-categorized and above the confidence and importance cut-offs. It keeps the primary name, up to
+categorized and above the confidence and importance cut-offs, and leaves out those whose point is
+plainly not their own. It keeps the primary name, up to
 eight other names (the brand's name among them), the category, the address and the point, folds
 the names for search, and reformats the address for its country. No other attribute is kept.
 

@@ -12,6 +12,10 @@ on:
         type: choice
         options: [smoke, '20', '50', '100']
         default: '50'
+      seed:
+        description: Which addresses the load types (empty for others on each run)
+        type: string
+        default: ''
       during_import:
         description: Run only the weekly during-import latency check
         type: boolean
@@ -79,11 +83,13 @@ jobs:
           LOADTEST_BASE_URL: ${{ vars.LOADTEST_BASE_URL }}
           LOADTEST_API_KEY: ${{ secrets.LOADTEST_API_KEY }}
           MAPS_REFRESH_REPORT_EMAIL: ${{ vars.MAPS_REFRESH_REPORT_EMAIL }}
+          SEED: ${{ inputs.seed }}
         run: |
           PROFILE="${{ inputs.profile || '50' }}"
           bun buddy maps:loadtest \
             --base-url "$LOADTEST_BASE_URL" \
             --profile "$PROFILE" \
+            --seed "${SEED:-$GITHUB_RUN_NUMBER}" \
             --key "$LOADTEST_API_KEY" \
             --notify
 

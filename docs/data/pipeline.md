@@ -154,6 +154,11 @@ The points-of-interest step scans the whole places theme, so it runs only while
 `config.mapshq.poi.enabled` is set, or when named (`--only pois`, or `buddy maps:pois` with its own
 `--min-confidence` and `--max-documents`). It keeps open, named, categorized places at or above
 `poi.minConfidence`, scores them (`poiImportance`), and keeps the `poi.maxDocuments` most important.
+It leaves out places whose point is not their own (`misplacedPoisSql`, #392): ten or more at one point
+that name as many different streets, and every place of a postcode where at least a hundred, and half of
+its own, stand on such points. Overture 2026-12-16.0 has some 43,000 of the first kind, and gives 36,504
+places from all over Germany the postcode of Groß-Umstadt (64823; 737 in 2026-11-18.0). The report
+counts them per country as `misplaced`.
 The output is sorted by id, so two builds of one release are byte-identical.
 
 `tier1-<release>.sqlite` is the whole Tier 1 index as `MAPS_ENGINE=sqlite` serves it. A host on
@@ -201,7 +206,8 @@ The release's manifest, the release gate and publication to the artifacts bucket
 - **Duplicates.** Same `(cut, country, postcode or folded locality, folded street, number, unit)`
   and within 75 m of the group's best row: one address. The best row is chosen by placement class
   (rooftop or entrance, unknown, parcel, range), then provider rank (national register and
-  Overture, NAD, OpenAddresses, TIGER, GeoNames, OSM), then slug and record id.
+  Overture, NAD, OpenAddresses, businesses' own addresses (`overture-business-*`, #396), TIGER,
+  GeoNames, OSM), then slug and record id.
 - **Ambiguous.** Same key, farther than 75 m: both kept, both flagged. Never a street-only row
   (no number, OS Open Names): one road name twice in a postcode district is two stretches of road.
 - **Separate layers.** A provider in `SEPARATE_PROVIDERS` (the OSM gap layer, licence row S31)
@@ -478,7 +484,8 @@ People type these addresses, so they are cleaned first:
 
 Only streets with a business are known this way, so the country's level stays `place`
 (`app/Coverage/level.ts`) and its page says what there is. Where one of them gets a register,
-the register wins where the two overlap: a business's house is `parcel`, the lowest placement but one.
+the register wins where the two overlap: a business's house is `parcel`, the lowest placement but one,
+and where the register's is `parcel` too, as Ireland's is, a business ranks below every register (#396).
 
 ## Parts of town in brackets (#378)
 

@@ -20,6 +20,7 @@ import {
   POI_IMPORTANCE_SHARE,
   poiId,
   poiImportance,
+  misplacedPoisSql,
   poiRowsSql,
   poiSourceSlug,
   splitAddressLine,
@@ -229,11 +230,41 @@ describe('BuildPoisJob (#145)', () => {
     expect(rows.find(r => r.id === 'p7')!.brand).toBe('SNCF')
   })
 
+  it('tells places apart from those a geocoder put on a point that is not theirs (#392)', async () => {
+    const row = (id: string, line: string | null, postcode: string, lat: number, lng: number): string =>
+      `('${id}', ${line === null ? 'NULL' : `'${line}'`}, '${postcode}', 'DE', ${lat}::DOUBLE, ${lng}::DOUBLE)`
+    const streets = ['Aarstraße', 'Borngasse', 'Dorfstraße', 'Estweg', 'Fasanenweg', 'Hafengasse', 'Industriestraße', 'Pragstraße', 'Reutergasse', 'Triftstraße', 'Vorstadt', 'Αθηνάς']
+    const rows = [
+      // 120 places of 12 streets on 10 houses, and 40 alone on a house, all given one postcode.
+      ...Array.from({ length: 120 }, (_, i) => row(`lost${i}`, `${streets[i % 12]} ${1 + i % 10}`, '64823', 49.874 + Math.floor(i / 12) / 1000, 8.8869)),
+      ...Array.from({ length: 40 }, (_, i) => row(`alone${i}`, `Im Seestall ${i}`, '64823', 49.88 + i / 1000, 8.9)),
+      // A mall: many places at a point, one street in several spellings, and some without a line.
+      ...Array.from({ length: 30 }, (_, i) => row(`mall${i}`, i % 5 ? `Limbecker Platz ${i}${i % 2 ? ', Laden' : ''}` : null, '45127', 51.4585, 7.0069)),
+      // A city's middle holds twelve lost ones; the rest of its postcode is fine.
+      ...streets.map((s, i) => row(`middle${i}`, `${s} 5`, '10117', 52.52, 13.405)),
+      ...Array.from({ length: 20 }, (_, i) => row(`berlin${i}`, `Friedrichstraße ${i}`, '10117', 52.51 + i / 1000, 13.39)),
+      // Nine streets at a point are not enough.
+      ...streets.slice(0, 9).map((s, i) => row(`nine${i}`, `${s} 1`, '20095', 53.55, 10)),
+    ]
+    const sql = misplacedPoisSql(`SELECT * FROM (VALUES ${rows.join(', ')}) t(id, street_line, postcode, country, lat, lng)`)
+    const got = await Array.fromAsync(duckdbRows<{ id: string, misplaced: boolean }>(sql))
+    expect(got.length).toBe(rows.length)
+    const counts: Record<string, [number, number]> = {}
+    for (const { id, misplaced } of got) {
+      const kind = id.replace(/\d+$/, '')
+      counts[kind] ??= [0, 0]
+      counts[kind][misplaced ? 1 : 0]++
+    }
+    // Kept and left out.
+    expect(counts).toEqual({ lost: [0, 120], alone: [0, 40], mall: [30, 0], middle: [0, 12], berlin: [20, 0], nine: [9, 0] })
+  })
+
   it('keeps approved countries above the cut-off, sorted and the same on every run', async () => {
     const outDir = join(root, 'out')
     const report = await buildPois({ countries: ['FR', 'DE', 'ES'], overtureRelease: '2026-11-18.0', input, outDir, minConfidence: 0.6, maxDocuments: 100 })
     // Germany's source is blocked and Spain has none: only France is read.
     expect(report.counts).toEqual({ FR: 3 })
+    expect(report.misplaced).toEqual({})
     expect(report).toMatchObject({ pois: 3, candidates: 3, minImportance: 0, minConfidence: 0.6, maxDocuments: 100 })
     const docs = read(report.file)
     expect(docs.map(d => d.d_name).sort()).toEqual(['Boulangerie', 'Gare de Lyon', 'Louvre'])

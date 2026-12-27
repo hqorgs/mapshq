@@ -54,15 +54,21 @@ du -sh "$(jq -r .dir /data/maps/current.json)"  # the Tier 2 files that should f
 
 ## 4. The Bun processes
 
-`main` and `api` each have a `MemoryHigh` in `config/cloud.ts` (768M and 384M). Past it the
+`main` and `api` each have a `MemoryHigh` in `config/cloud.ts` (768M and 640M). Past it the
 kernel swaps the process out and makes it wait: pages take seconds while `free` and the log look
-normal. `CheckSiteMemoryJob` alerts when one needs 85% (warning) or 100% (critical) of its limit,
+normal. The website passes `/v1` and `/api` on to `api` and answers 504 after 30 seconds, so those
+fail on both hosts while its own pages load. `CheckSiteMemoryJob` alerts when one needs 85% (warning) or 100% (critical) of its limit,
 swapped memory included, or is stalled for 5% or 20% of five minutes. By hand:
 
 ```sh
 C=$(ls -d '/sys/fs/cgroup/system.slice/system-mapshq\x2dmain.slice/'*.service | tail -1)
 grep '^anon ' "$C/memory.stat"; cat "$C/memory.swap.current" "$C/memory.high" "$C/memory.pressure"
 ```
+
+Without a login on the host: `/v1/suggest` with `debug=1` and a key with the `internal` scope answers
+the same figures in `debug_host`, with the engine's memory, the load, and how much of the time
+something waited for the CPU, the disk or memory. The `Load test & latency budget` workflow prints
+them for a query that ends in `?`.
 
 `anon` plus swap is what it needs. If that is steady and above the limit, raise the limit. A process that
 keeps growing until it is killed is a leak: open an issue with the BugHQ and journal evidence,

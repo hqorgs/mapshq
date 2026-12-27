@@ -149,9 +149,11 @@ describe('GET /v1/suggest (#53)', () => {
 
     // What the engine was asked is for MapsHQ's own keys alone.
     expect(body).not.toHaveProperty('debug_searches')
+    expect(body).not.toHaveProperty('debug_host')
     const internal = await testKey(['geocode', 'debug', 'internal'])
-    const own = await (await http.get('/v1/suggest', { query: { q: '1600 pennsy', debug: '1' }, headers: internal.headers })).json<Body & { debug_searches?: unknown[] }>()
+    const own = await (await http.get('/v1/suggest', { query: { q: '1600 pennsy', debug: '1' }, headers: internal.headers })).json<Body & { debug_searches?: unknown[], debug_host?: { uptimeSeconds: number } }>()
     expect(own.debug_searches).toBeArray()
+    expect(own.debug_host?.uptimeSeconds).toBeNumber()
     const unasked = await (await http.get('/v1/suggest', { query: { q: '1600 pennsy' }, headers: internal.headers })).json()
     expect(unasked).not.toHaveProperty('debug_searches')
 

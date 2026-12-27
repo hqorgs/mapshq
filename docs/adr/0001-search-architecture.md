@@ -1,6 +1,6 @@
 # ADR 0001: Search architecture
 
-- Status: accepted. Memory figures measured in B0 (#4), B1 (#5) and B5 (#8); latency (B2, #6) misses the 60 ms p95 on both machine types ([results](../benchmarks/b2.md)), so how short last words are answered is open again (#3).
+- Status: accepted. Memory figures measured in B0 (#4), B1 (#5) and B5 (#8); latency (B2, #6) misses the 60 ms p95 on both machine types ([results](../benchmarks/b2.md)), so how short last words are answered is open again (#3). Since #343 production answers 95% of the load test within 53.0 ms in the API right after a deploy and 44.7 ms half an hour later, at 50 requests a second, with kept answers and no import running.
 - Issue: #3
 
 ## Context

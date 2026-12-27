@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
-import { askAgain, budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
+import { GOLDEN_DIR, readGoldenFile } from '../../../app/Search/goldenSearch'
+import { askAgain, budgetFailures, errorsAllowed, failureReason, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, typistsAt, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -13,6 +16,25 @@ describe('load test (#61)', () => {
     expect(changed).toBeGreaterThan(0.05)
     expect(changed).toBeLessThan(0.15)
     expect(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 })).toEqual(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 }))
+  })
+
+  it('types addresses of every country in a short run, others for another seed (#343)', async () => {
+    const order = async (seed?: number) => (await loadAddresses(seed === undefined ? {} : { seed })).map(a => a.q)
+    const [first, again, other] = [await order(), await order(1), await order(2)]
+    expect(again).toEqual(first)
+    expect(other.slice(0, 250).filter(q => first.slice(0, 250).includes(q)).length).toBeLessThan(25)
+    const golden = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f)).flatMap(f => readGoldenFile(join(GOLDEN_DIR, f)).filter(r => r.class === 'clean'))
+    const countryOf = new Map(golden.map(r => [r.q, r.country]))
+    expect(new Set(first.slice(0, 250).map(q => countryOf.get(q)).filter(Boolean)).size).toBeGreaterThan(20)
+  })
+
+  it('lets as many people type side by side as the rate takes (#343)', () => {
+    expect([typistsAt(1), typistsAt(20), typistsAt(50)]).toEqual([1, 4, 10])
+    const addresses = ['rue a', 'via bb', 'calle'].map(q => ({ q }))
+    const alone = prefixStreams(addresses, { typoRate: 0 }).map(a => a.q)
+    const together = prefixStreams(addresses, { typoRate: 0, typists: 2 }).map(a => a.q)
+    expect(together).toEqual(['rue', 'via', 'rue a', 'via b', 'cal', 'via bb', 'call', 'calle'])
+    expect(together.toSorted()).toEqual(alone.toSorted())
   })
 
   it('names the slowest searches, each text once, as they can be asked for again (#343)', () => {
@@ -70,6 +92,12 @@ describe('load test (#61)', () => {
   it('reads stage durations from Server-Timing', () => {
     expect(parseServerTiming('parse;dur=3.1, tier1;dur=7.1, total;desc="x";dur=12')).toEqual({ parse: 3.1, tier1: 7.1, total: 12 })
     expect(parseServerTiming(null)).toEqual({})
+  })
+
+  it('says of a failed answer whether the API sent it (#393)', () => {
+    expect(failureReason('{"code":"unavailable","detail":"Search is starting."}')).toBe('unavailable: Search is starting.')
+    expect(failureReason('{"code":"internal_error"}')).toBe('internal_error')
+    expect(failureReason('<h1>502 Bad Gateway</h1>')).toBe('not from the API')
   })
 
   it('reads the result cache outcome from Server-Timing (#60)', () => {
@@ -169,6 +197,10 @@ describe('load test (#61)', () => {
     expect(sent).toBeGreaterThanOrEqual(1007)
     expect(sent).toBeLessThan(1015)
     expect(stopped).toMatchObject({ requests: sent, stoppedOf: 6000 })
+    // A verdict without a reason sent people looking in the wrong place (#393): what failed, and when.
+    expect(stopped.failed!.map(f => f.what)).toEqual(expect.arrayContaining(['503', 'no answer (Error)']))
+    expect(stopped.failed!.reduce((n, f) => n + f.count, 0)).toBeGreaterThanOrEqual(7)
+    expect(Math.min(...stopped.failed!.map(f => f.fromMs))).toBeGreaterThanOrEqual(1000 * 20)
     const failures = budgetFailures(stopped, { p50: 20, p95: 60 })
     expect(failures).toHaveLength(2)
     expect(failures[1]).toStartWith(`stopped after ${sent} of 6000 requests`)

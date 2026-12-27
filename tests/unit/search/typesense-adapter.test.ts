@@ -9,10 +9,10 @@ import { tsCloud } from '../../../config/cloud'
 import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
 import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
-import { cellsInBbox, collectionName, geoCell, letterHint, onlyCommon, releaseOfCollection, townKey, twoLetterStart, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
+import { cellsInBbox, collectionName, geoCell, letterHint, onlyCommon, releaseOfCollection, townKey, begunWord, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
-function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number } = {}) {
+function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number | ((search: Record<string, unknown>) => number), ms?: number } = {}) {
   const calls: Array<Array<Record<string, unknown>>> = []
   const driver = {
     getIndex: async () => ({}),
@@ -28,7 +28,7 @@ function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown
         if (Number(s.limit) > 50)
           return { index: s.index, hits: [], query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: 0, error: { status: 422, message: 'Only upto 50 hits can be fetched per page.' } }
         const hits = typeof options.hits === 'function' ? options.hits(s) : options.hits ?? []
-        return { index: s.index, hits, query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: options.found ?? hits.length }
+        return { index: s.index, hits, query: '', processingTimeMs: options.ms ?? 0, limit: 0, offset: 0, estimatedTotalHits: typeof options.found === 'function' ? options.found(s) : options.found ?? hits.length }
       }) }
     },
   } as unknown as SearchEngineDriver
@@ -66,7 +66,7 @@ describe('Typesense adapter (#46)', () => {
       { text: 'kong rings gata', prefix: false, countries: ['NO'], kinds: ['street'], town: 'honefoss' },
     ])
     const filter = `town:=[${townKey('NO', 'honefoss')}]`
-    expect(calls[0]!.map(s => s.filter_by)).toEqual([filter, filter])
+    expect(calls[0]!.map(s => s.filter_by)).toEqual([filter])
 
     // Nor the cells round a point; without a country, the town of that name in any.
     await index.search([
@@ -308,6 +308,9 @@ describe('Typesense adapter (#46)', () => {
     expect(letterHint(['15', 'rue', 'de', 'la', 'baume', 'p'], true)).toBe('p')
     expect(letterHint(['r'], true)).toBeUndefined()
     expect(letterHint(['main', 'st'], true)).toBeUndefined()
+    expect(letterHint(['ave', 'franklin', 'ro'], true)).toBe('ro')
+    expect(letterHint(['rue', 'de', 'ro'], true)).toBeUndefined()
+    expect(letterHint(['franklin', 'roo'], true)).toBeUndefined()
     expect(letterHint(['hopeman', 'c'], false)).toBeUndefined()
   })
 
@@ -316,7 +319,7 @@ describe('Typesense adapter (#46)', () => {
     const { driver, calls } = fakeDriver({ hits: [doc('1', 'Hopeman Road'), doc('2', 'Clark Crescent'), doc('3', 'Harbour Street')] })
     const index = new TypesenseStreetIndex(driver, { release: 'r1' })
     const [hits] = await index.search([{ text: 'hopeman c' }])
-    expect(calls[0]![0]).toMatchObject({ q: 'hopeman', prefix: 'false,false,false,false,false', limit: config.mapshq.typesense.letterHintDepth })
+    expect(calls[1]![0]).toMatchObject({ q: 'hopeman', prefix: 'false,false,false,false,false', limit: config.mapshq.typesense.letterHintDepth })
     expect(hits!.map(h => h.document.name)).toEqual(['Clark Crescent'])
 
     // As in Typesense, the letter begins a word of the name, alternate names, locality or postcode, never the region.
@@ -334,7 +337,7 @@ describe('Typesense adapter (#46)', () => {
     // Words before the letter that match a few pages: the other pages are fetched and looked through too.
     const pages = fakeDriver({ hits: [doc('1', 'Hopeman Road')], found: 120 })
     await new TypesenseStreetIndex(pages.driver, { release: 'r1' }).search([{ text: 'hopeman c' }])
-    expect(pages.calls[1]!.map(c => [c.q, c.offset])).toEqual([['hopeman', 50], ['hopeman', 100]])
+    expect(pages.calls[2]!.map(c => [c.q, c.offset])).toEqual([['hopeman', 50], ['hopeman', 100]])
 
     // More than letterHintPages pages: the engine looks for the letter, as a filter beside the others (#262).
     const letterD = '(name: d* || name_alt: d* || locality: d* || postcodes: d*)'
@@ -343,25 +346,30 @@ describe('Typesense adapter (#46)', () => {
     const [found] = await new TypesenseStreetIndex(many.driver, { release: 'r1' }).search([{ text: 'westfield d', countries: ['US'] }])
     // Before that filter the names alone, for the first page may be the streets of a town called Westfield (#343).
     expect(many.calls.map(c => c.map(s => [s.q, s.query_by === 'name,name_alt', s.filter_by]))).toEqual([
-      [['westfield', false, 'country:=[`US`]']], [['westfield', true, 'country:=[`US`]']], [['westfield', false, `country:=[\`US\`] && ${letterD}`]]])
+      [['westfield', true, 'country:=[`US`]'], ['westfield', true, 'kind:=[`place`]']], [['westfield', false, 'country:=[`US`]']], [['westfield', false, `country:=[\`US\`] && ${letterD}`]]])
     expect(many.calls[2]![0]).toMatchObject({ prefix: 'false,false,false,false,false', max_filter_by_candidates: config.mapshq.typesense.maxCandidates })
-    expect(many.calls[0]![0]!.max_filter_by_candidates).toBeUndefined()
+    expect(many.calls[1]![0]!.max_filter_by_candidates).toBeUndefined()
     expect(many.calls.every(c => c[0]!.prioritize_exact_match === false)).toBe(true)
     expect(found!.map(h => h.document.name)).toEqual(['Westfield Drive'])
     const inTown = Array.from({ length: 50 }, (_, n) => ({ ...doc(`t${n}`, 'Elm Street'), locality: ['Westfield'] }))
     const drives = Array.from({ length: 12 }, (_, n) => doc(`d${n}`, 'Westfield Drive'))
     const byName = fakeDriver({ hits: s => s.query_by === 'name,name_alt' ? drives : inTown, found: 5031 })
     const [named] = await new TypesenseStreetIndex(byName.driver, { release: 'r1' }).search([{ text: 'westfield d', limit: 10 }])
-    expect(byName.calls).toHaveLength(2)
+    expect(byName.calls).toHaveLength(1)
     expect(new Set(named!.map(h => h.document.name))).toEqual(new Set(['Westfield Drive']))
     // The same few streets on both pages are not counted twice.
     const twice = fakeDriver({ hits: drives.slice(0, 6), found: 5031 })
     await new TypesenseStreetIndex(twice.driver, { release: 'r1' }).search([{ text: 'westfield d', limit: 10 }])
-    expect(twice.calls).toHaveLength(3)
+    expect(twice.calls).toHaveLength(4)
+    // Three more pages of names, where the first has some, and no filter when they have enough.
+    const later = fakeDriver({ hits: s => s.query_by === 'name,name_alt' ? s.offset === 100 ? drives : [...drives.slice(0, 3), ...inTown] : inTown, found: 5031 })
+    const [fromLater] = await new TypesenseStreetIndex(later.driver, { release: 'r1' }).search([{ text: 'westfield d', limit: 10 }])
+    expect(later.calls.map(c => c.map(s => s.offset))).toEqual([[undefined, undefined], [50, 100, 150]])
+    expect(new Set(fromLater!.map(h => h.document.name))).toEqual(new Set(['Westfield Drive']))
     // Only the fields the reading searches, and no filter of its own without another.
     const names = fakeDriver({ hits: [doc('1', 'Westfield')], found: 5031 })
     await new TypesenseStreetIndex(names.driver, { release: 'r1' }).search([{ text: 'westfield d', fields: ['name', 'region'] }])
-    expect(names.calls.map(c => c.map(s => [s.query_by, s.filter_by]))).toEqual([[['name,region', undefined]], [['name', undefined]], [['name,region', '(name: d*)']]])
+    expect(names.calls.map(c => c.map(s => [s.query_by, s.filter_by]))).toEqual([[['name', undefined], ['name', 'kind:=[`place`]']], [['name,region', undefined]], [['name,region', '(name: d*)']]])
     // None anywhere: the words without the letter, as dropped, when that is asked for.
     const nowhere = fakeDriver({ hits: s => filtered(s) ? [] : [doc('1', 'Westfield')], found: 5031 })
     const [without] = await new TypesenseStreetIndex(nowhere.driver, { release: 'r1' }).search([{ text: 'westfield d', dropTokens: true }])
@@ -373,13 +381,13 @@ describe('Typesense adapter (#46)', () => {
     const streets = Array.from({ length: 6 }, (_, i) => doc(String(i + 1), '28th Street'))
     const filled = fakeDriver({ hits: [town, ...streets, doc('9', '28th Avenue')], found: 4000 })
     const [quick] = await new TypesenseStreetIndex(filled.driver, { release: 'r1' }).search([{ text: '28th s', limit: 6 }])
-    expect(filled.calls.map(c => c.map(s => s.q))).toEqual([['28th']])
+    expect(filled.calls.map(c => c.map(s => s.q))).toEqual([['28th', '28th']])
     expect(quick!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6'])
 
     // One name short: the letter search fills it, and the town's street stays out.
     const second = fakeDriver({ hits: s => String(s.filter_by ?? '').includes('s*') ? [town, ...streets, doc('7', '28th Street')] : [town, ...streets], found: 4000 })
     const [paged] = await new TypesenseStreetIndex(second.driver, { release: 'r1' }).search([{ text: '28th s', limit: 7 }])
-    expect(second.calls.map(c => c.length)).toEqual([1, 1, 1])
+    expect(second.calls.map(c => c.length)).toEqual([2, 3, 1, 1])
     expect(paged!.map(h => h.document.id)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
 
     // A letter only towns have: their streets are the answer.
@@ -394,7 +402,7 @@ describe('Typesense adapter (#46)', () => {
 
     // Whole words and a lone letter go to the engine as typed.
     await index.search([{ text: 'main str' }, { text: 'r' }])
-    expect(calls[1]!.map(c => [c.q, c.prefix])).toEqual([['main str', 'true,true,true,true,false'], ['r', 'true,true,true,true,false']])
+    expect(calls.at(-1)!.map(c => [c.q, c.prefix])).toEqual([['main str', 'true,true,true,true,false'], ['r', 'true,true,true,true,false']])
   })
 
   it('asks near the point first for a word that every street has (#343)', async () => {
@@ -435,7 +443,11 @@ describe('Typesense adapter (#46)', () => {
     expect(r.calls).toEqual([[['*', 'true,true', 'cell'], ['*', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
     expect(r.names).toEqual(new Set(['Rue de Rennes']))
     const later = await asked('rue r', s => s.q === 'rue' ? mixed : page('Rue de Paris', 50))
-    expect(later.calls.slice(1)).toEqual([Array.from({ length: 4 }, () => ['rue', 'false,false', 'cell'])])
+    expect(later.calls.slice(1)).toEqual([Array.from({ length: 2 }, () => ['rue', 'false,false', 'cell'])])
+    // Two pages more where those have too few.
+    const last = await asked('rue r', s => s.q === 'rue' && Number(s.offset) >= 100 ? mixed : page('Rue de Paris', 50))
+    expect(last.calls.slice(1)).toEqual([1, 2].map(() => Array.from({ length: 2 }, () => ['rue', 'false,false', 'cell'])))
+    expect(last.names).toEqual(new Set(['Rue de Rennes']))
     expect(later.names).toEqual(new Set(['Rue de Rennes']))
     // The first pages have few or none, for avenues come first there: the word is searched for near the point, the area gathered first.
     for (const first of [[...page('Rue de Lyon', 4), ...page('Cours Vitton', 46)], page('Avenue Foch', 50)]) {
@@ -451,6 +463,16 @@ describe('Typesense adapter (#46)', () => {
     // Without a point nothing is near.
     const nowhere = await asked('rue', () => [], { proximity: undefined })
     expect(nowhere.calls).toHaveLength(1)
+  })
+
+  it('asks once for what two spellings share (#343)', async () => {
+    const { driver, calls } = fakeDriver({ hits: s => s.q === 'k' ? Array.from({ length: 10 }, (_, n) => ({ id: String(n), kind: 'street', name: 'Ave Doctor Kelly', country: 'MX', location: [23.1, -97.2], importance: 0.5, _meta: { textMatch: 100 } })) : [], ms: 240 })
+    const rounds: EngineRound[] = []
+    const near = { limit: 10, proximity: { lat: 23.1, lng: -97.2 }, countries: ['MX'] }
+    const [doctor] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'ave doctor k', ...near }, { text: 'ave dr k', ...near }], { onEngineSearches: round => void rounds.push(round) })
+    expect(calls[0]!.filter(s => s.q === 'k').map(s => s.offset ?? 0)).toEqual([0, 50])
+    expect(rounds[0]!.searches.filter(s => s.q === 'k').map(s => s.ms)).toEqual([240, 240, 0, 0])
+    expect(new Set(doctor!.map(hit => hit.document.name))).toEqual(new Set(['Ave Doctor Kelly']))
   })
 
   it('tells what the engine was asked, where one wants to know (#343)', async () => {
@@ -477,6 +499,31 @@ describe('Typesense adapter (#46)', () => {
     // More than a page: the others are read too.
     const more = [...Array.from({ length: 60 }, (_, n) => doc(n, 'rue Clark', 'Sherbrooke')), doc(1, 'rue Clark', 'Montréal')]
     expect((await asked('rue clark mon', 61, more)).towns).toEqual(['Montréal'])
+    // The name goes on with the word begun, and another reading of it is not searched for as typed either.
+    const { driver, calls } = fakeDriver({ hits: s => String(s.q).startsWith('avenue du docteur') ? [doc(1, 'Avenue du Docteur-Penfield', 'Montréal'), doc(2, 'Avenue du Docteur', 'Granby')] : [] })
+    const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['avenue du docteur pen', 'avenue du dr pen'].map(text => ({ text, countries: ['CA'], limit: 10 })))
+    expect(lists.map(list => list.map(hit => hit.document.name))).toEqual([['Avenue du Docteur-Penfield'], []])
+    expect(calls.flat().filter(s => String(s.q).endsWith(' pen'))).toEqual([])
+    // Two letters may go on with one street's name and begin the town of another, called just that: both are answers (#320).
+    const dante = [doc(1, 'Piazza Dante Rosati', 'Argegno'), doc(2, 'Piazza Dante', 'Roma'), doc(3, 'Piazza Dante', 'Agosta')]
+    const begun = async (streets: typeof dante) => {
+      const { driver, calls } = fakeDriver({ hits: s => s.q === 'piazza dante' && !String(s.filter_by).includes('place') ? streets : [] })
+      const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'piazza dante ro', countries: ['CA'], limit: 10 }])
+      return { towns: list!.map(hit => hit.document.locality[0]).sort(), rounds: calls.length }
+    }
+    expect(await begun(dante)).toEqual({ towns: ['Argegno', 'Roma'], rounds: 1 })
+    expect(await begun([dante[0]!, dante[2]!])).toEqual({ towns: ['Argegno'], rounds: 1 })
+    // A misspelt street: none has the name, so those spelled almost like it are read. Four words need no type among them.
+    for (const [text, name] of [['rue clarck mon', 'rue Clark'], ['côte du beaber hall mon', 'côte du Beaver Hall']] as const) {
+      const near = fakeDriver({ hits: s => Number(s.num_typos) ? [doc(1, name, 'Sherbrooke'), doc(2, name, 'Montréal')] : [] })
+      const [streets] = await new TypesenseStreetIndex(near.driver, { release: 'r1' }).search([{ text, countries: ['CA'], limit: 10 }])
+      expect(streets!.map(hit => hit.document.locality[0])).toEqual(['Montréal'])
+      expect(near.calls.map(c => c.map(s => [s.q === text, s.num_typos]))).toEqual([[[false, 0]], [[false, 1]]])
+      // Not where the reading allows no typos.
+      const strict = fakeDriver()
+      await new TypesenseStreetIndex(strict.driver, { release: 'r1' }).search([{ text, countries: ['CA'], typos: false, limit: 10 }])
+      expect(strict.calls.flat().every(s => !s.num_typos)).toBe(true)
+    }
     // A misspelt town is the engine's to find.
     expect((await asked('rue clark montreel', 3, clark)).queries).toContain('rue clark montreel')
     // None in such a town, none called just that, too many of them, or no type before the word: asked as typed.
@@ -501,7 +548,7 @@ describe('Typesense adapter (#46)', () => {
     expect((await names(() => page('Rue de Paris', 50))).names).toEqual(new Set(['Rue de Paris']))
   })
 
-  it('gathers the streets near the point first only for words that every street has (#343)', async () => {
+  it('gathers the streets near the point or in the country first only for words that every street has (#343)', async () => {
     const near = { proximity: { lat: 48.86, lng: 2.35 } }
     const { driver, calls } = fakeDriver()
     const index = new TypesenseStreetIndex(driver, { release: 'r1' })
@@ -511,18 +558,197 @@ describe('Typesense adapter (#46)', () => {
       return calls.find(c => String(c[0]!.query_by).includes('locality'))!.map(s => [String(s.filter_by).split(':')[0], s.enable_lazy_filter])
     }
     expect(await lazy({ text: 'rue', ...near })).toEqual([['cell', false], ['undefined', undefined]])
-    // A word few streets have is found sooner as before, and so is one without a point.
+    expect(await lazy({ text: 'rue', countries: ['FR'] })).toEqual([['country', false]])
+    // A word few streets have is found sooner as before.
     expect(await lazy({ text: 'rue rivoli', ...near })).toEqual([['cell', undefined], ['undefined', undefined]])
-    expect(await lazy({ text: 'rue', countries: ['FR'] })).toEqual([['country', undefined]])
+    expect(await lazy({ text: 'rue rivoli', countries: ['FR'] })).toEqual([['country', undefined]])
+  })
+
+  it('reads the names left where they are few, and takes another spelling for its names alone (#343)', async () => {
+    const doc = (n: number, name: string) => ({ id: `${name}${n}`, kind: 'street', name, locality: ['Kelowna'], country: 'CA', location: [49.9, -119.5], importance: 0.5, _meta: { textMatch: 100 } })
+    const page = (name: string, count: number) => Array.from({ length: count }, (_, n) => doc(n, name))
+    // The first page has none of the ten wanted, and the ninth all.
+    const few = fakeDriver({ found: 452, hits: s => Number(s.offset ?? 0) === 400 ? page('White Court', 12) : page('White Road', 50) })
+    const [white] = await new TypesenseStreetIndex(few.driver, { release: 'r1' }).search([{ text: 'white co', countries: ['CA'], limit: 10 }])
+    expect(new Set(white!.map(hit => hit.document.name))).toEqual(new Set(['White Court']))
+    expect(few.calls.flat().map(s => s.q)).not.toContain('white co')
+
+    // The names of one spelling fill the answer, and the other has a single one.
+    const isTowns = (s: Record<string, unknown>) => String(s.filter_by).startsWith('kind:=')
+    const asked = async (harbours: number, name = 'Harbour Street', town?: string) => {
+      const { driver, calls } = fakeDriver({ hits: s => isTowns(s) ? town ? [{ ...doc(0, town), kind: 'place' }] : [] : String(s.q).startsWith('harbour') ? page(name, harbours) : page('Harbor Stables', 1) })
+      const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['harbour st', 'harbor st'].map(text => ({ text, countries: ['CA'], limit: 10 })))
+      return { found: lists.map(list => list.length), typed: calls.flat().map(s => s.q).filter(q => String(q).endsWith(' st')) }
+    }
+    expect(await asked(12)).toEqual({ found: [10, 1], typed: [] })
+    // All there are, and called just that, or going on so: few are enough.
+    expect(await asked(3)).toEqual({ found: [3, 1], typed: [] })
+    expect(await asked(3, 'Harbour Stables Road')).toEqual({ found: [3, 1], typed: [] })
+    // Where a town is called Harbour its streets may be meant, so every record with the word is read.
+    expect(await asked(3, 'Harbour Stables Road', 'Harbour')).toEqual({ found: [3, 1], typed: [] })
+    const old = fakeDriver({ hits: s => isTowns(s) ? [] : page('Old Harbour', 3) })
+    await new TypesenseStreetIndex(old.driver, { release: 'r1' }).search([{ text: 'harbour st', countries: ['CA'], limit: 10 }])
+    expect(old.calls.flat().map(s => s.q)).toContain('harbour st')
+
+    // A name that begins with the letters itself: another word has to.
+    const stephanie = fakeDriver({ hits: s => isTowns(s) ? [] : [doc(1, 'Stephanie Street'), doc(2, 'Stephanie Road')] })
+    const [stephanies] = await new TypesenseStreetIndex(stephanie.driver, { release: 'r1' }).search([{ text: 'stephanie st', countries: ['CA'], limit: 10 }])
+    expect(stephanies!.map(hit => hit.document.name)).toEqual(['Stephanie Street'])
+    expect(stephanie.calls).toHaveLength(1)
+
+    // A misspelt name of one word, with its type begun.
+    const walton = fakeDriver({ hits: s => Number(s.num_typos) && !isTowns(s) ? [doc(1, 'Walton Street'), doc(2, 'Walton Road')] : [] })
+    const [waltons] = await new TypesenseStreetIndex(walton.driver, { release: 'r1' }).search([{ text: 'wialton st', countries: ['CA'], limit: 10 }])
+    expect(waltons!.map(hit => hit.document.name)).toEqual(['Walton Street'])
+    expect(walton.calls.flat().map(s => s.q)).not.toContain('wialton st')
+
+    // Another spelling whose names take two pages.
+    const dundas = fakeDriver({ hits: s => isTowns(s) ? [] : page('Dundas Street', 84).slice(Number(s.offset ?? 0), Number(s.offset ?? 0) + 50), found: 84 })
+    await new TypesenseStreetIndex(dundas.driver, { release: 'r1' }).search(['dundas st', 'dunda s st'].map(text => ({ text, countries: ['CA'], limit: 10 })))
+    expect(dundas.calls.flat().map(s => s.q)).not.toContain('dunda s st')
+  })
+
+  it('reads every record with the words before the last where they are few, instead of trying every word it begins (#343)', async () => {
+    const doc = (n: number, name: string, locality: string, country = 'GB') => ({ id: `${name}${n}`, kind: 'street', name, locality: [locality], country, location: [52, -0.7], importance: 0.5, _meta: { textMatch: 100 } })
+    const ask = async (hits: (s: Record<string, unknown>) => ReturnType<typeof doc>[], h: { text: string, countries?: string[], dropTokens?: boolean }) => {
+      const { driver, calls } = fakeDriver({ hits })
+      const [found] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ countries: ['GB'], limit: 10, ...h }])
+      return { found: found!.map(hit => [hit.document.name, hit.document.locality[0], ...(hit.droppedTokens ? [hit.droppedTokens] : [])]), asked: calls.flat().map(s => s.q) }
+    }
+    const inAll = (s: Record<string, unknown>): boolean => String(s.query_by).includes('locality')
+    const close = [doc(1, 'Ashdown Close', 'Milton Keynes'), doc(2, 'Ashdown Close', 'Milton Abbot')]
+    expect(await ask(s => inAll(s) ? close : [], { text: 'ashdown close milton ke' })).toEqual({ found: [['Ashdown Close', 'Milton Keynes']], asked: expect.not.arrayContaining(['ashdown close milton ke']) })
+    // Misspelt: with typos, once none has the words as typed.
+    const misspelt = await ask(s => inAll(s) && Number(s.num_typos) ? close : [], { text: 'ashdwn close milton ke' })
+    expect(misspelt.found).toEqual([['Ashdown Close', 'Milton Keynes']])
+    expect(misspelt.asked).not.toContain('ashdwn close milton ke')
+    // None has the letters, and no word is long enough to be misspelt: nothing, or the words without them where that is asked for.
+    const gate = [doc(3, 'Elm Gate', 'Hull')]
+    expect(await ask(s => inAll(s) ? gate : [], { text: 'elm gate xy' })).toEqual({ found: [], asked: expect.not.arrayContaining(['elm gate xy']) })
+    expect(await ask(s => inAll(s) ? gate : [], { text: 'elm gate xy', dropTokens: true })).toEqual({ found: [['Elm Gate', 'Hull', 1]], asked: expect.not.arrayContaining(['elm gate xy']) })
+    // A longer last word is quick to look for, except in a small country, whose streets are gathered first.
+    expect((await ask(s => inAll(s) ? close : [], { text: 'ashdown close milton keynes' })).asked).toContain('ashdown close milton keynes')
+    const berg = fakeDriver({ hits: s => inAll(s) ? [doc(4, 'Auf Berg', 'Mauren', 'LI')] : [] })
+    const [mauren] = await new TypesenseStreetIndex(berg.driver, { release: 'r1' }).search([{ text: 'auf berg mauren', countries: ['LI'], limit: 10 }])
+    expect(mauren!.map(hit => hit.document.name)).toEqual(['Auf Berg'])
+    expect(berg.calls.flat().every(s => s.q === 'auf berg' && s.enable_lazy_filter === false)).toBe(true)
+  })
+
+  it('reads all streets of a type near the point for the letter after it, where they are few (#343)', async () => {
+    const doc = (n: number, name: string, km = 0) => ({ id: `${name}${n}`, kind: 'street', name, locality: ['Lipce'], country: 'PL', location: [51.1 + km / 111, 19.6], importance: 0.5, _meta: { textMatch: 100 } })
+    const near = (s: Record<string, unknown>): boolean => String(s.filter_by).includes('cell')
+    const ask = async (streets: ReturnType<typeof doc>[], found = streets.length, text = 'ul k') => {
+      const { driver, calls } = fakeDriver({ hits: s => near(s) && s.q === 'ul' ? streets : [], found: found || undefined })
+      const [hits] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, limit: 10, proximity: { lat: 51.1, lng: 19.6 } }])
+      return { names: hits!.map(hit => hit.document.name), begun: calls.flat().filter(s => s.q === text && near(s)).length }
+    }
+    const streets = [...Array.from({ length: 11 }, (_, n) => doc(n, 'Ul Kwiatowa')), doc(20, 'Ul Polna')]
+    expect(await ask(streets, 90)).toEqual({ names: Array.from({ length: 10 }, () => 'Ul Kwiatowa'), begun: 0 })
+    // Also where the letter is short for a type: `f`, `g`, `p`.
+    expect((await ask(streets.map(s => ({ ...s, name: s.name.replace('Kwiatowa', 'Gdanska') })), 90, 'ul g')).begun).toBe(0)
+    // Too many to read: the engine looks for the letter.
+    expect((await ask(streets, 5000)).begun).toBe(1)
+    // A few hundred: cell by cell, with the pages after the first of each.
+    const { driver, calls } = fakeDriver({ hits: s => near(s) && s.q === 'ul' ? streets : [], found: s => s.q !== 'ul' ? 5000 : /cell:=\[\d+,/.test(String(s.filter_by)) ? 700 : 80 })
+    const [hits] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'ul k', limit: 10, proximity: { lat: 51.1, lng: 19.6 } }])
+    expect(new Set(hits!.map(hit => hit.document.name))).toEqual(new Set(['Ul Kwiatowa']))
+    const cells = calls.flat().filter(s => /cell:=\[\d+\]/.test(String(s.filter_by)))
+    expect(new Set(cells.map(s => s.filter_by)).size).toBe(9)
+    expect(cells).toHaveLength(18)
+    expect(calls.flat().filter(s => s.q === 'ul k')).toEqual([])
+  })
+
+  it('knows every record with the words before a letter or two, or that there is none (#343)', async () => {
+    const thann = { id: '1', kind: 'street', name: 'Rue de Thann', locality: ['Paris 17e Arrondissement'], country: 'FR', location: [48.9, 2.3], importance: 0.5, _meta: { textMatch: 100 } }
+    const paris = fakeDriver({ hits: s => s.q === 'rue de thann paris 17e' && String(s.query_by).includes('locality') ? [thann] : [] })
+    const [found] = await new TypesenseStreetIndex(paris.driver, { release: 'r1' }).search([{ text: 'rue de thann paris 17e a', limit: 10, dropTokens: true, proximity: { lat: 45, lng: 3.3 } }])
+    expect(found!.map(hit => hit.document.name)).toEqual(['Rue de Thann'])
+    // One record in the whole index has the words, so none is asked for near the point.
+    expect(paris.calls.flat().filter(s => String(s.query_by).includes('locality') && String(s.filter_by ?? '').includes('cell'))).toEqual([])
+    // Nothing has `egga str`: the last word is dropped, not tried.
+    const egga = fakeDriver({ hits: [] })
+    const none = await new TypesenseStreetIndex(egga.driver, { release: 'r1' }).search([{ text: 'egga str va', countries: ['LI'], limit: 10, dropTokens: true }])
+    expect(none).toEqual([[]])
+    expect(egga.calls.flat().map(s => s.q)).not.toContain('egga str va')
+    // A letter that a word typed before begins with stands for another one, where a record has it.
+    const oak = (n: number, name: string) => ({ ...thann, id: String(n), name, locality: ['Hull'], country: 'GB' })
+    const oaks = fakeDriver({ hits: s => String(s.filter_by).startsWith('kind') ? [] : [oak(1, 'Oakfield Oxford Road'), oak(2, 'Oakfield Lane')] })
+    const [ox] = await new TypesenseStreetIndex(oaks.driver, { release: 'r1' }).search([{ text: 'oakfield o', countries: ['GB'], limit: 10 }])
+    expect(ox!.map(hit => hit.document.name)).toEqual(['Oakfield Oxford Road'])
+  })
+
+  it('searches the words before two letters near a point too, not every word they begin (#343)', async () => {
+    const doc = (name: string, lat: number) => ({ id: `${name}${lat}`, kind: 'street', name, locality: ['Lyon'], country: 'FR', location: [lat, 3.3], importance: 0.5, _meta: { textMatch: 100 } })
+    const streets = [doc('Ave Franklin Delacroix', 45), doc('Ave Franklin Roosevelt', 45)]
+    const { driver, calls } = fakeDriver({ hits: s => String(s.query_by).includes('locality') ? streets : [], found: s => String(s.query_by).includes('locality') ? 3022 : 0 })
+    const [hits] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'ave franklin ro', limit: 10, proximity: { lat: 45, lng: 3.3 } }])
+    expect(calls.flat().map(s => s.q)).not.toContain('ave franklin ro')
+    expect(hits!.map(hit => hit.document.name)).toEqual(['Ave Franklin Roosevelt'])
+  })
+
+  it('looks for the other spellings where one has the letter only in a word typed already (#343)', async () => {
+    const doc = (name: string, town: string) => ({ id: `${name}${town}`, kind: 'street', name, locality: [town], country: 'DK', location: [55.7, 12.6], importance: 0.5, _meta: { textMatch: 100 } })
+    const { driver } = fakeDriver({ hits: (s) => {
+      if (!String(s.query_by).includes('locality')) return []
+      if (s.q === 'o farimagsgade kobenhavn') return [doc('Lille Farimagsgade', 'Kobenhavn O')]
+      return s.q === 'osterr farimagsgade kobenhavn' && Number(String(s.num_typos).split(',')[0]) > 0 ? [doc('Oster Farimagsgade', 'Kobenhavn K')] : []
+    } })
+    const query = { countries: ['DK'], limit: 10, dropTokens: true }
+    const hits = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'o farimagsgade kobenhavn k', ...query }, { text: 'osterr farimagsgade kobenhavn k', ...query }])
+    expect(hits[1]!.map(hit => hit.document.name)).toEqual(['Oster Farimagsgade'])
+  })
+
+  it('looks near the point only where the country has more streets with all the words than a page (#343)', async () => {
+    const teheran = { id: '1', kind: 'street', name: 'Rue de Teheran', locality: ['Paris 8e Arrondissement'], country: 'FR', location: [48.9, 2.3], importance: 0.5, _meta: { textMatch: 100 } }
+    const nearby = async (text: string, found: number) => {
+      const { driver, calls } = fakeDriver({ hits: s => String(s.query_by).includes('locality') && String(s.q).endsWith('arro') ? [teheran] : [], found: s => String(s.query_by).includes('locality') ? found : 0 })
+      const [hits] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, countries: ['FR'], limit: 10, proximity: { lat: 43.8, lng: 1.4 } }])
+      return { names: hits!.map(hit => hit.document.name), near: calls.flat().filter(s => s.q === text && String(s.filter_by).includes('cell')).length }
+    }
+    expect(await nearby('rue de teheran paris 8e arro', 1)).toEqual({ names: ['Rue de Teheran'], near: 0 })
+    expect(await nearby('rue de teheran paris 8e arro', 80)).toEqual({ names: ['Rue de Teheran'], near: 1 })
+    // A misspelt word may be a street near by, spelled right.
+    expect((await nearby('rue de tehran paris 8e arro', 1)).near).toBe(1)
+  })
+
+  it('reads fewer records for a lone letter than for two (#343)', async () => {
+    const pagesFor = async (text: string): Promise<number> => {
+      const { driver, calls } = fakeDriver({ hits: s => String(s.query_by).includes('locality') ? [{ id: `${s.offset ?? 0}`, kind: 'street', name: 'Via Villafranca', locality: ['Faenza'], country: 'IT', location: [44.1, 11.4], importance: 0.5, _meta: { textMatch: 100 } }] : [], found: 910 })
+      await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, countries: ['IT'], limit: 10 }])
+      return new Set(calls.flat().filter(s => s.q === 'via villafranca' && String(s.query_by).includes('locality')).map(s => s.offset ?? 0)).size
+    }
+    expect(await pagesFor('via villafranca s')).toBeLessThanOrEqual(4)
+    expect(await pagesFor('via villafranca sa')).toBe(19)
+  })
+
+  it('searches a number of a digit or two as a whole word first (#343)', async () => {
+    const doc = (n: number, name: string) => ({ id: String(n), kind: 'street', name, locality: ['New York'], country: 'US', location: [40.7, -74], importance: 0.5, _meta: { textMatch: 100 } })
+    const many = fakeDriver({ hits: Array.from({ length: 10 }, (_, n) => doc(n, '83 Street')), found: 900 })
+    await new TypesenseStreetIndex(many.driver, { release: 'r1' }).search([{ text: '83', countries: ['US'], limit: 10 }])
+    expect(many.calls.flat().map(s => s.prefix)).toEqual(['false,false,false,false,false'])
+    const few = fakeDriver({ hits: s => String(s.prefix).startsWith('true') ? [doc(1, '83 Street'), doc(2, '833 Road')] : [doc(1, '83 Street')] })
+    const [found] = await new TypesenseStreetIndex(few.driver, { release: 'r1' }).search([{ text: '83', countries: ['US'], limit: 10 }])
+    expect(found!.map(hit => hit.document.name)).toEqual(['83 Street', '833 Road'])
+  })
+
+  it('keeps an answer that took the engine long, and asks a quick one again (#343)', async () => {
+    for (const [ms, times] of [[config.mapshq.typesense.costlyMs, 1], [1, 2]] as const) {
+      const { driver, calls } = fakeDriver({ hits: [{ id: '1', kind: 'street', name: 'Calle Mayor', locality: ['Madrid'], country: 'ES', location: [40.4, -3.7], importance: 0.5, _meta: { textMatch: 100 } }], ms })
+      const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+      const first = await index.search([{ text: 'calle', countries: ['ES'] }])
+      expect(await index.search([{ text: 'calle', countries: ['ES'] }])).toEqual(first)
+      expect(calls).toHaveLength(times)
+    }
   })
 
   it('answers two trailing letters from the names with the words before them, when a page has enough (#343)', async () => {
-    expect(twoLetterStart(['elm', 'st'], true)).toBe('st')
-    for (const [tokens, prefix] of [[['elm', 'st'], false], [['elm', 's'], true], [['elm', 'str'], true], [['st'], true], [['5', '10'], true]] as Array<[string[], boolean]>)
-      expect(twoLetterStart(tokens, prefix)).toBeUndefined()
-    // Every name found has the letters already, or every street the word.
-    expect(twoLetterStart(['main', 'ma'], true)).toBeUndefined()
-    expect(twoLetterStart(['st', 'ge'], true)).toBeUndefined()
+    expect(begunWord(['elm', 'st'], true)).toBe('st')
+    for (const [tokens, prefix] of [[['elm', 'st'], false], [['elm', 'str'], true], [['st'], true], [['5', '10'], true]] as Array<[string[], boolean]>)
+      expect(begunWord(tokens, prefix)).toBeUndefined()
+    expect(begunWord(['elm', 's'], true)).toBe('s')
+    expect(begunWord(['main', 'ma'], true)).toBe('ma')
+    // Every street has the word.
+    expect(begunWord(['st', 'ge'], true)).toBeUndefined()
 
     const doc = (n: number, name: string) => ({ id: `${name}${n}`, kind: 'street', name, locality: ['Chicago'], country: 'US', location: [41.88, -87.63], importance: 0.5, _meta: { textMatch: 100 } })
     const page = (name: string, count: number) => Array.from({ length: count }, (_, n) => doc(n, name))

@@ -170,6 +170,16 @@ sets "no restrictions on use or reuse", while the note on its address file says 
 Madison and Henderson need the city's written answer. Corpus Christi and Plano are in Texas' parcel files, which are
 CC0, but their download answered 403. Most other cities state no licence at all.
 
+Read on 2026-12-27 and left out as well:
+
+- **Savannah** and Chatham County, GA: SAGIS publishes no address points. Its Parcel Digest 2025 (125,326 parcels, with
+  the address of each in fields of its own) is "Available for public use and download". That does not say whether
+  the data may be passed on or used in a paid service, so it needs [SAGIS](https://www.arcgis.com/sharing/rest/content/items/4468534af02640768b2038f0c2d080d8?f=json)'s
+  written answer. The file also names owners, who would have to stay out.
+- **Shreveport**, LA: no address points and no licence found. The [city's GIS page](https://www.shreveportla.gov/2776)
+  has a disclaimer only, and its [road file](https://www.arcgis.com/sharing/rest/content/items/ac58e71bcbab490ca183c91aee80364f?f=json)
+  is "for viewing only".
+
 ### Rows that name only a state
 
 24.0M of the 126.2M US rows (all 1.7M of Missouri's but 17,000, and 2.5M of North Carolina's 6.1M) carry a

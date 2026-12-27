@@ -147,7 +147,7 @@ export function unlistedStreetsSql(input: { addresses: string, businesses: strin
   const typed = input.typed
     ? `
 -- The town has a street of this name elsewhere.
-CREATE TEMP TABLE in_town AS SELECT DISTINCT key, locality FROM r;
+CREATE TEMP TABLE in_town AS SELECT DISTINCT key, locality, true AS in_town FROM r WHERE locality IS NOT NULL;
 -- A street near shares its telling word: the longest of either opens as a word of the other does.
 CREATE MACRO longest(words) AS list_reduce(words, lambda a, b: if(length(b) > length(a), b, a));
 CREATE MACRO opens(words, word) AS length(word) > 2 AND len(list_filter(words, lambda w: length(w) > 2 AND left(w, 4) = left(word, 4))) > 0;
@@ -158,10 +158,11 @@ CREATE TEMP TABLE alike AS SELECT DISTINCT q.id FROM ${spread('told', 'id, words
 CREATE TEMP TABLE there AS SELECT DISTINCT q.id FROM ${spread('u', 'id, number', HOUSE_KM)} q
   JOIN (SELECT upper(replace(number, ' ', '')) AS number, ${cell(HOUSE_KM, 'lat', 'lon')} FROM ${input.addresses} WHERE number IS NOT NULL) h ON h.number = q.number AND h.cy = q.cy AND h.cx = q.cx;`
     : `
+CREATE TEMP TABLE in_town AS SELECT '' AS key, '' AS locality, true AS in_town WHERE false;
 CREATE TEMP TABLE alike AS SELECT 0::BIGINT AS id WHERE false;
 CREATE TEMP TABLE there AS SELECT 0::BIGINT AS id WHERE false;`
   const believed = input.typed
-    ? `count(DISTINCT number) >= ${HOUSES} AND count(DISTINCT (lat, lon)) >= ${HOUSES} AND NOT bool_or(alike) AND avg(there::INTEGER) < ${ON_ANOTHER} AND NOT EXISTS (SELECT 1 FROM in_town t WHERE t.key = placed.key AND t.locality = (placed.town).locality)`
+    ? `count(DISTINCT number) >= ${HOUSES} AND count(DISTINCT (lat, lon)) >= ${HOUSES} AND NOT bool_or(alike) AND avg(there::INTEGER) < ${ON_ANOTHER} AND NOT bool_or(in_town)`
     : `(count(DISTINCT (number, lat, lon)) >= ${HOUSES} OR bool_or(alone))`
   return `
 CREATE MACRO same_word(a, b) AS a = b OR CASE WHEN regexp_matches(a || b, '\\d') THEN false
@@ -187,10 +188,10 @@ CREATE TEMP TABLE towns AS
   SELECT ${cell(NAME_CELL_KM, 'lat', 'lon')}, * EXCLUDE (ty, tx) FROM (
     SELECT ${cell(TOWN_CELL_KM, 'lat', 'lon').replace(' AS cy', ' AS ty').replace(' AS cx', ' AS tx')}, region, district, locality, postal_city, count(*) AS n, avg(lat) AS lat, avg(lon) AS lon FROM r WHERE locality IS NOT NULL GROUP BY ALL);
 CREATE TEMP TABLE placed AS
-  SELECT u.*, near.id IS NULL AS alone, coalesce(near.known, false) AS known, u.id IN (SELECT id FROM alike) AS alike, u.id IN (SELECT id FROM there) AS there, t.town
+  SELECT * REPLACE (coalesce(in_town, false) AS in_town) FROM (SELECT u.*, near.id IS NULL AS alone, coalesce(near.known, false) AS known, u.id IN (SELECT id FROM alike) AS alike, u.id IN (SELECT id FROM there) AS there, t.town, (t.town).locality AS locality
   FROM u LEFT JOIN near USING (id) JOIN (
     SELECT q.id, arg_min({region: b.region, district: b.district, locality: b.locality, postal_city: b.postal_city}, (pow(b.lat - q.lat, 2) + pow((b.lon - q.lon) * cos(radians(q.lat)), 2), -b.n)) AS town
-    FROM ${spread('u', 'id, lat, lon', NAME_CELL_KM)} q JOIN towns b ON b.cy = q.cy AND b.cx = q.cx GROUP BY q.id) t USING (id);
+    FROM ${spread('u', 'id, lat, lon', NAME_CELL_KM)} q JOIN towns b ON b.cy = q.cy AND b.cx = q.cx GROUP BY q.id) t USING (id)) LEFT JOIN in_town USING (key, locality);
 CREATE TEMP TABLE streets AS
   SELECT key, town, mode(street ORDER BY street) AS street, count(DISTINCT (number, lat, lon)) AS houses
   FROM placed GROUP BY ALL HAVING NOT bool_or(known) AND ${believed};

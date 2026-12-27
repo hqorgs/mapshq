@@ -164,9 +164,9 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     // Germany's `fiktiver Straßenschlüssel` is a made-up street number.
     namelessStreets: {
       DE: '^FIKTIVER STRA(ß|ẞ|SS)ENSCHL',
-      ES: '^(CALLE|CAMINO) SIN NOMBRE$',
+      ES: '^(CALLE|CAMINO) SIN NOMBRE$|^DESCONOCIDO DISEMINADOS?$',
       FI: '^TUNTEMATON$',
-      FR: '^\\S+ (À|A) (D[ÉE])?NOMMER\\b|^VOIE SANS NOM\\b',
+      FR: '^\\S+ (À|A) (D[ÉE])?NOMMER\\b|^VOIE SANS NOM\\b|^NON (RENSEIGN|CONCERN)[ÉE]E?$|^INCONNUE?$',
       PT: '^(\\S+ )?SEM (NOME|DESIGNA[CÇ][AÃ]O)( CCI)?$',
       RS: '^NAZIV ULICE NIJE UPISAN$',
       US: US_NAMELESS_STREET,

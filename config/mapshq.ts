@@ -92,6 +92,8 @@ const mapshq = {
     canaryRows: 20,
     /** How long `maps:publish` waits for the API to report the new release before it gives up. */
     confirmTimeoutMs: 60_000,
+    /** Whether a process asks for the most common first words itself when it starts serving a release (`app/Search/warm.ts`). */
+    warm: env.APP_ENV === 'production',
   },
 
   /**
@@ -260,8 +262,8 @@ const mapshq = {
      * not the latency target (ADR 0001: p50 under 20 ms, p95 under 60 ms,
      * checked nightly by `maps:loadtest`): a broad two-token prefix such as
      * "main st" takes 150 to 210 ms in Typesense 30.2 at 15.5M documents
-     * (#6), and the first person to type a common word alone ("via", "calle")
-     * waits longer still. Overload is shed sooner, by
+     * (#6), and a common word alone ("via", "calle") longer still, which is why
+     * those are asked for ahead (`release.warm`). Overload is shed sooner, by
      * `typesense.queueTimeoutMs`.
      */
     deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 1500,
@@ -364,6 +366,22 @@ const mapshq = {
      * collection, so an answer stays right for as long as it is asked for.
      */
     cacheTtlSeconds: 86_400,
+    /**
+     * Answers that took Typesense at least this many milliseconds are kept in
+     * the API as well: its own cache forgets them after 1,000 others, however
+     * long they took (#343). At most so many of them, and
+     * so many bytes, compressed.
+     */
+    costlyMs: 20,
+    costlyEntries: 20_000,
+    costlyBytes: 64 * 1024 * 1024,
+    /**
+     * They are written to this file in the release's directory too, and the
+     * next version begins with them (#393). Where `release.warm` is on.
+     */
+    costlyFile: 'engine-answers.sqlite',
+    /** After this they are asked for again, in case the engine itself was updated. */
+    costlyMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
     /**
      * Calls to Typesense at once from this process; past it they wait their
      * turn within `queueTimeoutMs` (#6). About the engine's cores: more at once

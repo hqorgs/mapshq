@@ -46,6 +46,10 @@ Settings live in `config/mapshq.ts` under `suggest.resultCache`: `maxEntries` (d
 `GET /api/admin/release` under `resultCache`, and in a log line every `logIntervalSeconds` while there
 is traffic (`docs/operations/logging.md`).
 
+A process that starts serving a release in production asks for the words most addresses begin with
+(`rue`, `calle`, `via`) itself, one at a time (`app/Search/warm.ts`), and keeps every engine answer
+that took 50 ms or more (`typesense.costlyMs`). So nobody is the first to wait for them.
+
 ### At the edge
 
 In front of the API, a Cloudflare Worker answers repeats from the data centre nearest the caller

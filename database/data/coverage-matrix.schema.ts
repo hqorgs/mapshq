@@ -43,7 +43,10 @@ export interface CoverageCountry {
   /** Sources that exist for the country but are blocked in the licence review. Never ingested. */
   blockedSources: string[]
   expectedLevel: typeof LEVELS[number]
+  /** What is true of the country whatever the live release has. */
   knownGaps: string[]
+  /** What is true once the live release has all of `sources`; the coverage pages leave it out until then (#395). */
+  sourceGaps?: Array<{ text: string, sources: string[] }>
   /** Plan ids of the issues that own the country's data (M22 to M30, and M145 for points of interest). */
   owners: string[]
   /** Licence ids and licence-review rows of every source the country uses (derived from the sources). */
@@ -111,6 +114,10 @@ const countryShape = {
   blockedSources: schema.array().each(schema.string()).required(),
   expectedLevel: schema.enum([...LEVELS]).required(),
   knownGaps: schema.array().each(schema.string().min(1)).required(),
+  sourceGaps: schema.array().each(schema.object().shape({
+    text: schema.string().min(1).required(),
+    sources: schema.array().each(schema.string().min(1)).min(1).required(),
+  })).optional(),
   owners: schema.array().each(schema.string().matches(/^M(2[2-9]|30|145)$/)).min(1).required(),
   licences: schema.array().each(schema.string().min(1)).required(),
   licenceRows: schema.array().each(schema.string().matches(/^S(0[1-9]|[1-5]\d|[67]\d|8[0-9])$/)).required(),

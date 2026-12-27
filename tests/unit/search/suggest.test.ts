@@ -331,6 +331,49 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('mar', 'FR', { types: ['street'] })).not.toContain('mhq:place:9411')
   })
 
+  it('rue victor hugo pa: the street in the largest towns that start with two letters (#394)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, importance: number, region: string[] = []) =>
+      ({ ...base, id, kind, name, name_alt: [], country, locality: kind === 'street' ? [town.toLowerCase()] : [], region, postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: name } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('two')
+    await index.import('two', [
+      doc('9601', 'place', 'FR', 'paris', 'Paris', 950_000),
+      doc('9602', 'place', 'FR', 'pau', 'Pau', 700_000),
+      doc('9603', 'street', 'FR', 'rue victor hugo', 'Pau', 400_000),
+      doc('9604', 'street', 'FR', 'rue victor hugo', 'Saint Paul', 500_000),
+      doc('9605', 'street', 'FR', 'rue pasteur', 'Lyon', 500_000),
+      doc('9606', 'place', 'US', 'ilion', 'Ilion', 600_000),
+      doc('9607', 'street', 'US', 'main st', 'Ilion', 500_000, ['ny']),
+      doc('9608', 'street', 'US', 'main st', 'Peoria', 500_000, ['il', 'illinois']),
+    ])
+    await index.activate('two')
+    // An engine that tries a few of the words that start with `pa`, and Pau is not among them.
+    const asked: string[] = []
+    const search = index.search.bind(index)
+    index.search = async (hypotheses, options) => {
+      asked.push(...hypotheses.flatMap(h => h.town ? [`${h.text}: ${h.town}`] : []))
+      return (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town ? hits : hits.filter(hit => hit.document.id !== '9603'))
+    }
+    const towns = (await loadBigTowns(index))!
+    const find = async (q: string, extra: Partial<GeoParams> = {}) => {
+      asked.length = 0
+      return (await suggest({ q, params: params(extra) }, { index, store: null, attribution, towns }, CONFIG)).body.results.map(r => r.id)
+    }
+    expect(await find('rue victor hugo pa', { countries: ['FR'] })).toEqual(['mhq:street:9603', 'mhq:street:9604'])
+    expect(asked.some(one => one.endsWith(': pau'))).toBe(true)
+    // `rue` says the country as well.
+    expect(await find('rue victor hugo pa')).toContain('mhq:street:9603')
+    // Two letters that begin the street's own name, one letter, or no name before them: nothing more is asked.
+    for (const q of ['rue pa', 'rue victor hugo p', 'hugo pa']) {
+      await find(q, { countries: ['FR'] })
+      expect([q, asked]).toEqual([q, []])
+    }
+    // Illinois is meant by `il`, not a town that starts so.
+    expect(await find('main st il', { countries: ['US'] })).toContain('mhq:street:9608')
+    expect(asked).toEqual([])
+  })
+
   it('via pontida mil, via di mone tarpeo roma: looks where the street\'s language is spoken when no country is asked for (#320)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, name: string, town: string, importance: number) =>

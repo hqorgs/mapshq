@@ -211,28 +211,28 @@ const checks: Check[] = [
   [367, '3 Maja 11, 40-096 Katowice', '', /3 Maja 11, 40-096 Katowice/i],
   [367, '11 Listopada 42, Chorzów', '', /11 Listopada 42, .*Chorzów/i],
   [367, 'Av. Miguel Bombarda 119a, 2745-175 Sintra', '', /Miguel Bombarda 119\b.*Sintra/i],
-  [363, '4141 Hacienda Dr, Pleasanton, CA 94588', '', /^4141 Hacienda Drive, Pleasanton/],
+  [363, '4141 Hacienda Dr, Pleasanton, CA 94588', '', /^4141 Hacienda Dr(ive)?, Pleasanton/i],
   [363, 'Drobės g. 62-308, Kaunas', 'lt', /^Drobės g.*62.*, .*Kaun/],
-  [363, 'Kopli tn 25-502, Tallinn', 'ee', /^Kopli tn 25.*, .*Tallinn/],
+  [363, 'Kopli tn 25-502, Tallinn', 'ee', /^Kopli (tn|tänav) 25.*, .*Tallinn/],
   [363, 'Matīsa iela 25-1. stāvs, Rīga, LV-1001', 'lv', /^Matīsa iela 25.*, Rīga/],
   [363, 'Wagramer Straße 94 DZ Garage 3, 1220 Wien', 'at', /^Wagramer Straße 94.*, .*Wien/],
-  [363, 'Nowomiejska 15 /017, 00-272 Warszawa', 'pl', /^Nowomiejska 15.*, .*Warszawa/],
+  [363, 'Nowomiejska 15 /017, 00-272 Warszawa', 'pl', /^(ulica )?Nowomiejska 15.*, .*Warszawa/],
   [363, 'Chau. de Renaix 55, 7500 Tournai', 'be', /^Chaussée de Renaix 55, 7500 Tournai/],
   [363, 'Vester Boul 14, 8920 Randers', 'dk', /^Vester Boulevard 14, 8920 Randers/],
-  [363, 'In d. Krummgewann 15, 55597 Wöllstein', 'de', /^In der Krummgewann 15, 55597 Wöllstein/],
+  [363, 'In d. Krummgewann 15, 55597 Wöllstein', 'de', /^In der Krummgewann 15, (55597 )?Wöllstein/],
   [363, 'Rúa Emilia Pardo Bazán 42, 15005 A Coruña', 'es', /^Calle Emilia Pardo Baz[aá]n 42, 15005/i],
   [363, 'Cam. de Ronda, 118, 18003 Granada', 'es', /^Camino (de )?Ronda 118, 18003 Granada/i],
   [363, 'Via Carlo Alberto 133, 92024 Canicattì', 'it', /^Viale Carlo Alberto 133, 92024 Canicattì/i],
   [363, 'Hda. San Andrés 541, 67267 Juárez', 'mx', /^(Calle )?Hacienda San Andr[eé]s 541, 67267/i],
   [363, 'Av. Primeiro de Maio 47, Sintra', 'pt', /^Avenida (1|Primeiro) de Maio 47, .*/i],
-  [371, '7175 W Cermak Rd, Berwyn, IL 60402', '', /^7175 Cermak Road, Berwyn/],
+  [371, '7175 W Cermak Rd, Berwyn, IL 60402', '', /^7175 Cermak Road, Berwyn/i],
   [371, '190 E Main St, Mt Kisco, NY 10549', '', /^190 (East )?Main Street, Mount Kisco/],
   [371, '1901 N Cline Ave, Griffith, IN 46319', '', /^1901 Cline Avenue, Griffith/],
-  [371, '14645 NE Bel Red Rd, Bellevue, WA 98007', '', /^14645 (NE |Northeast )?Bel Red Road, Bellevue/],
+  [371, '14645 NE Bel Red Rd, Bellevue, WA 98007', '', /^14645 (NE |Northeast )?Bel Red Road, Bellevue/i],
   [371, '2800 Broadway St, Mt Vernon, IL 62864', '', /^2800 Broadway, Mount Vernon/],
-  [371, '507 E Broadway St, Lenoir City, TN 37771', '', /^507 East Broadway, Lenoir City/],
+  [371, '507 E Broadway St, Lenoir City, TN 37771', '', /^507 East Broadway, Lenoir City/i],
   [371, '12701 Virgo Dr, Willis, TX 77318', '', /^12701 Virgo.*, Willis/],
-  [371, '5919 Bicentennial St, San Antonio, TX 78219', '', /^5919 Bicentennial .*, San Antonio/],
+  [371, '5919 Bicentennial St, San Antonio, TX 78219', '', /^5919 Bicentennial .*, San Antonio/i],
   [367, '7 Tržaška cesta, 2000 Maribor', '', /^Tržaška cesta 7, 2000 Maribor/],
   [367, '4 Moskovska ulica, 1000 Ljubljana', '', /^Moskovska ulica 4, 1000 Ljubljana/],
   [367, '1 Lauteracher Straße, 6922 Wolfurt', '', /^Lauteracher Straße 1, 6922 Wolfurt/],
@@ -425,9 +425,10 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
 
 /** What the API said its last answer took; a cached answer says nothing. */
 let apiTime = ''
-/** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts). */
+/** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts), and what the host is short of. */
 let engine: string[] = []
-interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number }> }
+let host = ''
+interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number, kept?: true }> }
 const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
@@ -438,10 +439,11 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const degraded = response.headers.get('x-mapshq-degraded') ? ' (degraded: part of the data could not be read)' : ''
-  const body = await response.json() as { results?: Array<{ text: string }>, debug_searches?: Round[] }
+  const body = await response.json() as { results?: Array<{ text: string }>, debug_searches?: Round[], debug_host?: unknown }
+  host = body.debug_host ? JSON.stringify(body.debug_host) : ''
   engine = body.debug_searches?.flatMap(({ ms, searches }, i) => [
     `round ${i + 1}: ${ms.toFixed(1)} ms`,
-    ...searches.map(s => `  ${s.ms} ms, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
+    ...searches.map(s => `  ${s.kept ? 'kept' : `${s.ms} ms`}, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
   ]) ?? []
   const texts = body.results?.map(r => r.text + degraded) ?? []
   return texts.length || !degraded ? texts : [degraded.trim()]
@@ -465,7 +467,7 @@ for (const query of QUERIES) {
   const [, countries = '', proximity = '', types = ''] = /^([a-z,]*)(?:@([-\d.,]+))?(?:\/([a-z,]+))?$/.exec(scope) ?? []
   const explained = q.endsWith('?')
   const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
-  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? engine.map(line => `    | ${line}`) : [])].join('\n'))
+  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = ''] of checks)

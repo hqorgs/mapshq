@@ -13,6 +13,7 @@
 import type { CountryAttribution, SourceCredit, SourceDates } from './attribution'
 import type { SuggestConfig, SuggestDeps } from './suggest'
 import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { AddressStore, readRelease } from './AddressStore'
@@ -274,6 +275,31 @@ function readActiveRelease(pointer: ReleasePointer | null = readPointer()): Acti
     log.error(`[search] could not read the release at ${path}`, error)
     return null
   }
+}
+
+let recalled: { index: TypesenseStreetIndex, done: Promise<void> } | undefined
+
+/**
+ * Gives the engine's index the costly answers earlier processes kept for the
+ * release being served, once (#393). The readiness probe waits for it, so a
+ * new version has them before its first visitor. Search does without when the
+ * file cannot be used.
+ */
+export function recallAnswers(): Promise<void> {
+  const index = servingIndex()
+  if (recalled?.index === index)
+    return recalled.done
+  const dir = readPointer()?.dir
+  if (!config.mapshq.release.warm || !dir || !(index instanceof TypesenseStreetIndex))
+    return Promise.resolve()
+  void recalled?.done.then((was => () => was.stopRemembering())(recalled.index))
+  const start = performance.now()
+  const done = index.rememberIn(join(dir, config.mapshq.typesense.costlyFile)).then(
+    count => log.info(`[search] begins with ${count} answers the engine gave before, read in ${Math.round(performance.now() - start)} ms`),
+    error => log.warn(`[search] cannot keep the engine's answers in ${dir}`, error),
+  )
+  recalled = { index, done }
+  return done
 }
 
 /** The release being served, or null when none is installed. */

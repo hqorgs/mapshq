@@ -38,9 +38,24 @@ Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 Decembe
 - **The site was short of memory.** It needs 0.51 GB and was limited to 0.26, so half of it sat in swap.
   It reached its limit 4,423 times in 15 minutes, and pages took over ten seconds when StatusHQ checked
   every route at once. Its limit is now 768M, and `CheckSiteMemoryJob` alerts before this can recur.
-- **Suggest latency: p95 about 82 ms, over the 60 ms budget.** Over the 81,074 suggests from 03:00 to 09:00 UTC on
+- **Part of that is a leak.** The site keeps every request it answers until it restarts, so what it needs
+  grows with traffic: from 434 to 719 MB under the tests of 27 December. The cause is fixed in stx and
+  Stacks and waits for their releases ([#393](https://github.com/hqorgs/mapshq/issues/393)).
+- **So was the API, three days later.** With the answers it keeps since #343 it needs 0.32 GB with hardly
+  any traffic and was limited to 0.38. On 27 December, under the accuracy comparison, it answered nothing
+  for five minutes ([#393](https://github.com/hqorgs/mapshq/issues/393)). Its limit is now 640M, which
+  leaves the site, the API and the workers within their 1.66 GB together.
+- **A new version begins with the last one's costly answers.** They are in `engine-answers.sqlite` in the
+  release's directory, up to 64 MB of answers. Without them 2 of 6,000 searches ran out of time in the
+  first minute after a deploy. The file is a cache: it can be deleted at any time, and goes with its release.
+- **Suggest latency on 25 December: p95 about 82 ms, over the 60 ms budget.** Over the 81,074 suggests from 03:00 to 09:00 UTC on
   25 December, 73% took at most 10 ms, 93% at most 50 ms and 96% at most 100 ms. Before 03:00 the router
   told MapsHQ every request took 0 ms, so a `maps:capacity` reading that reaches further back is too low.
+- **Under the load test of 27 December p95 is within the budget.** At 50 requests a second, every country
+  mixed and 6,000 requests a run, it was 53.0 ms in the API 50 seconds after a deploy and 44.7 ms half an
+  hour later, without a failed request ([#343](https://github.com/hqorgs/mapshq/issues/343)). Before new
+  versions began with the last one's answers it was 101.5 ms right after a deploy. The first hours of a new
+  data release have not been measured: its answers are still to be collected.
 - **Disk per release:** 18.5 GB, 11.3 GB of it `prefix-<release>.sqlite`, the index degraded mode answers
   from. Two releases stay on the box, the live one and the one before.
 - **`data-disk` is reached:** `/data` is 79% full and `/` 89%. `maps:publish` removes the older release

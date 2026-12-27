@@ -45,6 +45,8 @@ const HOUSE_M = 45
 /** Numbers that prove a name whatever it is, and those that do when both names share a word. */
 const PROVEN = 3
 const LIKELY = 2
+/** Here a house has a number in its municipality and one along the street, `677/10`, and people write either. */
+const TWO_NUMBERS = new Set(['CZ', 'SK'])
 /** The share of the name's houses in the town that lie on the street. */
 const SHARE = 0.6
 /** This many unrelated names on one street are the register's fault. */
@@ -98,13 +100,13 @@ export function sharesTellingWord(a: readonly string[], b: readonly string[]): b
 }
 
 /** The register's houses with the number of a business beside them: `b` the business, `street_id` and `street` of the house, `d` metres. */
-const atHouseSql = (input: { conflated: string, staged: string, out: string }): string => `
+const atHouseSql = (input: { conflated: string, staged: string, out: string, country: string }): string => `
 CREATE TEMP TABLE b AS SELECT row_number() OVER (ORDER BY street, number, lat, lon) AS id, street, number, lat, lon, ${cell('lat', 'lon')} FROM read_parquet(${quoteSql(input.staged)});
 CREATE TEMP TABLE q AS SELECT * REPLACE (cy + dy AS cy, cx + dx AS cx) FROM b, (SELECT unnest([-1, 0, 1]) AS dy) y, (SELECT unnest([-1, 0, 1]) AS dx) x;
 COPY (
   SELECT q.id, q.street AS written, q.number, c.street_id, c.street, c.locality, c.locality_fold, min(d) AS d
   FROM (
-    SELECT street_id, street, locality, locality_fold, upper(replace(number, ' ', '')) AS number, lat, lon, ${cell('lat', 'lon')}
+    SELECT street_id, street, locality, locality_fold, ${TWO_NUMBERS.has(input.country) ? `unnest(list_distinct([upper(replace(number, ' ', '')), split_part(upper(replace(number, ' ', '')), '/', 1), split_part(upper(replace(number, ' ', '')), '/', -1)]))` : `upper(replace(number, ' ', ''))`} AS number, lat, lon, ${cell('lat', 'lon')}
     FROM read_parquet(${quoteSql(input.conflated)}) WHERE NOT duplicate AND number IS NOT NULL AND street IS NOT NULL
   ) c JOIN q USING (cy, cx, number), LATERAL (SELECT 111320 * sqrt(pow(c.lat - q.lat, 2) + pow((c.lon - q.lon) * cos(radians(q.lat)), 2)) AS d)
   WHERE d <= ${HOUSE_M} GROUP BY ALL
@@ -185,7 +187,7 @@ export async function findOtherNames(options: OtherNamesOptions): Promise<{ repo
   try {
     const places = options.places ?? overturePlacesPath(overtureRelease)
     await duckdbExec(stageBusinessesSql({ places, country, out: staged }), { s3: places.startsWith('s3://') })
-    await duckdbExec(atHouseSql({ conflated, staged, out: atHouse }))
+    await duckdbExec(atHouseSql({ conflated, staged, out: atHouse, country }))
 
     // The fold is Bun's, never a SQL imitation of it.
     const wanted = new Set<string>()

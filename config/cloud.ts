@@ -26,11 +26,11 @@ const restoreHost = String(env.MAPS_RESTORE_HOST || '')
  * instead of pushing the Tier 2 files out of the page cache:
  *
  *   Typesense                 3.0 GB   budget without street geopoint (#221); memoryHigh 3.3 GB, memoryMax 3.8 GB
- *   Bun: main, api, worker    1.34 GB  the sum of their memoryHigh (768M + 384M + 192M)
+ *   Bun: main, api, worker    1.6 GB   the sum of their memoryHigh (768M + 640M + 192M)
  *   Postgres                  0.13 GB  shared_buffers 64 MB, 20 connections, no parallel workers
  *   Redis                     0.1 GB   counters and rate-limit state only
  *   OS                        0.35 GB
- *   page cache (Tier 2)       the rest, ~3.3 GB (exceeds the entire 2.4–2.8 GB Tier 2 store)
+ *   page cache (Tier 2)       the rest, ~3 GB (exceeds the entire 2.4–2.8 GB Tier 2 store)
  *
  * Typesense sits far under its budget until a full release is imported, so
  * the page cache has most of the box until then.
@@ -527,8 +527,11 @@ export const tsCloud: TsCloudConfig = {
       start: 'bun --smol node_modules/@stacksjs/actions/dist/serve/api.js',
       port: 3008,
       preStart: ['bun install --frozen-lockfile'],
-      memoryHigh: '384M',
-      memoryMax: '768M',
+      // It starts at 225 MB, and its caches of answers (`mapshq.resultCache`, `typesense.costlyBytes`)
+      // add up to 200. At 384M it stood still for five minutes on 27 December 2026 (#393), and the
+      // website passes `/v1` and `/api` on to it.
+      memoryHigh: '640M',
+      memoryMax: '1G',
       env: {
         HOST: '127.0.0.1',
         APP_ENV: 'production',

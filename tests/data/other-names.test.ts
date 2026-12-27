@@ -49,18 +49,18 @@ describe('the other names of a street (#391)', () => {
     }
   }
 
-  async function build(name: string, register: House[], businesses: House[]): Promise<{ buildDir: string, country: string, overtureRelease: string, places: string }> {
+  async function build(name: string, register: House[], businesses: House[], country = 'HR'): Promise<{ buildDir: string, country: string, overtureRelease: string, places: string }> {
     const buildDir = join(root, name)
-    mkdirSync(stageDir(buildDir, 'HR'), { recursive: true })
+    mkdirSync(stageDir(buildDir, country), { recursive: true })
     const row = ([street, number, metres]: House, i: number): string => {
-      const values: Record<string, string> = { source_slug: `'overture-hr'`, source_id: `'r${i}'`, country: `'HR'`, locality: `'Zagreb'`, postcode: `'10000'`, street: quoted(street), number: quoted(number), lat: String(LAT + metres * M), lon: String(LON), placement: `'rooftop'`, retired: 'false' }
+      const values: Record<string, string> = { source_slug: `'overture-${country.toLowerCase()}'`, source_id: `'r${i}'`, country: `'${country}'`, locality: `'Zagreb'`, postcode: `'10000'`, street: quoted(street), number: quoted(number), lat: String(LAT + metres * M), lon: String(LON), placement: `'rooftop'`, retired: 'false' }
       return `SELECT ${Object.entries(STAGING_COLUMNS).map(([column, type]) => `CAST(${values[column] ?? 'NULL'} AS ${type}) AS ${column}`).join(', ')}`
     }
-    await duckdbExec(`COPY (${register.map(row).join(' UNION ALL ')}) TO '${join(stageDir(buildDir, 'HR'), 'overture-addresses.parquet')}' (FORMAT parquet)`)
+    await duckdbExec(`COPY (${register.map(row).join(' UNION ALL ')}) TO '${join(stageDir(buildDir, country), 'overture-addresses.parquet')}' (FORMAT parquet)`)
     const places = join(root, `${name}-places.parquet`)
-    await duckdbExec(`COPY (SELECT * FROM (VALUES ${businesses.map(([street, number, metres], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${street} ${number}`)}, 'country': 'HR'}], [{'dataset': 'meta'}], {'xmin': ${LON}::DOUBLE, 'xmax': ${LON}::DOUBLE, 'ymin': ${LAT + metres * M}::DOUBLE, 'ymax': ${LAT + metres * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
-    await conflateCountry({ buildDir, country: 'HR', sources: sourceTable([{ slug: 'overture-hr', provider: 'overture' }]) })
-    return { buildDir, country: 'HR', overtureRelease: RELEASE, places }
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${businesses.map(([street, number, metres], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${street} ${number}`)}, 'country': '${country}'}], [{'dataset': 'meta'}], {'xmin': ${LON}::DOUBLE, 'xmax': ${LON}::DOUBLE, 'ymin': ${LAT + metres * M}::DOUBLE, 'ymax': ${LAT + metres * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
+    await conflateCountry({ buildDir, country, sources: sourceTable([{ slug: `overture-${country.toLowerCase()}`, provider: 'overture' }]) })
+    return { buildDir, country, overtureRelease: RELEASE, places }
   }
 
   it('tells by the words whether two names can be one street\'s', () => {
@@ -107,6 +107,11 @@ describe('the other names of a street (#391)', () => {
     expect((await findOtherNames(options)).skipped).toBe(true)
     expect((await clusterCountry({ buildDir: options.buildDir, country: 'HR', otherNames: { file, sha256: report.sha256, names: report.names } })).skipped).toBe(true)
     expect((await clusterCountry({ buildDir: options.buildDir, country: 'HR' })).skipped).toBe(false)
+  })
+
+  it('reads both numbers of a Slovak house', async () => {
+    const options = await build('slovak', [['Hlavná', '677/10', 0], ['Hlavná', '678/12', 60], ['Hlavná', '679/14', 120]], [['Ulica Mieru', '10', 0], ['Ulica Mieru', '678', 60], ['Ulica Mieru', '14', 120]], 'SK')
+    expect((await findOtherNames(options)).report).toMatchObject({ atHouse: 3, streets: 1, names: 1 })
   })
 
   it('reads no name of a business, and leaves the held-out ones alone', async () => {

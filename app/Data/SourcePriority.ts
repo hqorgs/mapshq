@@ -11,10 +11,12 @@
  * 2. Source rank from `DataSource.provider`: a national register first
  *    (Overture's address sources are national and regional registers
  *    republished, so they rank with them), then the US National Address
- *    Database, then OpenAddresses, then TIGER ranges, then OpenStreetMap.
+ *    Database, then OpenAddresses, then the addresses businesses give of
+ *    themselves (#396), then TIGER ranges, then OpenStreetMap.
  * 3. Slug, then record id, so the choice never depends on row order.
  */
 
+import { BUSINESS_STREET_SLUGS } from './sources/business-streets'
 import { quoteSql } from './Staging'
 
 /** Lower is better. */
@@ -25,10 +27,16 @@ export const PROVIDER_RANK: Readonly<Record<string, number>> = {
   overture: 1,
   nad: 2,
   openaddresses: 3,
-  tiger: 4,
-  geonames: 5,
-  osm: 6,
+  tiger: 5,
+  geonames: 6,
+  osm: 7,
 }
+
+/**
+ * Sources that rank otherwise than their provider: a business's own address is
+ * published by Overture as its registers are, but is no register (#396).
+ */
+export const SLUG_RANK: ReadonlyMap<string, number> = new Map(BUSINESS_STREET_SLUGS.map(slug => [slug, 4]))
 
 /** Lower is better. */
 export const PLACEMENT_RANK: Readonly<Record<string, number>> = {
@@ -79,10 +87,10 @@ export function sourceTable(sources: readonly SourceInfo[]): SourceTable {
   const rank = new Map<string, number>()
   const cut = new Map<string, string>()
   for (const s of sources) {
-    const r = PROVIDER_RANK[s.provider]
-    if (r === undefined)
+    const provider = PROVIDER_RANK[s.provider]
+    if (provider === undefined)
       throw new Error(`No source priority for provider ${s.provider} (${s.slug}); add it to app/Data/SourcePriority.ts`)
-    rank.set(s.slug, r)
+    rank.set(s.slug, SLUG_RANK.get(s.slug) ?? provider)
     cut.set(s.slug, SEPARATE_PROVIDERS.has(s.provider) ? s.slug : 'merged')
   }
   return { rank, cut }

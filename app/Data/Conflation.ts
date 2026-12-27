@@ -69,9 +69,10 @@ import { freshWriter } from './sink'
  * 10: Germany's, Italy's and Serbia's addresses without a postcode take one from their town and the businesses around,
  * and Estonia's from its register's own file, #348; `post_town` is the municipality in Portugal and Croatia too, #357;
  * 11: a US address without any town takes that of the ZIP code found for it, #314;
- * 12: Greek addresses take the postcode the businesses around them agree on, #387).
+ * 12: Greek addresses take the postcode the businesses around them agree on, #387;
+ * 13: a register's address wins over the same one of a business, #396).
  */
-export const CONFLATION_VERSION = 12
+export const CONFLATION_VERSION = 13
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75

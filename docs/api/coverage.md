@@ -49,7 +49,8 @@ a minute per IP.
 - **A country is `not_covered`, with zero counts, when the live release has no rows for it, or when
   its only sources are ones the licence review blocked** (docs/legal/data-licences.md). The page says
   which, in `knownGaps`, instead of hiding the distinction.
-- `knownGaps` holds the matrix's gaps for the country, plus a note for blocked sources, for sources
+- `knownGaps` holds the matrix's gaps for the country, what it says of a source (`sourceGaps`) once the
+  live release has that source (#395), plus a note for blocked sources, for sources
   the live release does not have yet, and for a launch country the release has no data for.
 - `expectedLevel` is the level ADR 0003 plans once every source is in; `regions` lists parts of a
   country recorded separately (the German Länder), each with its own `expectedLevel` and the `level`
