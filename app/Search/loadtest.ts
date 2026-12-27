@@ -22,6 +22,10 @@ export interface LoadSample {
   stages: Record<string, number>
   /** Whether the result cache (#60) answered, from `Server-Timing: cache;desc=hit|miss`; absent when it was off. */
   cache?: 'hit' | 'miss'
+  /** When it was sent, since the run began. */
+  atMs?: number
+  /** Why it failed: the error's code, or what stopped the request. */
+  reason?: string
 }
 
 export interface Percentiles { p50: number, p95: number, p99: number }
@@ -52,11 +56,16 @@ export interface LoadReport {
    * `MAPS_RESULT_CACHE_ENTRIES=0` to measure the pipeline alone.
    */
   cache: { hits: number, misses: number, hitRate: number }
+  /** What failed, the most frequent first, and when in the run; absent when nothing did. */
+  failed?: LoadFailure[]
   /** Set when the run ended early (`stopAfterErrors`): the requests it would have sent. */
   stoppedOf?: number
   /** Answered requests per band of the budgeted time (`server`, else `latency`), up to and including `leMs`; the last band has no end. */
   histogram: LatencyBand[]
 }
+
+/** Requests that failed the same way: `503 search_unavailable`, or `no answer (ConnectionRefused)`. */
+export interface LoadFailure { what: string, count: number, fromMs: number, toMs: number }
 
 export interface LatencyBand { leMs: number | null, count: number }
 
@@ -209,6 +218,17 @@ export function parseServerTiming(header: string | null): Record<string, number>
   return out
 }
 
+/** What a failed answer says of itself: its problem code and detail, or that it is no answer of the API's (a proxy's page). */
+export function failureReason(body: string): string {
+  try {
+    const { code, detail } = JSON.parse(body) as { code?: unknown, detail?: unknown }
+    if (typeof code === 'string')
+      return typeof detail === 'string' ? `${code}: ${detail.slice(0, 120)}` : code
+  }
+  catch {}
+  return 'not from the API'
+}
+
 /** `hit` or `miss` from the `cache` entry of `Server-Timing`; undefined when there is none. */
 export function parseCacheOutcome(header: string | null): 'hit' | 'miss' | undefined {
   for (const part of (header ?? '').split(',')) {
@@ -238,12 +258,24 @@ const ERROR_BUDGET = 0.001
 /** No answer, or a 5xx. */
 const isError = (status: number): boolean => status === 0 || status >= 500
 
+function failuresOf(samples: readonly LoadSample[]): LoadFailure[] {
+  const byKind = new Map<string, LoadFailure>()
+  for (const { status, reason, atMs = 0 } of samples.filter(s => isError(s.status))) {
+    const what = status === 0 ? `no answer${reason ? ` (${reason})` : ''}` : `${status}${reason ? ` ${reason}` : ''}`
+    const same = byKind.get(what)
+    if (same) Object.assign(same, { count: same.count + 1, fromMs: Math.min(same.fromMs, atMs), toMs: Math.max(same.toMs, atMs) })
+    else byKind.set(what, { what, count: 1, fromMs: atMs, toMs: atMs })
+  }
+  return [...byKind.values()].sort((a, b) => b.count - a.count)
+}
+
 export function summarize(samples: readonly LoadSample[], targetRps: number, elapsedMs: number): LoadReport {
   const stageNames = [...new Set(samples.flatMap(s => Object.keys(s.stages)))]
   const hits = samples.filter(s => s.cache === 'hit').length
   const misses = samples.filter(s => s.cache === 'miss').length
   // Answers that went through search: refusals and failures say nothing of its time.
   const timed = samples.filter(s => s.status >= 200 && s.status < 400 && Object.keys(s.stages).length)
+  const failed = failuresOf(samples)
   const serverMs = timed.map(s => Object.values(s.stages).reduce((a, b) => a + b, 0))
   return {
     requests: samples.length,
@@ -251,6 +283,7 @@ export function summarize(samples: readonly LoadSample[], targetRps: number, ela
     latency: percentiles(samples.map(s => s.ms)),
     server: timed.length ? percentiles(serverMs) : null,
     errorRate: samples.length ? samples.filter(s => isError(s.status)).length / samples.length : 0,
+    ...(failed.length ? { failed } : {}),
     refusedRate: samples.length ? samples.filter(s => s.status === 429).length / samples.length : 0,
     stages: Object.fromEntries(stageNames.map(name => [name, percentiles(samples.filter(s => name in s.stages).map(s => s.stages[name]!))])),
     cache: { hits, misses, hitRate: hits + misses ? hits / (hits + misses) : 0 },
@@ -263,7 +296,7 @@ export interface RunOptions {
   rps: number
   durationSec: number
   /** Sends one query and answers status and the `Server-Timing` header; status 0 for a network failure. */
-  send: (query: LoadQuery) => Promise<{ status: number, serverTiming: string | null }>
+  send: (query: LoadQuery) => Promise<{ status: number, serverTiming: string | null, reason?: string }>
   /**
    * Send no more once this many requests have failed (no answer, or a 5xx).
    * A server that refuses searches refuses its visitors' too, so a run against
@@ -308,11 +341,12 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
       (r) => {
         const cache = parseCacheOutcome(r.serverTiming)
         if (isError(r.status)) errors++
-        return { ms: now() - sent, status: r.status, stages: { ...parseServerTiming(r.serverTiming), ...late }, ...(cache ? { cache } : {}) }
+        return { ms: now() - sent, atMs: sent - start, status: r.status, stages: { ...parseServerTiming(r.serverTiming), ...late }, ...(cache ? { cache } : {}), ...(r.reason ? { reason: r.reason } : {}) }
       },
-      () => {
+      (error) => {
         errors++
-        return { ms: now() - sent, status: 0, stages: {} }
+        const { code, name } = (error ?? {}) as { code?: unknown, name?: unknown }
+        return { ms: now() - sent, atMs: sent - start, status: 0, stages: {}, reason: String(code ?? name ?? error) }
       },
     ))
   }

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
 import { GOLDEN_DIR, readGoldenFile } from '../../../app/Search/goldenSearch'
-import { askAgain, budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, typistsAt, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
+import { askAgain, budgetFailures, errorsAllowed, failureReason, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, typistsAt, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -92,6 +92,12 @@ describe('load test (#61)', () => {
   it('reads stage durations from Server-Timing', () => {
     expect(parseServerTiming('parse;dur=3.1, tier1;dur=7.1, total;desc="x";dur=12')).toEqual({ parse: 3.1, tier1: 7.1, total: 12 })
     expect(parseServerTiming(null)).toEqual({})
+  })
+
+  it('says of a failed answer whether the API sent it (#393)', () => {
+    expect(failureReason('{"code":"unavailable","detail":"Search is starting."}')).toBe('unavailable: Search is starting.')
+    expect(failureReason('{"code":"internal_error"}')).toBe('internal_error')
+    expect(failureReason('<h1>502 Bad Gateway</h1>')).toBe('not from the API')
   })
 
   it('reads the result cache outcome from Server-Timing (#60)', () => {
@@ -191,6 +197,10 @@ describe('load test (#61)', () => {
     expect(sent).toBeGreaterThanOrEqual(1007)
     expect(sent).toBeLessThan(1015)
     expect(stopped).toMatchObject({ requests: sent, stoppedOf: 6000 })
+    // A verdict without a reason sent people looking in the wrong place (#393): what failed, and when.
+    expect(stopped.failed!.map(f => f.what)).toEqual(expect.arrayContaining(['503', 'no answer (Error)']))
+    expect(stopped.failed!.reduce((n, f) => n + f.count, 0)).toBeGreaterThanOrEqual(7)
+    expect(Math.min(...stopped.failed!.map(f => f.fromMs))).toBeGreaterThanOrEqual(1000 * 20)
     const failures = budgetFailures(stopped, { p50: 20, p95: 60 })
     expect(failures).toHaveLength(2)
     expect(failures[1]).toStartWith(`stopped after ${sent} of 6000 requests`)

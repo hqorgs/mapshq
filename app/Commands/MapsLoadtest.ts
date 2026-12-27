@@ -12,7 +12,7 @@ import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
 import { B2_ADDRESSES, costByShape, sampleB2Addresses } from '../Data/bench/latency'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
-import { askAgain, budgetFailures, errorsAllowed, mixed, parseServerTiming, prefixStreams, runLoad, slowest, typistsAt, withContexts, withNumberedStreets } from '../Search/loadtest'
+import { askAgain, budgetFailures, errorsAllowed, failureReason, mixed, parseServerTiming, prefixStreams, runLoad, slowest, typistsAt, withContexts, withNumberedStreets } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 import { streamStreetDocuments } from '../Search/release'
 import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
@@ -92,11 +92,11 @@ export default defineCommand((cli) => {
             if (query.proximity) url.searchParams.set('proximity', `${query.proximity.lat},${query.proximity.lng}`)
             if (query.countries) url.searchParams.set('countries', query.countries.join(','))
             const res = await fetch(url, { headers })
-            await res.arrayBuffer()
+            const body = await res.text()
             const serverTiming = res.headers.get('server-timing')
             if (res.ok && serverTiming)
               timed.push({ query, ms: Object.values(parseServerTiming(serverTiming)).reduce((a, b) => a + b, 0) })
-            return { status: res.status, serverTiming }
+            return { status: res.status, serverTiming, ...(res.status >= 500 ? { reason: failureReason(body) } : {}) }
           },
         })
         const failures = budgetFailures(report, LATENCY_BUDGET)
@@ -120,6 +120,8 @@ export default defineCommand((cli) => {
             log.info('  the slowest searches:')
             for (const { query, ms: took } of slowest(timed, SLOWEST)) log.info(`    ${ms(took)} ${askAgain(query)}`)
           }
+          for (const f of report.failed ?? [])
+            log.error(`${f.count} x ${f.what}, sent ${(f.fromMs / 1000).toFixed(1)} to ${(f.toMs / 1000).toFixed(1)} s into the run`)
           for (const f of failures) log.error(f)
         }
         if (failures.length && options.notify) {
