@@ -77,7 +77,13 @@ const reportFile = (buildDir: string): string => join(streetsDir(buildDir), 'str
 
 const set = (words: string): ReadonlySet<string> => new Set(words.split(' '))
 /** Kinds of street, sides and titles: one source writes them, the other does not. */
-const LOOSE = set('calle c avenida av ave boulevard blvd bulevar calzada calz privada priv prolongacion prol carretera carr camino andador and cerrada cda callejon cjon circuito retorno ampliacion autopista periferico viaducto libramiento norte nte sur oriente ote poniente pte esquina entre de del la las los el y o a en general gral licenciado lic doctor dr profesor profesora prof ingeniero ing coronel cnel capitan cap presidente pdte don')
+const LOOSE = set('calle c avenida av ave boulevard blvd blvrd blv boulevar bulevar bulevard calzada calz privada priv prolongacion prol carretera carr camino andador and cerrada cda callejon cjon circuito retorno ampliacion autopista periferico viaducto libramiento norte nte sur oriente ote poniente pte esquina entre de del la las los el y o a en general gral licenciado lic doctor dr profesor profesora prof ingeniero ing coronel cnel capitan cap presidente pdte don')
+/** A kind before the kind: `CALLE CARRETERA FEDERAL 45`, `AVENIDA AV MULTIPARQUE`. Paseos and circuits are part of the name (`Calle Paseo de los Nogales`). */
+const TWO_KINDS = /^(?:calle|avenida|boulevard) (?=(av|avenida|blvr?d|boulevard?|bulevar|calzada|carretera|libramiento|periferico|privada|prolongacion|andador|callejon|cerrada)\.? \S)/i
+const WRITTEN_OUT: Readonly<Record<string, string>> = { av: 'AVENIDA', blvd: 'BOULEVARD', blvrd: 'BOULEVARD', boulevar: 'BOULEVARD', bulevar: 'BOULEVARD' }
+/** Short forms no first letters give away. */
+const SHORT: Readonly<Record<string, string>> = { ma: 'maria', fco: 'francisco', gpe: 'guadalupe', sn: 'san', sta: 'santa', sto: 'santo' }
+const CARDINALS = 'uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta'.split(' ')
 /** `Primera` and `1`; `Décima Primera` and `11`. */
 const ORDINALS: Readonly<Record<string, number>> = { primera: 1, primer: 1, primero: 1, segunda: 2, segundo: 2, tercera: 3, tercer: 3, tercero: 3, cuarta: 4, cuarto: 4, quinta: 5, quinto: 5, sexta: 6, sexto: 6, septima: 7, septimo: 7, octava: 8, octavo: 8, novena: 9, noveno: 9, decima: 10, decimo: 10 }
 /** What an establishment gives when it lies on no street with a name. */
@@ -90,15 +96,25 @@ export function mexicanStreetWords(street: string): string[] {
   for (const word of foldText(street).split(' ')) {
     if (!word || LOOSE.has(word))
       continue
-    const n = ORDINALS[word]
+    const n = ORDINALS[word] ?? (CARDINALS.indexOf(word) + 1 || undefined)
     // `Décima Primera` is one number.
-    if (ten && n && n < 10)
+    if (ten && n && ORDINALS[word] && n < 10)
       out[out.length - 1] = String(10 + n)
     else
-      out.push(n ? String(n) : word)
-    ten = n === 10
+      // `11A. Sur` and `1RA` are the eleventh and the first; `5B` is a street of its own.
+      out.push(n ? String(n) : SHORT[word] ?? word.replace(/^(\d+)(?:a|o|ra|ro|da|do|ta|to)$/, '$1'))
+    ten = n === 10 && word !== 'diez'
   }
   return out
+}
+
+/** The name to show: without a second kind before its own. */
+export function mexicanStreetShown(street: string): string {
+  const own = TWO_KINDS.exec(street.normalize('NFD').replace(/\p{M}/gu, ''))?.[1]?.toLowerCase()
+  if (!own)
+    return street
+  const [, kind = '', rest = ''] = /^\S+ (\S+) (.*)$/.exec(street) ?? []
+  return `${WRITTEN_OUT[own] ?? kind} ${rest}`
 }
 
 /** Whether a written name can be a street's own. */
@@ -117,11 +133,11 @@ CREATE MACRO same_word(a, b) AS a = b OR CASE WHEN regexp_matches(a || b, '\\d')
   ELSE false END;
 CREATE MACRO holds(longer, shorter) AS len(list_filter(shorter, lambda w: length(w) > 2 OR regexp_matches(w, '\\d'))) > 0
   AND len(list_filter(shorter, lambda w: len(list_filter(longer, lambda v: same_word(w, v))) = 0)) = 0;
-CREATE TEMP TABLE k AS SELECT street, words, array_to_string(words, ' ') AS key, own FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', words: 'VARCHAR[]', own: 'BOOLEAN'});
+CREATE TEMP TABLE k AS SELECT street, words, array_to_string(words, ' ') AS key, own, shown FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', words: 'VARCHAR[]', own: 'BOOLEAN', shown: 'VARCHAR'});
 CREATE TEMP TABLE r AS SELECT k.words, k.key, a.region, a.district, a.locality, a.postal_city, a.lat, a.lon FROM ${input.addresses} a JOIN k USING (street);
 CREATE TEMP TABLE by_name AS SELECT DISTINCT key, ${cell(NAME_CELL_KM, 'lat', 'lon')} FROM r;
 CREATE TEMP TABLE d AS
-  SELECT row_number() OVER (ORDER BY h.street, h.number, h.lat, h.lon) AS id, h.street, h.number, k.words, k.key, h.lat, h.lon
+  SELECT row_number() OVER (ORDER BY h.street, h.number, h.lat, h.lon) AS id, k.shown AS street, h.number, k.words, k.key, h.lat, h.lon
   FROM (SELECT DISTINCT street, number, lat, lon FROM read_parquet(${quoteSql(input.directory)}) WHERE reading = 0) h JOIN k USING (street) WHERE k.own;
 -- What the register has under this very name nearby is left out first: that is most of it.
 CREATE TEMP TABLE u AS SELECT * FROM d WHERE id NOT IN (
@@ -214,7 +230,7 @@ export async function findMexicanStreets(options: MexicanStreetsOptions): Promis
     // The fold is Bun's, never a SQL imitation of it.
     const writer = freshWriter(names)
     for await (const { street } of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM (SELECT street FROM ${addresses} UNION ALL SELECT street FROM read_parquet(${quoteSql(directory)}) WHERE reading = 0) WHERE trim(street) <> ''`))
-      writer.write(`${JSON.stringify({ street, words: mexicanStreetWords(street), own: namesMexicanStreet(street) })}\n`)
+      writer.write(`${JSON.stringify({ street, words: mexicanStreetWords(street), own: namesMexicanStreet(street), shown: mexicanStreetShown(street) })}\n`)
     await writer.end()
     await duckdbExec(mexicanStreetsSql({ addresses, directory, names, out: tmp, version }))
     const counts = await Bun.file(`${tmp}.counts.json`).json() as Record<'houses' | 'unknown' | 'written_otherwise' | 'placeless' | 'streets' | 'gained', number>

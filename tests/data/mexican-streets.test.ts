@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { currentMexicanStreets, findMexicanStreets, MEXICAN_STREETS_MAPPING, mexicanStreetWords, namesMexicanStreet, stageMexicanStreets } from '../../app/Data/MexicanStreets'
+import { currentMexicanStreets, findMexicanStreets, MEXICAN_STREETS_MAPPING, mexicanStreetShown, mexicanStreetWords, namesMexicanStreet, stageMexicanStreets } from '../../app/Data/MexicanStreets'
 import { stageDir, stagedFile } from '../../app/Data/Staging'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 
@@ -39,9 +39,20 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
     expect(mexicanStreetWords('CALLE DÉCIMA PRIMERA ORIENTE')).toEqual(['11'])
     expect(mexicanStreetWords('PRIVADA 11 ORIENTE')).toEqual(['11'])
     expect(mexicanStreetWords('CALLE PRIMERA DE MAYO')).toEqual(['1', 'mayo'])
+    expect(mexicanStreetWords('AVENIDA 11A. SUR ORIENTE')).toEqual(['11'])
+    expect(mexicanStreetWords('CALLE VEINTIUNO')).toEqual(['21'])
+    expect(mexicanStreetWords('CALLE 5B')).toEqual(['5b'])
+    expect(mexicanStreetWords('CALLE GENERAL PEDRO MA ANAYA')).toEqual(['pedro', 'maria', 'anaya'])
     expect(namesMexicanStreet('CALLE SENDERO DEL FRESNO')).toBe(true)
     expect(namesMexicanStreet('CALLE 5B')).toBe(true)
     for (const none of ['AREA VERDE', 'CALLE', 'CALLE NORTE', 'CALLE MANZANA 5', 'KM 12']) expect(namesMexicanStreet(none)).toBe(false)
+  })
+
+  it('shows one kind of street, the name\'s own', () => {
+    expect(mexicanStreetShown('AVENIDA AV MULTIPARQUE')).toBe('AVENIDA MULTIPARQUE')
+    expect(mexicanStreetShown('CALLE BLVRD PRADOS DE ARAGON')).toBe('BOULEVARD PRADOS DE ARAGON')
+    expect(mexicanStreetShown('CALLE PROLONGACIÓN HERIBERTO ENRÍQUEZ')).toBe('PROLONGACIÓN HERIBERTO ENRÍQUEZ')
+    for (const name of ['CALLE PASEO DE LOS NOGALES', 'AVENIDA AVIACION', 'CALLE PRIVADA', 'CIRCUITO SANTA ELENA']) expect(mexicanStreetShown(name)).toBe(name)
   })
 
   it('finds a street of a neighbourhood without addresses, with the town of the nearest one', async () => {
@@ -63,10 +74,10 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
   })
 
   it('adds no street the register has under another spelling or kind', async () => {
-    const register = ['CALLE PUERTO YABAROS', 'CALLE JOSÉ MARÍA MORELOS', 'AVENIDA ESTANISLAO RAMÍREZ R.', 'PRIVADA 11 ORIENTE', 'CALLE XICOTÉNCATL', 'CALLE RÍO GRIJALVA', 'CALLE CAMINO VIEJO A HUIXQUILUCAN']
-    const written = ['CALLE PUERTO YAVAROS', 'CALLE MORELOS', 'AVENIDA ESTANISLAO RAMIREZ RUIZ', 'CALLE DECIMA PRIMERA ORIENTE', 'CALLE XICOTENCALT', 'AVENIDA RÍO GRIJALVA', 'CALLE A HUIXQUILUCAN']
+    const register = ['CALLE PUERTO YABAROS', 'CALLE JOSÉ MARÍA MORELOS', 'AVENIDA ESTANISLAO RAMÍREZ R.', 'PRIVADA 11 ORIENTE', 'CALLE XICOTÉNCATL', 'CALLE RÍO GRIJALVA', 'CALLE CAMINO VIEJO A HUIXQUILUCAN', 'CALLE 3', 'PASEO DE LA MARINA']
+    const written = ['CALLE PUERTO YAVAROS', 'CALLE MORELOS', 'AVENIDA ESTANISLAO RAMIREZ RUIZ', 'CALLE DECIMA PRIMERA ORIENTE', 'CALLE XICOTENCALT', 'AVENIDA RÍO GRIJALVA', 'CALLE A HUIXQUILUCAN', 'CALLE TRES', 'BOULEVARD BOULEVAR MARINA']
     const options = await build('spelled', register.map((s, i) => [s, 'Aguascalientes', 21.88 + i * 5 * M, -102.29]), written.flatMap((s, i): House[] => [[s, '1', 21.88 + i * 5 * M, -102.29], [s, '2', 21.88 + i * 5 * M, -102.2901]]))
-    expect(await findMexicanStreets(options)).toMatchObject({ houses: 14, streets: 0 })
+    expect(await findMexicanStreets(options)).toMatchObject({ houses: 18, streets: 0 })
   })
 
   it('wants two houses of a street between others, and tells numbers apart', async () => {
