@@ -223,18 +223,20 @@ function matchTokenIn(
     const candidate = ft.token
     const weight = ft.weight
 
+    // A region is matched as a whole word, never by its beginning (ADR 0001).
+    const begins = isPrefix && ft.bit !== FIELD_BIT.region
     let kind = 0
     if (candidate === token) {
       kind = 3
     }
-    else if (isPrefix && candidate.startsWith(token)) {
+    else if (begins && candidate.startsWith(token)) {
       kind = 2
     }
     else if (budget > 0) {
       // Skip editDistance immediately if even a typo can't beat current bestRank.
       if (weight <= bestRank) continue
       const candLen = candidate.length
-      if (isPrefix && candLen >= tokenLen) {
+      if (begins && candLen >= tokenLen) {
         // A typed prefix with a typo: some beginning of the word is within the
         // budget, a letter left out ("boson" for "boston") as much as a wrong
         // one, as Typesense's fuzzy prefix search.

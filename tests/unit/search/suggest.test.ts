@@ -385,8 +385,8 @@ describe('suggest pipeline (#53)', () => {
       doc('9501', 'place', 'US', 'milwaukee', 'Milwaukee', 950_000),
       doc('9502', 'place', 'IT', 'milano', 'Milano', 900_000),
       doc('9503', 'street', 'IT', 'via pontida', 'Milano', 500_000),
-      // Has every word typed, by its region.
-      { ...doc('9504', 'street', 'IT', 'via pontida', 'Legnano', 600_000), region: ['milanese'] },
+      // Has every word typed, by the end of its town's name.
+      doc('9504', 'street', 'IT', 'via pontida', 'San Giuliano Milanese', 600_000),
       doc('9505', 'street', 'IT', 'via di monte tarpeo', 'Roma', 500_000),
       doc('9506', 'place', 'IT', 'roma', 'Roma', 940_000),
       doc('9509', 'street', 'LV', 'roberta hirsa iela', 'Riga', 500_000),
