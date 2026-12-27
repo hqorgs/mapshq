@@ -28,6 +28,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { displayCase } from '../../Search/displayCase'
 import { US_TYPES_AFTER } from '../../Search/profiles/usStreetTypes'
+import { again, answered, TryAgain } from '../again'
 import { duckdbExec, duckdbRows } from '../duckdb'
 import { keptSource } from '../KeptSources'
 import { quoteSql } from '../Staging'
@@ -423,13 +424,15 @@ export interface PrepareUsCitiesOptions {
 }
 
 async function download(url: string, to: string, get: typeof fetch, name: string): Promise<void> {
-  const response = await get(url)
-  if (!response.ok)
-    throw new Error(`${name}: ${url} answered ${response.status}`)
-  await Bun.write(to, response)
-  const size = Number(response.headers.get('content-length') ?? 0)
-  if (size > 0 && !response.headers.get('content-encoding') && statSync(to).size !== size)
-    throw new Error(`${name}: received ${statSync(to).size} of ${size} bytes from ${url}`)
+  await again(async () => {
+    const response = await get(url)
+    if (!response.ok)
+      throw answered(response.status, `${name}: ${url} answered ${response.status}`)
+    await Bun.write(to, response)
+    const size = Number(response.headers.get('content-length') ?? 0)
+    if (size > 0 && !response.headers.get('content-encoding') && statSync(to).size !== size)
+      throw new TryAgain(`${name}: received ${statSync(to).size} of ${size} bytes from ${url}`)
+  })
 }
 
 interface LayerPage {
@@ -441,16 +444,16 @@ interface LayerPage {
 
 /** Every row of `source`, in the order of its ids. A server says how many rows a page may have by giving fewer. */
 async function downloadLayer(source: CityLayer, to: string, get: typeof fetch, name: string): Promise<void> {
-  const ask = async (query: Record<string, string>): Promise<LayerPage> => {
+  const ask = (query: Record<string, string>): Promise<LayerPage> => again(async () => {
     const response = await get(`${source.layer}/query?${new URLSearchParams({ where: source.where, f: 'json', ...query })}`)
     if (!response.ok)
-      throw new Error(`${name}: ${source.layer} answered ${response.status}`)
+      throw answered(response.status, `${name}: ${source.layer} answered ${response.status}`)
     const page = await response.json() as LayerPage
     // ArcGIS reports its errors with status 200.
     if (page.error)
       throw new Error(`${name}: ${source.layer} answered ${page.error.message || 'an error'}`)
     return page
-  }
+  })
   const expected = (await ask({ returnCountOnly: 'true' })).count ?? 0
   const sink = Bun.file(to).writer()
   let rows = 0
