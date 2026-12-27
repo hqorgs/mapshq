@@ -38,6 +38,7 @@ import { duckdbExec, duckdbRows } from '../duckdb'
 import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath } from '../Pois'
 import { freshWriter } from '../sink'
 import { quoteSql } from '../Staging'
+import { readBack } from '../WrongLetters'
 
 export const businessStreetsFile = (country: string): string => `business-streets-${country.toLowerCase()}.parquet`
 export const BUSINESS_STREETS_VERSION_KEY = 'mapshq.business_streets.version'
@@ -161,6 +162,8 @@ const RULES: Readonly<Record<string, StreetRules>> = {
     writtenOut: [
       [/^str\b\.?\s*(?=\S)/iu, 'Strada '], [/^(?:bd|bdul|b-dul|bvd|blvd|bulevard|bul)\b\.?\s*(?=\S)/iu, 'Bulevardul '], [/^(?:[sșş]os|soseaua|şoseaua)\b\.?\s*(?=\S)/iu, 'Șoseaua '],
       [/^Strada (?=(?:calea|pia[tțţ]a|bulevardul|aleea|[sșş]oseaua)\s)/iu, ''], [/^cal\b\.?\s*(?=\S)/iu, 'Calea '], [/^(?:p-?[tțţ]a|piata|piaţa)\b\.?\s*(?=\S)/iu, 'Piața '], [/^al\b\.?\s*(?=\S)/iu, 'Aleea '], [/^spl\b\.?\s*(?=\S)/iu, 'Splaiul '], [/^intr\b\.?\s*(?=\S)/iu, 'Intrarea '],
+      // The main street of hundreds of villages, and many leave its `n` out.
+      [/(?<!\p{L})pricipal[aă]$/iu, 'Principală'],
     ],
     postcode: /^\d{6}$/,
   },
@@ -257,7 +260,7 @@ export function readBusinessLine(country: string, line: string, town?: string): 
   const rules = RULES[country]
   if (!rules)
     return null
-  const text = line.normalize('NFC').replace(/(?:\\n|\n)+/g, ', ').replace(QUOTES, ' ').replace(rules.townAfter ? /\([^)]*\)/g : /$^/, ' ').replace(country === 'CY' ? /['΄´’‘]/g : /$^/, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim().replace(TOWN_BEFORE, '')
+  const text = readBack(line).normalize('NFC').replace(/(?:\\n|\n)+/g, ', ').replace(QUOTES, ' ').replace(rules.townAfter ? /\([^)]*\)/g : /$^/, ' ').replace(country === 'CY' ? /['΄´’‘]/g : /$^/, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim().replace(TOWN_BEFORE, '')
   const whole = (rules.townAfter && town && readLine(country, withoutTown(country, text, town))) || readLine(country, text)
   if (whole)
     return whole
@@ -322,10 +325,25 @@ function readLine(country: string, text: string): BusinessLine | null {
 /** Whether a name says it is a street; one that does not needs two houses to be taken for one. */
 export const namesStreet = (country: string, street: string): boolean => RULES[country]!.street.test(street.toLowerCase())
 
+/** What some write with a town's name: `com. Slobozia`, `Girne Belediyesi`, `Ballylynan ED`. */
+const TOWN_WORDS: Readonly<Record<string, RegExp>> = {
+  RO: /^(?:(?:com|loc|mun)\.\s*|sat\s+(?!nou|b[aă]tr))/iu,
+  BG: /^(?:село|град)\s+|\s+село$/iu,
+  CY: /^δήμος\s+|\s+belediyesi$/iu,
+  IE: /\s+ED$/u,
+}
+/** Counties no town is called after; many give theirs for the town. */
+const ROMANIAN_COUNTIES: ReadonlySet<string> = new Set(['arges', 'bihor', 'caras severin', 'dambovita', 'dolj', 'gorj', 'harghita', 'ialomita', 'ilfov', 'maramures', 'mehedinti', 'olt', 'prahova', 'teleorman', 'timis', 'vrancea'])
+
 /** The town a business names, without a county, a postcode or a postal district; null for none. */
 export function readBusinessTown(country: string, town: string): string | null {
-  const text = town.normalize('NFC').replace(QUOTES, ' ').split(/[,;(/]/)[0]!.replace(/^\s*\d[\d\s]*/, '').replace(/^(?:гр|с|gr)\.\s*|^(?:localitatea|comuna|ora[sșş]ul|municipiul)\s+/iu, '').replace(/\s+(?:[IVX]+\.?\s*ker(?:ület|\.)?|town)$|(?<=^Budapest)\s+[IVX]+\.?$/iu, '').replace(/\s+\d+\p{L}?\s*$/u, '').replace(/\s+/g, ' ').trim()
-  if (text.replace(/\P{L}/gu, '').length < 2 || /\d/.test(text) || /^(?:co|county|jud|judet)\b/i.test(text) || (country === 'MT' && /^(?:reġjun\s.*|malta|gozo|għawdex)$/iu.test(text)))
+  town = readBack(town)
+  // Three Romanian towns are called after a day, and their number is no postcode.
+  const day = country === 'RO' && /^\s*(?:\d{6}\s+)?(?:(?:com|sat|loc)\.?\s+)?(1 decembrie|23 august|2 mai)(?!\p{L})/iu.exec(town)?.[1]
+  if (day)
+    return day.toLowerCase().replace(/\p{L}/u, letter => letter.toUpperCase())
+  const text = town.normalize('NFC').replace(QUOTES, ' ').split(/[,;(/]/)[0]!.replace(/^\s*\d[\d\s]*/, '').replace(/^(?:гр|с|gr)\.\s*|^(?:localitatea|comuna|ora[sșş]ul|municipiul)\s+/iu, '').replace(/\s+(?:[IVX]+\.?\s*ker(?:ület|\.)?|town)$|(?<=^Budapest)\s+[IVX]+\.?$/iu, '').replace(/\s+\d+\p{L}?\s*$/u, '').replace(TOWN_WORDS[country] ?? /$^/, '').replace(/\s+/g, ' ').trim()
+  if (text.replace(/\P{L}/gu, '').length < 2 || /\d/.test(text) || /^(?:co|county|jud|judet)\b/i.test(text) || (country === 'MT' && /^(?:reġjun\s.*|malta|gozo|għawdex)$/iu.test(text)) || (country === 'RO' && ROMANIAN_COUNTIES.has(foldText(text))))
     return null
   // The one Irish city many businesses give its Irish name only.
   if (country === 'IE' && /^gaillimh$/i.test(text))
