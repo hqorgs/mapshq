@@ -17,6 +17,8 @@
  * 99.8% of Germany's and Portugal's addresses, 99.7% of Austria's, 99.4% of
  * Slovakia's and Slovenia's and 98.8% of Czechia's. A town's one code that no
  * business confirms is right for 75% of them in Czechia and 84% in Austria.
+ * Greece has no postal file at GeoNames, so all three businesses have to agree
+ * everywhere (#387): right for 99.2% of the codes Thessaloniki publishes itself.
  * One the register gives is never changed: those only tell how often the rule
  * is right, and a country where that is less than `RIGHT_SHARE` takes none.
  *
@@ -48,15 +50,19 @@ import { withPostalFile } from './PostTowns'
 import { assertCountry, quoteSql } from './Staging'
 
 interface PostcodeCountry {
-  /** The fewest codes the country's postal file may hold: a cut-off download must not pass. */
-  minCodes: number
+  /** The fewest codes the country's postal file may hold: a cut-off download must not pass. None where GeoNames has no such file. */
+  minCodes?: number
+  /** A town's old code that was split into new ones, and those: where businesses write both, the old one says nothing. */
+  split?: { old: string, into: string }
 }
 
-/** Countries whose register leaves out most postcodes. All three write five digits. */
+/** Countries whose register leaves out most postcodes. All write five digits. */
 export const POSTCODE_COUNTRIES: Readonly<Record<string, PostcodeCountry>> = {
   DE: { minCodes: 10_000 },
   IT: { minCodes: 4_500 },
   RS: { minCodes: 1_000 },
+  // Corfu's 491 00 became 491 31 to 33, and half the town still writes it; Preveza's 481 00 was never split.
+  GR: { split: { old: '^\\d{2}100$', into: '^\\d{2}13\\d$' } },
 }
 const CODE = '^\\d{5}$'
 
@@ -127,17 +133,26 @@ export interface PostcodeFilesOptions {
   minCodes?: number
 }
 
+/** New codes that this many points have are no slips of the pen. */
+const SPLIT_AT_LEAST = 20
+
+/** Greeks write `106 71` as often as `10671`. */
+const GIVEN = `replace(trim(addresses[1].postcode), ' ', '')`
+
 /** Writes the code and point of every business of `country`, one per code and 50 metres: a shopping street says it once. */
 export function businessPostcodesSql(input: { places: string, country: string, out: string }): string {
   const country = assertCountry(input.country)
-  return `COPY (
-  SELECT DISTINCT trim(addresses[1].postcode) AS code, round((bbox.ymin + bbox.ymax) / 2 * 2000) / 2000 AS lat, round((bbox.xmin + bbox.xmax) / 2 * 1400) / 1400 AS lon
+  const split = POSTCODE_COUNTRIES[country]?.split
+  return `CREATE TEMP TABLE given AS
+  SELECT DISTINCT ${GIVEN} AS code, round((bbox.ymin + bbox.ymax) / 2 * 2000) / 2000 AS lat, round((bbox.xmin + bbox.xmax) / 2 * 1400) / 1400 AS lon
   FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
   WHERE ${insideCountrySql(country, 'bbox.xmin', 'bbox.ymin')}
     AND upper(addresses[1].country) = ${quoteSql(country)}
-    AND regexp_matches(trim(addresses[1].postcode), ${quoteSql(CODE)})
+    AND regexp_matches(${GIVEN}, ${quoteSql(CODE)})
     AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0
-    AND NOT ${HELD_OUT}
+    AND NOT ${HELD_OUT};
+COPY (
+  SELECT * FROM given${split ? ` WHERE NOT (regexp_matches(code, ${quoteSql(split.old)}) AND left(code, 2) IN (SELECT left(code, 2) FROM given WHERE regexp_matches(code, ${quoteSql(split.into)}) GROUP BY ALL HAVING count(*) >= ${SPLIT_AT_LEAST}))` : ''}
   ORDER BY lat, lon, code
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd)`
 }
@@ -146,11 +161,11 @@ export function businessPostcodesSql(input: { places: string, country: string, o
 export async function postcodeFiles(options: PostcodeFilesOptions): Promise<PostcodeFiles | undefined> {
   const country = options.country.toUpperCase()
   const known = POSTCODE_COUNTRIES[country]
-  if (!known || !options.businesses || !geonamesSourceFor(country, options.approved))
+  if (!known || !options.businesses || (known.minCodes && !geonamesSourceFor(country, options.approved)))
     return undefined
   mkdirSync(options.cacheDir, { recursive: true })
-  const codes = join(options.cacheDir, `postcodes-${country}.parquet`)
-  if (!existsSync(codes)) {
+  const codes = known.minCodes ? join(options.cacheDir, `postcodes-${country}.parquet`) : undefined
+  if (codes && !existsSync(codes)) {
     const partial = `${codes}.${process.pid}`
     try {
       await withPostalFile({ country, cacheDir: options.cacheDir, fetch: options.fetch }, file => duckdbExec(`COPY (
@@ -159,7 +174,7 @@ export async function postcodeFiles(options: PostcodeFilesOptions): Promise<Post
   ORDER BY code, town
 ) TO ${quoteSql(partial)} (FORMAT parquet)`))
       const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(DISTINCT code)::INTEGER AS n FROM read_parquet(${quoteSql(partial)})`))
-      const least = options.minCodes ?? known.minCodes
+      const least = options.minCodes ?? known.minCodes!
       if (row!.n < least)
         throw new Error(`GeoNames postal codes of ${country}: ${row!.n} codes with a position, fewer than the ${least} expected`)
       renameSync(partial, codes)
@@ -180,7 +195,7 @@ export async function postcodeFiles(options: PostcodeFilesOptions): Promise<Post
       rmSync(partial, { force: true })
     }
   }
-  return { codes, businesses }
+  return { ...codes ? { codes } : {}, businesses }
 }
 
 export interface FilledPostcodes {

@@ -2123,7 +2123,7 @@
       },
       "postcode": {
         "sources": [],
-        "notAvailable": "The Hellenic Cadastre publishes no postcodes with its addresses. Three cities give theirs with their own (#385), too few for a national list."
+        "notAvailable": "The Hellenic Cadastre publishes no postcodes, and there is no open national list. Three cities give theirs (#385), and an address takes the one its three nearest businesses agree on (#387)."
       },
       "poi": {
         "sources": [
@@ -2133,7 +2133,7 @@
       "expectedLevel": "street",
       "knownGaps": [
         "House numbers come from what property owners declared to the Hellenic Cadastre, so a street has the numbers its owners gave, not all of them; about 1.2 million addresses against about 6 million. Eight cities add their own numbering (#385).",
-        "No postcodes, but for a few cities.",
+        "About half of the addresses have a postcode: those of three cities, and where the nearest businesses agree on one (#387).",
         "Coverage is thin where declarations are: several islands and rural municipalities have few or no addresses."
       ],
       "owners": [
