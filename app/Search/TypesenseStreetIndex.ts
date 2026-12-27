@@ -373,12 +373,16 @@ function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS
 
 /**
  * The letter a query ends in after whole words, when it is typed as a prefix
- * (#6): `hopeman c` ends in `c`. Not for a lone letter, which has no words to
+ * (#6): `hopeman c` ends in `c`. Or two of them after a word that tells streets
+ * apart (`avenue franklin ro`), which the engine looks for as long as for one,
+ * unless they are a word themselves (`main st`, #343). Not for a lone letter, which has no words to
  * search instead. `foldText` leaves only a to z and digits, in any script.
  */
 export function letterHint(tokens: readonly string[], prefix: boolean): string | undefined {
   const last = tokens[tokens.length - 1]
-  return prefix && tokens.length >= 2 && last !== undefined && /^[a-z0-9]$/.test(last) ? last : undefined
+  if (!prefix || tokens.length < 2 || last === undefined) return undefined
+  const two = /^[a-z]{2}$/.test(last) && !COMMON_WORDS.has(last) && tokens.slice(0, -1).some(word => !COMMON_WORDS.has(word))
+  return two || /^[a-z0-9]$/.test(last) ? last : undefined
 }
 
 /**
@@ -1177,7 +1181,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const prepared = hypotheses.map((h) => {
       const tokens = tokenize(h.text)
       const hint = letterHint(tokens, h.prefix ?? true)
-      // A trailing letter is searched as the words before it, whole and deeper;
+      // A trailing letter or two are searched as the words before them, whole and deeper;
       // `toHits` keeps the hits with a word starting with it.
       // A number of a digit or two is searched whole first: the engine takes 220 ms for every number `83` begins, postcodes too (#343).
       const number = tokens.length === 1 && (h.prefix ?? true) && /^\d{1,2}$/.test(tokens[0]!)

@@ -308,6 +308,9 @@ describe('Typesense adapter (#46)', () => {
     expect(letterHint(['15', 'rue', 'de', 'la', 'baume', 'p'], true)).toBe('p')
     expect(letterHint(['r'], true)).toBeUndefined()
     expect(letterHint(['main', 'st'], true)).toBeUndefined()
+    expect(letterHint(['ave', 'franklin', 'ro'], true)).toBe('ro')
+    expect(letterHint(['rue', 'de', 'ro'], true)).toBeUndefined()
+    expect(letterHint(['franklin', 'roo'], true)).toBeUndefined()
     expect(letterHint(['hopeman', 'c'], false)).toBeUndefined()
   })
 
@@ -663,6 +666,15 @@ describe('Typesense adapter (#46)', () => {
     const oaks = fakeDriver({ hits: s => String(s.filter_by).startsWith('kind') ? [] : [oak(1, 'Oakfield Oxford Road'), oak(2, 'Oakfield Lane')] })
     const [ox] = await new TypesenseStreetIndex(oaks.driver, { release: 'r1' }).search([{ text: 'oakfield o', countries: ['GB'], limit: 10 }])
     expect(ox!.map(hit => hit.document.name)).toEqual(['Oakfield Oxford Road'])
+  })
+
+  it('searches the words before two letters near a point too, not every word they begin (#343)', async () => {
+    const doc = (name: string, lat: number) => ({ id: `${name}${lat}`, kind: 'street', name, locality: ['Lyon'], country: 'FR', location: [lat, 3.3], importance: 0.5, _meta: { textMatch: 100 } })
+    const streets = [doc('Ave Franklin Delacroix', 45), doc('Ave Franklin Roosevelt', 45)]
+    const { driver, calls } = fakeDriver({ hits: s => String(s.query_by).includes('locality') ? streets : [], found: s => String(s.query_by).includes('locality') ? 3022 : 0 })
+    const [hits] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'ave franklin ro', limit: 10, proximity: { lat: 45, lng: 3.3 } }])
+    expect(calls.flat().map(s => s.q)).not.toContain('ave franklin ro')
+    expect(hits!.map(hit => hit.document.name)).toEqual(['Ave Franklin Roosevelt'])
   })
 
   it('reads fewer records for a lone letter than for two (#343)', async () => {
