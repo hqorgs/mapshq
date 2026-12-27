@@ -8,6 +8,7 @@
  */
 
 import { NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
+import us from './profiles/us'
 
 /** What may stand before a road's kind: `Old US Hwy 70`, `N County Rd 12`. */
 const BEFORE_ROAD = '((?:old )?(?:(?:n|s|e|w|ne|nw|se|sw) )?(?:old )?)'
@@ -62,6 +63,8 @@ const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   'private rd': ['private rd', 'pr', 'pvt rd'],
   'forest rd': ['forest rd', 'forest service rd', 'usfs rd', 'nf', 'fs', 'fs rd'],
   'bia rte': ['bia rte', 'bia', 'indian rte', 'bureau of indian affairs rte'],
+  // Missouri's, around Springfield (#384); Texas means its farm to market roads.
+  'farm rd': ['farm rd', 'fr'],
   'loop': ['loop', 'state loop', 'state hwy loop'],
   'hwy': ['hwy', 'rte', 'us hwy', 'us', 'state hwy', 'state rte', 'sr'],
   'rte': ['rte', 'hwy', 'us hwy', 'us', 'state hwy', 'state rte', 'sr'],
@@ -83,20 +86,29 @@ const COUNTY_NAMED: Readonly<Record<string, RegExp>> = {
   al: /^lee(?: county)? rd (\d+[a-z]?)$/,
 }
 
+/** `Texas State Highway 19` and `Kentucky 89`: the road by its own state's full name, whose compass word may be short (`n carolina hwy 20`). */
+const STATE_NAMED: Readonly<Record<string, RegExp>> = Object.fromEntries([...STATE_CODES].map((code) => {
+  const [first = '', ...rest] = us.regions[code.toUpperCase()]!.toLowerCase().split(' ')
+  const name = [NORTH_AMERICAN_DIRECTIONALS[first] ? `(?:${first}|${NORTH_AMERICAN_DIRECTIONALS[first]})` : first, ...rest].join(' ')
+  return [code, new RegExp(`^${BEFORE_ROAD}${name} (?:(?:state )?(?:hwy|rte|rt|rd) )?(?=\\d)`)]
+}))
+
 /**
  * The other names of a folded US street name that is a road's number, in the
  * state `state` (`TX`), whose code is one of a main road's names: `ms 481`.
  */
 export function numberedRoadForms(name: string, state?: string | null): string[] {
-  const before = BEFORE.exec(name)![0]
+  const code = state?.toLowerCase() ?? ''
+  // `County Road No 5`; `Navajo Route 12` is Indian Route 12.
+  const written = name.replace(/ (?:no|number) (?=\d)/, ' ').replace(STATE_NAMED[code] ?? /^$/, '$1state hwy ').replace(/^navajo(?: service)? (?:rte|rt|rd) (?=\d)/, 'bia rte ').replace(code === 'tx' ? 'farm rd ' : /^$/, 'fm ')
+  const before = BEFORE.exec(written)![0]
   // Texas has `I H 20` too, and Ohio `Tr542` and `Cr12`.
-  const road = name.slice(before.length).replace(/^i h (?=\d)/, 'i ').replace(/^(tr|twp|cr|rt|sr|sh|us|fm|rm|ih?)(?=\d+[a-z]?(?: |$))/, '$1 ').replace(/^state (?:hwy )?(?=loop \d)/, '')
-  const ofCounty = COUNTY_NAMED[state?.toLowerCase() ?? '']?.exec(road)?.[1]
+  const road = written.slice(before.length).replace(/^i h (?=\d)/, 'i ').replace(/^(tr|twp|cr|rt|sr|sh|us|fm|rm|ih?)(?=\d+[a-z]?(?: |$))/, '$1 ').replace(/^state (?:hwy )?(?=loop \d)/, '')
+  const ofCounty = COUNTY_NAMED[code]?.exec(road)?.[1]
   const [, kind = '', number = '', after = ''] = ROAD.exec(ofCounty ? `county rd ${ofCounty}` : roadNumberKey(road)) ?? []
   // Only a county gives its roads letters: `Highway A` is a name.
   if (!kind || (!/^\d/.test(number) && kind !== 'county rd'))
     return []
-  const code = state?.toLowerCase() ?? ''
   const byState = /^(?:state hwy|hwy|rte)$/.test(kind) && STATE_CODES.has(code) ? [code, `${code} hwy`] : []
   return [...WRITTEN[kind]!, ...byState].map(form => `${before}${form} ${number}${after}`).filter(form => form !== name)
 }

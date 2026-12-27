@@ -55,6 +55,17 @@ describe('the names of a numbered road in the United States (#362)', () => {
       expect(numberedRoadForms(name, 'OH'), name).toContain(form)
   })
 
+  it('knows farm roads, a state\'s full name, `No` before the number and Navajo routes (#384)', () => {
+    expect(numberedRoadForms('farm rd 132', 'MO')).toEqual(['fr 132'])
+    expect(numberedRoadForms('w farm rd 132', 'MO')).toEqual(['w fr 132'])
+    expect(numberedRoadForms('farm rd 1960', 'TX')).toEqual(expect.arrayContaining(['fm 1960', 'farm to market rd 1960']))
+    for (const [name, state, form] of [['texas state hwy 19', 'TX', 'sh 19'], ['kentucky 89', 'KY', 'ky 89'], ['old kentucky hwy 89', 'KY', 'old ky 89'], ['n carolina hwy 20', 'NC', 'nc 20'], ['north carolina 20', 'NC', 'nc hwy 20'], ['county rd no 5', 'NY', 'cr 5'], ['navajo rte 12', 'AZ', 'indian rte 12']] as const)
+      expect(numberedRoadForms(name, state), name).toContain(form)
+    // Another state's name is a street's, and so is a name with a street type behind the number.
+    for (const [name, state] of [['kentucky 89', 'TN'], ['texas 3 ave', 'TX'], ['farm rd', 'MO'], ['kentucky ave', 'KY'], ['no name rd', 'KY']] as const)
+      expect(numberedRoadForms(name, state), name).toEqual([])
+  })
+
   it('leaves names that only look like one alone', () => {
     for (const name of ['us 1 ave', 'sr 5 blvd', 'hwy a', 'highway park dr', 'county line rd', 'state st', '5 ave', 'ave i', 'rte des lacs', 'interstate park rd', 'private rd sw 53rd st', 'forest rd', 'twp line rd', 'loop rd', 'indian creek rd', 'park rd 37', 'county rd no 5'])
       expect(numberedRoadForms(name, 'NY')).toEqual([])
