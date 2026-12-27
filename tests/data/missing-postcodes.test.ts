@@ -118,6 +118,27 @@ describe('postcodes for registers without them (#348)', () => {
     expect(await filled('far', { code: '80331' })).toBeNull()
   })
 
+  it('asks the businesses alone where GeoNames lists no codes, as in Greece (#387)', async () => {
+    const shops = [...around(40.63, 22.95, ['546 23', '54623', '54623', '54624']), ...around(40.65, 22.95, ['54630', '54629', '54630'])]
+    const cacheDir = join(dir, 'gr', 'cache')
+    const found = await files('gr', 'GR', [], shops)
+    expect(found.codes).toBeUndefined()
+    expect(await Array.fromAsync(new Bun.Glob('postcodes-*').scan(cacheDir))).toEqual([])
+    const after = await conflate('gr', 'GR', [
+      { street: 'ΤΣΙΜΙΣΚΗ', number: '1', town: 'Θεσσαλονίκη', lat: 40.63, lon: 22.95 },
+      { street: 'ΜΟΝΑΣΤΗΡΙΟΥ', number: '2', town: 'Θεσσαλονίκη', lat: 40.65, lon: 22.95 },
+    ], found)
+    expect(after.rows.map(r => r.postcode)).toEqual(['54623', null])
+
+    // The old code of a town that has new ones is no answer; where it was never split it is.
+    const newer = Array.from({ length: 20 }, (_, i) => ({ code: '49131', lat: 39.6 + i * 0.001, lon: 19.9 }))
+    const split = await conflate('gr-split', 'GR', [
+      { street: 'ΚΑΠΟΔΙΣΤΡΙΟΥ', number: '1', town: 'Κέρκυρα', lat: 39.65, lon: 19.92 },
+      { street: 'ΣΠΗΛΙΑΔΟΥ', number: '2', town: 'Πρέβεζα', lat: 38.95, lon: 20.75 },
+    ], await files('gr-split', 'GR', [], [...newer, ...around(39.65, 19.92, ['49100', '49100', '49100']), ...around(38.95, 20.75, ['48100', '48100', '48100'])]))
+    expect(split.rows.map(r => r.postcode)).toEqual([null, '48100'])
+  })
+
   it('makes nothing for a country with postcodes, or without both its sources', async () => {
     const options = { cacheDir: join(dir, 'none'), businesses: { places: 'places.parquet', release: '2026-12-16.0' }, fetch: (() => { throw new Error('no download') }) as unknown as typeof fetch }
     expect(await postcodeFiles({ ...options, country: 'FR', approved: new Set(['geonames-global']) })).toBeUndefined()
