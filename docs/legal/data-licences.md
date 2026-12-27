@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 10 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 61 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 62 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S84) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S85) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -194,6 +194,7 @@ A sign of how well known a street is (#328), for the order of streets of one nam
 |---|---|---|---|---|---|---|
 | S36 | OS Open Names (Great Britain: streets, settlements, postcodes; no house-level addresses) | `OGL-UK-3.0` (OS OpenData) | "Contains OS data © Crown copyright and database right *year*". Because the product carries postcodes, also add the Royal Mail line from S37 (**interpretation**: OS lists the Royal Mail line only for Code-Point Open; including it here is the cautious choice). Response, docs | Yes, "in any way and for any purpose" | Yes, attribution travels (OGL v3: "acknowledge the source … by including or linking to any attribution statement") | Approved with conditions |
 | S84 | Northern Ireland: OSNI Open Data, Gazetteer, Streetnames (Land & Property Services: 25,643 streets with a point), and Settlement Development Limits 2015 (NISRA: 527 outlines), both on OpenDataNI | `OGL-UK-3.0`, stated on each dataset's own page | "Contains public sector information licensed under the Open Government Licence v3.0", with both publishers named (neither page gives a line of its own). Response, docs | Yes | Yes, attribution travels | Approved with conditions |
+| S85 | Food Hygiene Rating Scheme (Food Standards Agency): the addresses of 617,000 premises that sell or serve food, one file per local authority. Read are the house number, the street and the position; not the name, the rating, the phone number or the postcode | `OGL-UK-3.0`, stated in the site's terms and conditions | "Contains public sector information licensed under the Open Government Licence v3.0", with the agency named. The scheme's name and rating images are not used. Response, docs | Yes | Yes, attribution travels | Approved with conditions |
 | S37 | OS Code-Point Open (GB unit postcode centroids; Northern Ireland not included) | `OGL-UK-3.0` | "Contains OS data © Crown copyright and database right *year*", "Contains Royal Mail data © Royal Mail copyright and Database right *year*", "Contains National Statistics data © Crown copyright and database right *year*". Response, docs | Yes | Yes, statements travel | Approved with conditions |
 | S38 | ONS postcode products (ONSPD, NSPL), Great Britain postcodes | `OGL-UK-3.0`, derived from Code-Point Open | "Contains OS data © Crown copyright and database right *year*", "Contains Royal Mail data © Royal Mail copyright and database right *year*", "Source: Office for National Statistics licensed under the Open Government Licence v.3.0". Response, docs | Yes | Yes, statements travel | Approved with conditions |
 | S39 | ONS postcode products, Northern Ireland postcodes (BT) | Northern Ireland End User Licence: internal business use only; commercial use needs a separate Land and Property Services licence | n/a | No | No | Blocked (strip `BT` rows at staging; #26 records NI as not covered unless the OSM layer or a licence covers it) |
@@ -419,6 +420,7 @@ Mitigations and fallback:
 | #24 OpenAddresses, European gaps | S35, S49 (Greece) | Each OpenAddresses source still needs its own row |
 | #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
+| #380 Houses of the United Kingdom | S85, S48 | Numbers for streets known from S36 and S84, approximate; nothing about the business is kept |
 | #379 Northern Ireland's streets | S84 | Streets with the town around them; no postcode |
 | #27 IE, SE, HU, RO, GR | S49 for Greece; S31 for the others, unless a national register is found under an approved licence | Check EU high-value address datasets first |
 | #29 Places | S30; S28 blocked | GeoNames only |
@@ -600,6 +602,8 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - Northern Ireland's street gazetteer and settlement outlines (S84), the pages of both datasets, read 2026-12-27:
   https://admin.opendatani.gov.uk/dataset/osni-opendata-gazetteer-streetnames and
   https://admin.opendatani.gov.uk/dataset/settlement-development-limits-2015
+- Food hygiene register (S85), read 2026-12-27: https://ratings.food.gov.uk/terms-and-conditions and
+  https://ratings.food.gov.uk/open-data
 - Wikidata (S69), "All structured data from the main, Property, Lexeme, and EntitySchema namespaces is available under the
   Creative Commons CC0 License": https://www.wikidata.org/wiki/Wikidata:Licensing
 

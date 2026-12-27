@@ -741,6 +741,8 @@ const mapshq = {
     caCitiesVersion: env.MAPS_CA_CITIES_VERSION ?? '2026-12-26',
     /** The same for Northern Ireland's street gazetteer (#379). */
     niStreetsVersion: env.MAPS_NI_STREETS_VERSION ?? '2026-12-27',
+    /** The same for the food hygiene register, whose addresses give house numbers (#380). */
+    foodRegisterVersion: env.MAPS_FOOD_REGISTER_VERSION ?? '2026-12-27',
     /**
      * The week (`YYYY-MM-DD`) of Bavaria's landscape model its streets are
      * staged from (#25). The state serves only the latest, new every Sunday; the

@@ -137,6 +137,8 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
     const businesses = readBusinessReport(work, country)
     if (businesses?.houses)
       dates[businesses.slug] = { version: businesses.overtureRelease, downloaded: businesses.builtAt.slice(0, 10) }
+    if (businesses?.registerHouses && businesses.registerSlug && businesses.registerVersion)
+      dates[businesses.registerSlug] = { version: businesses.registerVersion, downloaded: businesses.registerVersion }
     const names = (await readClusterReport(work, country))?.streetNames
     if (names)
       dates[names.slug] = { version: names.downloaded, downloaded: names.downloaded }

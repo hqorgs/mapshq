@@ -2450,7 +2450,8 @@
       "inOverture": false,
       "address": {
         "sources": [
-          "osm-gb"
+          "osm-gb",
+          "fsa-gb-food-hygiene"
         ]
       },
       "street": {
@@ -2474,7 +2475,7 @@
       "expectedLevel": "street",
       "knownGaps": [
         "There is no open national address register (the Royal Mail PAF and OS AddressBase are not open), so the UK is street and postcode level.",
-        "House numbers are those of businesses (Overture places, #322), answered as approximate. The separate OSM gap layer would add more, after counsel review; it is never merged with OS data.",
+        "House numbers are those of businesses (Overture places, #322, and the food hygiene register, #380), answered as approximate. The separate OSM gap layer would add more, after counsel review; it is never merged with OS data.",
         "Northern Ireland has streets (OSNI's gazetteer, each in its settlement) and no postcodes: OS Open Names and Code-Point Open cover Great Britain only, and NI postcodes (BT) are blocked.",
         "Unit postcodes are staged from OS Open Names, which carries Code-Point Open's units with the populated place, district and region each lies in; Code-Point Open and the ONS products are not read separately. A unit has no address count: neither OS Open Names nor Code-Point Open publishes one."
       ],
@@ -2502,7 +2503,8 @@
         "S37",
         "S38",
         "S48",
-        "S84"
+        "S84",
+        "S85"
       ]
     }
   ],
@@ -3905,6 +3907,21 @@
       "attributionText": "Northern Ireland: contains Land & Property Services and NISRA public sector information licensed under the Open Government Licence v3.0.",
       "region": "GB-NIR",
       "notes": "Streets of Northern Ireland with a point each; no town, no postcode, no houses. The town is the settlement (Settlement Development Limits 2015) around the point, or the nearest."
+    },
+    {
+      "shareAlike": false,
+      "slug": "fsa-gb-food-hygiene",
+      "name": "Food Hygiene Rating Scheme: addresses of premises (Food Standards Agency)",
+      "country": "GB",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S85",
+      "status": "conditional",
+      "licenseSpdx": "OGL-UK-3.0",
+      "licenseName": "Open Government Licence v3.0",
+      "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attributionText": "Food hygiene register: contains Food Standards Agency public sector information licensed under the Open Government Licence v3.0.",
+      "notes": "House numbers for streets known from other sources, approximate. Only number, street and position are read: no name, rating, phone number or postcode."
     },
     {
       "shareAlike": false,

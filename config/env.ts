@@ -696,6 +696,12 @@ const envSchema = defineEnv({
     default: '2026-12-27',
   },
 
+  // The snapshot (YYYY-MM-DD) of the United Kingdom's food hygiene register (#380).
+  MAPS_FOOD_REGISTER_VERSION: {
+    validation: schema.string(),
+    default: '2026-12-27',
+  },
+
   // The week (YYYY-MM-DD) of Bavaria's landscape model for its streets (#25).
   MAPS_DE_BY_STREETS_VERSION: {
     validation: schema.string(),

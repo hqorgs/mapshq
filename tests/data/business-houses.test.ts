@@ -6,6 +6,7 @@ import { HELD_OUT } from '../../app/Data/bench/recall'
 import { buildBusinessHouses, businessesAgree, businessHousesFile, stageBusinessesSql } from '../../app/Data/BusinessHouses'
 import { streetOnlyFile, tier2InputFile } from '../../app/Data/Clustering'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { prepareFoodRegister } from '../../app/Data/FoodRegister'
 import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
 import { scanHouseNumber } from '../../app/Search/tier2/codec'
@@ -139,6 +140,30 @@ describe('business addresses as house numbers (#322)', () => {
       store.close()
     }
     expect(existsSync(join(buildDir, 'businesses', 'country=GB', 'staged.parquet'))).toBe(false)
+  })
+
+  it('takes the food register\'s houses beside those of businesses (#380)', async () => {
+    const buildDir = join(dir, 'build-register')
+    mkdirSync(join(buildDir, 'addresses'), { recursive: true })
+    await duckdbExec(`COPY (SELECT 0::BIGINT AS street_id, ''::VARCHAR AS house_number, NULL::VARCHAR AS unit, NULL::VARCHAR AS postcode, 0::INTEGER AS lat_e6, 0::INTEGER AS lng_e6, 'rooftop' AS placement, 'register' AS source, ''::VARCHAR AS street WHERE false) TO '${tier2InputFile(buildDir, 'GB')}' (FORMAT parquet);
+      COPY (SELECT 9::BIGINT AS street_id, 'Church Street' AS street, NULL::VARCHAR AS postcode, 56270000::INTEGER AS lat_e6, -3130000::INTEGER AS lng_e6, 'streets' AS source_slug, 'x' AS source_id) TO '${streetOnlyFile(buildDir, 'GB')}' (FORMAT parquet)`)
+    const places = join(dir, 'places-register.parquet')
+    await writePlaces(places, [{ line: '83 Church Street', lat: 56.2712, lon: -3.13 }, { line: '7 Church Street', lat: 56.2705, lon: -3.13 }])
+    const premises = (AddressLine1: string, Latitude: string): Record<string, unknown> => ({ AddressLine1, PostCode: 'KY15 7ND', Geocode: { Latitude, Longitude: '-3.13' } })
+    const get = (async (url: string) => Response.json(url.endsWith('/Authorities')
+      ? { authorities: [{ LocalAuthorityIdCode: '1' }] }
+      : { FHRSEstablishment: { EstablishmentCollection: [premises('83 Church Street Ladybank Cupar Fife', '56.2710'), premises('90 Church Street Mews', '56.2710'), premises('11 Church Street, Ladybank', '56.2706')] } })) as unknown as typeof fetch
+    const file = await prepareFoodRegister({ version: '2026-12-27', dir: join(dir, 'register'), fetch: get, kept: null, least: { authorities: 1, houses: 1 } })
+    const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', minConfidence: 0.5, places }
+    const { report } = await buildBusinessHouses({ ...options, register: { file, slug: 'fsa-gb-food-hygiene', version: '2026-12-27' } })
+    expect(report).toMatchObject({ read: 5, onStreet: 4, houses: 3, registerHouses: 2, registerSlug: 'fsa-gb-food-hygiene', registerVersion: '2026-12-27' })
+    expect(await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT house_number, lat_e6, placement, source FROM read_parquet('${businessHousesFile(buildDir, 'GB')}') ORDER BY lat_e6`))).toEqual([
+      { house_number: '7', lat_e6: 56270500, placement: 'parcel', source: 'overture-places-gb' },
+      { house_number: '11', lat_e6: 56270600, placement: 'parcel', source: 'fsa-gb-food-hygiene' },
+      { house_number: '83', lat_e6: 56271000, placement: 'parcel', source: 'fsa-gb-food-hygiene' },
+    ])
+    // Without the register again: its houses go.
+    expect(await buildBusinessHouses(options)).toMatchObject({ skipped: false, report: { houses: 2, registerHouses: 0 } })
   })
 
   it('uses none where the register too often says otherwise', () => {
