@@ -51,14 +51,16 @@ describe('the other names of a street (#391)', () => {
 
   async function build(name: string, register: House[], businesses: House[], country = 'HR'): Promise<{ buildDir: string, country: string, overtureRelease: string, places: string }> {
     const buildDir = join(root, name)
+    // A business outside its country is not read.
+    const at = country === 'SK' ? { lat: 48.74, lon: 19.15 } : { lat: LAT, lon: LON }
     mkdirSync(stageDir(buildDir, country), { recursive: true })
     const row = ([street, number, metres]: House, i: number): string => {
-      const values: Record<string, string> = { source_slug: `'overture-${country.toLowerCase()}'`, source_id: `'r${i}'`, country: `'${country}'`, locality: `'Zagreb'`, postcode: `'10000'`, street: quoted(street), number: quoted(number), lat: String(LAT + metres * M), lon: String(LON), placement: `'rooftop'`, retired: 'false' }
+      const values: Record<string, string> = { source_slug: `'overture-${country.toLowerCase()}'`, source_id: `'r${i}'`, country: `'${country}'`, locality: `'Zagreb'`, postcode: `'10000'`, street: quoted(street), number: quoted(number), lat: String(at.lat + metres * M), lon: String(at.lon), placement: `'rooftop'`, retired: 'false' }
       return `SELECT ${Object.entries(STAGING_COLUMNS).map(([column, type]) => `CAST(${values[column] ?? 'NULL'} AS ${type}) AS ${column}`).join(', ')}`
     }
     await duckdbExec(`COPY (${register.map(row).join(' UNION ALL ')}) TO '${join(stageDir(buildDir, country), 'overture-addresses.parquet')}' (FORMAT parquet)`)
     const places = join(root, `${name}-places.parquet`)
-    await duckdbExec(`COPY (SELECT * FROM (VALUES ${businesses.map(([street, number, metres], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${street} ${number}`)}, 'country': '${country}'}], [{'dataset': 'meta'}], {'xmin': ${LON}::DOUBLE, 'xmax': ${LON}::DOUBLE, 'ymin': ${LAT + metres * M}::DOUBLE, 'ymax': ${LAT + metres * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${businesses.map(([street, number, metres], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${street} ${number}`)}, 'country': '${country}'}], [{'dataset': 'meta'}], {'xmin': ${at.lon}::DOUBLE, 'xmax': ${at.lon}::DOUBLE, 'ymin': ${at.lat + metres * M}::DOUBLE, 'ymax': ${at.lat + metres * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
     await conflateCountry({ buildDir, country, sources: sourceTable([{ slug: `overture-${country.toLowerCase()}`, provider: 'overture' }]) })
     return { buildDir, country, overtureRelease: RELEASE, places }
   }
