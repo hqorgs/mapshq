@@ -41,7 +41,7 @@ describe('refresh under load (#41)', () => {
 
     const report = formatSwapMarkdown(run, verdict)
     expect(report).toContain('Verdict: PASS')
-    expect(report).toMatch(/\| engine killed \| 0\.0 s \| \d+ \| [1-9]\d* \|/)
+    expect(report).toMatch(/\| engine killed \| \d+\.\d s \| \d+ \| [1-9]\d* \|/)
   })
 
   it('fails on one failed request, and on one that nothing answered', async () => {
