@@ -287,10 +287,10 @@ function totalHits(result: SearchEngineMultiSearchResult | undefined): number {
   return result && !result.error ? (result.estimatedTotalHits ?? 0) : 0
 }
 
-/** The fields whose words the last token may begin: all but `region` (ADR 0001). */
 /** Countries whose towns are asked for in one request (`largestTowns`). */
 const TOWN_COUNTRIES_AT_ONCE = 10
 
+/** The fields whose words the last token may begin: all but `region` (ADR 0001). */
 const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
 
 /**
@@ -359,6 +359,13 @@ const STREETS_FIRST = `_eval(kind:=[${STREET_KINDS.filter(kind => kind !== 'stre
 const MAX_TOWNS_BEGUN = 5
 
 /**
+ * Whether the last word is looked for in the region too, where only a whole
+ * word counts: `main st pa` is typed out in Pennsylvania. Not by a search of
+ * names alone, nor for one letter, which is no region's code.
+ */
+const mayBeRegion = (word: string, fields: readonly string[]): boolean => word.length > 1 && fields.includes('locality')
+
+/**
  * Whether a word of `fields` begins with `letter`, as Typesense matches a
  * one-letter prefix there. Not one of the words `typed` before it: for
  * `rue de r` the engine is content with the `rue` of any street.
@@ -373,7 +380,7 @@ function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS
         return true
     }
   }
-  return false
+  return mayBeRegion(letter, fields) && !!doc.region?.some(region => region.split(' ').includes(letter))
 }
 
 /**
@@ -469,9 +476,9 @@ const isNamedWithType = ({ document }: StreetHit, tokens: readonly string[], mis
 const everyStreetHas = (tokens: readonly string[], prefix: boolean): boolean => tokens.length > 0
   && tokens.every((word, i) => COMMON_WORDS.has(word) || (prefix && i === tokens.length - 1 && word.length <= 2))
 
-/** Typesense's filter for documents with a word starting with `start` in one of `fields`: what `startsAWord` checks. */
+/** Typesense's filter for documents with a word starting with `start` in one of `fields`, or in the region of that name: what `startsAWord` checks. */
 export function prefixFilter(start: string, fields: readonly string[]): string {
-  return `(${fields.map(f => `${f}: ${start}*`).join(' || ')})`
+  return `(${[...fields.map(f => `${f}: ${start}*`), ...(mayBeRegion(start, fields) ? [`region: ${start}`] : [])].join(' || ')})`
 }
 
 /** The name fields a hypothesis searches. */

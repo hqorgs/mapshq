@@ -45,7 +45,7 @@ import { profileFor } from './profiles'
 import { linkWordsOf, tellingTownName } from './profiles/languages'
 import { numberOnStreet } from './Query/classify'
 import { buildHypotheses, withoutPostcode } from './Query/hypotheses'
-import { namedHouses, villagesTyped } from './Query/namedHouse'
+import { isOnlyHouse, isVillage, namedHouses, villageHouses, villagesTyped } from './Query/namedHouse'
 import { NO_NUMBER } from './Query/numberParts'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
@@ -324,6 +324,21 @@ function isWhereTyped({ document, droppedTokens, inTownTyped }: StreetHit, words
     && sharesNameWord(words.slice(0, -1), document)
 }
 
+/** The state a query ends in, by its code (`2360 old bethlehem pike quakertown pa`), and the words before it. */
+function stateTyped(words: readonly string[], country: string): { code: string, words: string[] } | undefined {
+  const code = words.at(-1)
+  return code && words.length > 2 && profileFor(country)?.regionCodes.has(code) ? { code, words: words.slice(0, -1) } : undefined
+}
+
+/** Whether a record is in the state with this code: streets have the code, and places the name. */
+function isInState({ region, country }: StreetDocument, code: string): boolean {
+  const name = regionOfCode(code, country)
+  return !!region?.some(own => own === code || own === name)
+}
+
+/** How far from the town typed its post office may deliver: a street is registered in the township around it. */
+const POST_TOWN_METERS = 15_000
+
 /** Whether a hit is in one of these towns, by any of its names: `vilnus` is how Lithuania's sources have Vilnius too. */
 function isInOneOf({ document }: StreetHit, towns: readonly StreetHit[], words: readonly string[]): boolean {
   const names = new Set(towns.flatMap(town => [town.document.name, ...(town.document.name_alt ?? [])]))
@@ -339,7 +354,10 @@ function isInOneOf({ document }: StreetHit, towns: readonly StreetHit[], words: 
  * only a town by exactly that name: the words before it did find something.
  */
 async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: SuggestDeps, remaining: number, exact: boolean): Promise<{ towns: StreetHit[], degraded: boolean }> {
-  const words = addressWords(reading, search)
+  const typedWords = addressWords(reading, search)
+  // Of the towns called that, the one in the state typed (`quakertown pa`).
+  const state = stateTyped(typedWords, reading.country)
+  const words = state?.words ?? typedWords
   // `münchen` alone was looked for already; `80331 münchen` was not without its postcode (#288).
   const least = reading.postcode ? 0 : 1
   if (words.length <= least || words[words.length - 1]!.length < MIN_TOWN_WORD || !/^[a-z]/.test(words[words.length - 1]!))
@@ -351,14 +369,14 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
     kinds: ['place' as const],
     dropTokens: false,
     typos: false,
-    ...(prefix !== undefined ? { prefix } : {}),
+    ...(state ? { prefix: false } : prefix !== undefined ? { prefix } : {}),
     ...(limit ? { limit } : {}),
     ...(countries ? { countries } : {}),
     ...(proximity ? { proximity } : {}),
     ...(bbox ? { bbox } : {}),
   })), { signal: AbortSignal.timeout(remaining), cutoffMs: remaining })
-  if (exact)
-    hitLists.forEach((list, i) => { hitLists[i] = list.filter(hit => hit.document.name === tails[i] || !!hit.document.name_alt?.includes(tails[i]!)) })
+  if (exact || state)
+    hitLists.forEach((list, i) => { hitLists[i] = list.filter(({ document }) => (document.name === tails[i] || !!document.name_alt?.includes(tails[i]!)) && (!state || isInState(document, state.code))) })
   const at = hitLists.findIndex(list => list.length > 0)
   const missing = words.length + (reading.postcode ? 1 : 0) - (at < 0 ? 0 : tails[at]!.split(' ').length)
   return { towns: (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing })), degraded }
@@ -823,7 +841,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const toSearch = (h: Hypothesis): StreetHypothesis => ({
     limit: config.candidatesPerHypothesis,
     ...h.search,
-    ...(kinds && h.reason !== 'named-house' ? { kinds } : {}),
+    ...(kinds && !isOnlyHouse(h) ? { kinds } : {}),
     ...(params.categories?.length ? { categories: params.categories } : {}),
     ...(params.proximity ? { proximity: params.proximity } : {}),
     ...(params.bbox ? { bbox: params.bbox } : {}),
@@ -918,14 +936,23 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const nothing = hitLists.every((list, i) => missed(found(list, i), searches[i]!.text))
     const words = addressWords(hypotheses[0]!, searches[0]!)
     const hits = hitLists.flatMap((list, i) => found(list, i))
-    if (words.length && !hits.some(hit => isWhereTyped(hit, words, searches[0]!.prefix !== false))) {
+    // `n main st quakertown pa`: Main Streets in other states are no answer, nor is any in Pennsylvania.
+    const state = stateTyped(words, hypotheses[0]!.country)
+    const isThere = (hit: StreetHit): boolean => state
+      ? isWhereTyped(hit, state.words, false) && (!hit.droppedTokens || !!hit.inTownTyped || isInState(hit.document, state.code))
+      : isWhereTyped(hit, words, searches[0]!.prefix !== false)
+    if (words.length && !hits.some(isThere)) {
       const { towns, degraded: fromDisk } = await townOf(hypotheses[0]!, searches[0]!, deps, remaining(), !nothing).catch((error) => {
         // Out of time: the streets found are still an answer, only not one to keep (#262).
         if (!hits.length || !(error instanceof ApiError) || error.code !== 'unavailable') throw error
         return { towns: [], degraded: true }
       })
       townsDegraded ||= fromDisk
-      if (towns.length && !hits.some(hit => isInOneOf(hit, towns, words)))
+      const isAround = ({ document }: StreetHit): boolean => !!state && document.kind === 'street' && isInState(document, state.code)
+        && towns.some(town => haversineMeters(town.document.location, document.location) <= POST_TOWN_METERS && sharesNameWord(state.words.filter(word => !town.document.name.split(' ').includes(word)), document))
+      if (hits.some(isAround))
+        hitLists = hitLists.map(list => list.filter(isAround))
+      else if (towns.length && !hits.some(hit => isInOneOf(hit, towns, words) && (!state || isInState(hit.document, state.code))))
         hitLists = hypotheses.map((_, i) => i === 0 ? towns : [])
     }
   }
@@ -999,6 +1026,23 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const { towns } = deps
   if (towns)
     hitLists = hitLists.map((list, i) => [...list, ...townsTyped(foldText(q), hypotheses[i]!, searches[i]!, list, towns)])
+  // `hlavná 149 tešedíkovo`: no street of the village is found, for its houses are numbered through (#403).
+  const inVillage = wantsAddress && !tier1Result.degraded && !settled && !hitLists.some((list, i) => list.some(hit => hit.document.kind === 'street' && isWhereTyped(hit, addressWords(hypotheses[i]!, searches[i]!), false)))
+    ? villageHouses(addressWords(hypotheses[0]!, searches[0]!), hypotheses[0]!)
+    : []
+  if (inVillage.length) {
+    try {
+      const more = await searchTier1(deps, inVillage.map(toSearch), { signal, cutoffMs: remaining(), ...explain })
+      townsDegraded ||= more.degraded
+      houses.push(...inVillage)
+      villages.push(...more.hitLists.map(list => list.filter(hit => isVillage(hit.document))))
+    }
+    catch (error) {
+      // The town is still an answer, only not one to keep.
+      if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
+      townsDegraded = true
+    }
+  }
   hypotheses.push(...houses)
   hitLists.push(...villages.map((list, i) => villagesTyped(list, houses[i]!)))
   if (params.bbox)
@@ -1168,7 +1212,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           }))
         }
       }
-      if (h.reason === 'named-house' && resolution?.numberHit !== 'exact')
+      if (isOnlyHouse(h) && resolution?.numberHit !== 'exact')
         continue
       const isAddress = Boolean(resolution && resolution.numberHit !== 'none')
       if (hit.document.kind === 'street') {
@@ -1190,12 +1234,14 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     }
   })
   const typedNumber = hypotheses[0]?.houseNumber
-  const ranked = rank(candidates, {
-    hasNumber: wantsAddress && (hypotheses.some(h => !!h.houseNumber && h.reason !== 'named-house') || candidates.some(c => hypotheses[c.hypothesis!]!.reason === 'named-house')),
+  // The house in the village typed, and not the same street and number in other towns.
+  const inVillages = candidates.filter(c => hypotheses[c.hypothesis!]!.reason === 'village-house')
+  const ranked = rank(inVillages.length ? [...inVillages, ...candidates.filter(c => c.hit.document.kind !== 'street')] : candidates, {
+    hasNumber: wantsAddress && (hypotheses.some(h => !!h.houseNumber && !isOnlyHouse(h)) || candidates.some(c => isOnlyHouse(hypotheses[c.hypothesis!]!))),
     ...(typedNumber ? { number: `${typedNumber.number}${typedNumber.suffix}` } : {}),
     hasProximity: !!params.proximity,
     queryText,
-    otherTexts: hypotheses.map(h => h.reason === 'named-house' ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined),
+    otherTexts: hypotheses.map(h => isOnlyHouse(h) ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined),
     limit: params.limit,
     shown: true,
     ...(config.rank ? { weights: config.rank } : {}),

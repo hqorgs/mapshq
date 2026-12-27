@@ -190,6 +190,12 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(ids((await index.search([{ text: '75008 rue de' }]))[0])).toEqual(['8'])
     })
 
+    it('takes the last word for a region typed in full, though it never begins one (#400)', async () => {
+      expect(ids((await index.search([{ text: 'pennsylvania ave pa', countries: ['US'], dropTokens: false }]))[0])).toEqual(['2'])
+      expect(ids((await index.search([{ text: 'pennsylvania st co', dropTokens: false }]))[0])).toEqual(['3'])
+      expect(ids((await index.search([{ text: 'hauptstrasse bad', dropTokens: false }]))[0])).toEqual([])
+    })
+
     it('reports which fields the query matched in, for the playground inspector', async () => {
       const [[street]] = await index.search([{ text: 'pennsylvania ave washing' }], { explain: true })
       expect(street?.document.id).toBe('1')
