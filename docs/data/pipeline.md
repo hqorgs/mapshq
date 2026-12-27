@@ -199,7 +199,8 @@ The release's manifest, the release gate and publication to the artifacts bucket
 - **Duplicates.** Same `(cut, country, postcode or folded locality, folded street, number, unit)`
   and within 75 m of the group's best row: one address. The best row is chosen by placement class
   (rooftop or entrance, unknown, parcel, range), then provider rank (national register and
-  Overture, NAD, OpenAddresses, TIGER, GeoNames, OSM), then slug and record id.
+  Overture, NAD, OpenAddresses, businesses' own addresses (`overture-business-*`, #396), TIGER,
+  GeoNames, OSM), then slug and record id.
 - **Ambiguous.** Same key, farther than 75 m: both kept, both flagged. Never a street-only row
   (no number, OS Open Names): one road name twice in a postcode district is two stretches of road.
 - **Separate layers.** A provider in `SEPARATE_PROVIDERS` (the OSM gap layer, licence row S31)
@@ -448,7 +449,8 @@ People type these addresses, so they are cleaned first:
 
 Only streets with a business are known this way, so the country's level stays `place`
 (`app/Coverage/level.ts`) and its page says what there is. Where one of them gets a register,
-the register wins where the two overlap: a business's house is `parcel`, the lowest placement but one.
+the register wins where the two overlap: a business's house is `parcel`, the lowest placement but one,
+and where the register's is `parcel` too, as Ireland's is, a business ranks below every register (#396).
 
 ## Parts of town in brackets (#378)
 
