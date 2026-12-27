@@ -21,7 +21,9 @@ import type { SearchCollectionSchema, SearchEngineDriver, SearchEngineMultiSearc
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { LruCacheStore } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
 import { useSearchEngine } from '@stacksjs/search-engine'
+import { KeptAnswers } from './KeptAnswers'
 import { tokenize, tokenMatch, typoBudget } from './MemoryStreetIndex'
 import { foldText } from './normalize'
 import { PROFILE_COUNTRIES, PROFILES } from './profiles'
@@ -335,6 +337,9 @@ const SMALL_COUNTRIES: ReadonlySet<string> = new Set(['CY', 'EE', 'FO', 'GL', 'I
 const pack = (answer: SearchEngineMultiSearchResult): Uint8Array => Bun.zstdCompressSync(JSON.stringify(answer))
 const unpack = (kept: Uint8Array | undefined): SearchEngineMultiSearchResult | undefined => kept && JSON.parse(new TextDecoder().decode(Bun.zstdDecompressSync(kept)))
 
+/** How often new answers are written to disk (`rememberIn`). */
+const FLUSH_MS = 5_000
+
 /** Pages of streets read near the point for a query of only common words (`nearFirst`). */
 const NEAR_PAGES = 2
 
@@ -509,6 +514,8 @@ export class TypesenseStreetIndex implements StreetIndex {
    * unpacking them takes a fraction of a millisecond.
    */
   private readonly costly = new LruCacheStore({ maxKeys: config.mapshq.typesense.costlyEntries, maxBytes: config.mapshq.typesense.costlyBytes, sizeOf: value => (value as Uint8Array).byteLength, useClones: false })
+  /** The same on disk, for the next version (`rememberIn`). */
+  private onDisk?: { kept: KeptAnswers, timer: Timer }
   /** Calls Typesense is working on, answered or not: see `acquire`. */
   private inFlight = 0
   private readonly waiting: Array<() => void> = []
@@ -517,6 +524,38 @@ export class TypesenseStreetIndex implements StreetIndex {
 
   constructor(private readonly driver: SearchEngineDriver = useSearchEngine(), options: { release?: string | null } = {}) {
     this.active = options.release ?? null
+  }
+
+  /**
+   * Begins with the answers a process before this one kept in `file`, and
+   * keeps its own there. Returns how many it found.
+   */
+  async rememberIn(file: string): Promise<number> {
+    const { costlyEntries, costlyBytes, costlyMaxAgeMs } = this.settings
+    const kept = new KeptAnswers(file, { maxEntries: costlyEntries, maxBytes: costlyBytes, maxAgeMs: costlyMaxAgeMs })
+    const count = await kept.recall((key, answer) => this.costly.set(key, answer))
+    let failing = false
+    const timer = setInterval(() => {
+      try {
+        kept.flush()
+        failing = false
+      }
+      catch (error) {
+        if (!failing) log.warn(`[search] could not write ${file}; the next version starts without the latest answers`, error)
+        failing = true
+      }
+    }, FLUSH_MS)
+    timer.unref()
+    this.onDisk = { kept, timer }
+    return count
+  }
+
+  /** Leaves the file: another release serves. */
+  stopRemembering(): void {
+    if (!this.onDisk) return
+    clearInterval(this.onDisk.timer)
+    this.onDisk.kept.close()
+    this.onDisk = undefined
   }
 
   private get settings() {
@@ -758,13 +797,20 @@ export class TypesenseStreetIndex implements StreetIndex {
     const answers = kept.map((answer, i) => answer ?? found[firstOf.get(keys[i]!)!]!)
     const isAsked = (i: number): boolean => !kept[i] && keys.indexOf(keys[i]!) === i
     for (const [i, answer] of answers.entries()) {
-      if (isAsked(i) && answer && !answer.error && answer.processingTimeMs >= this.settings.costlyMs) await this.costly.set(keys[i]!, pack(answer))
+      if (kept[i]) {
+        this.onDisk?.kept.touch(keys[i]!)
+      }
+      else if (isAsked(i) && answer && !answer.error && answer.processingTimeMs >= this.settings.costlyMs) {
+        const packed = pack(answer)
+        await this.costly.set(keys[i]!, packed)
+        this.onDisk?.kept.add(keys[i]!, packed)
+      }
     }
     onEngineSearches?.({
       ms: performance.now() - asked,
       searches: pages.map(({ search }, i) => {
         const answer = answers[i]
-        return { q: String(search.q), fields: String(search.query_by), prefix: String(search.prefix), ...(search.filter_by ? { filter: String(search.filter_by) } : {}), found: totalHits(answer), ms: answer && !answer.error && isAsked(i) ? answer.processingTimeMs : 0 }
+        return { q: String(search.q), fields: String(search.query_by), prefix: String(search.prefix), ...(search.filter_by ? { filter: String(search.filter_by) } : {}), found: totalHits(answer), ms: answer && !answer.error && isAsked(i) ? answer.processingTimeMs : 0, ...(kept[i] ? { kept: true as const } : {}) }
       }),
     })
     if (pages.length === searches.length)

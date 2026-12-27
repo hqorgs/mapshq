@@ -24,7 +24,7 @@ import { HealthProbeFailure } from '@stacksjs/router'
 import { expectedDocuments, MANIFEST_FILE, readManifest } from '../Data/Manifest'
 import { streetIndex } from '../Search/engine'
 import { readPointer } from '../Search/release'
-import { addressStore, ensureTier1, followPointer } from '../Search/runtime'
+import { addressStore, ensureTier1, followPointer, recallAnswers } from '../Search/runtime'
 import { warmSearch } from '../Search/warm'
 
 export type NotReadyReason =
@@ -62,6 +62,7 @@ export async function searchEngineProbe(): Promise<void> {
     throw new SearchNotReady(health.loading ? 'warming' : 'engine-unavailable', health.detail)
   if (!health.ready)
     throw new SearchNotReady('no-active-release', health.detail)
+  await recallAnswers()
   warmSearch()
 }
 

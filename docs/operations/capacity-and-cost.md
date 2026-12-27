@@ -45,6 +45,9 @@ Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 Decembe
   any traffic and was limited to 0.38. On 27 December, under the accuracy comparison, it answered nothing
   for five minutes ([#393](https://github.com/hqorgs/mapshq/issues/393)). Its limit is now 640M, which
   leaves the site, the API and the workers within their 1.66 GB together.
+- **A new version begins with the last one's costly answers.** They are in `engine-answers.sqlite` in the
+  release's directory, up to 64 MB of answers. Without them 2 of 6,000 searches ran out of time in the
+  first minute after a deploy. The file is a cache: it can be deleted at any time, and goes with its release.
 - **Suggest latency on 25 December: p95 about 82 ms, over the 60 ms budget.** Over the 81,074 suggests from 03:00 to 09:00 UTC on
   25 December, 73% took at most 10 ms, 93% at most 50 ms and 96% at most 100 ms. Before 03:00 the router
   told MapsHQ every request took 0 ms, so a `maps:capacity` reading that reaches further back is too low.

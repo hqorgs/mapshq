@@ -376,6 +376,13 @@ const mapshq = {
     costlyEntries: 20_000,
     costlyBytes: 64 * 1024 * 1024,
     /**
+     * They are written to this file in the release's directory too, and the
+     * next version begins with them (#393). Where `release.warm` is on.
+     */
+    costlyFile: 'engine-answers.sqlite',
+    /** After this they are asked for again, in case the engine itself was updated. */
+    costlyMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
+    /**
      * Calls to Typesense at once from this process; past it they wait their
      * turn within `queueTimeoutMs` (#6). About the engine's cores: more at once
      * answers fewer a second. 0 sends every call at once.

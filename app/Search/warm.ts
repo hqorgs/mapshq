@@ -4,11 +4,12 @@
  * Everyone in France begins with `rue`, and half a million streets have it: the
  * engine takes 300 to 700 ms for each of `ru`, `rue`, `rue d` and `rue de` the
  * first time, and a few of them at once fill its slots and make everybody else
- * wait. Its answers are kept (`typesense.costlyMs`), but not across a deploy or
- * for a new release. So a process that starts serving a release asks for these
- * itself, one at a time and half the time at most.
+ * wait. Its answers are kept (`typesense.costlyMs`), also across a deploy
+ * (`KeptAnswers`), but not for a new release. So a process that starts serving a
+ * release asks for these itself, one at a time and half the time at most.
  */
 
+import type { EngineRound } from './StreetIndex'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { activeRelease, suggestConfig, suggestDeps } from './runtime'
@@ -56,7 +57,10 @@ export function nextLetters(word: string, after: readonly string[]): string[] {
 }
 
 export interface AskOptions {
-  /** Asks for a text as someone in `country` types it. A failure is one search not kept. */
+  /**
+   * Asks for a text as someone in `country` types it. `true` when an answer kept from before was used:
+   * quick now, and costly then. A failure is one search not kept.
+   */
   ask: (q: string, country?: string) => Promise<unknown>
   /** A word answered faster than this needs no keeping, nor what is typed on the way to it. */
   costlyMs: number
@@ -71,25 +75,25 @@ export async function askFirstWords(first: readonly FirstWords[], options: AskOp
   const now = options.now ?? (() => performance.now())
   const sleep = options.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)))
   let asked = 0
-  const time = async (q: string, country?: string): Promise<number> => {
+  const isCostly = async (q: string, country?: string): Promise<boolean> => {
     const start = now()
-    await options.ask(q, country).catch(() => {})
+    const kept = await options.ask(q, country).catch(() => {}) === true
     asked++
     const took = now() - start
     // As long again for the people who are typing.
     await sleep(took)
-    return took
+    return kept || took >= options.costlyMs
   }
   const slow: Array<{ country?: string, texts: string[] }> = []
   for (const { country, words, after } of first) {
     for (const word of words) {
       if (options.isOver?.()) return asked
-      if (await time(word.length > 1 ? word : `1 ${word}`, country) < options.costlyMs) continue
+      if (!await isCostly(word.length > 1 ? word : `1 ${word}`, country)) continue
       for (const text of typedOnTheWay(word, after)) {
         if (options.isOver?.()) return asked
         // One letter alone is no query yet, and after a number it is.
-        if (text.length > 1 && text !== word) await time(text, country)
-        await time(`1 ${text}`, country)
+        if (text.length > 1 && text !== word) await isCostly(text, country)
+        await isCostly(`1 ${text}`, country)
       }
       if (word.length > 2) slow.push({ country, texts: nextLetters(word, after) })
     }
@@ -98,8 +102,8 @@ export async function askFirstWords(first: readonly FirstWords[], options: AskOp
   for (const { country, texts } of slow) {
     for (const text of texts) {
       if (options.isOver?.()) return asked
-      await time(text, country)
-      await time(`1 ${text}`, country)
+      await isCostly(text, country)
+      await isCostly(`1 ${text}`, country)
     }
   }
   return asked
@@ -123,7 +127,10 @@ export function warmSearch(): void {
   const start = performance.now()
   suggestDeps()
     .then(deps => askFirstWords(FIRST_WORDS, {
-      ask: (q, country) => suggest({ q, params: { limit: config.mapshq.params.defaultLimit, ...(country ? { countries: [country] } : {}) } }, deps, { ...suggestConfig(), deadlineMs: WARM_DEADLINE_MS }),
+      ask: async (q, country) => {
+        const { body } = await suggest({ q, engine: true, params: { limit: config.mapshq.params.defaultLimit, ...(country ? { countries: [country] } : {}) } }, deps, { ...suggestConfig(), deadlineMs: WARM_DEADLINE_MS })
+        return (body as { debug_searches?: EngineRound[] }).debug_searches?.some(({ searches }) => searches.some(({ kept }) => kept))
+      },
       costlyMs: config.mapshq.typesense.costlyMs,
       isOver: () => warmed !== activeRelease()?.id,
     }))
