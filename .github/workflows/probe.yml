@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [sac]
+        what: [pt, glab]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
