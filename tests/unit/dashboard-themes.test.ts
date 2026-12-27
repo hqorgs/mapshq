@@ -28,6 +28,11 @@ describe('dashboard themes', () => {
     expect(rule).toContain('outline: 2px solid var(--mhq-color-accent)')
   })
 
+  it('puts the reset first and imported stylesheets last, so ts-maps can draw its compass (#404)', () => {
+    const [, order] = /^@layer ([^;{]+);/m.exec(read('resources/assets/styles/tokens.css')) ?? []
+    expect(order).toBe('tc-base, mhq-base, vendor')
+  })
+
   it('converts Display P3 to sRGB', () => {
     expect(toRgb('color(display-p3 1 1 1)').map(c => Math.round(c * 255))).toEqual([255, 255, 255])
     expect(toRgb('#0d7377').map(c => Math.round(c * 255))).toEqual([13, 115, 119])

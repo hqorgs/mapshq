@@ -166,10 +166,13 @@
 /*
  * The focus ring for anything that draws none itself. The browser's own ring
  * takes the system's colour, which can fall under 3:1 on a theme's surfaces;
- * `accent` keeps 4.5:1 on all of them. The layer comes before stx's `vendor`
- * one, so a stylesheet with its own ring (ts-maps' zoom buttons) keeps it.
+ * `accent` keeps 4.5:1 on all of them.
+ *
+ * This file loads before any other, so its order of layers is the page's: the
+ * reset (`tc-base`), this ring, then stx's `vendor` stylesheets, so ts-maps
+ * keeps its own ring and the borders its compass needle is drawn with.
  */
-@layer mhq-base, vendor;
+@layer tc-base, mhq-base, vendor;
 
 @layer mhq-base {
   :focus-visible {
