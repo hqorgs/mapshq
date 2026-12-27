@@ -7,6 +7,7 @@ export default defineProfile({
   languages: ['pt'],
   numberPosition: 'last',
   numberParts: 'lot',
+  unitStyle: 'side',
   // The register leaves the small words out: `RUA PAZ` for Rua da Paz, `RUA 25 ABRIL` (#321).
   optionalWords: { between: ['de', 'do', 'da', 'dos', 'das', 'd'] },
   // Titles, which the data writes out (`Rua Doutor Rui Rosa`). A `D` is Dom or Dona, and is a word a search may have too many.

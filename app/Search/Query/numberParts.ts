@@ -4,7 +4,8 @@
  * the Spanish address without a number (`s/n`, sin número). The fold takes
  * them apart, and the last part alone would be taken for the house's number:
  * `Enkura iela 2 k-1` answered number 1. In Mexico and Portugal a house may
- * have a block and a lot instead (`Mz 5 Lote 9`, #294).
+ * have a block and a lot instead (`Mz 5 Lote 9`, #294), and in Portugal a
+ * number with a letter in front (`Casa 9`, `B9`, `C8 P5`, #321).
  *
  * Only countries whose profile says so write them (`CountryProfile.numberParts`):
  * elsewhere `s n` may be South and North, and `k` a street.
@@ -24,6 +25,9 @@ const BUILDING_WORD = /^(?:k|korp|korpuss)$/
 
 const LOT = /^(?:(?:mza?|manz|manzana) ?(\d{1,4}[a-z]?|[a-z]) )?(?:lte?|lote) ?(\d{1,4}[a-z]?|[a-z])$/
 
+/** Portugal's houses on a plot, folded: `casa 9`, `b9`, `c8 p5`. */
+const PLOT_HOUSE = /^(?:casa \d{1,3}|[a-h]\d{1,3}(?: [a-z]\d{1,3})?)$/
+
 /** A folded block and lot as they are compared (`mza 5 lt 9` is `mz 5 lote 9`), or the text as it is. */
 export function lotForm(folded: string): string {
   const m = LOT.exec(folded)
@@ -32,7 +36,7 @@ export function lotForm(folded: string): string {
 
 /** Whether a joined number has no digits in front to sort by: registers hold it as text. */
 export function isVerbatimNumber(text: string): boolean {
-  return text === NO_NUMBER || LOT.test(text)
+  return text === NO_NUMBER || LOT.test(text) || PLOT_HOUSE.test(text)
 }
 
 /** The folded words a joined number may be typed as: `4 1` for `4.1`, `s n` for `s/n`. */
@@ -58,6 +62,19 @@ function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile)
         const text = tokens.slice(at, at + length).map(next => next.text).join(' ')
         if (LOT.test(text))
           return { length, text: lotForm(text) }
+      }
+      // Behind a number it is a part of that house (`unitTail.ts`), and before one a part of the street's name.
+      if (profile.code !== 'PT' || tokens.slice(0, at).some(before => /^\d/.test(before.text)))
+        return undefined
+      // `Rua C8` and `Rua da Casa 9` have no other name.
+      if (!tokens.slice(0, at).some(before => before.text.length > 1 && !profile.streetTypes.has(before.text) && !profile.openingTypes.has(before.text) && !/^d[aeo]s?$/.test(before.text)))
+        return undefined
+      for (const length of [2, 1]) {
+        const taken = tokens.slice(at, at + length)
+        const text = taken.map(next => next.text).join(' ')
+        const after = tokens[at + length]
+        if (taken.length === length && taken.every(next => next.segment === token.segment) && PLOT_HOUSE.test(text) && !(after?.segment === token.segment && /^\d{1,3}$/.test(after.text)))
+          return { length, text }
       }
       return undefined
     case 'building': {
