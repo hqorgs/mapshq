@@ -123,6 +123,13 @@ describe('reading a business address (#323)', () => {
       .toEqual(['Stockholm', 'Dublin', 'Newbridge', 'София', 'Budapest', null, null, 'Galway', 'Budapest', 'Maglavit', 'București', 'Budapest', 'Luqa', null, 'Λεμεσός'])
   })
 
+  it('reads towns GeoNames did not know as they were written (#323)', () => {
+    expect([['RO', '1 Decembrie'], ['RO', 'com. 23 August'], ['RO', '077005 1 DECEMBRIE'], ['RO', 'Com. Slobozia'], ['RO', 'Sat Căldăraru'], ['RO', 'Satu Mare'], ['RO', 'Sat Nou'], ['RO', 'Ilfov'], ['RO', 'Timiș'], ['RO', 'Vaslui'], ['BG', 'Село Костенец'], ['BG', 'Каспичан село'], ['CY', 'Girne Belediyesi'], ['CY', 'Δήμος Ύψωνας'], ['IE', 'Ballylynan ED'], ['SE', 'SollerÃ¶n'], ['SE', 'Järfälla']].map(([c, t]) => readBusinessTown(c!, t!)))
+      .toEqual(['1 Decembrie', '23 August', '1 Decembrie', 'Slobozia', 'Căldăraru', 'Satu Mare', 'Sat Nou', null, null, 'Vaslui', 'Костенец', 'Каспичан', 'Girne', 'Ύψωνας', 'Ballylynan', 'Sollerön', 'Järfälla'])
+    expect(readBusinessLine('SE', 'VÃ¤sterlÃ¥nggatan 12')).toEqual({ street: 'Västerlånggatan', number: '12' })
+    expect(readBusinessLine('RO', 'Str. Pricipala 40')).toEqual({ street: 'Strada Principală', number: '40' })
+  })
+
   it('writes Bulgarian in Latin letters as road signs do', () => {
     expect(['София', 'Улица Щъркел', 'Царица Йоанна', 'Велико Търново'].map(bulgarianInLatin)).toEqual(['Sofia', 'Ulitsa Shtarkel', 'Tsaritsa Yoanna', 'Veliko Tarnovo'])
   })
