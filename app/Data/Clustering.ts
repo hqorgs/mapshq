@@ -50,6 +50,7 @@ import { numberedForms, writtenNumber } from '../Search/numberedStreets'
 import { princelyForms } from '../Search/princelyStreets'
 import { profileFor } from '../Search/profiles'
 import { conflatedFile, streetKeysFile } from './Conflation'
+import { readBrackets } from './BracketedParts'
 import { duckdbExec, duckdbRows } from './duckdb'
 import type { KnownStreets } from './KnownStreets'
 import type { LocalityPopulations } from './Populations'
@@ -64,8 +65,8 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 
-/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, St Charles is not also Street Charles, #266, and a street's importance counts the people of its town, not of the city its district is called after, #274; 20: a street registered as `ulica Marszałkowska` is named without its `ulica`, as other cities register theirs, #287; 21: a US street is not in a town called after its county, #290; 22: a street in Cancún and other Mexican cities is not shown under its municipality, #299, and `Plz` is Plaza in the United States; 23: a US street registered as `Xing` is also under Crossing, #301; 24: a US town is shown without its legal title, #304; 25: a US street in a county, township or borough is shown with its post town, #314, and German, Austrian and four other countries' towns without the register's additions, #316, and `CHURCH Street` and `Rue Simone VEIL` in normal case, #318; 26: a street in a former town of Toronto, Ottawa, Hamilton, Halifax, Sudbury, Chatham-Kent or Kawartha Lakes names that city, #324; 27: `P.le`, `C.da`, `Rbla.` and other short forms are stored as the full word, #329; 28: a Norwegian or Slovenian street is shown with its post office, #344; 29: `Mission Bl` is found as Mission Blvd too, #349, a US highway or county, township, private or forest road under each way its number is written, #362, #368, and streets in all of Finland's bilingual towns have both names, #364; 30: a word behind a dot is one of its own and a name without capitals gets them, #375, and a town is found without its apostrophe, #374). */
-export const CLUSTERING_VERSION = 30
+/** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, St Charles is not also Street Charles, #266, and a street's importance counts the people of its town, not of the city its district is called after, #274; 20: a street registered as `ulica Marszałkowska` is named without its `ulica`, as other cities register theirs, #287; 21: a US street is not in a town called after its county, #290; 22: a street in Cancún and other Mexican cities is not shown under its municipality, #299, and `Plz` is Plaza in the United States; 23: a US street registered as `Xing` is also under Crossing, #301; 24: a US town is shown without its legal title, #304; 25: a US street in a county, township or borough is shown with its post town, #314, and German, Austrian and four other countries' towns without the register's additions, #316, and `CHURCH Street` and `Rue Simone VEIL` in normal case, #318; 26: a street in a former town of Toronto, Ottawa, Hamilton, Halifax, Sudbury, Chatham-Kent or Kawartha Lakes names that city, #324; 27: `P.le`, `C.da`, `Rbla.` and other short forms are stored as the full word, #329; 28: a Norwegian or Slovenian street is shown with its post office, #344; 29: `Mission Bl` is found as Mission Blvd too, #349, a US highway or county, township, private or forest road under each way its number is written, #362, #368, and streets in all of Finland's bilingual towns have both names, #364; 30: a word behind a dot is one of its own and a name without capitals gets them, #375, and a town is found without its apostrophe, #374; 31: a street with a part of town in brackets is found by its name alone, #378). */
+export const CLUSTERING_VERSION = 31
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -519,13 +520,15 @@ export function checkedDocument(row: DocumentRow, populations?: LocalityPopulati
 
 export function toDocument(row: DocumentRow, populations?: LocalityPopulations, streetNames?: StreetNames, knownStreets?: KnownStreets): StreetImportDocument {
   const profile = profileFor(row.country)
-  const display = (row.street ?? '').trim()
-  const village = display === ''
+  const written = (row.street ?? '').trim()
+  const village = written === ''
   // A source that names no city at all: the municipality the street's points lie in (#29).
   // A US county, township or borough is not what people write: the town of the post is (#314).
   const registered = shownTown({ country: row.country, locality: row.locality, postalCity: row.postal_city ?? row.postal_cities?.[0], municipality: row.municipalities?.[0], postTown: row.post_town, village }) ?? ''
   const townName = (place: string): string => profile?.townName(place, { district: row.districts?.[0], region: row.region, at: row }) ?? place
   const dLocality = townName(registered)
+  const brackets = readBrackets(written, row.country, dLocality, profile)
+  const display = brackets.shown
   let name: string
   let alt: string[]
   if (village) {
@@ -546,9 +549,9 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
   }
   const altSet = new Set(alt)
   // The street's names in the country's other language, from the region that publishes both (#257).
-  const published = village ? undefined : streetNames?.of(display, registered, [...row.postcode ? [row.postcode] : [], ...row.postcodes ?? []])
+  const published = village ? undefined : streetNames?.of(written, registered, [...row.postcode ? [row.postcode] : [], ...row.postcodes ?? []])
   const publishedNames = Object.values(published ?? {})
-  for (const other of [...row.street_alts ?? [], ...publishedNames.map(entry => entry.street)]) {
+  for (const other of [...row.street_alts ?? [], ...publishedNames.map(entry => entry.street), ...brackets.plain ? [brackets.plain] : []]) {
     const c = profile ? canonicalStreet(other, profile) : { name: foldText(other), alt: [] }
     for (const f of [c.name, ...c.alt]) if (f) altSet.add(f)
   }
@@ -587,7 +590,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
   // Estonia's register puts Metsa tänav 4 in Tabasalu alevik, Harku vald, and people write Harku (#373).
   const municipality = row.country === 'EE' ? districts.map(townName) : []
   // Found by its post town too, which is no reason to rank a suburb as high as the city.
-  const locality = localityList([...towns, ...(row.post_towns ?? []).map(townName), ...municipality, ...districts], profile, dLocality)
+  const locality = localityList([...towns, ...(row.post_towns ?? []).map(townName), ...municipality, ...districts, ...brackets.part ? [brackets.part] : []], profile, dLocality)
   // Found by its district's name, but as large as its town: Arluno, in the province of Milan, is not a city of 1.3 million (#274).
   const articles = village ? 0 : knownStreets?.articlesOf([name, ...altSet], [row.min_lat, row.min_lon, row.max_lat, row.max_lon]) ?? 0
   const population = populations?.of(localityList(towns, profile, dLocality), row.lat, row.lon)

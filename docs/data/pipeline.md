@@ -434,6 +434,15 @@ Only streets with a business are known this way, so the country's level stays `p
 (`app/Coverage/level.ts`) and its page says what there is. Where one of them gets a register,
 the register wins where the two overlap: a business's house is `parcel`, the lowest placement but one.
 
+## Parts of town in brackets (#378)
+
+Where the villages of a municipality have streets of one name, German registers write the village in
+brackets behind the street (`Gartenweg (Lindau)` in Zerbst), and Spanish, Italian, French and
+Austrian ones do so now and then. `app/Data/BracketedParts.ts` makes such a street found by its name
+alone and by the part like by a town. Brackets that only repeat the town (`Saarstraße (Bitterfeld)`
+in Bitterfeld-Wolfen) are not shown. The street's id and its houses stay as they were. Greek brackets
+usually mean a side street (`παροδος`) and are left alone, as are the building numbers in Finnish ones.
+
 ## Place names (#29, #149)
 
 GeoNames' main table names a place in English and lists its other names without saying which
