@@ -690,6 +690,12 @@ const envSchema = defineEnv({
     default: '2026-12-26',
   },
 
+  // The snapshot (YYYY-MM-DD) of Northern Ireland's street gazetteer (#379).
+  MAPS_NI_STREETS_VERSION: {
+    validation: schema.string(),
+    default: '2026-12-27',
+  },
+
   // The week (YYYY-MM-DD) of Bavaria's landscape model for its streets (#25).
   MAPS_DE_BY_STREETS_VERSION: {
     validation: schema.string(),

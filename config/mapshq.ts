@@ -739,6 +739,8 @@ const mapshq = {
     usCitiesVersion: env.MAPS_US_CITIES_VERSION ?? '2026-12-26',
     /** The same for the address files Canadian municipalities publish themselves (#331). */
     caCitiesVersion: env.MAPS_CA_CITIES_VERSION ?? '2026-12-26',
+    /** The same for Northern Ireland's street gazetteer (#379). */
+    niStreetsVersion: env.MAPS_NI_STREETS_VERSION ?? '2026-12-27',
     /**
      * The week (`YYYY-MM-DD`) of Bavaria's landscape model its streets are
      * staged from (#25). The state serves only the latest, new every Sunday; the
