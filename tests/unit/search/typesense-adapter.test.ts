@@ -491,6 +491,17 @@ describe('Typesense adapter (#46)', () => {
     const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['avenue du docteur pen', 'avenue du dr pen'].map(text => ({ text, countries: ['CA'], limit: 10 })))
     expect(lists.map(list => list.map(hit => hit.document.name))).toEqual([['Avenue du Docteur-Penfield'], []])
     expect(calls.flat().filter(s => String(s.q).endsWith(' pen'))).toEqual([])
+    // A misspelt street: none has the name, so those spelled almost like it are read. Four words need no type among them.
+    for (const [text, name] of [['rue clarck mon', 'rue Clark'], ['côte du beaber hall mon', 'côte du Beaver Hall']] as const) {
+      const near = fakeDriver({ hits: s => Number(s.num_typos) ? [doc(1, name, 'Sherbrooke'), doc(2, name, 'Montréal')] : [] })
+      const [streets] = await new TypesenseStreetIndex(near.driver, { release: 'r1' }).search([{ text, countries: ['CA'], limit: 10 }])
+      expect(streets!.map(hit => hit.document.locality[0])).toEqual(['Montréal'])
+      expect(near.calls.map(c => c.map(s => [s.q === text, s.num_typos]))).toEqual([[[false, 0]], [[false, 1]]])
+      // Not where the reading allows no typos.
+      const strict = fakeDriver()
+      await new TypesenseStreetIndex(strict.driver, { release: 'r1' }).search([{ text, countries: ['CA'], typos: false, limit: 10 }])
+      expect(strict.calls.flat().every(s => !s.num_typos)).toBe(true)
+    }
     // A misspelt town is the engine's to find.
     expect((await asked('rue clark montreel', 3, clark)).queries).toContain('rue clark montreel')
     // None in such a town, none called just that, too many of them, or no type before the word: asked as typed.
@@ -541,13 +552,15 @@ describe('Typesense adapter (#46)', () => {
     expect(few.calls.flat().map(s => s.q)).not.toContain('white co')
 
     // The names of one spelling fill the answer, and the other has a single one.
-    const asked = async (harbours: number) => {
-      const { driver, calls } = fakeDriver({ hits: s => String(s.q).startsWith('harbour') ? page('Harbour Street', harbours) : page('Harbor Street', 1) })
+    const asked = async (harbours: number, name = 'Harbour Street') => {
+      const { driver, calls } = fakeDriver({ hits: s => String(s.q).startsWith('harbour') ? page(name, harbours) : page('Harbor Stables', 1) })
       const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['harbour st', 'harbor st'].map(text => ({ text, countries: ['CA'], limit: 10 })))
       return { found: lists.map(list => list.length), typed: calls.flat().map(s => s.q).filter(q => String(q).endsWith(' st')) }
     }
     expect(await asked(12)).toEqual({ found: [10, 1], typed: [] })
-    expect((await asked(3)).typed).toEqual(['harbour st', 'harbor st'])
+    // All there are, and called just that: few are enough. Else they are searched for as typed.
+    expect(await asked(3)).toEqual({ found: [3, 1], typed: [] })
+    expect((await asked(3, 'Harbour Stables')).typed).toEqual(['harbour st', 'harbor st'])
   })
 
   it('answers two trailing letters from the names with the words before them, when a page has enough (#343)', async () => {
