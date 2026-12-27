@@ -52,9 +52,10 @@ Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 Decembe
   25 December, 73% took at most 10 ms, 93% at most 50 ms and 96% at most 100 ms. Before 03:00 the router
   told MapsHQ every request took 0 ms, so a `maps:capacity` reading that reaches further back is too low.
 - **Under the load test of 27 December p95 is within the budget.** At 50 requests a second, every country
-  mixed and 6,000 requests a run, it was 48.3 and 54.7 ms in the API on two sets of addresses, and 74.7 and
-  78.6 ms with the network. Both ran after the first 15 minutes of a version, in which searches are slower
-  ([#343](https://github.com/hqorgs/mapshq/issues/343)).
+  mixed and 6,000 requests a run, it was 53.0 ms in the API 50 seconds after a deploy and 44.7 ms half an
+  hour later, without a failed request ([#343](https://github.com/hqorgs/mapshq/issues/343)). Before new
+  versions began with the last one's answers it was 101.5 ms right after a deploy. The first hours of a new
+  data release have not been measured: its answers are still to be collected.
 - **Disk per release:** 18.5 GB, 11.3 GB of it `prefix-<release>.sqlite`, the index degraded mode answers
   from. Two releases stay on the box, the live one and the one before.
 - **`data-disk` is reached:** `/data` is 79% full and `/` 89%. `maps:publish` removes the older release
