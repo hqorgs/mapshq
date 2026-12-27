@@ -45,14 +45,16 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
     expect(mexicanStreetWords('CALLE GENERAL PEDRO MA ANAYA')).toEqual(['pedro', 'maria', 'anaya'])
     expect(namesMexicanStreet('CALLE SENDERO DEL FRESNO')).toBe(true)
     expect(namesMexicanStreet('CALLE 5B')).toBe(true)
-    for (const none of ['AREA VERDE', 'CALLE', 'CALLE NORTE', 'CALLE MANZANA 5', 'KM 12']) expect(namesMexicanStreet(none)).toBe(false)
+    for (const none of ['AREA VERDE', 'CALLE', 'CALLE NORTE', 'CALLE MANZANA 5', 'KM 12', 'CALLE PASILLO DEL MERCADO', 'PROLONGACION UNIDAD HABITACIONAL']) expect(namesMexicanStreet(none)).toBe(false)
   })
 
   it('shows one kind of street, the name\'s own', () => {
     expect(mexicanStreetShown('AVENIDA AV MULTIPARQUE')).toBe('AVENIDA MULTIPARQUE')
     expect(mexicanStreetShown('CALLE BLVRD PRADOS DE ARAGON')).toBe('BOULEVARD PRADOS DE ARAGON')
     expect(mexicanStreetShown('CALLE PROLONGACIÓN HERIBERTO ENRÍQUEZ')).toBe('PROLONGACIÓN HERIBERTO ENRÍQUEZ')
-    for (const name of ['CALLE PASEO DE LOS NOGALES', 'AVENIDA AVIACION', 'CALLE PRIVADA', 'CIRCUITO SANTA ELENA']) expect(mexicanStreetShown(name)).toBe(name)
+    expect(mexicanStreetShown('CARRETERA CARRETERA A ANAHUAC')).toBe('CARRETERA A ANAHUAC')
+    expect(mexicanStreetShown('PRIVADA PDA EL QUETZAL')).toBe('PRIVADA EL QUETZAL')
+    for (const name of ['CARRETERA CARRIZAL', 'PRIVADA PRIVANZA', 'CALLE PASEO DE LOS NOGALES', 'AVENIDA AVIACION', 'CALLE PRIVADA', 'CIRCUITO SANTA ELENA']) expect(mexicanStreetShown(name)).toBe(name)
   })
 
   it('finds a street of a neighbourhood without addresses, with the town of the nearest one', async () => {

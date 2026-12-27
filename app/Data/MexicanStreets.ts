@@ -77,17 +77,17 @@ const reportFile = (buildDir: string): string => join(streetsDir(buildDir), 'str
 
 const set = (words: string): ReadonlySet<string> => new Set(words.split(' '))
 /** Kinds of street, sides and titles: one source writes them, the other does not. */
-const LOOSE = set('calle c avenida av ave boulevard blvd blvrd blv boulevar bulevar bulevard calzada calz privada priv prolongacion prol carretera carr camino andador and cerrada cda callejon cjon circuito retorno ampliacion autopista periferico viaducto libramiento norte nte sur oriente ote poniente pte esquina entre de del la las los el y o a en general gral licenciado lic doctor dr profesor profesora prof ingeniero ing coronel cnel capitan cap presidente pdte don')
+const LOOSE = set('calle c avenida av ave boulevard blvd blvrd blv boulevar bulevar bulevard calzada calz privada priv pda prolongacion prol carretera carr camino andador and cerrada cda callejon cjon circuito retorno ampliacion autopista periferico viaducto libramiento norte nte sur oriente ote poniente pte esquina entre de del la las los el y o a en general gral licenciado lic doctor dr profesor profesora prof ingeniero ing coronel cnel capitan cap presidente pdte don')
 /** A kind before the kind: `CALLE CARRETERA FEDERAL 45`, `AVENIDA AV MULTIPARQUE`. Paseos and circuits are part of the name (`Calle Paseo de los Nogales`). */
-const TWO_KINDS = /^(?:calle|avenida|boulevard) (?=(av|avenida|blvr?d|boulevard?|bulevar|calzada|carretera|libramiento|periferico|privada|prolongacion|andador|callejon|cerrada)\.? \S)/i
-const WRITTEN_OUT: Readonly<Record<string, string>> = { av: 'AVENIDA', blvd: 'BOULEVARD', blvrd: 'BOULEVARD', boulevar: 'BOULEVARD', bulevar: 'BOULEVARD' }
+const TWO_KINDS = /^(?:calle|avenida|boulevard|carretera(?= carr)|privada(?= p(?:riv|da))) (?=(av|avenida|blvr?d|boulevard?|bulevar|calzada|carretera|libramiento|periferico|privada|carr|priv|pda|prolongacion|andador|callejon|cerrada)\.? \S)/i
+const WRITTEN_OUT: Readonly<Record<string, string>> = { av: 'AVENIDA', blvd: 'BOULEVARD', blvrd: 'BOULEVARD', boulevar: 'BOULEVARD', bulevar: 'BOULEVARD', carr: 'CARRETERA', priv: 'PRIVADA', pda: 'PRIVADA' }
 /** Short forms no first letters give away. */
 const SHORT: Readonly<Record<string, string>> = { ma: 'maria', fco: 'francisco', gpe: 'guadalupe', sn: 'san', sta: 'santa', sto: 'santo' }
 const CARDINALS = 'uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta'.split(' ')
 /** `Primera` and `1`; `Décima Primera` and `11`. */
 const ORDINALS: Readonly<Record<string, number>> = { primera: 1, primer: 1, primero: 1, segunda: 2, segundo: 2, tercera: 3, tercer: 3, tercero: 3, cuarta: 4, cuarto: 4, quinta: 5, quinto: 5, sexta: 6, sexto: 6, septima: 7, septimo: 7, octava: 8, octavo: 8, novena: 9, noveno: 9, decima: 10, decimo: 10 }
 /** What an establishment gives when it lies on no street with a name. */
-const NO_STREET = /^(?:area|local|manzana|mza?|lote|lt|zona|interior|acceso|conocid[oa]|domicilio|kilometro|km|plaza comercial|centro comercial|mercado|estacionamiento|sin|ningun[oa]?|rasgo)\b/
+const NO_STREET = /^(?:area|local|manzana|mza?|lote|lt|zona|interior|acceso|conocid[oa]|domicilio|kilometro|km|plaza comercial|centro comercial|mercado|estacionamiento|pasillo|unidad habitacional|sin|ningun[oa]?|rasgo)\b/
 
 /** The words that tell a street from another, without kind, side and title: `Av. Lic. Benito Juárez Sur` is `benito juarez`. */
 export function mexicanStreetWords(street: string): string[] {
@@ -119,7 +119,7 @@ export function mexicanStreetShown(street: string): string {
 
 /** Whether a written name can be a street's own. */
 export const namesMexicanStreet = (street: string): boolean =>
-  !NO_STREET.test(foldText(street).replace(/^(?:calle|avenida|boulevard|privada|andador) /, '')) && mexicanStreetWords(street).some(word => word.length > 2 || /\d/.test(word))
+  !NO_STREET.test(foldText(street).replace(/^(?:calle|avenida|boulevard|privada|andador|prolongacion) /, '')) && mexicanStreetWords(street).some(word => word.length > 2 || /\d/.test(word))
 
 const cell = (km: number, lat: string, lon: string): string => `CAST(floor(${lat} / ${km / 111.32}) AS INTEGER) AS cy, CAST(floor(${lon} / ${km / 104}) AS INTEGER) AS cx`
 const around = '(SELECT unnest([-1, 0, 1]) AS dy) dy, (SELECT unnest([-1, 0, 1]) AS dx) dx'

@@ -40,12 +40,13 @@ describe('Mexico\'s directory of businesses (#383)', () => {
   it('reads the street, its number and the point, and nothing about the business', async () => {
     const zip = archive([
       ['CALLE', 'JOSÉ  MARÍA CHÁVEZ', '0120'], ['CALLE', 'JOSÉ MARÍA CHÁVEZ', '120'], ['AVENIDA', 'JUÁREZ', '1890', 'B'], ['OTRO (ESPECIFIQUE)', 'PROLONGACIÓN HIDALGO', '7'], ['', 'ZARAGOZA', '3'],
+      ['CARRETERA', 'MÉXICO - QUERÉTARO KM 9.5', '8'], ['AVENIDA', 'CAMPO BELLO (CARRETERA A TUXCUECA KILÓMETRO 3)', '9'],
       // No street, or no number.
       ['CALLE', 'NINGUNO', '21'], ['CALLE', 'ALLENDE', '0'], ['CALLE', 'ALLENDE', ''], ['CALLE', 'ALLENDE', 'S/N'],
     ])
     const file = await prepareMexicanBusinesses({ version: '2026-12-27', dir: join(dir, 'out'), fetch: serving(zip), kept: null, files: ['01'], least: 3 })
     const rows = await Array.fromAsync(duckdbRows<{ line: number, reading: number, number: string, street: string, lat: number, lon: number }>(`SELECT line::INTEGER AS line, reading, number, street, lat, lon FROM read_parquet('${file}') ORDER BY line, reading`))
-    expect(rows.filter(r => r.reading === 0).map(r => `${r.street} | ${r.number}`)).toEqual(['CALLE JOSÉ MARÍA CHÁVEZ | 120', 'AVENIDA JUÁREZ | 1890B', 'PROLONGACIÓN HIDALGO | 7', 'ZARAGOZA | 3'])
+    expect(rows.filter(r => r.reading === 0).map(r => `${r.street} | ${r.number}`)).toEqual(['AVENIDA CAMPO BELLO | 9', 'CALLE JOSÉ MARÍA CHÁVEZ | 120', 'AVENIDA JUÁREZ | 1890B', 'CARRETERA MÉXICO - QUERÉTARO | 8', 'PROLONGACIÓN HIDALGO | 7', 'ZARAGOZA | 3'])
     expect(rows[0]).toMatchObject({ lat: 21.88, lon: -102.29 })
     // The other kinds come after the one written, and none twice.
     const juarez = rows.filter(r => r.number === '1890B').map(r => r.street)
