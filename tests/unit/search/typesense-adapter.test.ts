@@ -868,7 +868,7 @@ describe('Typesense adapter (#46)', () => {
     expect(calls).toHaveLength(2)
     expect(calls[1]![0]).toMatchObject({ q: 'srebrna', prefix: 'false', drop_tokens_threshold: 0, max_filter_by_candidates: config.mapshq.typesense.maxCandidates })
     // The country is checked on the hits: beside this filter it costs the engine half a second (#262).
-    const word = '(name: warszaw* || name_alt: warszaw* || locality: warszaw* || postcodes: warszaw*)'
+    const word = '(name: warszaw* || name_alt: warszaw* || locality: warszaw* || postcodes: warszaw* || region: warszaw)'
     expect(calls[1]![0]!.filter_by).toBe(word)
 
     // Unless other countries have more such streets than a page.

@@ -54,7 +54,8 @@ export interface CountryProfile {
   /**
    * The same for forms that mean something else in a query (`wy` is Wyoming
    * there): read only where they close the name of a street in the index,
-   * also before a compass word (#349).
+   * also before a compass word (#349), and in a query that names its state
+   * after them.
    */
   readonly nameEndings: ReadonlyMap<string, string>
   /** Street-type forms written glued to the name, longest first. */

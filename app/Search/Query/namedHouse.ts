@@ -6,8 +6,9 @@
  * a village: the village is searched by its name, and the house looked up in it.
  */
 
-import type { StreetHit } from '../StreetIndex'
+import type { StreetDocument, StreetHit } from '../StreetIndex'
 import type { Hypothesis, HypothesisContext } from './hypotheses'
+import { wholeTowns } from '../longerTowns'
 import { foldWords } from '../normalize'
 import { profileFor } from '../profiles'
 import { buildHypotheses } from './hypotheses'
@@ -63,6 +64,33 @@ export function namedHouses(q: string, reading: Hypothesis | undefined, context:
     return [{ ...place, reason: 'named-house' as const, houseNumber: { number: '', suffix: name }, search: { ...near.search, text, kinds: ['street' as const], fields: ['name' as const, 'name_alt' as const], dropTokens: false } }]
   })
 }
+
+/** Whether a reading answers only with the house it names, and with nothing where there is none. */
+export const isOnlyHouse = ({ reason }: Hypothesis): boolean => reason === 'named-house' || reason === 'village-house'
+
+/** Most words of a village's name after the street typed: `dolna streda`. */
+const MAX_VILLAGE_WORDS = 3
+
+/**
+ * The same number in the village a query ends in, for one whose street no
+ * register has (#403): in Slovakia people write `Hlavná 149, Tešedíkovo` where
+ * the houses of the village are numbered through and have no street. `words`
+ * are those of the street and the village; the longest name comes first.
+ */
+export function villageHouses(words: readonly string[], reading: Hypothesis): Hypothesis[] {
+  if (!reading.houseNumber?.number || words.length < 2)
+    return []
+  const tails = Array.from({ length: Math.min(MAX_VILLAGE_WORDS, words.length - 1) }, (_, n) => words.slice(-n - 1).join(' ')).toReversed()
+  return [...new Set([...wholeTowns(words, reading.country), ...tails])].map(village => ({
+    ...reading,
+    reason: 'village-house' as const,
+    words: [village, ...(reading.postcodeWord ? [reading.postcodeWord] : [])].join(' '),
+    search: { ...reading.search, text: village, town: village, countries: [reading.country], kinds: ['street' as const], fields: ['name' as const], prefix: false, typos: false, dropTokens: false },
+  }))
+}
+
+/** Whether a record is a village whose houses have no street: it is called what its town is. */
+export const isVillage = ({ kind, name, locality }: StreetDocument): boolean => kind === 'street' && locality[0] === name
 
 /** Below a full text match by more than one of the bands the rank cuts it into (`RankWeights.buckets`). */
 const ELSEWHERE = 0.75
