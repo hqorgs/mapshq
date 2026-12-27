@@ -143,6 +143,9 @@ export function otherNamesOf(candidates: readonly Pick<Candidate, 'written' | 'k
     // `Rue`, or the town's own name, is no street's.
     if (!words.some(word => word.length > 2 || /\d/.test(word)) || name.key === foldText(name.locality ?? ''))
       continue
+    // `Radčická ev. č.` and `Husova č. p.` end in the Czech for "number", whose number was read off.
+    if (/\s(?:ev\.\s*č|č\.\s*(?:ev|[po]))\.?$/iu.test(name.written))
+      continue
     if (name.numbers < SHARE * name.of_numbers)
       continue
     const alike = sharesTellingWord(words, tellingWords(name.of, profile))

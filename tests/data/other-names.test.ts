@@ -77,6 +77,7 @@ describe('the other names of a street (#391)', () => {
     const profile = profileFor('DE')!
     const name = (written: string, of: string, numbers: number, of_numbers = numbers, own = 0): Parameters<typeof otherNamesOf>[0][number] => ({ written, key: written.toLowerCase(), of, numbers, of_numbers, own, locality: 'Ort' })
     expect(otherNamesOf([name('Kirchgasse', 'untere gasse', 3), name('Mainzer Weg', 'untere gasse', 2), name('Untergasse', 'untere gasse', 2), name('Marktgasse', 'untere gasse', 3, 9)], profile).names).toEqual(['Kirchgasse', 'Untergasse'])
+    expect(otherNamesOf([name('Radčická ev. č.', 'radcicka', 3), name('Radčická č.p.', 'radcicka', 3), name('Radčická cesta', 'radcicka', 3)], profileFor('CZ')!).names).toEqual(['Radčická cesta'])
     const many = ['Kirchgasse', 'Mainzer', 'Eichenweg', 'Harzweg', 'Deichweg'].map(street => name(street, 'gross umstadter', 4))
     expect(otherNamesOf(many, profile)).toEqual({ names: [], unrelated: 5 })
     // Most of its businesses write its own name: a long street, not a wrong one.
