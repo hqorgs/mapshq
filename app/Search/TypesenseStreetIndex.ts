@@ -768,10 +768,11 @@ export class TypesenseStreetIndex implements StreetIndex {
         typed: words,
         start,
         fields,
+        inAWord,
         words: start && !inAWord
           ? { ...this.searchParams({ ...h, fields, prefix: true, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, [...words, start], near, options.cutoffMs), ...NOT_EXACT }
           // Every one of them matches as well, so for a letter the most important are read, as above.
-          : { ...names, ...(inAWord ? { sort_by: STREETS_FIRST, limit: this.settings.letterHintDepth * this.settings.letterHintPages } : {}) },
+          : { ...names, ...(inAWord ? { sort_by: STREETS_FIRST, limit: this.settings.letterHintDepth * NEAR_PAGES } : {}) },
         pages: Array.from({ length: NEAR_PAGES }, (_, page) => searches.push({ index: collection, ...streets, offset: page * this.settings.letterHintDepth }) - 1),
         ...(largest ? { towns: searches.push({ index: collection, ...largest }) - 1 } : {}),
       }]
@@ -803,12 +804,15 @@ export class TypesenseStreetIndex implements StreetIndex {
       // Where the pages have every street there is, no search finds more.
       else if (read.every(result => result && !result.error) && totalHits(read[0]) > read.reduce((sum, result) => sum + (result?.hits?.length ?? 0), 0)) short.push({ entry, read })
     }
-    if (short.length) {
-      const again = await this.guarded('search', signal => this.askPages(short.map(({ entry }) => ({ index: collection, ...entry.words })), signal, options), options.signal)
-      short.forEach(({ entry, read }, i) => {
-        const near = nearOf(entry, [...read, again.results[i]])
+    for (let asked = short, offset = 0; asked.length; offset += NEAR_PAGES * this.settings.letterHintDepth) {
+      const again = await this.guarded('search', signal => this.askPages(asked.map(({ entry }) => ({ index: collection, ...entry.words, ...(offset ? { offset } : {}) })), signal, options), options.signal)
+      asked.forEach(({ entry, read }, i) => {
+        read.push(again.results[i])
+        const near = nearOf(entry, read)
         if (near.length >= enoughFor(entry)) answer(entry, near)
       })
+      // Every street found has the letter of `rue r` in `rue`, so twice as many are read when the first have few in another word.
+      asked = offset ? [] : asked.filter(({ entry }, i) => entry.inAWord && !answered.has(entry.h) && !again.results[i]?.error)
     }
     return answered
   }
@@ -1058,7 +1062,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const isAnswered = (entry: typeof plan[number]): boolean => (entry.indices.length > 1 && hasEnough(entry, entry.indices[0]!)) || entry.indices.every(i => fillsAnswer(entry, i))
     const prefixFields = (h: StreetHypothesis): Array<typeof PREFIX_FIELDS[number]> => PREFIX_FIELDS.filter(f => !h.fields || h.fields.includes(f))
     const depth = this.settings.letterHintDepth
-    type Asked = { i: number, search: SearchEngineMultiSearchQuery }
+    type Asked = { i: number, search: SearchEngineMultiSearchQuery, more?: (r: (typeof results)[number]) => Asked[] }
     const followUps: Array<{ search: SearchEngineMultiSearchQuery, apply: (r: (typeof results)[number]) => void, more?: (r: (typeof results)[number]) => Asked[] }> = []
     const add = (i: number, search: SearchEngineMultiSearchQuery, more?: (r: (typeof results)[number]) => Asked[]): void => {
       followUps.push({
@@ -1097,15 +1101,23 @@ export class TypesenseStreetIndex implements StreetIndex {
           const filtered = {
             ...search,
             filter_by: and(search.filter_by, letter),
-            ...(search.filter_by && everyStreetHas(entry.p.engine.tokens, false) ? FILTER_FIRST : {}),
             // As many words as the search tries itself: its default is 4, and 1,024 took 6 to 14 s at 6M documents.
             max_filter_by_candidates: this.settings.maxCandidates,
           }
           // The page may be full of the streets of a town with that word (Oak Park for "oak s"), so the names are
-          // looked through before the filter, which takes near a point up to a second (#343).
+          // looked through before the filter, which takes near a point up to a second (#343). Then three more pages
+          // of them, where one is quick: for "rue d" in Canada 60 ms each, and the filter 525.
           const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.namesPage(entry.p.h, entry.p.engine.tokens)
+          const names = { ...search, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold }
+          const asTyped = (): Asked[] => fillsAnswer(entry, i) || isAnswered(entry) ? [] : [{ i, search: filtered }]
+          const deeper = (first: (typeof results)[number]): Asked[] => {
+            if (first.error || totalHits(first) <= depth || first.processingTimeMs > this.settings.letterHintPageMs || Number(search.limit) !== depth) return asTyped()
+            const count = Math.min(this.settings.letterHintPages, Math.ceil(totalHits(first) / depth)) - 1
+            // Once, after the last of them.
+            return asTyped().length ? Array.from({ length: count }, (_, page) => ({ i, search: { ...names, offset: (page + 1) * depth }, ...(page === count - 1 ? { more: asTyped } : {}) })) : []
+          }
           if (search.query_by === query_by || !query_by) add(i, filtered)
-          else add(i, { ...search, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold }, () => fillsAnswer(entry, i) || isAnswered(entry) ? [] : [{ i, search: filtered }])
+          else add(i, names, deeper)
         }
       }
       else {
@@ -1158,7 +1170,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         for (let asked = followUps.splice(0); asked.length; asked = followUps.splice(0)) {
           const again = await this.guarded('search', signal => this.askPages(asked.map(f => f.search), signal, options), options.signal)
           asked.forEach((f, n) => f.apply(again.results[n]!))
-          asked.forEach((f, n) => f.more?.(again.results[n]!).forEach(({ i, search }) => add(i, search)))
+          asked.forEach((f, n) => f.more?.(again.results[n]!).forEach(({ i, search, more }) => add(i, search, more)))
         }
         for (const entry of unsettled)
           entry.namesOnly = entry.indices.some(i => totalHits(results[i]) > depth * this.settings.letterHintPages) && isAnswered(entry)
