@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 10 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 62 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 64 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S85) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S87) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -105,6 +105,7 @@ unread, was split into S54 to S59 on 2026-12-25.
 | S79 | Canada, Province of Nova Scotia (civic address points) | Open Government Licence - Nova Scotia (Version 1.1): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licensed under the Open Government Licence – Nova Scotia" No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
 | S80 | Canada, Province of New Brunswick (civic addresses) | GeoNB Open Data Licence (Version 1.0): a worldwide, royalty-free, perpetual and non-exclusive licence, commercial use and adaptation included. No indemnity, no share-alike, not for personal information | Required: "Contains information licenced under the GeoNB Open Data Licence." No suggestion of endorsement. Response, docs | Yes | Yes | Approved with conditions |
 | S11 | Mexico, INEGI | INEGI Términos de Libre Uso. Proposed `LicenseRef-INEGI-Libre-Uso` | Must credit INEGI as author and, where technically possible, "Fuente: INEGI, *product*" with the update date (Overture's credit names "Censos Económicos"). Must tell the end user about any analysis or transformation and not present it as INEGI's. Copies must not alter or remove INEGI's metadata. Response (credit and a "transformed by MapsHQ" note), docs | Yes: commercial exploitation "as an input to generate other products or services" is expressly allowed | Yes; credit and transformation notice should travel. INEGI may change the terms at any time; disputes go to Mexico City federal courts | Approved with conditions |
+| S87 | Mexico, INEGI's directory of economic units (DENUE): the street, outside number and position of 6.1 million establishments, one file per state. Read are those only; not the name, owner, activity, phone, e-mail or website | INEGI Términos de Libre Uso, named as the licence in each file's metadata; as S11 | As S11: "Fuente: INEGI, *DENUE*" with the update date, and that MapsHQ transformed the data. Response, docs | Yes, as S11 | Yes; credit and transformation notice should travel | Approved with conditions |
 
 ### Overture addresses: Europe (including Greenland and the Faroe Islands)
 
@@ -193,6 +194,7 @@ A sign of how well known a street is (#328), for the order of streets of one nam
 | Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
 |---|---|---|---|---|---|---|
 | S36 | OS Open Names (Great Britain: streets, settlements, postcodes; no house-level addresses) | `OGL-UK-3.0` (OS OpenData) | "Contains OS data © Crown copyright and database right *year*". Because the product carries postcodes, also add the Royal Mail line from S37 (**interpretation**: OS lists the Royal Mail line only for Code-Point Open; including it here is the cautious choice). Response, docs | Yes, "in any way and for any purpose" | Yes, attribution travels (OGL v3: "acknowledge the source … by including or linking to any attribution statement") | Approved with conditions |
+| S86 | Ireland, valuation list: addresses of 156,000 commercial properties (Tailte Éireann, formerly the Valuation Office), one request per council. Asked for are the address lines and the point; not the valuation or the use. The Eircode is not asked for: that database is not Tailte Éireann's to license | `CC-BY-4.0`, stated on the dataset's page on data.gov.ie, a high-value dataset under EU regulation 2023/138; the service itself states no terms | "© Tailte Éireann", with the licence and that the addresses were adapted. Response, docs | Yes | Yes, attribution travels | Approved with conditions |
 | S84 | Northern Ireland: OSNI Open Data, Gazetteer, Streetnames (Land & Property Services: 25,643 streets with a point), and Settlement Development Limits 2015 (NISRA: 527 outlines), both on OpenDataNI | `OGL-UK-3.0`, stated on each dataset's own page | "Contains public sector information licensed under the Open Government Licence v3.0", with both publishers named (neither page gives a line of its own). Response, docs | Yes | Yes, attribution travels | Approved with conditions |
 | S85 | Food Hygiene Rating Scheme (Food Standards Agency): the addresses of 617,000 premises that sell or serve food, one file per local authority. Read are the house number, the street and the position; not the name, the rating, the phone number or the postcode | `OGL-UK-3.0`, stated in the site's terms and conditions | "Contains public sector information licensed under the Open Government Licence v3.0", with the agency named. The scheme's name and rating images are not used. Response, docs | Yes | Yes, attribution travels | Approved with conditions |
 | S37 | OS Code-Point Open (GB unit postcode centroids; Northern Ireland not included) | `OGL-UK-3.0` | "Contains OS data © Crown copyright and database right *year*", "Contains Royal Mail data © Royal Mail copyright and Database right *year*", "Contains National Statistics data © Crown copyright and database right *year*". Response, docs | Yes | Yes, statements travel | Approved with conditions |
@@ -421,6 +423,8 @@ Mitigations and fallback:
 | #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
 | #380 Houses of the United Kingdom | S85, S48 | Numbers for streets known from S36 and S84, approximate; nothing about the business is kept |
+| #383 Houses of Mexico | S87, S11 | Numbers for streets known from S11, approximate; nothing about the establishment is kept |
+| #381 Ireland's streets and houses | S86, S48, S82 | Streets, numbers and points of the valuation list; the town from its line and the gazetteer; answered as approximate; no Eircode |
 | #379 Northern Ireland's streets | S84 | Streets with the town around them; no postcode |
 | #27 IE, SE, HU, RO, GR | S49 for Greece; S31 for the others, unless a national register is found under an approved licence | Check EU high-value address datasets first |
 | #29 Places | S30; S28 blocked | GeoNames only |
@@ -602,6 +606,10 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - Northern Ireland's street gazetteer and settlement outlines (S84), the pages of both datasets, read 2026-12-27:
   https://admin.opendatani.gov.uk/dataset/osni-opendata-gazetteer-streetnames and
   https://admin.opendatani.gov.uk/dataset/settlement-development-limits-2015
+- Mexico's directory of economic units (S87), read 2026-12-27: the licence in the metadata of each
+  state's file, and https://www.inegi.org.mx/app/descarga/?ti=6
+- Ireland's valuation list (S86), read 2026-12-27: https://data.gov.ie/dataset/valuation-office-api and
+  https://tailte.ie/home/api/
 - Food hygiene register (S85), read 2026-12-27: https://ratings.food.gov.uk/terms-and-conditions and
   https://ratings.food.gov.uk/open-data
 - Wikidata (S69), "All structured data from the main, Property, Lexeme, and EntitySchema namespaces is available under the

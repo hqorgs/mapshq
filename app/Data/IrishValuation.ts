@@ -13,8 +13,30 @@
  * Street.
  */
 
+import type { KeptSource } from './KeptSources'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import process from 'node:process'
+import { canonicalText } from '../Search/CountryProfile'
+import { displayCase } from '../Search/displayCase'
 import { foldText } from '../Search/normalize'
-import { namesStreet, readBusinessLine } from './sources/business-streets'
+import { profileFor } from '../Search/profiles'
+import { haversineMeters } from '../Search/StreetIndex'
+import { duckdbExec, duckdbRows } from './duckdb'
+import { downloadIrishPlaces, irishNames } from './IrishPlaces'
+import { keptSource } from './KeptSources'
+import { freshWriter } from './sink'
+import { namesStreet, readBusinessLine, usualSpelling } from './sources/business-streets'
+import { quoteSql } from './Staging'
+
+/** `DataSource` slug of the list. */
+export const IRISH_VALUATION_SOURCE = 'tailte-ie-valuation'
+export const IRISH_VALUATION_URL = 'https://opendata.tailte.ie/api/Property/GetProperties'
+export const IRISH_VALUATION_VERSION_KEY = 'mapshq.ie_valuation.version'
+
+const COUNTIES = ['CARLOW', 'CAVAN', 'CLARE', 'CORK', 'DONEGAL', 'FINGAL', 'GALWAY', 'KERRY', 'KILDARE', 'KILKENNY', 'LAOIS', 'LEITRIM', 'LONGFORD', 'LOUTH', 'MAYO', 'MEATH', 'MONAGHAN', 'OFFALY', 'ROSCOMMON', 'SLIGO', 'SOUTH DUBLIN', 'TIPPERARY', 'WESTMEATH', 'WEXFORD', 'WICKLOW']
+/** The 31 councils as the service names them. */
+export const IRISH_COUNCILS: readonly string[] = [...COUNTIES.map(c => `${c} COUNTY COUNCIL`), 'CORK CITY COUNCIL', 'DUBLIN CITY COUNCIL', 'GALWAY CITY COUNCIL', 'DUN LAOGHAIRE RATHDOWN CO CO', 'LIMERICK CITY AND COUNTY COUNCIL', 'WATERFORD CITY AND COUNTY COUNCIL']
 
 export interface ValuationRow {
   Address1?: string | null
@@ -66,4 +88,211 @@ export function readValuationAddress(row: ValuationRow): ValuationAddress | null
 function placesOf(part: string): string[] {
   const text = part.replace(/\([^)]*\)/g, ' ').replace(COUNTY, '').replace(/\s+(?:city|town)$/i, '').replace(/^(dublin|limerick|cork)\s*\d+\w?$/i, '$1').replace(/\s+/g, ' ').trim()
   return text.split('/').map(name => name.trim()).filter(name => foldText(name).length > 1 && !/\d/.test(name) && !/^(?:ireland|unit|floor|block)\b/i.test(name))
+}
+
+/** A town named in an address lies within this of the property; a name used farther away is another place. */
+const TOWN_M = 15_000
+/** A name the gazetteer has not (`Dún Laoghaire`) is a town's when this many properties use it, half of them within `TOGETHER_M` of their middle. */
+const USED_BY = 10
+const TOGETHER_M = 4_000
+/** A property whose line names no town takes that of the nearest one within this. */
+const NEIGHBOUR_M = 2_000
+/** Cities whose suburbs people write with the city behind them: `Rathmines, Dublin 6`. */
+const CITIES = new Set(['dublin', 'cork', 'galway', 'limerick', 'waterford'])
+/** What a name may not have to be a town's. */
+const NO_TOWN = /\b(?:business|industrial|retail|shopping|enterprise|technology|estate|centre|center|park|complex|house|building|airport|campus|college|hospital|village centre)\b/
+
+interface Place { name: string, lat: number, lng: number }
+export interface ValuationTown { locality: string, postalCity?: string }
+export interface ReadProperty { street: string, number?: string, places: string[], lat: number, lng: number }
+
+const middle = (values: number[]): number => [...values].sort((a, b) => a - b)[values.length >> 1]!
+
+/**
+ * The town of each property, undefined where none is known. The nearest place
+ * written that is a town is where the street is, the last one the post town it
+ * is found by too: `Main Street, Aughrim, Ballinasloe`. In a city it is the
+ * other way round.
+ */
+export function valuationTowns(properties: readonly ReadProperty[], gazetteer: ReadonlyArray<Place>): Array<ValuationTown | undefined> {
+  const towns = new Map<string, Place[]>()
+  const add = (place: Place): void => { towns.set(foldText(place.name), [...towns.get(foldText(place.name)) ?? [], place]) }
+  gazetteer.forEach(add)
+  const near = (name: string, at: ReadProperty): Place | undefined => towns.get(foldText(name))?.find(town => haversineMeters(at, town) <= TOWN_M)
+
+  const used = new Map<string, { spelled: Map<string, number>, at: ReadProperty[] }>()
+  for (const property of properties) {
+    for (const name of property.places) {
+      if (near(name, property) || NO_TOWN.test(foldText(name)) || namesStreet('IE', name))
+        continue
+      const entry = used.get(foldText(name)) ?? { spelled: new Map<string, number>(), at: [] }
+      entry.spelled.set(name, (entry.spelled.get(name) ?? 0) + 1)
+      entry.at.push(property)
+      used.set(foldText(name), entry)
+    }
+  }
+  for (const { spelled, at } of used.values()) {
+    const centre = { lat: middle(at.map(p => p.lat)), lng: middle(at.map(p => p.lng)) }
+    if (at.length < USED_BY || at.filter(p => haversineMeters(p, centre) <= TOGETHER_M).length * 2 < at.length)
+      continue
+    const [written] = [...spelled].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]!
+    add({ name: displayCase(written.toUpperCase(), ['en', 'ga']), ...centre })
+  }
+
+  const found = properties.map((property): ValuationTown | undefined => {
+    const named = property.places.flatMap(name => near(name, property)?.name ?? [])
+    const [first, last] = [named[0], named.at(-1)]
+    if (!first || !last)
+      return undefined
+    const [locality, postalCity] = CITIES.has(foldText(last)) ? [last, first] : [first, last]
+    return { locality, ...locality === postalCity ? {} : { postalCity } }
+  })
+
+  // The nearest property with a town, by a grid of cells as wide as the reach.
+  const cell = (at: { lat: number, lng: number }, dy = 0, dx = 0): string => `${Math.floor(at.lat / 0.018) + dy} ${Math.floor(at.lng / 0.03) + dx}`
+  const cells = new Map<string, number[]>()
+  for (const [i, property] of properties.entries()) {
+    if (found[i])
+      cells.set(cell(property), [...cells.get(cell(property)) ?? [], i])
+  }
+  return found.map((town, i) => {
+    if (town)
+      return town
+    let best: number | undefined
+    let reach = NEIGHBOUR_M
+    for (let k = 0; k < 9; k++) {
+      for (const j of cells.get(cell(properties[i]!, Math.floor(k / 3) - 1, k % 3 - 1)) ?? []) {
+        const metres = haversineMeters(properties[i]!, properties[j]!)
+        if (metres < reach) {
+          best = j
+          reach = metres
+        }
+      }
+    }
+    return best === undefined ? undefined : found[best]
+  })
+}
+
+/** The columns `prepareIrishValuation` writes and `ie-valuation.sql` reads. */
+export const IRISH_VALUATION_COLUMNS: Readonly<Record<string, string>> = {
+  source_id: 'VARCHAR',
+  locality: 'VARCHAR',
+  postal_city: 'VARCHAR',
+  street: 'VARCHAR',
+  number: 'VARCHAR',
+  lat: 'DOUBLE',
+  lon: 'DOUBLE',
+}
+
+/** Properties at one number farther apart than this say nothing about where it is. */
+const ONE_HOUSE_M = 150
+/** Fewer properties with a street than this is a cut-off download. */
+const LEAST = 70_000
+/** Between two councils: the service is a small one. */
+const PAUSE_MS = 1_000
+
+/** One row per house, with the middle of its properties, and one per 100 metres or so of a street for those without a number. */
+const housesSql = (read: string, out: string, version: string): string => `
+CREATE TEMP TABLE r AS SELECT * FROM read_json(${quoteSql(read)}, format = 'newline_delimited', columns = {k: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', locality: 'VARCHAR', postal_city: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE'});
+CREATE TEMP TABLE h AS SELECT k, any_value(street) AS street, number, locality, mode(postal_city ORDER BY postal_city) AS postal_city, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon,
+    count(*) FILTER (111320 * sqrt(pow(lat - mid_lat, 2) + pow((lon - mid_lon) * cos(radians(mid_lat)), 2)) <= ${ONE_HOUSE_M}) * 2 > count(*) AS together
+  FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM r WHERE number IS NOT NULL WINDOW w AS (PARTITION BY k, number, locality)) GROUP BY k, number, locality;
+COPY (
+  SELECT concat_ws('/', k, foldless, coalesce(number, ''), row_number() OVER (PARTITION BY k, foldless, number ORDER BY lat, lon)) AS source_id, locality, postal_city, street, number, round(lat, 6)::DOUBLE AS lat, round(lon, 6)::DOUBLE AS lon
+  FROM (
+    SELECT k, street, number, locality, lower(locality) AS foldless, postal_city, lat, lon FROM h WHERE together
+    UNION ALL
+    SELECT k, any_value(street), NULL, locality, lower(locality), mode(postal_city ORDER BY postal_city), avg(lat), avg(lon) FROM r GROUP BY k, locality, floor(lat * 1000), floor(lon * 600)
+  ) ORDER BY street, locality, number, lat, lon
+) TO ${quoteSql(out)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(IRISH_VALUATION_VERSION_KEY)}: ${quoteSql(version)} });`
+
+export interface PrepareIrishValuationOptions {
+  /** The snapshot's name, `YYYY-MM-DD` (config.mapshq.build.ieValuationVersion). */
+  version: string
+  dir: string
+  fetch?: typeof fetch
+  /** Where a snapshot is kept; null keeps none. */
+  kept?: KeptSource | null
+  councils?: readonly string[]
+  least?: number
+  pauseMs?: number
+  onProgress?: (message: string) => void | Promise<void>
+}
+
+/** Writes the houses and streets of one snapshot of the list, once. */
+export async function prepareIrishValuation(options: PrepareIrishValuationOptions): Promise<string> {
+  const { version, dir } = options
+  const get = options.fetch ?? fetch
+  const out = join(dir, 'ie-valuation.parquet')
+  if (existsSync(out))
+    return out
+  const kept = options.kept === undefined ? keptSource('ie-valuation', version, 'ie-valuation.parquet') : options.kept
+  mkdirSync(dir, { recursive: true })
+  const [lines, points, rows, part] = ['lines.ndjson', 'points.parquet', 'rows.ndjson', 'out.parquet'].map(name => join(dir, `.${process.pid}-${name}`)) as [string, string, string, string]
+  try {
+    if (await kept?.fetch(part)) {
+      renameSync(part, out)
+      return out
+    }
+    const profile = profileFor('IE')!
+    const spellings = new Map<string, Map<string, number>>()
+    let read = 0
+    const writer = freshWriter(lines)
+    try {
+      for (const council of options.councils ?? IRISH_COUNCILS) {
+        await options.onProgress?.(`reading ${council}`)
+        // The address and the point (`ITM`) are all that is asked for. It answers JSON whatever the format.
+        const response = await get(`${IRISH_VALUATION_URL}?${new URLSearchParams({ Fields: 'Address,ITM', LocalAuthority: council, Format: 'csv', Download: 'false' })}`)
+        const list = response.ok ? await response.json() as ValuationRow[] : undefined
+        if (!Array.isArray(list) || list.length === 0)
+          throw new Error(`Irish valuation list: ${council} answered ${response.status} and no properties`)
+        for (const row of list) {
+          const address = row.Xitm && row.Yitm ? readValuationAddress(row) : null
+          if (!address)
+            continue
+          const k = canonicalText(address.street, profile)
+          const names = spellings.get(k) ?? new Map<string, number>()
+          names.set(address.street, (names.get(address.street) ?? 0) + 1)
+          spellings.set(k, names)
+          writer.write(`${JSON.stringify({ i: read++, k, number: address.number ?? null, places: address.places, x: row.Xitm, y: row.Yitm })}\n`)
+        }
+        await Bun.sleep(options.pauseMs ?? PAUSE_MS)
+      }
+    }
+    finally {
+      await writer.end()
+    }
+    if (read < (options.least ?? LEAST))
+      throw new Error(`Irish valuation list: ${read} properties on a street, at least ${options.least ?? LEAST} expected`)
+
+    // Irish Transverse Mercator to WGS 84.
+    await duckdbExec(`INSTALL spatial; LOAD spatial; COPY (SELECT * EXCLUDE p, ST_Y(p) AS lat, ST_X(p) AS lng FROM (SELECT * EXCLUDE (x, y), ST_Transform(ST_Point(x, y), 'EPSG:2157', 'EPSG:4326', true) AS p
+      FROM read_json(${quoteSql(lines)}, format = 'newline_delimited', columns = {i: 'BIGINT', k: 'VARCHAR', number: 'VARCHAR', places: 'VARCHAR[]', x: 'DOUBLE', y: 'DOUBLE'})) ORDER BY i) TO ${quoteSql(points)} (FORMAT parquet)`)
+    const properties: Array<ReadProperty & { k: string }> = []
+    for await (const { k, number, places, lat, lng } of duckdbRows<{ k: string, number: string | null, places: string[], lat: number, lng: number }>(`SELECT k, number, places, lat, lng FROM read_parquet(${quoteSql(points)}) ORDER BY i`))
+      properties.push({ k, street: usualSpelling(spellings.get(k)!), ...number ? { number } : {}, places, lat, lng })
+
+    await options.onProgress?.('finding towns')
+    const gazetteer = (await downloadIrishPlaces(dir, get)).filter(record => record.English_Na && !record.ID).flatMap(record => irishNames(record.English_Na!).map(name => ({ name, lat: record.lat, lng: record.lng })))
+    const towns = valuationTowns(properties, gazetteer)
+    const rowWriter = freshWriter(rows)
+    try {
+      for (const [i, { k, street, number, lat, lng }] of properties.entries()) {
+        const town = towns[i]
+        if (town)
+          rowWriter.write(`${JSON.stringify({ k, street, number: number ?? null, locality: town.locality, postal_city: town.postalCity ?? null, lat, lon: lng })}\n`)
+      }
+    }
+    finally {
+      await rowWriter.end()
+    }
+    await duckdbExec(housesSql(rows, part, version))
+    renameSync(part, out)
+  }
+  finally {
+    for (const file of [lines, points, rows, part])
+      rmSync(file, { force: true })
+  }
+  await kept?.keep(out)
+  return out
 }

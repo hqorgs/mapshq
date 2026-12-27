@@ -26,10 +26,12 @@
  * `AGREEING_SHARE` of `COMPARED_AT_LEAST` known houses lie within `AGREEING_M`
  * takes none.
  *
- * **The food register.** In the United Kingdom the addresses of every shop and
- * kitchen the Food Standards Agency inspects are read as well
- * (app/Data/FoodRegister.ts, #380). They are joined the same way, and where
- * both have a house the register's point is taken.
+ * **Official lists.** The United Kingdom's food register (#380) and Mexico's
+ * directory of businesses (#383) are read as well (app/Data/HouseRegisters.ts).
+ * They are joined the same way, and where both have a house the list's point
+ * is taken. A list also adds the numbers a street with houses lacks: Mexico's
+ * register has most streets and half of their houses. Each of the two must
+ * agree with the register on its own.
  *
  * Businesses at one number become one point, unless most of them lie more
  * than `AGREEING_M` from their middle. The point is stored as `parcel`, the
@@ -92,8 +94,10 @@ export interface BusinessHousesReport {
   agreeing: number
   /** Houses handed to the address store; 0 when the country's businesses disagree with its register too often. */
   houses: number
-  /** Of those, the ones the register gives. */
+  /** Of those, the ones the official list gives, and how many of its houses the register has, and has near. */
   registerHouses: number
+  registerCompared: number
+  registerAgreeing: number
   /** Numbers left out because their businesses lie apart. */
   apart: number
   builtAt: string
@@ -157,7 +161,7 @@ const metres = (aLat: string, aLon: string, bLat: string, bLon: string): string 
   `(111320 * sqrt(pow(${aLat} - ${bLat}, 2) + pow((${aLon} - ${bLon}) * cos(radians(${aLat})), 2)))`
 const cell = (lat: string, lon: string): string => `CAST(floor(${lat} / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(${lon} / ${CELL_LNG}) AS INTEGER) AS cx`
 
-/** A second list of addresses, from an official register: `line`, `reading`, `number`, `street`, `lat`, `lon` (app/Data/FoodRegister.ts). */
+/** An official list of addresses: `line`, `reading`, `number`, `street`, `lat`, `lon` (app/Data/HouseRegisters.ts). */
 export interface HouseRegister {
   file: string
   slug: string
@@ -194,18 +198,21 @@ CREATE TEMP TABLE placed AS
 CREATE TEMP TABLE known AS
   SELECT placed.k, any_value(covered) AS covered, min(${metres('placed.lat', 'placed.lon', 'h.lat', 'h.lon')}) AS off
   FROM placed JOIN h ON h.street_id = placed.street_id AND h.number = placed.number GROUP BY placed.k;
+-- Whether the businesses, and the list, agree with the register where it has the same house.
+CREATE TEMP TABLE trusted AS
+  SELECT official FROM (SELECT DISTINCT official FROM placed) LEFT JOIN (SELECT official, count(*) AS compared, count(*) FILTER (off <= ${AGREEING_M}) AS agreeing FROM known JOIN placed USING (k) WHERE known.covered GROUP BY official) USING (official)
+  WHERE coalesce(compared, 0) < ${COMPARED_AT_LEAST} OR agreeing >= compared * ${AGREEING_SHARE};
 CREATE TEMP TABLE houses AS
   SELECT street_id, number, bool_or(official) AS official, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, count(*) FILTER (${metres('lat', 'lon', 'mid_lat', 'mid_lon')} <= ${AGREEING_M}) * 2 > count(*) AS together
   FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon
-    FROM (SELECT placed.* FROM placed ANTI JOIN known USING (k) WHERE NOT covered QUALIFY official = bool_or(official) OVER (PARTITION BY street_id, number)) WINDOW w AS (PARTITION BY street_id, number))
+    FROM (SELECT placed.* FROM placed ANTI JOIN known USING (k) SEMI JOIN trusted USING (official) WHERE official OR NOT covered QUALIFY official = bool_or(official) OVER (PARTITION BY street_id, number)) WINDOW w AS (PARTITION BY street_id, number))
   GROUP BY street_id, number;
 COPY (SELECT (SELECT count(DISTINCT line) FROM b) AS read, (SELECT count(*) FROM placed) AS on_street, (SELECT count(*) FROM placed WHERE covered) AS covered,
-  (SELECT count(*) FROM known WHERE covered) AS compared, (SELECT count(*) FROM known WHERE covered AND off <= ${AGREEING_M}) AS agreeing,
+  ${[false, true].map(official => `(SELECT count(*) FROM known JOIN placed USING (k) WHERE known.covered AND official = ${official}) AS ${official ? 'register_' : ''}compared, (SELECT count(*) FROM known JOIN placed USING (k) WHERE known.covered AND off <= ${AGREEING_M} AND official = ${official}) AS ${official ? 'register_' : ''}agreeing,`).join('\n  ')}
   (SELECT count(*) FROM houses WHERE together) AS houses, (SELECT count(*) FROM houses WHERE together AND official) AS register_houses, (SELECT count(*) FROM houses WHERE NOT together) AS apart) TO ${quoteSql(input.counts)} (FORMAT json);
 COPY (
   SELECT street_id, number AS house_number, CAST(round(lat * 1e6) AS INTEGER) AS lat_e6, CAST(round(lon * 1e6) AS INTEGER) AS lng_e6, 'parcel' AS placement, ${input.registerSlug ? `CASE WHEN official THEN ${quoteSql(input.registerSlug)} ELSE ${quoteSql(input.slug)} END` : quoteSql(input.slug)} AS source
-  FROM houses, (SELECT count(*) AS compared, count(*) FILTER (off <= ${AGREEING_M}) AS agreeing FROM known WHERE covered)
-  WHERE together AND (compared < ${COMPARED_AT_LEAST} OR agreeing >= compared * ${AGREEING_SHARE})
+  FROM houses WHERE together
   ORDER BY street_id, number
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
 }
@@ -269,9 +276,9 @@ export async function buildBusinessHouses(options: { buildDir: string, country: 
   rmSync(tmp, { force: true })
   await duckdbExec(joinBusinessesSql({ staged, ...register ? { register: register.file, registerSlug: register.slug } : {}, addresses, streetOnly, matches, slug: inputs.slug, out: tmp, counts: countsFile }))
   renameSync(tmp, out)
-  const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, houses: number, register_houses: number, apart: number }
-  const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), apart: Number(c.apart) }
-  const report: BusinessHousesReport = { ...inputs, ...counted, houses: businessesAgree(counted) ? Number(c.houses) : 0, registerHouses: businessesAgree(counted) ? Number(c.register_houses) : 0, builtAt: new Date().toISOString() }
+  const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, register_compared: number, register_agreeing: number, houses: number, register_houses: number, apart: number }
+  const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), registerCompared: Number(c.register_compared), registerAgreeing: Number(c.register_agreeing), houses: Number(c.houses), registerHouses: Number(c.register_houses), apart: Number(c.apart) }
+  const report: BusinessHousesReport = { ...inputs, ...counted, builtAt: new Date().toISOString() }
   writeFileSync(businessReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
   for (const file of [staged, matches, countsFile]) rmSync(file, { force: true })
   return { skipped: false, report }

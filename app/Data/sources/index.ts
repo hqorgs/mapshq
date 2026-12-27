@@ -15,6 +15,7 @@
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { IRISH_VALUATION_COLUMNS, IRISH_VALUATION_SOURCE, IRISH_VALUATION_URL, IRISH_VALUATION_VERSION_KEY, prepareIrishValuation } from '../IrishValuation'
 import { BUSINESS_STREET_SLUGS, businessStreetRules, BUSINESS_STREETS_INPUT_COLUMNS, BUSINESS_STREETS_VERSION_KEY, prepareBusinessStreets } from './business-streets'
 import { BAVARIA_STREETS_INPUT_COLUMNS, BAVARIA_STREETS_URL, BAVARIA_STREETS_VERSION_KEY, prepareBavariaStreets } from './de-by-streets'
 import { DE_BY_INPUT_COLUMNS, DE_BY_VERSION_KEY } from './de-coverage'
@@ -271,6 +272,22 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[NI_STREETS_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('Northern Irish street input has no release in its metadata; stage the file prepareNiStreets writes')
+      return version
+    },
+  },
+  'ie-valuation': {
+    name: 'ie-valuation',
+    providers: ['national'],
+    slugs: [IRISH_VALUATION_SOURCE],
+    input: () => IRISH_VALUATION_URL,
+    prepare: (version, dir, onProgress) => prepareIrishValuation({ version, dir, onProgress }),
+    s3: false,
+    inputColumns: IRISH_VALUATION_COLUMNS,
+    sourceSlugs: country => country.toUpperCase() === 'IE' ? [{ pattern: 'ie/valuation', slug: IRISH_VALUATION_SOURCE }] : [],
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[IRISH_VALUATION_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('Irish valuation input has no release in its metadata; stage the file prepareIrishValuation writes')
       return version
     },
   },

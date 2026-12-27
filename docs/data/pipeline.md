@@ -409,6 +409,12 @@ together (`Church Street Ladybank Cupar Fife`), so each has several readings, an
 that is a street near is the street. Of 300 real British addresses the build's houses held 105 from
 open businesses alone, 130 with the register, and 137 with every business.
 
+In Mexico it reads the directory of economic units (#383, `app/Data/MexicanBusinesses.ts`, S87),
+snapshot from `MAPS_DENUE_VERSION`: 2.3 million houses. INEGI's addresses have the streets, but half
+of them no number, so an official list also adds the numbers missing on a street that has houses.
+The kind of the street is tried as written and then as any other, since the two often differ
+(`Calle`, `Avenida`). Each list is compared with the register on its own.
+
 The address store keeps such a point as `parcel`, its approximate placement, so an answer says
 `interpolated` and never `rooftop`, and a number between two of them is estimated like any other.
 `report.json` has the counts. One place in 32, by the hash of its id, is never read here:

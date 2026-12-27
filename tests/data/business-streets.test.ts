@@ -177,8 +177,8 @@ describe('streets from business addresses (#323)', () => {
     ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0] + 0.09, GOT[1]],
     // Not to be read: Foursquare's. A doubtful one and a closed one are (#382).
     ['SE', 'Fiskgatan 1', 'Göteborg', '411 24', GOT[0], GOT[1], { source: 'Foursquare' }],
-    ['SE', 'Fiskgatan 2', 'Göteborg', '411 24', GOT[0], GOT[1], { confidence: 0.2 }],
-    ['SE', 'Fiskgatan 3', 'Göteborg', '411 24', GOT[0], GOT[1], { status: 'permanently_closed' }],
+    ['SE', 'Fiskgatan 2', 'Göteborg', '411 24', GOT[0] + 0.011, GOT[1], { confidence: 0.2 }],
+    ['SE', 'Fiskgatan 3', 'Göteborg', '411 24', GOT[0] + 0.011, GOT[1], { status: 'permanently_closed' }],
     ...[1, 2, 3, 4, 5].map((n): Place => ['HU', `Kossuth Lajos utca ${n}`, 'Budapest', '1053', BUD[0] + n / 10_000, BUD[1]]),
     ['HU', 'Kossuth L. u. 8', 'Budapest', '1053', BUD[0] + 0.0008, BUD[1]],
     ['BG', 'бул. Витоша 10', 'София', '1000', SOF[0], SOF[1]],
