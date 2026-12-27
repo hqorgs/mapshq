@@ -121,12 +121,12 @@ if (reachable) {
       expect(de.every(name => name.startsWith('rue de parc'))).toBe(true)
       expect((await names('rue ri')).every(name => name.startsWith('rue rivoli'))).toBe(true)
       expect(asked).toEqual([['*', '*', 'rue'], ['*', '*', 'rue'], ['ri', 'ri', 'rue']])
-      // Near Lyon the first hundred are avenues: the next pages are read, not every `rue` searched for.
+      // Near Lyon the first hundred are avenues: the word is searched for there, and nowhere else.
       asked.length = 0
       const via = (await adapter.search([{ text: 'via', countries: ['FR'], proximity: lyon, dropTokens: true, limit: 12 }]))[0]!.map(h => h.document.name)
       expect(via).toHaveLength(12)
       expect(via.every(name => name.startsWith('via '))).toBe(true)
-      expect(asked).toEqual([['*', '*', 'via'], ['*', '*', '*', '*', '*']])
+      expect(asked).toEqual([['*', '*', 'via'], ['via']])
       await adapter.drop('common-words').catch(() => {})
     })
 

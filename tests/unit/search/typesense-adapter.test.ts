@@ -410,7 +410,7 @@ describe('Typesense adapter (#46)', () => {
     const asked = async (text: string, near: (s: Record<string, unknown>) => ReturnType<typeof page>, more: Partial<StreetHypothesis> = {}) => {
       const { driver, calls } = fakeDriver({ found: 4000, hits: s => filterOf(s) === 'cell' ? near(s) : filterOf(s) === 'kind' ? [doc(0, 'Rue', 'place')] : page('Rue de Loin', 50) })
       const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, proximity: { lat: 48.86, lng: 2.35 }, dropTokens: true, limit: 12, ...more }])
-      return { names: new Set(list!.map(hit => hit.document.name)), calls: calls.map(c => c.map(s => [s.q, s.prefix, filterOf(s)])), first: calls[0]! }
+      return { names: new Set(list!.map(hit => hit.document.name)), calls: calls.map(c => c.map(s => [s.q, s.prefix, filterOf(s)])), all: calls, first: calls[0]! }
     }
     // The streets near, two pages, streets before places: the word itself is not searched for.
     const rue = await asked('rue', s => s.offset ? page('Rue de Rivoli', 12) : page('Avenue Foch', 50))
@@ -429,19 +429,35 @@ describe('Typesense adapter (#46)', () => {
     expect(de.calls).toEqual([[['*', 'true,true', 'cell'], ['*', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
     expect(de.names).toEqual(new Set(['Rue de Rivoli']))
 
-    // The first pages have few or none, for avenues come first there: the next ones have them, and no other search is needed.
-    const next = Array.from({ length: 8 }, () => ['*', 'true,true', 'cell'])
+    // The first pages have few or none, for avenues come first there: the word is searched for near the point, the area gathered first.
     for (const first of [[...page('Rue de Lyon', 4), ...page('Cours Vitton', 46)], page('Avenue Foch', 50)]) {
-      const lyon = await asked('rue', s => Number(s.offset) >= 100 ? page(`Rue ${s.offset}`, 3) : s.offset ? page('Avenue Foch', 50) : first)
-      expect(lyon.calls.slice(1)).toEqual([next])
-      expect(lyon.names).toContain('Rue 250')
+      const lyon = await asked('rue', s => s.q === 'rue' ? page('Rue Garibaldi', 12) : s.offset ? page('Avenue Foch', 50) : first)
+      expect(lyon.calls.slice(1)).toEqual([[['rue', 'false,false', 'cell']]])
+      expect(lyon.names).toContain('Rue Garibaldi')
+      expect(lyon.all[1]![0]).toMatchObject({ enable_lazy_filter: false, prioritize_exact_match: false, num_typos: 0, limit: 50 })
     }
+    expect((await asked('rue de', s => s.q === 'rue de' ? page('Rue de Rivoli', 12) : page('Avenue Foch', 50))).calls.slice(1)).toEqual([[['rue de', 'true,true', 'cell']]])
     // Too few near after all, or none of the country asked for: the search as typed, near and everywhere.
-    expect((await asked('rue', () => page('Avenue Foch', 50))).calls.slice(1)).toEqual([next, [['rue', 'true,true,true,true,false', 'cell'], ['rue', 'true,true,true,true,false', 'undefined']]])
+    expect((await asked('rue', () => page('Avenue Foch', 50))).calls.slice(1)).toEqual([[['rue', 'false,false', 'cell']], [['rue', 'true,true,true,true,false', 'cell'], ['rue', 'true,true,true,true,false', 'undefined']]])
     expect((await asked('rue', () => page('Rue de Rivoli', 50), { countries: ['BE'] })).calls[2]!.map(s => s[2])).toEqual(['cell', 'country'])
     // Without a point nothing is near.
     const nowhere = await asked('rue', () => [], { proximity: undefined })
     expect(nowhere.calls).toHaveLength(1)
+  })
+
+  it('gathers the streets near the point first only for words that every street has (#343)', async () => {
+    const near = { proximity: { lat: 48.86, lng: 2.35 } }
+    const { driver, calls } = fakeDriver()
+    const index = new TypesenseStreetIndex(driver, { release: 'r1' })
+    const lazy = async (h: StreetHypothesis): Promise<unknown[]> => {
+      calls.length = 0
+      await index.search([h])
+      return calls.find(c => String(c[0]!.query_by).includes('locality'))!.map(s => [String(s.filter_by).split(':')[0], s.enable_lazy_filter])
+    }
+    expect(await lazy({ text: 'rue', ...near })).toEqual([['cell', false], ['undefined', undefined]])
+    // A word few streets have is found sooner as before, and so is one without a point.
+    expect(await lazy({ text: 'rue rivoli', ...near })).toEqual([['cell', undefined], ['undefined', undefined]])
+    expect(await lazy({ text: 'rue', countries: ['FR'] })).toEqual([['country', undefined]])
   })
 
   it('answers two trailing letters from the names with the words before them, when a page has enough (#343)', async () => {

@@ -301,13 +301,13 @@ const NOT_EXACT = { prioritize_exact_match: false } as const
 const NEAR_PAGES = 2
 
 /**
- * Pages read there at most, the rest in a second request, when the first ones
- * have too few of the streets asked for. How few says nothing of the next: an
- * avenue, a route or a boulevard counts for more than a rue (`Importance.ts`),
- * so near Lyon or Paris they come first. A page costs some 20 ms where the
- * search for every `rue` costs a second (#343).
+ * For a search near a point whose words every street has. By default Typesense
+ * checks the filter street by street as it walks through those with the words
+ * (`enable-lazy-filter`, config/cloud.ts), which is quick for a rare word and
+ * takes a second for `rue`: longer than without a filter. Gathering the cells'
+ * streets first takes a quarter of that or less (#343).
  */
-const MAX_NEAR_PAGES = 10
+const FILTER_FIRST = { enable_lazy_filter: false } as const
 
 /** The most important first, streets before anything else: near Paris the first page would be its suburbs. */
 const STREETS_FIRST = `_eval(kind:=[${STREET_KINDS.filter(kind => kind !== 'street').join(',')}]):asc,importance:desc`
@@ -377,6 +377,10 @@ export function onlyCommon(tokens: readonly string[], prefix: boolean): { words:
     return { words }
   return words.some(word => word.startsWith(last!)) ? undefined : { words, start: last }
 }
+
+/** Whether each of `tokens` is in the names of a large share of all streets: a common word, or while typing the first letter or two of any. */
+const everyStreetHas = (tokens: readonly string[], prefix: boolean): boolean => tokens.length > 0
+  && tokens.every((word, i) => COMMON_WORDS.has(word) || (prefix && i === tokens.length - 1 && word.length <= 2))
 
 /** Typesense's filter for documents with a word starting with `start` in one of `fields`: what `startsAWord` checks. */
 export function prefixFilter(start: string, fields: readonly string[]): string {
@@ -636,6 +640,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       cache_ttl: s.cacheTtlSeconds,
       sort_by: sort.join(','),
       ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
+      ...(cells?.length && filters.length === 1 && everyStreetHas(tokens, prefix) ? FILTER_FIRST : {}),
     }
   }
 
@@ -705,9 +710,10 @@ export class TypesenseStreetIndex implements StreetIndex {
    * Letters after it are searched for alone, near the point: as a filter they
    * gather every word they begin in the whole index first (`via ro`: each
    * `road`). Not where they are such a word already: `de` is in millions of
-   * names as well. The towns with that name are asked for beside it. Where the
-   * first pages have too few, the next ones are read (`MAX_NEAR_PAGES`), and
-   * where too few are near after all, the search goes on as typed.
+   * names as well. The towns with that name are asked for beside it. An avenue
+   * or a boulevard counts for more than a rue (`Importance.ts`), so near Paris
+   * the first pages have few: the words are searched for near the point then,
+   * and where too few are near after all, the search goes on as typed.
    */
   private async nearFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<Map<StreetHypothesis, StreetHit[]>> {
     const answered = new Map<StreetHypothesis, StreetHit[]>()
@@ -728,14 +734,14 @@ export class TypesenseStreetIndex implements StreetIndex {
         tokens,
         start,
         fields,
-        streets,
+        words: { ...this.searchParams({ ...h, fields, prefix: !!start, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, start ? [...words, start] : words, near, options.cutoffMs), ...NOT_EXACT },
         pages: Array.from({ length: NEAR_PAGES }, (_, page) => searches.push({ index: collection, ...streets, offset: page * this.settings.letterHintDepth }) - 1),
         ...(largest ? { towns: searches.push({ index: collection, ...largest }) - 1 } : {}),
       }]
     })
     if (!plan.length) return answered
     const { results } = await this.guarded('search', signal => this.askPages(searches, signal), options.signal)
-    const { letterHintDepth: depth, letterHintEnough, perPage, buckets } = this.settings
+    const { letterHintEnough, perPage, buckets } = this.settings
     type Plan = typeof plan[number]
     // Each has the words as typed, so none matches better than another.
     const named = ({ h, tokens, start, fields }: Plan, result: SearchEngineMultiSearchResult | undefined): StreetHit[] => !result || result.error
@@ -752,25 +758,20 @@ export class TypesenseStreetIndex implements StreetIndex {
     const answer = (entry: Plan, near: StreetHit[]): void => {
       answered.set(entry.h, [...largest(entry), ...near.sort((a, b) => compareHits(a, b, buckets))].slice(0, entry.h.limit ?? perPage))
     }
-    const further: Array<{ entry: Plan, read: Array<SearchEngineMultiSearchResult | undefined>, searches: SearchEngineMultiSearchQuery[] }> = []
+    const short: Array<{ entry: Plan, read: Array<SearchEngineMultiSearchResult | undefined> }> = []
     for (const entry of plan) {
       const read = entry.pages.map(i => results[i])
       const near = nearOf(entry, read)
-      const enough = enoughFor(entry)
-      if (near.length >= enough) {
-        answer(entry, near)
-        continue
-      }
-      const last = Math.ceil(totalHits(read[0]) / depth)
-      if (read.some(result => !result || result.error) || last <= NEAR_PAGES) continue
-      further.push({ entry, read, searches: Array.from({ length: Math.min(MAX_NEAR_PAGES, last) - NEAR_PAGES }, (_, page) => ({ index: collection, ...entry.streets, offset: (NEAR_PAGES + page) * depth })) })
+      if (near.length >= enoughFor(entry)) answer(entry, near)
+      // Where the pages have every street there is, no search finds more.
+      else if (read.every(result => result && !result.error) && totalHits(read[0]) > read.reduce((sum, result) => sum + (result?.hits?.length ?? 0), 0)) short.push({ entry, read })
     }
-    if (further.length) {
-      const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal), options.signal)
-      for (const { entry, read, searches: asked } of further) {
-        const near = nearOf(entry, [...read, ...again.results.splice(0, asked.length)])
+    if (short.length) {
+      const again = await this.guarded('search', signal => this.askPages(short.map(({ entry }) => ({ index: collection, ...entry.words })), signal), options.signal)
+      short.forEach(({ entry, read }, i) => {
+        const near = nearOf(entry, [...read, again.results[i]])
         if (near.length >= enoughFor(entry)) answer(entry, near)
-      }
+      })
     }
     return answered
   }
