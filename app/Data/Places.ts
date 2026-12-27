@@ -29,6 +29,7 @@ import { profileFor } from '../Search/profiles'
 import { haversineMeters } from '../Search/StreetIndex'
 import { placeImportance } from './Importance'
 import { attachPlaceLanguageNames } from './Multilingual'
+import { tellApart } from './SameNames'
 import { streetIdOfKey } from './StreetKey'
 
 /** Alternate names kept per place. */
@@ -46,6 +47,14 @@ export function placeLevel(feature: string, population: number): AdminLevel {
   if (feature === 'PPLC' || feature === 'PPLA' || population >= 100_000) return 'city'
   if (/^PPLA[2-4]$/.test(feature) || population >= 10_000) return 'town'
   return 'village'
+}
+
+/** What a seat of a municipality counts as where GeoNames has no population for it: one in ten of them. */
+const PEOPLE_OF_A_SEAT = 1_000
+
+/** The people a place weighs by. Foúrnoi, seat of its island, must not come after a village of 369 that once had its name. */
+export function peopleOf({ feature, population }: Pick<GeoNamesPlace, 'feature' | 'population'>): number {
+  return population || (/^PPL(?:C|A[23]?)$/.test(feature) ? PEOPLE_OF_A_SEAT : 0)
 }
 
 /** Every folded alternate name in Latin script, distinct from the name, shortest first. */
@@ -98,7 +107,7 @@ export function toPlaceDocument(
     country: place.country,
     location: [lat, lng],
     bbox: [lng, lat, lng, lat],
-    importance: placeImportance({ population: place.population, level: placeLevel(place.feature, place.population) }),
+    importance: placeImportance({ population: peopleOf(place), level: placeLevel(place.feature, place.population) }),
     n_addr: 0,
     d_street: place.name,
     d_locality: place.name,
@@ -163,6 +172,8 @@ export interface PlacesResult {
   counts: Record<string, number>
   /** Approved DataSource slug used for each country's places. */
   sourcesByCountry: Record<string, string>
+  /** Places shown with their district, since another has the same name and region (#377). */
+  toldApart: number
 }
 
 /**
@@ -178,11 +189,13 @@ export function placeDocuments(
   sourceFor: (country: string) => string | undefined,
   names?: ReadonlyMap<number, PlaceNames>,
   countyOf: (place: GeoNamesPlace) => County | undefined = () => undefined,
+  districtOf: (place: GeoNamesPlace) => string | undefined = () => undefined,
 ): PlacesResult {
   const documents: StreetImportDocument[] = []
   const counts: Record<string, number> = {}
   const sourcesByCountry: Record<string, string> = {}
   const seen = new Set<string>()
+  const districts = new Map<string, string>()
   for (const place of placesOf(places, countries)) {
     const source = sourceFor(place.country)
     if (!source) continue
@@ -190,9 +203,12 @@ export function placeDocuments(
     if (!doc.name || seen.has(doc.id)) continue
     seen.add(doc.id)
     documents.push(doc)
+    const district = districtOf(place)
+    if (district) districts.set(doc.id, district)
     counts[place.country] = (counts[place.country] ?? 0) + 1
     sourcesByCountry[place.country] = source
   }
+  const toldApart = tellApart(documents, id => districts.get(id))
   sortById(documents)
-  return { documents, counts, sourcesByCountry }
+  return { documents, counts, sourcesByCountry, toldApart }
 }

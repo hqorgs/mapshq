@@ -6377,6 +6377,9 @@
                   "null"
                 ]
               },
+              "district": {
+                "type": "string"
+              },
               "state": {
                 "type": [
                   "string",

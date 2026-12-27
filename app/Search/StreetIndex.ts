@@ -46,6 +46,8 @@ export interface StreetDocument {
     street?: string
     locality?: string
     region?: string
+    /** The district of a place that shares its name and region with another (#377). */
+    district?: string
     postcode?: string
     /** A postcode area's localities, most addresses first (#156). */
     localities?: string[]

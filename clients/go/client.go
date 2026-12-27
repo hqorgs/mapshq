@@ -1,4 +1,4 @@
-// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:e47000de4529)
+// Generated from docs/openapi/v1.skeleton.json (v1.0.0-skeleton, sha:6bdde6c8c4bd)
 package mapshq
 
 import (

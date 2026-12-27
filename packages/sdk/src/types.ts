@@ -54,6 +54,8 @@ export interface PlaceProperties {
   unit?: string | null
   postcode?: string | null
   city?: string | null
+  /** The district of a town or village whose name and state another place shares; absent everywhere else. */
+  district?: string
   /** The region, state or province. */
   state?: string | null
   /** ISO 3166-1 alpha-2, lower case. */

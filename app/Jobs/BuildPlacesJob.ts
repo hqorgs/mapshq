@@ -8,6 +8,7 @@ import { writeZstdLines } from '../Data/Clustering'
 import { countyOf } from '../Data/CountyNames'
 import { countryPlaces, GEONAMES_DATASET, geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { downloadIrishPlaces, IRISH_PLACES_SOURCE, irishPlaces } from '../Data/IrishPlaces'
+import { districtName, districtShown } from '../Data/SameNames'
 import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
 import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, parsePlaceDistricts } from '../Data/Divisions'
 import type { DivisionKind } from '../Data/Divisions'
@@ -45,9 +46,14 @@ export interface PlacesReport {
   sourcesByCountry: Record<string, string>
   /** National gazetteers whose places come on top of GeoNames', by country. */
   gazetteers: Record<string, string[]>
+  /** Places shown with their district, since another has the same name and region (#377). */
+  toldApart: number
   sha256: string
   builtAt: string
 }
+
+/** Countries whose second level nobody writes (a German Regierungsbezirk, a Finnish seutukunta), and the third everybody. */
+const TOLD_BY_THIRD: ReadonlySet<string> = new Set(['DE', 'FI'])
 
 export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesReport> {
   const dataset = payload.dataset ?? GEONAMES_DATASET
@@ -63,10 +69,13 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const villages: typeof wanted = []
   // The countries whose addresses are searched; elsewhere the towns are enough.
   const placeDistricts = parsePlaceDistricts(tables.cities)
+  const municipal = new Map<number, string>()
   for (const country of payload.villages === false ? [] : [...inScope].filter(code => profileFor(code) && sourceFor(code)).sort()) {
-    const { places, districts } = await countryPlaces(payload.cacheDir, country)
+    const { places, districts, municipalities } = await countryPlaces(payload.cacheDir, country)
     villages.push(...places)
     for (const [id, code] of districts) placeDistricts.set(id, code)
+    if (TOLD_BY_THIRD.has(country))
+      for (const [id, name] of municipalities) municipal.set(id, districtShown(name) ?? '')
   }
   const settled = withVillages(wanted, villages)
   const divisions = {
@@ -87,13 +96,16 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     names!.set(id, { display: known?.display ?? {}, names: [...new Set([...(known?.names ?? []), ...also])] })
   }
   const counties = new Map(divisions.districts.map(district => [district.code, countyOf(district, names?.get(district.id))]))
-  const { documents: places, counts, sourcesByCountry } = placeDocuments(
+  const districtNames = new Map(divisions.districts.map(district => [district.code, districtName(district.name, names?.get(district.id), profileFor(district.country)?.languages[0])]))
+  const { documents: places, counts, sourcesByCountry, toldApart } = placeDocuments(
     settled,
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
     payload.countries,
     sourceFor,
     names,
     place => counties.get(placeDistricts.get(place.id) ?? ''),
+    // Ireland's county stands where the region does already.
+    place => place.country === 'IE' ? undefined : municipal.has(place.id) ? municipal.get(place.id) : districtNames.get(placeDistricts.get(place.id) ?? ''),
   )
   const gazetteers: PlacesReport['gazetteers'] = {}
   if (irish) {
@@ -116,7 +128,7 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   mkdirSync(payload.outDir, { recursive: true })
   const file = join(payload.outDir, 'places.jsonl.zst')
   const { sha256 } = await writeZstdLines((async function* () { for (const d of documents) yield JSON.stringify(d) })(), file)
-  const report: PlacesReport = { dataset, file, places: documents.length, counts, divisions: divisionCounts, sourcesByCountry, gazetteers, sha256, builtAt: new Date().toISOString() }
+  const report: PlacesReport = { dataset, file, places: documents.length, counts, divisions: divisionCounts, sourcesByCountry, gazetteers, toldApart, sha256, builtAt: new Date().toISOString() }
   writeFileSync(join(payload.outDir, 'places.report.json'), `${JSON.stringify(report, null, 2)}\n`)
   if (payload.indexBuildId !== undefined)
     await recordPlaceCoverage(payload.indexBuildId, report.counts, report.sourcesByCountry, report.gazetteers)

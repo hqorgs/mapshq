@@ -185,6 +185,16 @@ describe('places and postcodes', () => {
     expect(result.properties).toMatchObject({ name: 'Berlin', type: 'city', street: null, house_number: null, country_code: 'de' })
   })
 
+  it('names the district of a place that shares its name and state with another (#377)', () => {
+    const doc: StreetDocument = { id: '1', kind: 'place', name: 'hart', locality: ['hart'], country: 'AT', location: { lat: 47.2, lng: 15.6 }, importance: 8, display: { street: 'Hart', locality: 'Hart', district: 'Weiz', region: 'Styria' } }
+    const result = toGeocodingResult({ document: doc, source: 'geonames', relevance: 0.8 }, profileFor('AT')!)!
+    expect(result.text).toBe('Hart, Weiz, Styria')
+    expect(result.properties).toMatchObject({ name: 'Hart', city: 'Hart', district: 'Weiz', state: 'Styria' })
+    const plain = toGeocodingResult({ document: { ...doc, display: { ...doc.display, district: undefined } }, source: 'geonames', relevance: 0.8 }, profileFor('AT')!)!
+    expect(plain.text).toBe('Hart, Styria')
+    expect(plain.properties).not.toHaveProperty('district')
+  })
+
   it('formats regions and countries without a parent', () => {
     const doc: StreetDocument = { id: '2', kind: 'place', name: 'bayern', locality: [], country: 'DE', location: { lat: 48.9, lng: 11.4 }, importance: 8, display: { locality: 'Bayern', region: 'Bayern' } }
     const result = toGeocodingResult({ document: doc, source: 'geonames', relevance: 0.7, placeType: 'region' }, profileFor('DE')!)!

@@ -202,6 +202,12 @@ export interface SampleOptions {
   seed?: number
 }
 
+/** A place the way the list shows it (#377): dozens of villages are called `Hart`, and one is `Hart, Weiz, Styria`. */
+function placeLine(doc: StreetDocument): string {
+  const { locality, district, region } = doc.display ?? {}
+  return [locality || doc.name, district, region].filter(Boolean).join(', ')
+}
+
 /**
  * Deterministic round-trip samples for every country of `levels`, read from
  * the release in `dir` in one pass over its Tier 1 documents: the same
@@ -258,7 +264,7 @@ export async function sampleRoundTrips(dir: string, options: SampleOptions): Pro
       for (const doc of docs.slice(0, options.count)) {
         const queries = profile
           ? variantsOf({ street: doc.display!.street, postcode: doc.display?.postcode, city: doc.display?.locality }, profile)
-          : { full: kind === 'postcode' ? (doc.display?.postcode ?? doc.name) : (doc.display?.locality ?? doc.name) }
+          : { full: kind === 'postcode' ? (doc.display?.postcode ?? doc.name) : placeLine(doc) }
         if (queries.full)
           samples.push({ country, kind, expectId: encodeFeatureId({ kind, id: doc.id }), queries })
       }

@@ -126,6 +126,7 @@ export const STREET_COLLECTION_SCHEMA: SearchCollectionSchema = {
     { name: 'd_street', type: 'string', index: false, optional: true },
     { name: 'd_locality', type: 'string', index: false, optional: true },
     { name: 'd_region', type: 'string', index: false, optional: true },
+    { name: 'd_district', type: 'string', index: false, optional: true },
     { name: 'd_postcode', type: 'string', index: false, optional: true },
     { name: 'd_localities', type: 'string[]', index: false, optional: true },
     { name: 'd_names', type: 'string', index: false, optional: true },
@@ -220,6 +221,7 @@ export function toEngine(doc: StreetDocument): Record<string, unknown> {
     ...(doc.display?.street !== undefined ? { d_street: doc.display.street } : {}),
     ...(doc.display?.locality !== undefined ? { d_locality: doc.display.locality } : {}),
     ...(doc.display?.region !== undefined ? { d_region: doc.display.region } : {}),
+    ...(doc.display?.district ? { d_district: doc.display.district } : {}),
     ...(doc.display?.postcode !== undefined ? { d_postcode: doc.display.postcode } : {}),
     ...(doc.display?.localities?.length ? { d_localities: doc.display.localities } : {}),
     ...(doc.display?.names && Object.keys(doc.display.names).length ? { d_names: JSON.stringify(doc.display.names) } : {}),
@@ -255,6 +257,7 @@ function fromEngine(raw: Record<string, any>): StreetDocument {
     if (raw.d_street !== undefined) display.street = raw.d_street
     if (raw.d_locality !== undefined) display.locality = raw.d_locality
     if (raw.d_region !== undefined) display.region = raw.d_region
+    if (raw.d_district) display.district = raw.d_district
     if (raw.d_postcode !== undefined) display.postcode = raw.d_postcode
     if (raw.d_localities?.length) display.localities = raw.d_localities
     if (typeof raw.d_names === 'string' && raw.d_names) {

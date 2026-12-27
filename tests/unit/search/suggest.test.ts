@@ -805,6 +805,23 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
   })
 
+  it('hart weiz: the village of that district, and the best known where none is named (#377)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const village = (id: string, shown: string, state: string, importance: number, near: string, district?: string) => ({ ...base, id, kind: 'place' as const, name: foldText(shown), name_alt: [], country: 'AT', locality: [foldText(shown)], region: [foldText(state), foldText(near)], postcodes: [], importance, addresses: 0, display: { street: shown, locality: shown, region: state, ...(district ? { district } : {}) } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('hart')
+    const harts = [village('8301', 'Hart', 'Styria', 380_000, 'Graz-Umgebung'), village('8302', 'Hart', 'Styria', 80_000, 'Weiz', 'Weiz'), village('8303', 'Hart', 'Styria', 80_001, 'Liezen', 'Liezen'), village('8304', 'Hart', 'Tyrol', 300_000, 'Schwaz')]
+    await index.import('hart', [...harts, village('8305', 'Weiz', 'Styria', 420_000, 'Weiz')])
+    await index.activate('hart')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['AT'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.text)
+    expect((await find('hart weiz'))[0]).toBe('Hart, Weiz, Styria')
+    expect((await find('Hart, Weiz, Styria'))[0]).toBe('Hart, Weiz, Styria')
+    expect((await find('hart liezen'))[0]).toBe('Hart, Liezen, Styria')
+    expect(await find('hart')).toEqual(['Hart, Styria', 'Hart, Tyrol', 'Hart, Liezen, Styria', 'Hart, Weiz, Styria'])
+    expect((await find('hart styria'))[0]).toBe('Hart, Styria')
+    expect((await find('weiz'))[0]).toBe('Weiz, Styria')
+  })
+
   it('krems: the town that goes by the start of its official name, second at the latest (#312)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const town = (id: string, country: string, shown: string, importance = 520_000) => ({ ...base, id, kind: 'place' as const, name: foldText(shown), name_alt: [], country, locality: [], region: [], postcodes: [], importance, addresses: 0, display: { locality: shown } })

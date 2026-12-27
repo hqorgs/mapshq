@@ -49,6 +49,14 @@ describe('places from GeoNames (#29)', () => {
     expect(documents.map(d => BigInt(d.id))).toEqual(documents.map(d => BigInt(d.id)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)))
   })
 
+  it('weighs a seat nobody counted above a village, and no other place without people', () => {
+    const weight = (feature: string, population: number): number => toPlaceDocument(place({ feature, population, country: 'GR' }), undefined, 's').importance
+    expect(weight('PPLA3', 0)).toBeGreaterThan(weight('PPL', 369))
+    expect(weight('PPLA3', 0)).toBe(weight('PPLA3', 1_000))
+    expect(weight('PPLA4', 0)).toBeLessThan(weight('PPLA4', 100))
+    expect(weight('PPL', 0)).toBeLessThan(weight('PPL', 100))
+  })
+
   it('names a place in the canonical form the query side searches for, with the written form too', () => {
     const doc = toPlaceDocument(place({ id: 2980291, name: 'Saint-Étienne', ascii: 'Saint-Etienne', feature: 'PPLA2', admin1: '84', population: 171483 }), undefined, 'geonames-fr')
     expect(doc.name).toBe('st etienne')

@@ -25,6 +25,7 @@ export const RESULT_PROPERTIES_SCHEMA: Record<string, unknown> = {
     unit: nullableString('The unit, flat or suite, where the data has one.'),
     postcode: nullableString('The postcode in its national format.'),
     city: nullableString('The locality.'),
+    district: { type: 'string', description: 'The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else.' },
     state: nullableString('The region, state or province.'),
     country_code: { type: ['string', 'null'], description: 'ISO 3166-1 alpha-2, lower case; `null` for a typed coordinate outside every country.', pattern: '^[a-z]{2}$' },
     confidence: { type: 'string', enum: ['rooftop', 'interpolated', 'street'], description: 'How precisely an address or street was resolved. Absent for places.' },
