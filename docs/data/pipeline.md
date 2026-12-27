@@ -112,6 +112,7 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 |---|---|---|---|---|
 | Stage (#21, #22) | `StageSourceJob` | a source release | `stage/country=CC/<mapping>.parquet` | [staging-schema.md](staging-schema.md) |
 | Street gaps (#270) | `StageStreetGapsJob` | the staged addresses, TIGER/Line ADDRFEAT and PLACE (US only) | `tiger/country=US/street-gaps.parquet`, `stage/country=US/tiger-streets.parquet` | `app/Data/StreetGaps.ts`; part of the stage step, see [Streets without addresses](#streets-without-addresses-270) |
+| Mexico's street gaps (#389) | `StageStreetGapsJob` | the staged addresses, INEGI's business directory (MX only) | `mx-streets/streets.parquet`, `stage/country=MX/mx-denue-streets.parquet` | `app/Data/MexicanStreets.ts`; part of the stage step |
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
 | Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `addresses/country=CC.streets.parquet` (streets without addresses) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
@@ -317,6 +318,13 @@ Tried on 2026-12-24 with four counties of TIGER/Line 2025 against the streets of
 `2026-12-13.2`: 100% of the named edges in Hinds County, Mississippi (Jackson) had no street there,
 37.6% in Catron County, New Mexico, 4.4% in Durham County, North Carolina, and 3.7% in Jefferson
 County, Colorado, most of those highways.
+
+Mexico has the same step from another source (#389). In new neighbourhoods INEGI's address register has
+no street yet, while its directory of businesses (S87) has the street, a number and a point. A street is
+left out when the register has its name within about 2 km, whatever the kind (`Calle`, `Avenida`), or a
+name within about 160 m that differs by a letter or a missing word (`Yavaros` and `Yabaros`, `Morelos` and
+`José María Morelos`). One among streets the register does have needs two houses. It gets the town of the
+nearest address; its houses are joined later, as on every other street (`app/Data/BusinessHouses.ts`).
 
 ## US address ranges (#28)
 

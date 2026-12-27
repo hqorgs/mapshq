@@ -35,11 +35,14 @@ const LEAST = 2_000_000
 /** The kinds a street is looked for under when its own finds none; the last is the name alone (`Prolongación Hidalgo`). */
 const KINDS = ['CALLE', 'AVENIDA', 'BOULEVARD', 'CALZADA', 'PRIVADA', 'PROLONGACIÓN', 'CARRETERA', ''] as const
 
+/** What follows a road's name: `MÉXICO - QUERÉTARO KM 9`, `CAMPO BELLO (CARRETERA A TUXCUECA)`. */
+const AFTER_NAME = '(?i)[ ,]+(?:KM|KILOMETRO|KILÓMETRO)\\.? ?\\d.*$|\\s*\\([^)]*\\)?$'
+
 /** One state's file as distinct houses: `kind`, `name`, `number`, `lat`, `lon`. */
 export const denueSql = (csv: string, out: string): string => `COPY (
   SELECT DISTINCT kind, name, number || CASE WHEN regexp_matches(letter, '^[A-Z]$') THEN letter ELSE '' END AS number, round(lat, 5) AS lat, round(lon, 5) AS lon
   FROM (
-    SELECT CASE WHEN regexp_matches(upper(trim(TIPO_VIAL)), '^(OTRO|NINGUNO)') THEN '' ELSE coalesce(upper(trim(TIPO_VIAL)), '') END AS kind, trim(regexp_replace(NOM_VIAL, '\\s+', ' ', 'g')) AS name,
+    SELECT CASE WHEN regexp_matches(upper(trim(TIPO_VIAL)), '^(OTRO|NINGUNO)') THEN '' ELSE coalesce(upper(trim(TIPO_VIAL)), '') END AS kind, trim(regexp_replace(trim(regexp_replace(NOM_VIAL, '\\s+', ' ', 'g')), '${AFTER_NAME}', '', 'g')) AS name,
       regexp_extract(trim(NUMERO_EXT), '^0*([1-9]\\d{0,4})(?:\\.0+)?$', 1) AS number, coalesce(upper(trim(LETRA_EXT)), '') AS letter, TRY_CAST(LATITUD AS DOUBLE) AS lat, TRY_CAST(LONGITUD AS DOUBLE) AS lon
     FROM read_csv(${quoteSql(csv)}, header = true, all_varchar = true, quote = '"', escape = '"', strict_mode = false, max_line_size = 1000000, parallel = false)
   )
