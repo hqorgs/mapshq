@@ -8,6 +8,8 @@
 import type { CountryProfile } from './CountryProfile'
 import type { Language } from './profiles/languages'
 import type { StreetDocument } from './StreetIndex'
+import { foldText } from './normalize'
+import { FIRST_NAMES } from './possessiveStreets'
 import { profileFor } from './profiles'
 import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 
@@ -21,13 +23,25 @@ const GIVEN_NAMES: Readonly<Partial<Record<Language, readonly string[]>>> = {
   de: ['albert', 'alfred', 'anton', 'august', 'carl', 'christian', 'ernst', 'ferdinand', 'franz', 'friedrich', 'georg', 'gottfried', 'gustav', 'heinrich', 'hermann', 'hugo', 'jakob', 'johann', 'johannes', 'josef', 'joseph', 'karl', 'konrad', 'kurt', 'ludwig', 'martin', 'max', 'otto', 'paul', 'peter', 'richard', 'robert', 'rudolf', 'theodor', 'thomas', 'walter', 'werner', 'wilhelm'],
   es: ['alejandro', 'alfonso', 'andres', 'antonio', 'benito', 'carlos', 'diego', 'emiliano', 'federico', 'felipe', 'fernando', 'francisco', 'gabriel', 'guillermo', 'hernan', 'ignacio', 'jose', 'juan', 'lazaro', 'lope', 'luis', 'manuel', 'mariano', 'miguel', 'pablo', 'pedro', 'rafael', 'ramon', 'simon', 'tomas', 'venustiano', 'vicente'],
   fr: ['albert', 'alexandre', 'alphonse', 'anatole', 'andre', 'antoine', 'aristide', 'auguste', 'charles', 'emile', 'ernest', 'eugene', 'ferdinand', 'francois', 'gabriel', 'georges', 'gustave', 'henri', 'honore', 'jacques', 'jean', 'jules', 'leon', 'louis', 'marcel', 'maurice', 'paul', 'pierre', 'raymond', 'rene', 'robert', 'roger', 'victor'],
-  hr: ['ante', 'antuna', 'franje', 'ivana', 'josipa', 'jurja', 'ljudevita', 'marka', 'matije', 'nikole', 'petra', 'stjepana', 'tina', 'vladimira'],
+  hr: ['ante', 'antuna', 'franje', 'gustava', 'ivana', 'josipa', 'jurja', 'ljudevita', 'marka', 'matije', 'nikole', 'petra', 'stjepana', 'tina', 'vladimira'],
   it: ['alessandro', 'antonio', 'camillo', 'carlo', 'cesare', 'cristoforo', 'enrico', 'francesco', 'gabriele', 'giacomo', 'giosue', 'giovanni', 'giulio', 'giuseppe', 'guglielmo', 'leonardo', 'luigi', 'michelangelo', 'nazario', 'piero', 'pietro', 'umberto', 'vincenzo'],
   lt: ['antano', 'jono', 'juozo', 'jurgio', 'kazio', 'kazimiero', 'kristijono', 'petro', 'simono', 'stasio', 'vinco'],
   lv: ['andreja', 'jana', 'karla', 'krisjana', 'petera'],
   pl: ['adama', 'aleksandra', 'andrzeja', 'antoniego', 'bartosza', 'boleslawa', 'elizy', 'emilii', 'franciszka', 'fryderyka', 'gabriela', 'henryka', 'hugona', 'ignacego', 'jakuba', 'jana', 'jerzego', 'jozefa', 'juliana', 'juliusza', 'karola', 'kazimierza', 'leona', 'ludwika', 'marii', 'michala', 'mikolaja', 'piotra', 'romana', 'stanislawa', 'stefana', 'stefanii', 'tadeusza', 'wincentego', 'witolda', 'wladyslawa', 'wojciecha', 'zygmunta'],
   sk: ['andreja', 'antona', 'bozeny', 'emila', 'eugena', 'frantiska', 'gejzu', 'imricha', 'ivana', 'jakuba', 'jana', 'janka', 'jozefa', 'juraja', 'karola', 'ladislava', 'ludovita', 'martina', 'mateja', 'michala', 'milana', 'mikulasa', 'miroslava', 'pavla', 'petra', 'samuela', 'stefana', 'viktora', 'vladimira'],
   sr: ['cara', 'djordja', 'ive', 'jovana', 'mihajla', 'milosa', 'nikole', 'petra', 'stefana', 'vuka'],
+}
+
+/** The three registers' own first names (#402). */
+const SOUTH_SLAVIC: readonly string[] = [...new Set([...FIRST_NAMES].map(foldText))]
+const NAMES_OF = new Map<Language, ReadonlySet<string>>()
+
+/** The first names of a language. */
+function namesOf(language: Language): ReadonlySet<string> {
+  let names = NAMES_OF.get(language)
+  if (!names)
+    NAMES_OF.set(language, names = new Set([...GIVEN_NAMES[language] ?? [], ...['hr', 'sl', 'sr'].includes(language) ? SOUTH_SLAVIC : []]))
+  return names
 }
 
 /** What stands before a person's name in a street's, folded, and may be missing from the register's (`Avenida Alcalde Gómez Laguna`). */
@@ -46,7 +60,7 @@ export function isBeforeFamilyName(word: string, languages: readonly Language[])
 
 /** Whether `word` is a first name many streets have, in one of the languages. */
 export function isGivenName(word: string, languages: readonly Language[]): boolean {
-  return languages.some(language => GIVEN_NAMES[language]?.includes(word))
+  return languages.some(language => namesOf(language).has(word))
 }
 
 /** `n main st` is North Main Street, and nobody's initial. */
@@ -102,9 +116,8 @@ export function otherNames(text: string, country: string): OtherName[] {
     const next = words.slice(i + 1, -1).find(word => word.length > 1)
     return isName(next) && next.length >= MIN_FAMILY_NAME && !types.has(next) && !links.has(next) ? next : undefined
   }
-  const given = new Set(languages.flatMap(language => GIVEN_NAMES[language] ?? []))
   const letters = words.flatMap((word, i) => /^[a-z]$/.test(word) && !types.has(word) && !links.has(word) && !isDirection(word) && family(i) ? [i] : [])
-  const known = words.flatMap((word, i) => given.has(word) && family(i) ? [i] : [])
+  const known = words.flatMap((word, i) => isGivenName(word, languages) && family(i) ? [i] : [])
   const full = [...new Set([...known, ...firstNamePlaces(words, profile)])]
     .filter(i => isName(words[i]) && words[i]!.length >= MIN_FAMILY_NAME && !types.has(words[i]!) && !links.has(words[i]!) && family(i))
   const found: OtherName[] = []
