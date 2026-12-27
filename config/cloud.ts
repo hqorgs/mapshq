@@ -328,10 +328,10 @@ export const tsCloud: TsCloudConfig = {
               // the origin sends `no-store` for it: documents are never held
               // at the edge.
               documentEdgeTtl: 0,
-              // Held at the edge for the default 30 days and purged by every
-              // deploy. A day in the browser, not a year: files under
-              // `public/` that are not fingerprinted match the same rule.
-              assetBrowserTtl: 86_400,
+              // Assets are held at the edge for the default 30 days and purged by
+              // every deploy. A browser keeps one as long as the app says: a year
+              // for a file with its hash in the name, an hour for the others under
+              // `public/`, and never a 404.
               // The API, the dashboards and the sign-in flow answer per
               // caller. `/v1/suggest` gets its own edge policy in #62.
               bypassPaths: ['/api', '/v1', '/hq', '/dashboard', '/admin', '/login', '/register', '/logout', '/cli', '/billing', '/legal/accept'],
