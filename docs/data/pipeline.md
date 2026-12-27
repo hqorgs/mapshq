@@ -459,6 +459,18 @@ alone and by the part like by a town. Brackets that only repeat the town (`Saars
 in Bitterfeld-Wolfen) are not shown. The street's id and its houses stay as they were. Greek brackets
 usually mean a side street (`παροδος`) and are left alone, as are the building numbers in Finnish ones.
 
+## Greek street names (#386)
+
+The cadastre writes streets in capitals, which carry no accents: `ΑΓΙΟΥ ΔΗΜΗΤΡΙΟΥ`. Greek needs them
+in small letters, so `app/Data/GreekNames.ts` puts them back from a list of words with the accent
+that businesses write (`database/data/greek-accents.json`). A word is in the list when at least three
+businesses write it and two in three of them agree; any other word stays as it is. About 85% of the
+addresses then have every accent. A shortened first name goes in front (`Παπανδρέου Γ.` is `Γ. Παπανδρέου`).
+Only the name shown changes: search ignores accents, and the street keeps its id.
+
+`bun scripts/greek-accents.ts` makes the list from Overture's places (licence row S48, without
+Foursquare's records). Raise `CLUSTERING_VERSION` with a new list.
+
 ## Place names (#29, #149)
 
 GeoNames' main table names a place in English and lists its other names without saying which
