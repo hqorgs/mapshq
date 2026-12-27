@@ -25,7 +25,7 @@ describe('registers of European cities (#385)', () => {
     const asked: string[] = []
     const file = await prepareEuCities(country, { version: '2026-12-27', dir: out, kept: null, sources: [{ ...source, minRows: 1 }], fetch: (async (url: string) => { asked.push(url); return Response.json(answer(url)) }) as unknown as typeof fetch })
     expect(asked.length).toBeGreaterThan(0)
-    const sql = readMappingSql('eu-cities').replace('{{input}}', `'${file}'`).replaceAll('{{country}}', `'${country}'`)
+    const sql = readMappingSql('eu-cities').replaceAll('{{input}}', `'${file}'`).replaceAll('{{country}}', `'${country}'`)
     return await Array.fromAsync(duckdbRows<Record<string, any>>(`SELECT * FROM (${sql}) ORDER BY source_id`))
   }
 
