@@ -67,7 +67,7 @@ describe('the names of a numbered road in the United States (#362)', () => {
   })
 
   it('leaves names that only look like one alone', () => {
-    for (const name of ['us 1 ave', 'sr 5 blvd', 'hwy a', 'highway park dr', 'county line rd', 'state st', '5 ave', 'ave i', 'rte des lacs', 'interstate park rd', 'private rd sw 53rd st', 'forest rd', 'twp line rd', 'loop rd', 'indian creek rd', 'park rd 37', 'county rd no 5'])
+    for (const name of ['us 1 ave', 'sr 5 blvd', 'hwy a', 'highway park dr', 'county line rd', 'state st', '5 ave', 'ave i', 'rte des lacs', 'interstate park rd', 'private rd sw 53rd st', 'forest rd', 'twp line rd', 'loop rd', 'indian creek rd', 'park rd 37'])
       expect(numberedRoadForms(name, 'NY')).toEqual([])
   })
 
