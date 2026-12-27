@@ -15,7 +15,7 @@
 import type { CountryProfile } from './CountryProfile'
 
 /** First names in the genitive, from the three registers: what stands before a family name in `-ića` at least three times. */
-const FIRST_NAMES: ReadonlySet<string> = new Set([
+export const FIRST_NAMES: ReadonlySet<string> = new Set([
   'adama aksentija albe aleksandra alekse aleksija alije alimpija alojza alojzija ambroza anastasa andre andreja andreje andrije ante antona antonija',
   'antuna aranđela arsena arsenija atanasija augusta augustina avgusta avrama aćima baltazara bana baneta bartola bate benedikta blagoja blaža bobana',
   'bogdana bogoljuba bogomira bogosava bojana bore borisa borisava borislava borivoja boška bože božidara brane branimira branislava branka bratislava',

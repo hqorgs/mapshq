@@ -1169,6 +1169,11 @@ describe('suggest pipeline (#53)', () => {
     // English streets are not searched by the first letter of their first word.
     expect(otherNames('spring hill rd boise', 'US')).toEqual([])
     expect(otherNames('calle maria merida', 'ES')).toEqual([])
+    // Two first names, from the registers' own (#402), and a river and a harbour that are called like one.
+    expect(otherNames('ul antuna gustava matosa split', 'HR').at(-1)).toMatchObject({ text: 'ul matosa split', family: ['matosa'], without: 2 })
+    expect(otherNames('bulevar mihajla pupina beograd', 'RS').at(-1)!.text).toBe('bulevar pupina beograd')
+    expect(otherNames('obala save zagreb', 'HR')).toEqual([])
+    expect(otherNames('cesta luke koper', 'SI')).toEqual([])
     // Nor is the town before the street.
     expect(otherNames('1010 wien mariahilfer str', 'AT')).toEqual([])
     const asNamed = (words: string, name: string, country: string) => firstNamesAsNamed(words.split(' '), name, country).map(form => form.join(' '))
