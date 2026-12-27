@@ -33,7 +33,7 @@ export function productFamiliesFor(tr: Translator): ProductFamily[] {
       body: tr.t('home.products.maps_body'),
       items: [
         { name: tr.t('home.products.maps_tiles'), request: 'GET /v1/tiles.json', href: '/features/vector-tiles' },
-        { name: tr.t('home.products.maps_styles'), request: 'GET /v1/styles/{style}', href: '/features/map-styles' },
+        { name: tr.t('home.products.maps_styles'), request: 'GET /v1/styles/{style}.json', href: '/features/map-styles' },
         { name: tr.t('home.products.maps_static'), request: 'GET /v1/static/{style}/{position}/{size}', href: '/features/static-maps' },
         { name: tr.t('home.products.maps_tilequery'), request: 'GET /v1/tilequery/{lng},{lat}', href: '/features/tilequery' },
         { name: tr.t('home.products.maps_extracts'), request: 'POST /v1/extracts', href: '/features/offline-extracts' },
