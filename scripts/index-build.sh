@@ -39,6 +39,14 @@ if [ -n "${MAPS_BUILDER_COMMIT:-}" ]; then
 fi
 MAPS_BUILDER_COMMIT="$(git rev-parse HEAD)"
 export MAPS_BUILDER_COMMIT
+# The launcher sent the script of the release it runs itself; a commit is built
+# by its own, which starts over from here on a copy outside the checkout.
+if [ -z "${MAPS_BUILD_OWN_SCRIPT:-}" ]; then
+  export MAPS_BUILD_OWN_SCRIPT=1
+  cp scripts/index-build.sh "$work/index-build-of-commit.sh"
+  cd "$work"
+  exec bash "$work/index-build-of-commit.sh"
+fi
 step "building at $MAPS_BUILDER_COMMIT"
 
 step "toolchain (pantry, then bun)"

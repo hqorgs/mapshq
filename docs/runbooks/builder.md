@@ -4,6 +4,7 @@ A full index build needs a machine of its own: about 64 GB of memory, 16 vCPUs a
 disk for DuckDB's spill. The serving host never builds. Each build rents one EC2 machine
 (`config/cloud.ts`, `jobMachines['index-build']`, which runs `scripts/index-build.sh`), builds,
 gates and uploads the release to `s3://mapshq-artifacts/releases/`, then shuts itself down.
+The host sends the script it has; that checks out the commit to build and hands over to the commit's own.
 
 A release the gate refused, or whose build broke after it was assembled, goes to
 `s3://mapshq-artifacts/jobs/refused/` instead and is deleted after 30 days. Nothing publishes from
