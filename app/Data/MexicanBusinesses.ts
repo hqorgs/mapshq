@@ -98,10 +98,9 @@ export async function prepareMexicanBusinesses(options: PrepareMexicanBusinesses
     if (Number(counted?.n ?? 0) < least)
       throw new Error(`DENUE: ${Number(counted?.n ?? 0)} houses, at least ${least} expected`)
     await duckdbExec(`COPY (
-      SELECT line, min(reading)::INTEGER AS reading, number, street, lat, lon FROM (
-        SELECT line, number, lat, lon, k.i AS reading, trim(CASE WHEN k.i = 0 THEN h.kind ELSE k.other END || ' ' || name) AS street
-        FROM (SELECT row_number() OVER (ORDER BY name, kind, number, lat, lon) AS line, * FROM ${read}) h, (VALUES (0, NULL), ${KINDS.map((kind, i) => `(${i + 1}, ${quoteSql(kind)})`).join(', ')}) k(i, other)
-      ) GROUP BY line, number, street, lat, lon ORDER BY street, number, line
+      SELECT line, k.i AS reading, number, trim(CASE WHEN k.i = 0 THEN h.kind ELSE k.other END || ' ' || name) AS street, lat, lon
+      FROM (SELECT row_number() OVER (ORDER BY name, kind, number, lat, lon) AS line, * FROM ${read}) h, (VALUES (0, NULL), ${KINDS.map((kind, i) => `(${i + 1}, ${quoteSql(kind)})`).join(', ')}) k(i, other)
+      WHERE k.i = 0 OR strip_accents(k.other) <> strip_accents(h.kind) ORDER BY line, reading
     ) TO ${quoteSql(part)} (FORMAT parquet, COMPRESSION zstd)`)
     renameSync(part, out)
   }
