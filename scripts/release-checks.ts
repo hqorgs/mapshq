@@ -428,7 +428,7 @@ let apiTime = ''
 /** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts), and what the host is short of. */
 let engine: string[] = []
 let host = ''
-interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number }> }
+interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number, kept?: true }> }
 const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
@@ -443,7 +443,7 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   host = body.debug_host ? JSON.stringify(body.debug_host) : ''
   engine = body.debug_searches?.flatMap(({ ms, searches }, i) => [
     `round ${i + 1}: ${ms.toFixed(1)} ms`,
-    ...searches.map(s => `  ${s.ms} ms, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
+    ...searches.map(s => `  ${s.kept ? 'kept' : `${s.ms} ms`}, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
   ]) ?? []
   const texts = body.results?.map(r => r.text + degraded) ?? []
   return texts.length || !degraded ? texts : [degraded.trim()]
