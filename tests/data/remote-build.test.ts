@@ -18,13 +18,14 @@ const SHA = 'c926625c0ffee0000000000000000000000000aa'
 function fakeApi(options: { credentials?: boolean } = {}) {
   const objects = new Map<string, string>()
   const launched: any[] = []
+  const ended: string[] = []
   const api: JobMachineApi = {
     ec2: {
       describeInstances: async (params: any) => params?.InstanceIds
         ? { Reservations: [{ Instances: [{ InstanceId: params.InstanceIds[0], State: { Name: 'running' }, PublicIpAddress: '203.0.113.7' }] }] }
         : { Reservations: [] },
       runInstances: async (params: any) => { launched.push(params); return { Instances: [{ InstanceId: 'i-builder' }] } },
-      terminateInstances: async () => ({}),
+      terminateInstances: async (ids: string[]) => { ended.push(...ids); return {} },
       importKeyPair: async () => ({}),
       deleteKeyPair: async () => {},
       describeKeyPairs: async () => ({ KeyPairs: [] }),
@@ -48,7 +49,7 @@ function fakeApi(options: { credentials?: boolean } = {}) {
     now: () => Date.parse('2026-12-11T18:00:00Z'),
     sleep: async () => {},
   }
-  return { api, objects, launched }
+  return { api, objects, launched, ended }
 }
 
 const gate = {
@@ -163,6 +164,26 @@ describe('remote builds: recording the outcome (#38, #42)', () => {
     expect(await mirrorHeartbeats({ ...api, store: { ...api.store, read: async () => { throw new Error('bucket down') } } }, job)).toBe(0)
     for (const build of [id, silent]) await IndexBuild.find(build)!.update({ finishedAt: new Date().toISOString() })
     expect(await mirrorHeartbeats(api, job)).toBe(0)
+  })
+
+  it('ends the machine of a build that logs nothing new for three hours, though it goes on reporting', async () => {
+    mailFake()
+    const { api, objects, ended } = fakeApi()
+    const job = builderJob({ release: 'remote-hung' })
+    const id = await started('remote-hung', 'run-hung')
+    const start = api.now()
+    const beat = async (hours: number, line: string): Promise<string[]> => {
+      objects.set(jobRunKeys(job, 'run-hung').status, JSON.stringify({ state: 'RUNNING', job: 'index-build', runId: 'run-hung', tail: ['staging GR', line], updatedAt: new Date(start + hours * 3_600_000).toISOString() }))
+      await mirrorHeartbeats({ ...api, now: () => start + hours * 3_600_000 }, job)
+      return ended
+    }
+    expect(await beat(0, 'conflating GR')).toEqual([])
+    expect(await beat(2, 'clustering GR')).toEqual([])
+    expect(await beat(4.9, 'clustering GR')).toEqual([])
+    expect(await beat(5.1, 'clustering GR')).toEqual(['i-builder'])
+    await mirrorRun({ job: 'index-build', runId: 'run-hung', outcome: 'failed', reason: 'the machine is gone', tail: [] }, { ...api, now: () => start + 5.2 * 3_600_000 }, job)
+    expect(String(IndexBuild.find(id)!.error)).toContain('the builder hung: it logged nothing new after 2026-12-11T20:00:00.000Z')
+    restoreMail()
   })
 
   it('mirrors a gate-passed upload, reports it, and publishes it only when publish is auto', async () => {

@@ -49,10 +49,7 @@ cloud job:logs index-build --run <run> --full # the whole log, once the run ende
 The admin builds page shows the build row: `staging` while the machine works, then the outcome. It
 also shows the machine, when it last reported and its last ten log lines, copied from the run's
 heartbeat every ten minutes. A machine silent for 90 minutes is terminated.
-
-Three countries are built at once, the longest first (`MAPS_BUILD_WORKERS`, #369). With one at a
-time a full build took 7.3 hours. The build's report says how long each country took, and the admin
-builds page shows it beside the country's steps.
+A full build of all launch countries takes about three hours (the US alone about an hour).
 
 ## Run a benchmark
 
@@ -74,7 +71,9 @@ for a build. The production API is not involved.
 
 `ReapBuilderJob` runs every ten minutes on the host. For each run that is over it:
 
-- terminates the machine: finished, silent for `silenceMinutes` (90), or older than `maxAgeHours` (24);
+- terminates the machine: finished, silent for `silenceMinutes` (90), nothing new in its log for three hours
+  (`STILL_HOURS` in `app/Data/RemoteBuild.ts`: a build that hangs goes on reporting), or older than
+  `maxAgeHours` (24);
 - removes security groups and key pairs runs leaked;
 - reads the builder's own record of the build (`jobs/index-build/<run>/builds.json`) and copies its
   status, gate and steps onto the build row, or fails the row with the builder's error and the last

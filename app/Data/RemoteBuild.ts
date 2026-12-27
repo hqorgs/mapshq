@@ -9,7 +9,8 @@
  * then shuts itself down.
  *
  * `reapRemoteBuilds` (ReapBuilderJob, every ten minutes) ends what is over:
- * a machine that finished, fell silent or outlived `maxAgeHours` is
+ * a machine that finished, fell silent, logged nothing new for
+ * `STILL_HOURS` or outlived `maxAgeHours` is
  * terminated, leaked security groups and key pairs are removed, and each run's
  * outcome is mirrored onto its build row from the builder's own record
  * (`builds.json`: status, gate, report). A build whose gate passed and whose
@@ -185,15 +186,32 @@ export interface BuilderHeartbeat {
   state: JobStatus['state']
   /** The last lines of the run's log, oldest first. */
   tail: string[]
+  /** When the last of those lines was first seen. */
+  since?: string
 }
 
 /** Lines of a heartbeat's tail kept on the build. */
 const HEARTBEAT_LINES = 10
 
 /**
+ * A run that logs nothing new for this long hangs. Its machine goes on
+ * reporting, so `silenceMinutes` never ends it: one looped for 18 hours. The
+ * longest step of a country, clustering the United States, took 20 minutes.
+ */
+export const STILL_HOURS = 3
+
+/** Since when a running build has logged nothing new, once that is longer than `STILL_HOURS`. */
+export function stillSince(beat: BuilderHeartbeat | null, now: number): string | null {
+  return beat?.since && beat.state === 'RUNNING' && now - Date.parse(beat.since) > STILL_HOURS * 3_600_000 ? beat.since : null
+}
+
+const heartbeatOf = (build: Build): BuilderHeartbeat | null => (dbJson(build.builderHeartbeat) ?? null) as BuilderHeartbeat | null
+
+/**
  * Copy each unfinished run's heartbeat onto its build, so the build page says
- * when the machine last reported and what it was doing. A run that cannot be
- * read is logged and left: the reaper must still get to judge it.
+ * when the machine last reported and what it was doing, and end the machine of
+ * one that hangs; the reaper then finds it gone. A run that cannot be read is
+ * logged and left: the reaper must still get to judge it.
  */
 export async function mirrorHeartbeats(api: JobMachineApi, job: ResolvedJobMachine): Promise<number> {
   let mirrored = 0
@@ -202,9 +220,17 @@ export async function mirrorHeartbeats(api: JobMachineApi, job: ResolvedJobMachi
       const run = await readJobRun(api.store, job, String(build.builderRun))
       if (!run)
         continue
-      const beat: BuilderHeartbeat = { at: run.updatedAt, state: run.state, tail: (run.tail ?? (run.line ? [run.line] : [])).slice(-HEARTBEAT_LINES) }
+      const tail = (run.tail ?? (run.line ? [run.line] : [])).slice(-HEARTBEAT_LINES)
+      const before = heartbeatOf(build)
+      const since = before?.since && before.tail.at(-1) === tail.at(-1) ? before.since : new Date(api.now()).toISOString()
+      const beat: BuilderHeartbeat = { at: run.updatedAt, state: run.state, tail, since }
       await build.update({ builderHeartbeat: JSON.stringify(beat) })
       mirrored++
+      const machine = String(build.builderMachine ?? '').split(' ')[0]
+      if (machine && stillSince(beat, api.now())) {
+        log.warn(`[builder] ${build.release} has logged nothing new since ${since}; ending ${machine}`)
+        await api.ec2.terminateInstances([machine])
+      }
     }
     catch (error) {
       log.warn(`[builder] could not read the heartbeat of run ${build.builderRun} (${build.release}): ${error instanceof Error ? error.message : String(error)}`)
@@ -254,7 +280,9 @@ export async function mirrorRun(event: JobReapEvent, api: JobMachineApi, job: Re
   else {
     // The run failed, or finished without a build that passed: say why from the builder's own words.
     const runLog = event.outcome === 'failed' ? await readJobLog(api.store, job, event.runId).catch(() => null) : null
+    const still = stillSince(heartbeatOf(build), api.now())
     const why = record?.error
+      ?? (still ? `the builder hung: it logged nothing new after ${still}, so its machine was ended` : null)
       ?? (event.outcome === 'failed' ? `the builder run failed: ${event.reason}` : `the builder run finished but recorded build ${release} as ${record?.status ?? 'missing'}`)
     const tail = (runLog ? runLog.trimEnd().split('\n').slice(-20) : event.tail).join('\n')
     await loadBuild(build.id as number).update({
