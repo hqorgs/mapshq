@@ -386,9 +386,11 @@ millions of businesses, and where a register has the same house the two agree. M
 | NL | 64,832 | 2 m | 34 m | 97.2% |
 | MX | 28,002 | 14 m | 695 m | 79.1% |
 
-The `businesses` step reads the number, the street and the point of every open business of at least
-`config.mapshq.build.businessConfidence`, and nothing else about it: no name, phone, website or
-category. Records Foursquare contributed to are left out. Then:
+The `businesses` step reads the number, the street and the point of every business, and nothing else
+about it: no name, phone, website or category. Records Foursquare contributed to are left out. Closed
+businesses count, and so do those Overture is unsure of (#382): in six countries with a complete
+register, 95 to 99% of the numbers of closed ones exist and 94% or more lie within 150 m, and those of
+low confidence do as well as the rest. Then:
 
 - A business belongs to the nearest street of its match key: within 300 m of a house of that street,
   or within 1 km of the point of a street without houses. It never makes a street, a town or a
@@ -404,7 +406,8 @@ S85): number, street and position of the premises the Food Standards Agency list
 `MAPS_FOOD_REGISTER_VERSION`. Of 207,000 houses that businesses have too, 96% lie within 150 m. Where
 both have a house, the register's point is taken. Its lines often run the street and the town
 together (`Church Street Ladybank Cupar Fife`), so each has several readings, and the longest one
-that is a street near is the street.
+that is a street near is the street. Of 300 real British addresses the build's houses held 105 from
+open businesses alone, 130 with the register, and 137 with every business.
 
 The address store keeps such a point as `parcel`, its approximate placement, so an answer says
 `interpolated` and never `rooftop`, and a number between two of them is estimated like any other.

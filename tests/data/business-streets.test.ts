@@ -175,7 +175,7 @@ describe('streets from business addresses (#323)', () => {
     ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0], GOT[1]],
     ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0] + 0.045, GOT[1]],
     ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0] + 0.09, GOT[1]],
-    // Not to be read: Foursquare's, a doubtful one, a closed one.
+    // Not to be read: Foursquare's. A doubtful one and a closed one are (#382).
     ['SE', 'Fiskgatan 1', 'Göteborg', '411 24', GOT[0], GOT[1], { source: 'Foursquare' }],
     ['SE', 'Fiskgatan 2', 'Göteborg', '411 24', GOT[0], GOT[1], { confidence: 0.2 }],
     ['SE', 'Fiskgatan 3', 'Göteborg', '411 24', GOT[0], GOT[1], { status: 'permanently_closed' }],
@@ -201,7 +201,7 @@ describe('streets from business addresses (#323)', () => {
     const places = join(dir, 'places.parquet')
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${PLACES.map(([country, line, town, postcode, lat, lon, odd], i) =>
       `(${lit(`ff${String(i).padStart(4, '0')}`)}, [{'country': ${lit(country)}, 'freeform': ${lit(line)}, 'locality': ${lit(town)}, 'postcode': ${lit(postcode)}, 'region': NULL::VARCHAR}], {'xmin': ${lon}::DOUBLE, 'xmax': ${lon}::DOUBLE, 'ymin': ${lat}::DOUBLE, 'ymax': ${lat}::DOUBLE}, ${lit(odd?.status ?? 'open')}, ${odd?.confidence ?? 0.9}::DOUBLE, [{'dataset': ${lit(odd?.source ?? 'meta')}}])`).join(', ')}) t(id, addresses, bbox, operating_status, confidence, sources)) TO '${places}' (FORMAT parquet)`)
-    const inputs = await Promise.all(['SE', 'HU', 'BG', 'CY', 'MT', 'RO'].map(country => prepareBusinessStreets({ version: 'r1', dir, country, places, minConfidence: 0.5 })))
+    const inputs = await Promise.all(['SE', 'HU', 'BG', 'CY', 'MT', 'RO'].map(country => prepareBusinessStreets({ version: 'r1', dir, country, places })))
     const input = inputs[1]!
     const rows = await Array.fromAsync(duckdbRows<Record<string, any>>(`SELECT country, street, number, locality, postal_city, postcode, street_alt FROM read_parquet([${inputs.map(lit).join(', ')}]) ORDER BY country, street, number`))
     const towns = (street: string): string[] => [...new Set(rows.filter(r => r.street === street).map(r => r.locality))].sort()
@@ -210,6 +210,7 @@ describe('streets from business addresses (#323)', () => {
     expect(towns('Hamngatan')).toEqual(['Göteborg', 'Hovås'])
     const of = (country: string): string[] => rows.filter(r => r.country === country && r.street !== 'Ringgatan' && r.street !== 'Hamngatan').map(r => [r.street, r.number, r.locality, r.postcode].join(' | '))
     expect(of('SE')).toEqual([
+      'Fiskgatan | 2 | Göteborg | 411 24', 'Fiskgatan | 3 | Göteborg | 411 24',
       'Storgatan | 1 | Göteborg | 411 24', 'Storgatan | 9 | Göteborg | 411 24',
       'Vasagatan | 2 | Göteborg | 411 24', 'Vasagatan | 3 | Göteborg | 411 24', 'Vasagatan | 4 | Göteborg | 411 24', 'Vasagatan | 5 | Göteborg | 411 24',
     ])

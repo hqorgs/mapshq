@@ -54,7 +54,7 @@ describe('business addresses as house numbers (#322)', () => {
     const places = join(dir, `lines-${country}.parquet`)
     const out = join(dir, `lines-${country}-staged.parquet`)
     await writePlaces(places, lines.map((line, i) => ({ line, country, lat: at.lat + i / 10_000, lon: at.lon })))
-    await duckdbExec(stageBusinessesSql({ places, country, minConfidence: 0.5, out }))
+    await duckdbExec(stageBusinessesSql({ places, country, out }))
     return (await Array.fromAsync(duckdbRows<{ number: string, street: string }>(`SELECT number, street FROM read_parquet('${out}') ORDER BY lat`))).map(r => `${r.number} | ${r.street}`)
   }
 
@@ -70,7 +70,7 @@ describe('business addresses as house numbers (#322)', () => {
     expect(await parsed('FR', ['12 bis rue du Lot', '3, rue Pasteur'], { lat: 48.8, lon: 2.3 })).toEqual(['12BIS | rue du Lot', '3 | rue Pasteur'])
   })
 
-  it('reads no name, and leaves out what is closed, unsure, held out or Foursquare\'s', async () => {
+  it('reads no name, and leaves out what is held out or Foursquare\'s, not what is closed or unsure (#382)', async () => {
     const places = join(dir, 'kept.parquet')
     const out = join(dir, 'kept-staged.parquet')
     const at = { lat: 51.5, lon: -0.1 }
@@ -84,10 +84,9 @@ describe('business addresses as house numbers (#322)', () => {
       { line: '7 High Street', status: 'open', ...at },
     ])
     expect(HELD_OUT).toBe(`md5(id) < '08'`)
-    await duckdbExec(stageBusinessesSql({ places, country: 'GB', minConfidence: 0.5, out }))
+    await duckdbExec(stageBusinessesSql({ places, country: 'GB', out }))
     const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT * FROM read_parquet('${out}') ORDER BY number`))
-    expect(rows).toEqual([{ number: '1', street: 'High Street', ...at }, { number: '7', street: 'High Street', ...at }])
-    expect(() => stageBusinessesSql({ places, country: 'GB', minConfidence: 2, out })).toThrow('minConfidence')
+    expect(rows).toEqual(['1', '2', '3', '7'].map(number => ({ number, street: 'High Street', ...at })))
   })
 
   it('attaches numbers to streets without houses, and leaves a register\'s streets alone', async () => {
@@ -112,7 +111,7 @@ describe('business addresses as house numbers (#322)', () => {
       { line: '5 Station Rd', lat: 51.6006, lon: 0.2 },
       { line: '7 Station Road', lat: 51.6007, lon: 0.2 },
     ])
-    const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', minConfidence: 0.5, places }
+    const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', places }
     const { report, skipped } = await buildBusinessHouses(options)
     expect(skipped).toBe(false)
     expect(report).toMatchObject({ slug: 'overture-places-gb', read: 9, onStreet: 7, covered: 2, compared: 1, agreeing: 1, houses: 2, apart: 1 })
@@ -122,7 +121,7 @@ describe('business addresses as house numbers (#322)', () => {
       { street_id: '9', house_number: '18', lat_e6: 51502100, lng_e6: -100000, placement: 'parcel', source: 'overture-places-gb' },
     ])
     expect((await buildBusinessHouses(options)).skipped).toBe(true)
-    expect((await buildBusinessHouses({ ...options, minConfidence: 0.6 })).skipped).toBe(false)
+    expect((await buildBusinessHouses({ ...options, overtureRelease: '2026-12-16.1' })).skipped).toBe(false)
 
     const outDir = join(dir, 'store')
     await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(addresses, undefined, houses))), { outDir, shard: 'gb', release: 'r1', verify: true, collectSizes: false })
@@ -154,7 +153,7 @@ describe('business addresses as house numbers (#322)', () => {
       ? { authorities: [{ LocalAuthorityIdCode: '1' }] }
       : { FHRSEstablishment: { EstablishmentCollection: [premises('83 Church Street Ladybank Cupar Fife', '56.2710'), premises('90 Church Street Mews', '56.2710'), premises('11 Church Street, Ladybank', '56.2706')] } })) as unknown as typeof fetch
     const file = await prepareFoodRegister({ version: '2026-12-27', dir: join(dir, 'register'), fetch: get, kept: null, least: { authorities: 1, houses: 1 } })
-    const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', minConfidence: 0.5, places }
+    const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', places }
     const { report } = await buildBusinessHouses({ ...options, register: { file, slug: 'fsa-gb-food-hygiene', version: '2026-12-27' } })
     expect(report).toMatchObject({ read: 5, onStreet: 4, houses: 3, registerHouses: 2, registerSlug: 'fsa-gb-food-hygiene', registerVersion: '2026-12-27' })
     expect(await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT house_number, lat_e6, placement, source FROM read_parquet('${businessHousesFile(buildDir, 'GB')}') ORDER BY lat_e6`))).toEqual([

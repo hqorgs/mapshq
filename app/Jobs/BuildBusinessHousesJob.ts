@@ -30,7 +30,7 @@ export default new Job({
     const started = performance.now()
     const build = loadBuild(payload.indexBuildId)
     const country = payload.country.toUpperCase()
-    const { businessConfidence, foodRegisterVersion } = buildConfig()
+    const { foodRegisterVersion } = buildConfig()
     const overtureRelease = payload.overtureRelease ?? buildConfig().overtureRelease
 
     await markStep(build, country, 'businesses', 'running')
@@ -45,7 +45,7 @@ export default new Job({
         const register = registerId === null
           ? undefined
           : { file: await prepareFoodRegister({ version: foodRegisterVersion, dir: sourceCacheDir('food-register', foodRegisterVersion) }), slug: FOOD_REGISTER_SOURCE, version: foodRegisterVersion }
-        const { skipped, report } = await buildBusinessHouses({ buildDir: buildDir(build.release as string), country, overtureRelease, minConfidence: businessConfidence, ...register ? { register } : {} })
+        const { skipped, report } = await buildBusinessHouses({ buildDir: buildDir(build.release as string), country, overtureRelease, ...register ? { register } : {} })
         const share = report.compared ? `${(100 * report.agreeing / report.compared).toFixed(1)}% of ${report.compared.toLocaleString()} known houses within ${AGREEING_M} m of the register` : 'no register to compare with'
         log.info(`[job] BuildBusinessHousesJob ${country}${skipped ? ' (current, kept)' : ''}: ${report.houses.toLocaleString()} houses from ${report.read.toLocaleString()} businesses, ${report.onStreet.toLocaleString()} of them on a known street; ${share}${businessesAgree(report) ? '' : ', too few, so none are used'}; ${((performance.now() - started) / 1000).toFixed(1)} s`)
       }
