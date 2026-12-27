@@ -43,14 +43,14 @@ export function greekAccents(words?: Iterable<string>): ReadonlyMap<string, stri
   return words ? map(words) : known ??= map((JSON.parse(readFileSync(greekAccentsFile(), 'utf8')) as GreekAccentsFile).words)
 }
 
-/** Shortened words that are no first name: a side street, a square, an avenue, a national road. */
-const NO_FIRST_NAME = /^(?:παρ|παροδ|πλ|λεωφ|λ|οδ|αρ|εθν|επαρχ|περιφ|συν|εργ|κτ|μον)\.$/
+/** Shortened words that belong behind the name, as a side street's; an avenue's or a square's goes first like a first name. */
+const STAYS_LAST = /^(?:παρ|παροδ|οδ|αρ|εθν|επαρχ|περιφ|συν|εργ|κτ|μον)\.$/
 const LAST_FIRST = /^((?:λεωφ\.|λεωφορος|παροδος|πλατεια|πλ\.|οδος) )?(\p{L}{4,}) (\p{L}{1,6}\.)$/iu
 
 /** `Παπανδρεου Αν.` as Αν. Παπανδρέου. A word that has an accent keeps it, and one that is cut short gets none. */
 export function greekStreet(name: string, accents: ReadonlyMap<string, string> = greekAccents()): string {
   const [, kind = '', family = '', first = ''] = LAST_FIRST.exec(name) ?? []
-  const turned = family && !NO_FIRST_NAME.test(withoutAccents(smallGreek(first))) ? `${kind}${first} ${family}` : name
+  const turned = family && !STAYS_LAST.test(withoutAccents(smallGreek(first))) ? `${kind}${first} ${family}` : name
   return turned.replace(GREEK_WORD, (word, at: number) => {
     if (turned[at + word.length] === '.')
       return word

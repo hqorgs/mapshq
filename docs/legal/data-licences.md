@@ -17,7 +17,7 @@ licence, the row says so and the source is blocked until someone does.
 | Status | Rows | Meaning |
 |---|---|---|
 | Approved | 10 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
-| Approved with conditions | 64 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
+| Approved with conditions | 66 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
 | Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
 | Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S87) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S89) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -163,6 +163,8 @@ unread, was split into S54 to S59 on 2026-12-25.
 |---|---|---|---|---|---|---|
 | S35 | OpenAddresses as a distributor | OpenAddresses does not relicense: "Individual sources will have their own licenses". Source definitions are `CC0-1.0`, the code `BSD-3-Clause` | Per source; OpenAddresses' licence summaries in the source JSON are best effort and are not authoritative | Per source | Per source | Approved with conditions: a source fetched through OpenAddresses is admitted only with its own row in this table (or a later addition), its licence read at the publisher. Any source flagged share-alike is blocked from conflation (#24, #33) |
 | S49 | Greece (Hellenic Cadastre addresses on data.gov.gr, fetched through OpenAddresses as `gr/countrywide`) | `CC-BY-4.0` | "Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ": the licence asks for the credit, a link to it and a notice of changes. Response, docs. OpenAddresses joined the municipality names from the Ministry of Environment and Energy's boundaries | Yes | Yes, credit travels | Approved with conditions |
+| S89 | Greek municipalities' own street numbering: Thessaloniki, Piraeus, Ilion, Chania, Keratsini-Drapetsona, Chalandri, Egaleo and Corfu, about 178,000 points from their map services | `CC-BY-4.0`, on each dataset's record from data.gov.gr. Some name where they took the points from (the Technical Chamber, the statistics office); the municipality is the publisher and licensor | "<municipality>, CC BY 4.0, modified by MapsHQ". Response, docs | Yes | Yes, attribution travels | Approved with conditions |
+| S88 | Sofia's address register (GIS-Sofia for Sofia Municipality): 125,245 official addresses with a point | `CC BY`, no version, on the dataset's record. The city is drafting new terms for its open data: read them again before a new snapshot | "Столична община (Sofia Municipality), urbandata.sofia.bg, CC BY, modified by MapsHQ". Response, docs | Yes | Yes, attribution travels | Approved with conditions |
 
 ### State open data used directly
 
@@ -423,6 +425,7 @@ Mitigations and fallback:
 | #25 Germany and Bavaria | S12, S14, S15, S53 (Bavaria's streets), S31 (Bavaria's house numbers only) | Bavarian house coordinates are sold, not open (checked 2026-12-25) |
 | #26 United Kingdom | S36, S37, S38, S31; S39 blocked | Northern Ireland postcodes stripped |
 | #380 Houses of the United Kingdom | S85, S48 | Numbers for streets known from S36 and S84, approximate; nothing about the business is kept |
+| #385 Registers of European cities | S88, S89 | One row for Sofia, one for eight Greek municipalities; each city has its own credit |
 | #383 Houses of Mexico | S87, S11 | Numbers for streets known from S11, approximate; nothing about the establishment is kept |
 | #381 Ireland's streets and houses | S86, S48, S82 | Streets, numbers and points of the valuation list; the town from its line and the gazetteer; answered as approximate; no Eircode |
 | #379 Northern Ireland's streets | S84 | Streets with the town around them; no postcode |
@@ -606,6 +609,10 @@ Read on 2026-12-25 for S54 to S59 and S10:
 - Northern Ireland's street gazetteer and settlement outlines (S84), the pages of both datasets, read 2026-12-27:
   https://admin.opendatani.gov.uk/dataset/osni-opendata-gazetteer-streetnames and
   https://admin.opendatani.gov.uk/dataset/settlement-development-limits-2015
+- Sofia's address register (S88), read 2026-12-27: https://urbandata.sofia.bg/dataset/address_sofia-zip
+  (licence `cc-by`; the description names geocoding as a use)
+- Greek municipalities' address numbers (S89), read 2026-12-27: their records from data.gov.gr on
+  data.europa.eu, each with the licence CC BY 4.0
 - Mexico's directory of economic units (S87), read 2026-12-27: the licence in the metadata of each
   state's file, and https://www.inegi.org.mx/app/descarga/?ti=6
 - Ireland's valuation list (S86), read 2026-12-27: https://data.gov.ie/dataset/valuation-office-api and

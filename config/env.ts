@@ -708,6 +708,12 @@ const envSchema = defineEnv({
     default: '2026-12-27',
   },
 
+  // The snapshot (YYYY-MM-DD) of the European cities' own address registers (#385).
+  MAPS_EU_CITIES_VERSION: {
+    validation: schema.string(),
+    default: '2026-12-27',
+  },
+
   // The snapshot (YYYY-MM-DD) of Ireland's valuation list (#381).
   MAPS_IE_VALUATION_VERSION: {
     validation: schema.string(),

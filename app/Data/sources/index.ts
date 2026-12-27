@@ -24,6 +24,7 @@ import { OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_SOURCES, OPENADDRESSES_VERSI
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OSM_GAP_INPUT_COLUMNS, OSM_GAP_SLUGS, OSM_GAP_VERSION_KEY, osmGapRulesForCountry } from './osm-gap'
 import { OVERTURE_DATASETS, OVERTURE_SUPPORTED_SCHEMA_MAJORS, overtureAddressesPath } from './overture'
+import { EU_CITIES_INPUT_COLUMNS, EU_CITIES_VERSION_KEY, EU_CITY_SLUGS, EU_CITY_SOURCES, euCityRules, prepareEuCities } from './eu-cities'
 import { CA_CITIES_INPUT_COLUMNS, CA_CITIES_VERSION_KEY, CA_CITY_SOURCES, caCityRules, prepareCaCities } from './ca-cities'
 import { prepareUsCities, US_CITIES_INPUT_COLUMNS, US_CITIES_VERSION_KEY, US_CITY_SOURCES, usCityRules } from './us-cities'
 import { prepareUsNad, US_NAD_INPUT_COLUMNS, US_NAD_VERSION_KEY, usNadReleaseUrl } from './us-nad'
@@ -288,6 +289,22 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[IRISH_VALUATION_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('Irish valuation input has no release in its metadata; stage the file prepareIrishValuation writes')
+      return version
+    },
+  },
+  'eu-cities': {
+    name: 'eu-cities',
+    providers: ['national'],
+    slugs: EU_CITY_SLUGS,
+    input: () => { const [file] = Object.values(EU_CITY_SOURCES.BG![0]!.files); return 'layer' in file! ? file.layer : file!.url },
+    prepare: (version, dir, onProgress, country) => prepareEuCities(country, { version, dir, onProgress }),
+    s3: false,
+    inputColumns: EU_CITIES_INPUT_COLUMNS,
+    sourceSlugs: euCityRules,
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[EU_CITIES_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('European city input has no release in its metadata; stage the file prepareEuCities writes')
       return version
     },
   },

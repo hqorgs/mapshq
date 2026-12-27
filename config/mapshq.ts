@@ -743,6 +743,8 @@ const mapshq = {
     foodRegisterVersion: env.MAPS_FOOD_REGISTER_VERSION ?? '2026-12-27',
     /** The same for Mexico's directory of businesses (#383). */
     denueVersion: env.MAPS_DENUE_VERSION ?? '2026-12-27',
+    /** The same for the European cities' own address registers (#385). */
+    euCitiesVersion: env.MAPS_EU_CITIES_VERSION ?? '2026-12-27',
     /** The same for Ireland's valuation list, its streets and houses (#381, app/Data/IrishValuation.ts). */
     irishValuationVersion: env.MAPS_IE_VALUATION_VERSION ?? '2026-12-27',
     /**
