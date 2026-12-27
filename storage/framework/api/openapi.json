@@ -20295,6 +20295,10 @@
                                 ],
                                 "description": "The locality."
                               },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
+                              },
                               "state": {
                                 "type": [
                                   "string",
@@ -21273,6 +21277,10 @@
                                 ],
                                 "description": "The locality."
                               },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
+                              },
                               "state": {
                                 "type": [
                                   "string",
@@ -22065,6 +22073,10 @@
                                   "null"
                                 ],
                                 "description": "The locality."
+                              },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
                               },
                               "state": {
                                 "type": [
@@ -22903,6 +22915,10 @@
                                   "null"
                                 ],
                                 "description": "The locality."
+                              },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
                               },
                               "state": {
                                 "type": [
@@ -67621,6 +67637,10 @@
                                 ],
                                 "description": "The locality."
                               },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
+                              },
                               "state": {
                                 "type": [
                                   "string",
@@ -68599,6 +68619,10 @@
                                 ],
                                 "description": "The locality."
                               },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
+                              },
                               "state": {
                                 "type": [
                                   "string",
@@ -69391,6 +69415,10 @@
                                   "null"
                                 ],
                                 "description": "The locality."
+                              },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
                               },
                               "state": {
                                 "type": [
@@ -71270,6 +71298,10 @@
                                   "null"
                                 ],
                                 "description": "The locality."
+                              },
+                              "district": {
+                                "type": "string",
+                                "description": "The district, county or municipality of a town or village whose name and state another place shares, so that the two can be told apart. Absent everywhere else."
                               },
                               "state": {
                                 "type": [
