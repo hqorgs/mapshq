@@ -28,6 +28,12 @@ describe('the first words of addresses, asked for ahead (#343)', () => {
     expect(rests).toEqual([5, ...Array.from({ length: 9 }, () => 300)])
   })
 
+  it('asks for a lone letter after a number only', async () => {
+    const asked: string[] = []
+    await askFirstWords([{ words: ['r'], after: [] }], { costlyMs: 0, sleep: async () => {}, ask: async q => void asked.push(q) })
+    expect(new Set(asked)).toEqual(new Set(['1 r']))
+  })
+
   it('stops when another release serves', async () => {
     const asked: string[] = []
     await askFirstWords([{ words: ['rue', 'via'], after: [] }], { costlyMs: 0, sleep: async () => {}, isOver: () => asked.length >= 2, ask: async q => void asked.push(q) })

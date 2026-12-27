@@ -16,13 +16,14 @@ import { suggest } from './suggest'
 
 interface FirstWords { country?: string, words: readonly string[], after: readonly string[] }
 
+const LETTERS = Array.from('abcdefghijklmnopqrstuvwxyz')
 const FRENCH = ['de la', 'du', 'des'] as const
 const SPANISH = ['de la', 'del'] as const
 
 /**
  * The words the golden addresses of a country begin with, where a type comes
  * before the name, and those that go on after them. Small countries are quick.
- * Last, the most common of them without a country.
+ * Then the most common of them without a country, and what any word begins with.
  */
 export const FIRST_WORDS: readonly FirstWords[] = [
   { country: 'FR', words: ['rue', 'avenue', 'place'], after: FRENCH },
@@ -38,6 +39,9 @@ export const FIRST_WORDS: readonly FirstWords[] = [
   { country: 'GB', words: ['west', 'east', 'north', 'south'], after: [] },
   { country: 'US', words: ['west', 'east', 'north', 'south'], after: [] },
   { words: ['rue', 'calle', 'via', 'ulica', 'rua'], after: ['de la'] },
+  // A letter after a house number, and in the United States two (`1252 wa`): 250 ms each.
+  { words: LETTERS, after: [] },
+  { country: 'US', words: LETTERS.flatMap(first => LETTERS.map(second => first + second)), after: [] },
 ]
 
 /** What is typed on the way to `word` and each of `after`: `r`, `ru`, `rue`, `rue d`, `rue de`, ... */
@@ -74,7 +78,7 @@ export async function askFirstWords(first: readonly FirstWords[], options: AskOp
   for (const { country, words, after } of first) {
     for (const word of words) {
       if (options.isOver?.()) return asked
-      if (await time(word, country) < options.costlyMs) continue
+      if (await time(word.length > 1 ? word : `1 ${word}`, country) < options.costlyMs) continue
       for (const text of typedOnTheWay(word, after)) {
         if (options.isOver?.()) return asked
         // One letter alone is no query yet, and after a number it is.
