@@ -8,9 +8,11 @@ import { measureRegions } from '../Coverage/regions'
 import { b0Counts } from '../Data/b0'
 import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { clusterCountry, clusterDir, emitShards, shardOf } from '../Data/Clustering'
+import { businessSourceRelease } from '../Data/BusinessHouses'
 import { assertNoBuildCollisions, readConflateReport } from '../Data/Conflation'
 import { geonamesSourceFor, geonamesTables } from '../Data/GeoNames'
 import { knownStreetsOf } from '../Data/KnownStreets'
+import { findOtherNames, otherNamesFile } from '../Data/OtherNames'
 import { LocalityPopulations } from '../Data/Populations'
 import { previousStreets } from '../Data/PreviousStreets'
 import { stagedSources } from '../Data/Staging'
@@ -27,6 +29,18 @@ export interface ClusterStreetsPayload {
   emitCountries?: string[]
   /** Skip shard emission until the final country in a multi-country batch finishes clustering. */
   skipEmit?: boolean
+  /** The Overture release whose places name streets otherwise; the pinned one without it. */
+  overtureRelease?: string
+}
+
+/** What else people call the country's streets (#391), while its places source may be ingested. */
+async function otherNamesFor(dir: string, country: string, overtureRelease: string): Promise<{ file: string, sha256: string, names: number } | undefined> {
+  if (await businessSourceRelease(country, overtureRelease) === null)
+    return undefined
+  const { report, skipped } = await findOtherNames({ buildDir: dir, country, overtureRelease })
+  const doubtful = report.doubtful.length ? `; ${report.doubtful.length} streets collect names of others: ${report.doubtful.slice(0, 5).map(d => `${d.street}, ${d.locality ?? 'no town'} (${d.names})`).join('; ')}` : ''
+  log.info(`[job] ClusterStreetsJob ${country}: ${report.names.toLocaleString()} other names for ${report.streets.toLocaleString()} streets${skipped ? ' (current, kept)' : ` from ${report.atHouse.toLocaleString()} of ${report.businesses.toLocaleString()} businesses at a house of their number, ${report.seconds} s`}${doubtful}`)
+  return { file: otherNamesFile(dir, country), sha256: report.sha256, names: report.names }
 }
 
 /** GeoNames' cities (#36), when the country has a GeoNames source that may be ingested. */
@@ -62,6 +76,7 @@ export default new Job({
       const approved = new Set(DataSource.whereIn('status', [...INGESTED_STATUSES]).get().map(s => s.slug as string))
       const streetNames = await streetNamesFor(country, approved, join(buildConfig().dir, 'sources', 'street-names'))
       const cities = await countryCities(country, approved)
+      const otherNames = await otherNamesFor(dir, country, payload.overtureRelease ?? buildConfig().overtureRelease)
       const previous = await previousStreets(build, shardOf(country), country, join(clusterDir(dir, country), 'previous'))
       const { report, skipped } = await clusterCountry({
         buildDir: dir,
@@ -69,6 +84,7 @@ export default new Job({
         populations: cities && new LocalityPopulations(country, cities),
         streetNames,
         knownStreets: knownStreetsOf(country),
+        ...(otherNames ? { otherNames } : {}),
         ...(previous ? { previous } : {}),
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `clustering ${message}`),
       }).finally(() => previous?.close())

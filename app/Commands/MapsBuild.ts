@@ -154,7 +154,7 @@ async function runStep(step: Step, release: string, countries: string[]): Promis
     // Shards are emitted once, after the last country.
     for (const [i, country] of countries.entries()) {
       const last = i === countries.length - 1
-      await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, emitCountries: last ? countries : undefined, skipEmit: !last })
+      await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, emitCountries: last ? countries : undefined, skipEmit: !last, overtureRelease: overture })
     }
   }
   if (step === 'postcodes') {

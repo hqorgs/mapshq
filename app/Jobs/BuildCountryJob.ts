@@ -122,7 +122,7 @@ export default new Job({
     assertNotCancelled(id)
     await BuildLocalitiesJob.dispatchNow({ indexBuildId: id, country })
     assertNotCancelled(id)
-    await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, skipEmit: true })
+    await ClusterStreetsJob.dispatchNow({ indexBuildId: id, country, skipEmit: true, ...(payload.overtureRelease ? { overtureRelease: payload.overtureRelease } : {}) })
     assertNotCancelled(id)
     await BuildPostcodesJob.dispatchNow({ indexBuildId: id, country })
     assertNotCancelled(id)
