@@ -18,4 +18,4 @@ jobs:
         with: { bun-version: 1.4.4 }
       - run: bun install --frozen-lockfile || bun install
       - run: curl -sSfL https://github.com/duckdb/duckdb/releases/download/v1.5.6/duckdb_cli-linux-amd64.zip -o /tmp/d.zip && unzip -q /tmp/d.zip -d /tmp && sudo mv /tmp/duckdb /usr/local/bin/duckdb
-      - run: APP_ENV=local bun tmp-probe/run.ts ${{ matrix.what }}
+      - run: APP_ENV=local bun tmp-probe/${{ matrix.what }}.ts
