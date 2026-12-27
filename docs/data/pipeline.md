@@ -115,7 +115,8 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 | Mexico's street gaps (#389) | `StageStreetGapsJob` | the staged addresses, INEGI's business directory (MX only) | `mx-streets/streets.parquet`, `stage/country=MX/mx-denue-streets.parquet` | `app/Data/MexicanStreets.ts`; part of the stage step |
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
 | Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
-| Cluster (#34) | `ClusterStreetsJob` | the conflated addresses | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `addresses/country=CC.streets.parquet` (streets without addresses) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
+| Other names (#391) | `ClusterStreetsJob` | the conflated addresses, the Overture places theme | `other-names/country=CC/names.parquet` | `app/Data/OtherNames.ts`; see [Other names of a street](#other-names-of-a-street-391) |
+| Cluster (#34) | `ClusterStreetsJob` | the conflated addresses, the streets' other names | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `addresses/country=CC.streets.parquet` (streets without addresses) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
 | Postcodes (#30) | `BuildPostcodesJob` | the conflated addresses, and unit postcodes a source staged (`stage/country=CC/postcodes/*.parquet`: Great Britain's, from OS Open Names, #26) | `postcodes/country=CC/` areas and unit postcodes | `app/Data/Postcodes.ts`; a staged unit no address names joins with no addresses, its area's importance counting it as `ADDRESSES_PER_UNIT` (15) |
 | Ranges (#28) | `BuildRangesJob` | the Tier 2 input, TIGER/Line ADDRFEAT (US only) | `tiger/country=US/ranges.parquet` | `app/Data/TigerRanges.ts`; see [US address ranges](#us-address-ranges-28) |
 | Businesses (#322) | `BuildBusinessHousesJob` | the Tier 2 input, the streets without addresses, the Overture places theme | `businesses/country=CC/houses.parquet` | `app/Data/BusinessHouses.ts`; see [House numbers from business addresses](#house-numbers-from-business-addresses-322) |
@@ -289,6 +290,20 @@ it is shown with stay as the register has them.
   country order; its content hash is the SHA-256 over the countries' uncompressed content hashes,
   so an unchanged shard keeps its hash, and fixed-size zstd frames keep its bytes identical too.
 - Counts per country go to `CountryCoverage`, shards to `BuildArtifact` with their content hash.
+
+## Other names of a street (#391)
+
+People write `Ulica Ljudevita Gaja` for Gajeva ulica, `Lighthouse Rte` for Highway 3 and `Via Roma` for
+Corso Roma. The register has one name and the other found nothing. The houses prove that both are one
+street: when businesses (S48) give the numbers 21, 23 and 40 on one name exactly where the register has them
+on another, the street is found by both, and shown by its own.
+
+- **Enough houses.** A business counts for a house of its number within 45 m. Three numbers prove a name,
+  two do when both names share their telling word (`Bušićeva`, `Ulica Brune Bušića`), and they must be 60%
+  of that name's houses in the town.
+- **Left alone.** A name the town has a street of, and the town's own name.
+- **Doubtful streets.** One that collects five or more unrelated names, on more houses than businesses give
+  its own, has a wrong name in the register. It gets none, and `report.json` and the log list it.
 
 ## Streets without addresses (#270)
 
