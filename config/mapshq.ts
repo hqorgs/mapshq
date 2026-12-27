@@ -369,10 +369,11 @@ const mapshq = {
     /**
      * Answers that took Typesense at least this many milliseconds are kept in
      * the API as well: its own cache forgets them after 1,000 others, however
-     * long they took (#343). At most so many of them, and so many bytes.
+     * long they took (#343). At most so many of them, and
+     * so many bytes, compressed.
      */
-    costlyMs: 50,
-    costlyEntries: 5000,
+    costlyMs: 20,
+    costlyEntries: 20_000,
     costlyBytes: 64 * 1024 * 1024,
     /**
      * Calls to Typesense at once from this process; past it they wait their

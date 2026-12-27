@@ -12,7 +12,7 @@ import { pruneEngineReleases } from '../../../app/Search/publish'
 import { cellsInBbox, collectionName, geoCell, letterHint, onlyCommon, releaseOfCollection, townKey, begunWord, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
-function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number, ms?: number } = {}) {
+function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number | ((search: Record<string, unknown>) => number), ms?: number } = {}) {
   const calls: Array<Array<Record<string, unknown>>> = []
   const driver = {
     getIndex: async () => ({}),
@@ -28,7 +28,7 @@ function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown
         if (Number(s.limit) > 50)
           return { index: s.index, hits: [], query: '', processingTimeMs: 0, limit: 0, offset: 0, estimatedTotalHits: 0, error: { status: 422, message: 'Only upto 50 hits can be fetched per page.' } }
         const hits = typeof options.hits === 'function' ? options.hits(s) : options.hits ?? []
-        return { index: s.index, hits, query: '', processingTimeMs: options.ms ?? 0, limit: 0, offset: 0, estimatedTotalHits: options.found ?? hits.length }
+        return { index: s.index, hits, query: '', processingTimeMs: options.ms ?? 0, limit: 0, offset: 0, estimatedTotalHits: typeof options.found === 'function' ? options.found(s) : options.found ?? hits.length }
       }) }
     },
   } as unknown as SearchEngineDriver
@@ -636,6 +636,14 @@ describe('Typesense adapter (#46)', () => {
     expect((await ask(streets.map(s => ({ ...s, name: s.name.replace('Kwiatowa', 'Gdanska') })), 90, 'ul g')).begun).toBe(0)
     // Too many to read: the engine looks for the letter.
     expect((await ask(streets, 5000)).begun).toBe(1)
+    // A few hundred: cell by cell, with the pages after the first of each.
+    const { driver, calls } = fakeDriver({ hits: s => near(s) && s.q === 'ul' ? streets : [], found: s => s.q !== 'ul' ? 5000 : /cell:=\[\d+,/.test(String(s.filter_by)) ? 700 : 80 })
+    const [hits] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'ul k', limit: 10, proximity: { lat: 51.1, lng: 19.6 } }])
+    expect(new Set(hits!.map(hit => hit.document.name))).toEqual(new Set(['Ul Kwiatowa']))
+    const cells = calls.flat().filter(s => /cell:=\[\d+\]/.test(String(s.filter_by)))
+    expect(new Set(cells.map(s => s.filter_by)).size).toBe(9)
+    expect(cells).toHaveLength(18)
+    expect(calls.flat().filter(s => s.q === 'ul k')).toEqual([])
   })
 
   it('knows every record with the words before a letter or two, or that there is none (#343)', async () => {
