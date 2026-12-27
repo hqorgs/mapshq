@@ -20,13 +20,13 @@ import type { CitySet, PrepareUsCitiesOptions, UsCitySource } from './us-cities'
 import municipalities from '../../../database/data/gr-municipalities.json'
 import { quoteSql } from '../Staging'
 import { bulgarianInLatin } from './business-streets'
-import { caseSql, layerRows, prepareCities, text, US_CITIES_INPUT_COLUMNS } from './us-cities'
+import { layerRows, prepareCities, text, US_CITIES_INPUT_COLUMNS } from './us-cities'
 
 export const EU_CITIES_VERSION_KEY = 'mapshq.eu_cities.version'
 export const EU_CITIES_INPUT_COLUMNS: Readonly<Record<string, string>> = { ...US_CITIES_INPUT_COLUMNS, street_alt: 'VARCHAR' }
 
-/** A GeoJSON file's features: the wanted properties as text, and the numbers of the geometry, `at[1]` east and `at[2]` north. */
-const featuresSql = (path: string, properties: readonly string[]): string => `(SELECT ${properties.map(p => `f.properties.${p} AS ${p}`).join(', ')}, regexp_extract_all(CAST(f.geometry.coordinates AS VARCHAR), '-?\\d+(?:\\.\\d+)?') AS at
+/** A GeoJSON file's features: the wanted properties as text, and the numbers of the geometry, `xy[1]` east and `xy[2]` north. */
+const featuresSql = (path: string, properties: readonly string[]): string => `(SELECT ${properties.map(p => `f.properties.${p} AS ${p}`).join(', ')}, regexp_extract_all(CAST(f.geometry.coordinates AS VARCHAR), '-?\\d+(?:\\.\\d+)?') AS xy
       FROM (SELECT unnest(features) AS f FROM read_json(${quoteSql(path)}, columns = {features: 'STRUCT(properties STRUCT(${properties.map(p => `${p} VARCHAR`).join(', ')}), geometry STRUCT(coordinates JSON))[]'}, maximum_object_size = 400000000)))`
 
 /**
@@ -41,7 +41,7 @@ const SOFIA: UsCitySource = {
   files: { addresses: { url: 'https://urbandata.sofia.bg/dataset/5dd1b862-7b4e-4fed-9061-96f1f1288c1e/resource/7b32c5f8-5f25-4b24-92f9-43e265275587/download/address_sofia.geojson', file: 'sofia.geojson' } },
   sql: path => `WITH read AS (
     SELECT ${text('rn')} AS id, ${text('settlement')} AS settlement, coalesce(${text('street')}, ${text('lareaunit')}) AS street, ${text('street')} IS NULL AS estate,
-      CASE WHEN ${text('street')} IS NULL THEN ${text('block')} ELSE ${text('streetnum')} END AS number, coalesce(entrance, '') AS entrance, CAST(at[2] AS DOUBLE) AS lat, CAST(at[1] AS DOUBLE) AS lon
+      CASE WHEN ${text('street')} IS NULL THEN ${text('block')} ELSE ${text('streetnum')} END AS number, coalesce(entrance, '') AS entrance, CAST(xy[2] AS DOUBLE) AS lat, CAST(xy[1] AS DOUBLE) AS lon
     FROM ${featuresSql(path('addresses'), ['rn', 'settlement', 'lareaunit', 'block', 'street', 'streetnum', 'entrance'])}
   )
   SELECT id AS source_id, NULL AS region, NULL AS district, regexp_replace(split_part(settlement, ',', 1), '^(гр|с)\\. ?', '') AS locality,
@@ -80,7 +80,7 @@ function greekCity(city: GreekCity): UsCitySource {
     slug: `gr-${city.key}`,
     licenceRow: 'S89',
     files: { addresses: { url: `${city.url}?${new URLSearchParams({ service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: city.layer, outputFormat: 'application/json', srsName: 'EPSG:2100' })}`, file: `${city.key}.geojson` } },
-    sql: path => greekRowsSql(`SELECT ${city.id} AS id, ${city.street} AS street, ${city.number} AS number, ${village} AS village, ${city.postcode ?? 'NULL'} AS postcode, ST_Transform(ST_Point(CAST(at[1] AS DOUBLE), CAST(at[2] AS DOUBLE)), 'EPSG:2100', 'EPSG:4326', true) AS p FROM ${featuresSql(path('addresses'), fields)} WHERE len(at) >= 2`, name, town),
+    sql: path => greekRowsSql(`SELECT ${city.id} AS id, ${city.street} AS street, ${city.number} AS number, ${village} AS village, ${city.postcode ?? 'NULL'} AS postcode, ST_Transform(ST_Point(CAST(xy[1] AS DOUBLE), CAST(xy[2] AS DOUBLE)), 'EPSG:2100', 'EPSG:4326', true) AS p FROM ${featuresSql(path('addresses'), fields)} WHERE len(xy) >= 2`, name, town),
     minRows: city.minRows,
   }
 }
