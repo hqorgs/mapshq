@@ -1,5 +1,5 @@
 import type { NotificationPayload } from '@stacksjs/notifications'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { stripe } from '@stacksjs/payments'
 import { http } from '@stacksjs/testing'
