@@ -188,7 +188,7 @@ export const IRISH_VALUATION_COLUMNS: Readonly<Record<string, string>> = {
 /** Properties at one number farther apart than this say nothing about where it is. */
 const ONE_HOUSE_M = 150
 /** Fewer properties with a street than this is a cut-off download. */
-const LEAST = 70_000
+const LEAST = 60_000
 /** Between two councils: the service is a small one. */
 const PAUSE_MS = 1_000
 

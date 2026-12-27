@@ -166,11 +166,12 @@ export function displayCase(written: string, languages: readonly Language[] = []
   const text = written?.replace(CAPITAL_POSSESSIVE, 's').replace(RUN_ON, ' ')
   if (!text || !HAS_LETTER.test(text))
     return text
-  // Upper-casing would lose an `ß`.
-  if (!HAS_UPPER.test(text) && !text.includes('ß') && languages.some(l => TITLED.includes(l)))
-    return displayCase(text.toUpperCase(), languages, options)
+  // Upper-casing would lose an `ß`, and does nothing to letters without case (Hebrew, Amharic).
+  const upper = text.toUpperCase()
+  if (!HAS_UPPER.test(text) && upper !== text && !text.includes('ß') && languages.some(l => TITLED.includes(l)))
+    return displayCase(upper, languages, options)
   // `rue François Perrin` among a town's `Rue …`. Belgium's `de Merodelei` begins with a person's name.
-  if (languages[0] === 'fr' && /^\p{Ll}/u.test(text) && (languages.length === 1 || options.types?.has(/^\p{L}+/u.exec(text)![0])))
+  if (languages[0] === 'fr' && /^\p{Ll}/u.test(text) && text[0] !== upper[0] && (languages.length === 1 || options.types?.has(/^\p{L}+/u.exec(text)![0])))
     return displayCase(text[0]!.toUpperCase() + text.slice(1), languages, options)
   if (languages.includes('sr') && HAS_LOWER.test(text)) {
     // Capitals but for those pairs is a name in capitals (27,248 Serbian addresses, #242).

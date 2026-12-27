@@ -170,4 +170,12 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('Veljka Vlahovića', ['sr'])).toBe('Veljka Vlahovića')
     expect(displayCase('VELjKA', ['en'])).toBe('VELjKA')
   })
+
+  it('leaves letters without case as they are, and comes to an end (#382)', () => {
+    // Two businesses' addresses, in Dublin and in Nicosia: the first pass asked itself for ever.
+    expect(displayCase('ካምደን ኮርት', ['en', 'ga'])).toBe('ካምደን ኮርት')
+    expect(displayCase('ארמניה', ['el', 'tr', 'en'], { capitals: true })).toBe('ארמניה')
+    expect(displayCase('ĸ', ['fr'])).toBe('ĸ')
+    expect(displayCase('main street', ['en'])).toBe('Main Street')
+  })
 })

@@ -236,4 +236,9 @@ describe('streets from business addresses (#323)', () => {
     const staged = await Array.fromAsync(duckdbRows<Record<string, any>>(`SELECT DISTINCT source_slug, placement FROM read_parquet('${join(dir, 'build/stage/country=HU/business-streets.parquet')}')`))
     expect(staged).toEqual([{ source_slug: 'overture-business-hu', placement: 'parcel' }])
   })
+
+  it('comes to an end on an address in letters without case (#382)', () => {
+    expect(readBusinessLine('IE', '19 ካምደን ኮርት', 'Cork')).toEqual({ street: 'ካምደን ኮርት', number: '19' })
+    expect(() => readBusinessLine('CY', 'ארמניה 35 משרד 101', 'Λευκωσία')).not.toThrow()
+  })
 })
