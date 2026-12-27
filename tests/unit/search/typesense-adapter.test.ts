@@ -477,6 +477,11 @@ describe('Typesense adapter (#46)', () => {
     // More than a page: the others are read too.
     const more = [...Array.from({ length: 60 }, (_, n) => doc(n, 'rue Clark', 'Sherbrooke')), doc(1, 'rue Clark', 'Montréal')]
     expect((await asked('rue clark mon', 61, more)).towns).toEqual(['Montréal'])
+    // The name goes on with the word begun, and another reading of it is not searched for as typed either.
+    const { driver, calls } = fakeDriver({ hits: s => String(s.q).startsWith('avenue du docteur') ? [doc(1, 'Avenue du Docteur-Penfield', 'Montréal'), doc(2, 'Avenue du Docteur', 'Granby')] : [] })
+    const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['avenue du docteur pen', 'avenue du dr pen'].map(text => ({ text, countries: ['CA'], limit: 10 })))
+    expect(lists.map(list => list.map(hit => hit.document.name))).toEqual([['Avenue du Docteur-Penfield'], []])
+    expect(calls.flat().filter(s => String(s.q).endsWith(' pen'))).toEqual([])
     // A misspelt town is the engine's to find.
     expect((await asked('rue clark montreel', 3, clark)).queries).toContain('rue clark montreel')
     // None in such a town, none called just that, too many of them, or no type before the word: asked as typed.

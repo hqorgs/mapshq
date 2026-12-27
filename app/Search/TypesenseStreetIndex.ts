@@ -770,7 +770,8 @@ export class TypesenseStreetIndex implements StreetIndex {
         fields,
         words: start && !inAWord
           ? { ...this.searchParams({ ...h, fields, prefix: true, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, [...words, start], near, options.cutoffMs), ...NOT_EXACT }
-          : { ...names, limit: this.settings.letterHintDepth * (inAWord ? this.settings.letterHintPages : 1) },
+          // Every one of them matches as well, so for a letter the most important are read, as above.
+          : { ...names, ...(inAWord ? { sort_by: STREETS_FIRST, limit: this.settings.letterHintDepth * this.settings.letterHintPages } : {}) },
         pages: Array.from({ length: NEAR_PAGES }, (_, page) => searches.push({ index: collection, ...streets, offset: page * this.settings.letterHintDepth }) - 1),
         ...(largest ? { towns: searches.push({ index: collection, ...largest }) - 1 } : {}),
       }]
@@ -909,8 +910,10 @@ export class TypesenseStreetIndex implements StreetIndex {
    * The engine finds Canada's ten in a millisecond, and then takes 350 to try
    * every word that starts with `mo` in five fields (#343). So the names are
    * read, all of them, and those with the last word anywhere are the answer.
-   * Not when none is called just what was typed: `saint` in `rue principale
-   * saint an` begins the town, and a street that has it is another one.
+   * Not when none is called just what was typed, or goes on with the word begun
+   * (`docteur pe`, Docteur-Penfield): `saint` in `rue principale saint an`
+   * begins the town, and a street that has it is another one. Once a reading is
+   * answered, another one (`ave du dr pe`) adds the names it has.
    */
   private async allNamed(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions): Promise<Map<StreetHypothesis, SearchEngineMultiSearchResult[]>> {
     const answered = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
@@ -923,9 +926,15 @@ export class TypesenseStreetIndex implements StreetIndex {
     if (!plan.length) return answered
     const { letterHintDepth: depth, letterHintPageMs } = this.settings
     const { results } = await this.guarded('search', signal => this.askPages(plan.map(p => p.search), signal, options), options.signal)
-    const settle = ({ h, tokens, name }: typeof plan[number], pages: SearchEngineMultiSearchResult[]): void => {
+    const read: Array<{ entry: typeof plan[number], pages: SearchEngineMultiSearchResult[] }> = []
+    const settle = (entry: typeof plan[number], pages: SearchEngineMultiSearchResult[]): void => {
+      const { h, tokens, name } = entry
+      read.push({ entry, pages })
       const having = this.toHits(pages.flatMap(page => page.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true).filter(isWhole)
-      if (having.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some(own => tokenize(foldText(own)).join(' ') === name))) answered.set(h, pages)
+      if (having.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some((own) => {
+        const called = tokenize(foldText(own)).join(' ')
+        return called === name || (!COMMON_WORDS.has(tokens.at(-2)!) && ` ${called}`.includes(` ${name} ${tokens.at(-1)}`))
+      }))) answered.set(h, pages)
     }
     const further = plan.flatMap((entry, i) => {
       const first = results[i]
@@ -941,6 +950,11 @@ export class TypesenseStreetIndex implements StreetIndex {
         const rest = again.results.splice(0, pages - 1)
         if (rest.every(result => !result.error)) settle(entry, [first, ...rest])
       }
+    }
+    const reading = ({ h, tokens }: typeof plan[number]): string => JSON.stringify([tokens.at(-1), h.countries, h.kinds, h.proximity, h.bbox])
+    const full = new Set(plan.filter(entry => answered.has(entry.h)).map(reading))
+    for (const { entry, pages } of read) {
+      if (full.has(reading(entry))) answered.set(entry.h, pages)
     }
     return answered
   }
