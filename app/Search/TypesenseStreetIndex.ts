@@ -1148,7 +1148,13 @@ export class TypesenseStreetIndex implements StreetIndex {
     const settle = ({ h, tokens, mayErr }: typeof plan[number], pages: SearchEngineMultiSearchResult[]): void => {
       read.set(h, pages)
       const hits = this.toHits(pages.flatMap(page => page.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true)
-      if (hits.some(misspelt ? isNear : isWhole)) answered.set(h, { pages, misspelt })
+      const last = tokens.at(-1)!
+      // Of words misspelt the engine gives the first spelling that is somewhere, so these may not be all: the `k` of
+      // `østr farimagsgade københavn k` is in København already, and the street in København K is not among them.
+      const elsewhere = !misspelt || last.length > 2 || hits.some(hit => isNear(hit) && startsAWord(hit.document, PREFIX_FIELDS, last, tokens.slice(0, -1)))
+      if (hits.some(misspelt ? isNear : isWhole)) {
+        if (elsewhere) answered.set(h, { pages, misspelt })
+      }
       else if (!pages.some(page => totalHits(page)) && (misspelt || !mayErr)) {
         // One word that nothing has leaves nothing to drop.
         if (h.dropTokens && tokens.length > 2) absent.add(h)
