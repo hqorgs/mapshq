@@ -51,6 +51,29 @@ describe('a date in a street\'s name', () => {
   })
 })
 
+describe('a king\'s or a pope\'s number elsewhere', () => {
+  it('has another spelling, in either direction', () => {
+    expect(other('RS', 'kralja petra i beograd')).toBe('kralja petra prvog beograd')
+    expect(other('RS', 'kralja aleksandra prvog')).toBe('kralja aleksandra i')
+    expect(other('HR', 'kralja petra kresimira iv split')).toBe('kralja petra kresimira cetvrtog split')
+    expect(other('HR', 'pape ivana pavla ii')).toBe('pape ivana pavla drugog')
+    expect(other('ES', 'calle felipe ii madrid')).toBe('calle felipe segundo madrid')
+    expect(other('ES', 'calle alfonso doce madrid')).toBe('calle alfonso xii madrid')
+    expect(other('PT', 'rua dom joao v lisboa')).toBe('rua dom joao quinto lisboa')
+    expect(other('PL', 'jana pawla ii krakow')).toBe('jana pawla drugiego krakow')
+  })
+
+  it('takes the Serbian word for "and" for no number', () => {
+    expect(other('RS', 'petra i pavla nis')).toBeUndefined()
+    expect(other('HR', 'svetog petra i pavla')).toBeUndefined()
+  })
+
+  it('is no house number', () => {
+    expect(first('RS', 'Краља Петра I 9 Београд')[1]).toBe('9')
+    expect(first('ES', 'calle felipe ii 4 madrid')).toEqual(['calle felipe ii madrid', '4'])
+  })
+})
+
 describe('a king\'s or a pope\'s number in Italy', () => {
   it('has another spelling', () => {
     expect(other('IT', 'corso vittorio emanuele ii milano')).toBe('corso vittorio emanuele secondo milano')
