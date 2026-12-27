@@ -416,8 +416,12 @@ function housesSql(input: { raw: string, lines: string, towns: string, out: stri
   return `
 CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR'});
 CREATE TEMP TABLE t AS SELECT * FROM read_json(${quoteSql(input.towns)}, format = 'newline_delimited', columns = {country: 'VARCHAR', town: 'VARCHAR', name: 'VARCHAR', latin: 'VARCHAR', town_key: 'VARCHAR'});
-CREATE TEMP TABLE b AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, t.name AS town, t.latin, t.town_key
+CREATE TEMP TABLE found AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, t.name AS town, t.latin, t.town_key
   FROM read_parquet(${quoteSql(input.raw)}) r JOIN t USING (country, town) LEFT JOIN l USING (country, line, town);
+-- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql).
+CREATE TEMP TABLE lost AS
+  SELECT y, x FROM (SELECT ${point}, street_key, count(*) AS n FROM found WHERE street_key IS NOT NULL GROUP BY ALL) GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n);
+CREATE TEMP TABLE b AS SELECT * EXCLUDE (y, x) FROM (SELECT *, ${point} FROM found) ANTI JOIN lost USING (y, x);
 -- The town most businesses of a postcode name, and the towns that are another name of it.
 CREATE TEMP TABLE sizes AS
   SELECT country, town_key, count(*) AS n, any_value(mid_lat) AS mid_lat, any_value(mid_lon) AS mid_lon, median(${metres('', 'mid_')}) AS spread
@@ -434,10 +438,7 @@ CREATE TEMP TABLE town_names AS SELECT country, town_key, coalesce(mode(town ORD
 CREATE TEMP TABLE placed AS
   SELECT b.*, coalesce(s.main, b.town_key) AS main, median(b.lat) OVER w AS town_lat, median(b.lon) OVER w AS town_lon
   FROM b LEFT JOIN same_town s USING (country, town_key) WINDOW w AS (PARTITION BY b.country, coalesce(s.main, b.town_key));
--- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql).
-CREATE TEMP TABLE lost AS
-  SELECT y, x FROM (SELECT ${point}, street_key, count(*) AS n FROM b WHERE street_key IS NOT NULL GROUP BY ALL) GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n);
-CREATE TEMP TABLE kept AS SELECT * EXCLUDE (y, x) FROM (SELECT *, ${point} FROM placed) ANTI JOIN lost USING (y, x) WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
+CREATE TEMP TABLE kept AS SELECT * FROM placed WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
 CREATE TEMP TABLE named AS
   SELECT country, main, street_key, bool_or(says_street) AS says, coalesce(mode(street ORDER BY street) FILTER (WHERE regexp_matches(street, '[\\p{Cyrillic}\\p{Greek}]')), mode(street ORDER BY street)) AS street, mode(street_alt ORDER BY street_alt) AS street_alt
   FROM kept GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;

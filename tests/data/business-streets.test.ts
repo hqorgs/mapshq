@@ -175,8 +175,6 @@ describe('streets from business addresses (#323)', () => {
     ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0], GOT[1]],
     ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0] + 0.045, GOT[1]],
     ['SE', 'Nygatan 7', 'Göteborg', '411 24', GOT[0] + 0.09, GOT[1]],
-    // Businesses of sixteen streets on one point: a geocoder gave up there (#392).
-    ...['Aspgatan', 'Björkgatan', 'Cedergatan', 'Drakgatan', 'Ekgatan', 'Furugatan', 'Grangatan', 'Hasselgatan', 'Idegatan', 'Järngatan', 'Klippgatan', 'Lindgatan', 'Månegatan', 'Norrgatan', 'Oxgatan', 'Parkgatan'].map((street, n): Place => ['SE', `${street} ${n + 1}`, 'Göteborg', '411 24', GOT[0] + 0.02, GOT[1] + 0.02]),
     // Not to be read: Foursquare's. A doubtful one and a closed one are (#382).
     ['SE', 'Fiskgatan 1', 'Göteborg', '411 24', GOT[0], GOT[1], { source: 'Foursquare' }],
     ['SE', 'Fiskgatan 2', 'Göteborg', '411 24', GOT[0] + 0.011, GOT[1], { confidence: 0.2 }],
@@ -196,6 +194,8 @@ describe('streets from business addresses (#323)', () => {
     ...['Morii', 'Turnului', 'Ocnei', 'Avram Iancu', 'Cetății', 'Tribunei', 'Dealului', 'Lungă', 'Viilor', 'Rusciorului', 'Hipodromului', 'Semaforului', 'Rahovei', 'Livezii', 'Fagului', 'Teilor', 'Zorilor', 'Gării', 'Frigoriferului', 'Oțelarilor', 'Măgheranului', 'Dorobanților'].map((name, n): Place => ['RO', `Strada ${name} 4`, 'Sibiu', '550001', 45.79 + n / 1000, 24.15]),
     ...[3, 5, 7, 9, 11].map((n): Place => ['RO', `Sibiu ${n}`, 'Sibiu', '550001', 45.79 + n / 1000, 24.151]),
     ...[510, 512, 514, 516, 518].map((n): Place => ['RO', `Moisei ${n}`, 'Moisei', '437195', 47.65 + n / 100_000, 24.54]),
+    // Businesses of sixteen streets on one point: a geocoder gave up there (#392).
+    ...['Aspgatan', 'Björkgatan', 'Cedergatan', 'Drakgatan', 'Ekgatan', 'Furugatan', 'Grangatan', 'Hasselgatan', 'Idegatan', 'Järngatan', 'Klippgatan', 'Lindgatan', 'Månegatan', 'Norrgatan', 'Oxgatan', 'Parkgatan'].map((street, n): Place => ['SE', `${street} ${n + 1}`, 'Göteborg', '411 24', GOT[0] + 0.02, GOT[1] + 0.02]),
   ]
 
   it('gives one clean row per house, and stages it as an approximate one', async () => {

@@ -242,7 +242,7 @@ describe('BuildPoisJob (#145)', () => {
       ...Array.from({ length: 30 }, (_, i) => row(`mall${i}`, i % 5 ? `Limbecker Platz ${i}${i % 2 ? ', Laden' : ''}` : null, '45127', 51.4585, 7.0069)),
       // A hospital with a numbered street, and a building most of whose places name its street.
       ...['# Starr', '# Mb103', 'Rm M130', 'Ste J-130', 'Fl 16', '# Payson-6', '# Baker', '# F677', 'Box 141', '# Dept', '# Greenberg', '# Lobby'].map((unit, i) => row(`hospital${i}`, `525 E 68th St ${unit}`, '10065-4870', 40.76469, -73.95396)),
-      ...Array.from({ length: 24 }, (_, i) => row(`tower${i}`, i < 12 ? `${streets[i]} 3` : 'Mainzer Landstraße 1', '60329', 50.11, 8.66)),
+      ...Array.from({ length: 26 }, (_, i) => row(`tower${i}`, i < 12 ? `${streets[i]} 3` : 'Mainzer Landstraße 1', '60329', 50.11, 8.66)),
       // A city's middle holds twelve lost ones; the rest of its postcode is fine.
       ...streets.map((s, i) => row(`middle${i}`, `${s} 5`, '10117', 52.52, 13.405)),
       ...Array.from({ length: 20 }, (_, i) => row(`berlin${i}`, `Friedrichstraße ${i}`, '10117', 52.51 + i / 1000, 13.39)),
@@ -259,7 +259,7 @@ describe('BuildPoisJob (#145)', () => {
       counts[kind][misplaced ? 1 : 0]++
     }
     // Kept and left out.
-    expect(counts).toEqual({ lost: [0, 120], alone: [0, 40], mall: [30, 0], hospital: [12, 0], tower: [24, 0], middle: [0, 12], berlin: [20, 0], nine: [9, 0] })
+    expect(counts).toEqual({ lost: [0, 120], alone: [0, 40], mall: [30, 0], hospital: [12, 0], tower: [26, 0], middle: [0, 12], berlin: [20, 0], nine: [9, 0] })
   })
 
   it('keeps approved countries above the cut-off, sorted and the same on every run', async () => {
