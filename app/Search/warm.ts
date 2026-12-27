@@ -50,6 +50,11 @@ export function typedOnTheWay(word: string, after: readonly string[]): string[] 
   return [...new Set(whole.flatMap(text => Array.from(text, (_, i) => text.slice(0, i + 1))).filter(text => !text.endsWith(' ')))]
 }
 
+/** The first letter of the name that follows: `rue a` to `rue z`, `rue de la a` to `rue de la z`. */
+export function nextLetters(word: string, after: readonly string[]): string[] {
+  return [word, ...after.map(next => `${word} ${next}`)].flatMap(text => LETTERS.map(letter => `${text} ${letter}`))
+}
+
 export interface AskOptions {
   /** Asks for a text as someone in `country` types it. A failure is one search not kept. */
   ask: (q: string, country?: string) => Promise<unknown>
@@ -75,6 +80,7 @@ export async function askFirstWords(first: readonly FirstWords[], options: AskOp
     await sleep(took)
     return took
   }
+  const slow: Array<{ country?: string, texts: string[] }> = []
   for (const { country, words, after } of first) {
     for (const word of words) {
       if (options.isOver?.()) return asked
@@ -85,6 +91,15 @@ export async function askFirstWords(first: readonly FirstWords[], options: AskOp
         if (text.length > 1 && text !== word) await time(text, country)
         await time(`1 ${text}`, country)
       }
+      if (word.length > 2) slow.push({ country, texts: nextLetters(word, after) })
+    }
+  }
+  // What everyone types comes first, and the letter after it when all of that is known.
+  for (const { country, texts } of slow) {
+    for (const text of texts) {
+      if (options.isOver?.()) return asked
+      await time(text, country)
+      await time(`1 ${text}`, country)
     }
   }
   return asked

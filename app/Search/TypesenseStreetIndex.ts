@@ -717,7 +717,9 @@ export class TypesenseStreetIndex implements StreetIndex {
   /**
    * One request to the engine, a result per search. The server refuses a whole
    * search that asks for more than a page (`max-per-page`, config/cloud.ts), so
-   * one that does is asked page by page in the same request.
+   * one that does is asked page by page in the same request. What two readings
+   * share is asked once: `avenida doctor k` and `avenida dr k` both look for
+   * the `k`, and the engine works through a request one search at a time.
    */
   private async askPages(searches: SearchEngineMultiSearchQuery[], signal: AbortSignal, { onEngineSearches }: SearchOptions = {}): Promise<{ results: SearchEngineMultiSearchResult[] }> {
     const size = this.settings.maxPerPage
@@ -730,17 +732,19 @@ export class TypesenseStreetIndex implements StreetIndex {
     const asked = performance.now()
     const keys = pages.map(({ search }) => JSON.stringify(search))
     const kept = await Promise.all(keys.map(key => this.costly.get<SearchEngineMultiSearchResult>(key)))
-    const missing = pages.filter((_, i) => !kept[i])
+    const firstOf = new Map<string, number>()
+    const missing = pages.filter((_, i) => !kept[i] && !firstOf.has(keys[i]!) && !!firstOf.set(keys[i]!, firstOf.size))
     const found = missing.length ? (await this.driver.multiSearch(missing.map(p => p.search), {}, { signal })).results : []
-    const answers = kept.map(answer => answer ?? found.shift()!)
+    const answers = kept.map((answer, i) => answer ?? found[firstOf.get(keys[i]!)!]!)
+    const isAsked = (i: number): boolean => !kept[i] && keys.indexOf(keys[i]!) === i
     for (const [i, answer] of answers.entries()) {
-      if (!kept[i] && answer && !answer.error && answer.processingTimeMs >= this.settings.costlyMs) await this.costly.set(keys[i]!, answer)
+      if (isAsked(i) && answer && !answer.error && answer.processingTimeMs >= this.settings.costlyMs) await this.costly.set(keys[i]!, answer)
     }
     onEngineSearches?.({
       ms: performance.now() - asked,
       searches: pages.map(({ search }, i) => {
         const answer = answers[i]
-        return { q: String(search.q), fields: String(search.query_by), prefix: String(search.prefix), ...(search.filter_by ? { filter: String(search.filter_by) } : {}), found: totalHits(answer), ms: answer && !answer.error && !kept[i] ? answer.processingTimeMs : 0 }
+        return { q: String(search.q), fields: String(search.query_by), prefix: String(search.prefix), ...(search.filter_by ? { filter: String(search.filter_by) } : {}), found: totalHits(answer), ms: answer && !answer.error && isAsked(i) ? answer.processingTimeMs : 0 }
       }),
     })
     if (pages.length === searches.length)
@@ -859,8 +863,9 @@ export class TypesenseStreetIndex implements StreetIndex {
       else if (read.every(result => result && !result.error) && totalHits(read[0]) > read.reduce((sum, result) => sum + (result?.hits?.length ?? 0), 0)) short.push({ entry, read })
     }
     // Outside a city few streets are called avenue, or `ulica`: those near the point are read, all of them. Looking for a
-    // word that begins with `k` beside it takes the engine up to 900 ms there, and finds no other (#343).
-    const begun = short.filter(({ entry }) => entry.start && !entry.inAWord && !COMMON_WORDS.has(entry.start))
+    // word that begins with `k` beside it takes the engine up to 900 ms there, and finds no other (#343). A letter may be
+    // short for a type as well (`piazza del f`, `avenue g`), and two of them are in too many names (`rue de`).
+    const begun = short.filter(({ entry }) => entry.start && !entry.inAWord && (entry.start.length === 1 || !COMMON_WORDS.has(entry.start)))
     if (begun.length) {
       const { letterHintDepth: depth, letterHintPages: most } = this.settings
       const first = await this.guarded('search', signal => this.askPages(begun.map(({ entry }) => ({ index: collection, ...entry.names })), signal, options), options.signal)

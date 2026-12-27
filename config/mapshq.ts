@@ -372,7 +372,7 @@ const mapshq = {
      * long they took (#343). At most so many of them, and so many bytes.
      */
     costlyMs: 50,
-    costlyEntries: 2000,
+    costlyEntries: 5000,
     costlyBytes: 64 * 1024 * 1024,
     /**
      * Calls to Typesense at once from this process; past it they wait their
