@@ -246,6 +246,39 @@ describe('the former towns of Canadian cities (production: "boulevard saint-jose
     expect(by(after, 'Rue Notre-Dame').locality).toEqual(['gatineau'])
     expect(after.map(d => [d.id, d.d_street, d.d_locality]).sort()).toEqual(before.map(d => [d.id, d.d_street, d.d_locality]).sort())
   })
+
+  it('shows an address in a county with the town of its postcode (#316)', async () => {
+    const buildDir = join(dir, 'counties')
+    const stage = join(buildDir, 'stage', 'country=CA')
+    mkdirSync(stage, { recursive: true })
+    const rows: Array<[string, string | null, string, string]> = [
+      ...Array.from({ length: 6 }, (_, i) => ['Bowden', 'T0M 0K0', '20 Avenue', String(100 + i)] as [string, string, string, string]),
+      // One house of a neighbour's: not enough to name a code.
+      ['Delburne', 'T0M 0V0', '21 Avenue', '1'],
+      ['Mountain View County', 'T0M0K0', 'Range Road 10', '5'], ['Red Deer County', 'T0M 0V0', 'Range Road 230', '6'],
+      // A town's own codes are GeoNames', and a county is no town there either.
+      ['Parkland County', 'T7Y 2A1', 'Range Road 10', '7'], ['Red Deer County', 'T4E 1A1', 'Range Road 280', '8'], ['Brazeau County', null, 'Range Road 65', '9'],
+    ]
+    const staged = rows.map(([locality, postcode, street, number], i) => {
+      const row: Partial<Record<keyof StagingRow, string>> = {
+        source_slug: '\'overture-ca-ab\'', source_id: lit(`r${i}`), country: '\'CA\'', region: '\'AB\'', locality: lit(locality), postcode: lit(postcode),
+        street: lit(street), number: lit(number), lat: `${51.9 + i / 1000}::DOUBLE`, lon: '-114.0::DOUBLE', placement: '\'rooftop\'', retired: 'false',
+      }
+      return `(${STAGING_COLUMN_NAMES.map(column => row[column as keyof StagingRow] ?? 'NULL::VARCHAR').join(', ')})`
+    })
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${staged.join(', ')}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+    const alberta = [['T7Y', 'Spruce Grove South'], ['T4E', 'Red Deer County'], ['T1Z', 'Rocky View']].map(([code, name]) => ['CA', code, name, 'Alberta', 'AB', '', '', '', '', '53.5', '-114', '6'].join('\t')).join('\n')
+    const codes = join(dir, 'alberta')
+    const postTowns = await postTownsFile({ country: 'CA', cacheDir: codes, approved: APPROVED, fetch: answer(alberta, 'CA'), minCodes: 1 })
+    await conflateCountry({ buildDir, country: 'CA', sources: sourceTable([{ slug: 'overture-ca-ab', provider: 'overture' }]), postTowns })
+    await clusterCountry({ buildDir, country: 'CA' })
+    const docs = new TextDecoder().decode(Bun.zstdDecompressSync(await Bun.file(countryDocsFile(buildDir, 'CA')).bytes())).trim().split('\n').map(line => JSON.parse(line) as Record<string, any>)
+    expect(docs.filter(d => d.d_street.startsWith('Range')).map(d => [d.d_street, d.d_locality]).sort()).toEqual([
+      ['Range Road 10', 'Bowden'], ['Range Road 10', 'Spruce Grove'], ['Range Road 230', 'Red Deer County'], ['Range Road 280', 'Red Deer County'], ['Range Road 65', 'Brazeau County'],
+    ])
+    // The county still finds it.
+    expect(docs.find(d => d.d_locality === 'Bowden' && d.d_street === 'Range Road 10')!.locality).toEqual(['bowden', 'mountain view county'])
+  })
 })
 
 describe('the municipality of a postcode (#319, #357, #361)', () => {

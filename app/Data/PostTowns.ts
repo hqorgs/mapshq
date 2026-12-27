@@ -26,7 +26,11 @@
  * a street in Hull is filed under Gatineau, one in Sainte-Foy under Québec
  * (#324). People still write the old name. GeoNames gives it for the first
  * three characters of a postal code, and a Canadian street is found by it, and
- * keyed and shown as before.
+ * keyed and shown as before. In rural Alberta it names the county, for 61,000
+ * addresses, and people write the village of the post office: an address in
+ * Mountain View County, T0M 0K0, is in Bowden. The register's own houses in
+ * Bowden have that code too, so its rows name the town of a code
+ * (`codeTownsSql`), and GeoNames that of a town's own codes (#316).
  *
  * Finland, Switzerland, Luxembourg and Denmark name the village or the post
  * office, and people often write the municipality: Hyllykalliontie is in
@@ -81,7 +85,7 @@ interface PostTownCountry {
  * a code of their own (`Quebec Provincial Government`) and lists of towns are none.
  */
 const PART_OF_TOWN = '( (Inner|Outer|Upper|Lower))*( ((Mid-)?Riverbank|Outskirts|Extremities|RCM)| (North|South|East|West)(east|west)? Central| (Northeast|Northwest|Southeast|Southwest|North|South|East|West|Central))( (and|&) \\w+)?$'
-const NO_CANADIAN_TOWN = 'Government|Business Reply|PO Boxes|^Reserved|[,þ&]| and$'
+const NO_CANADIAN_TOWN = 'Government|Business Reply|PO Boxes|^Reserved|[,þ&]| and$| County$|^Rocky View$|^R[Mm] [Oo]f '
 
 function canadianTown(name: string): string {
   const town = `regexp_replace(trim(regexp_replace(${name}, '\\s*\\(.*$', '')), ${quoteSql(PART_OF_TOWN)}, '')`
@@ -116,6 +120,8 @@ const POST_TOWN_COUNTRIES: Readonly<Record<string, PostTownCountry>> = {
   HR: { minCodes: 290, codeLength: 5, column: 'column07', shown: false, town: croatianTown },
   BE: { minCodes: 550, codeLength: 4, shown: false },
 }
+/** A Canadian register's county or rural municipality: `Parkland County`, `County of Grande Prairie No. 1`, `MD of Greenview`, `Peace River Regional District`. */
+const CANADIAN_COUNTY = '( county|regional district)$|^(county|md|rm) of '
 const SHOWN_IN = Object.keys(POST_TOWN_COUNTRIES).filter(code => POST_TOWN_COUNTRIES[code]!.shown)
 
 /** A register's county, which many streets of the same name share. RE2 and JavaScript both read these. */
@@ -140,16 +146,19 @@ const writesPostalCity = (row: string): string => `${row}.country IN (${WRITES_P
 
 const inPostTownCountry = (row: string): string => `${row}.country IN (${SHOWN_IN.map(code => `'${code}'`).join(', ')})`
 
+const inCanadianCounty = (row: string): string => `(${row}.country = 'CA' AND regexp_matches(${row}.locality, '${CANADIAN_COUNTY}', 'i'))`
+
 /** The place that tells a row's street from others of its name; null when it names none. */
 export const keyTownSql = (row: string): string =>
-  `coalesce(CASE WHEN ${inPostTownCountry(row)} AND regexp_matches(${row}.locality, '${COUNTY}', 'i') THEN coalesce(${row}.postal_city, ${row}.post_town) END, ${row}.locality, ${row}.postal_city, CASE WHEN ${inPostTownCountry(row)} THEN ${row}.post_town END)`
+  `coalesce(CASE WHEN ${inCanadianCounty(row)} OR (${inPostTownCountry(row)} AND regexp_matches(${row}.locality, '${COUNTY}', 'i')) THEN coalesce(${row}.postal_city, ${row}.post_town) END, ${row}.locality, ${row}.postal_city, CASE WHEN ${inPostTownCountry(row)} THEN ${row}.post_town END)`
 
 /** The town an address is written with, for a ZIP code's own towns. */
 export const writtenTownSql = (row: string): string =>
-  `CASE WHEN ${writesPostalCity(row)} THEN coalesce(regexp_replace(${row}.postal_city, '${PART_LETTER}', ''), ${row}.locality) WHEN ${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i') OR lower(${row}.locality) = lower(coalesce(${row}.postal_city, ${row}.post_town)) || ' city') THEN coalesce(${row}.postal_city, ${row}.post_town, ${row}.locality) ELSE ${row}.locality END`
+  `CASE WHEN ${writesPostalCity(row)} THEN coalesce(regexp_replace(${row}.postal_city, '${PART_LETTER}', ''), ${row}.locality) WHEN ${inCanadianCounty(row)} OR (${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i') OR lower(${row}.locality) = lower(coalesce(${row}.postal_city, ${row}.post_town)) || ' city')) THEN coalesce(${row}.postal_city, ${row}.post_town, ${row}.locality) ELSE ${row}.locality END`
 
 const division = new RegExp(DIVISION, 'i')
 const partLetter = new RegExp(PART_LETTER)
+const canadianCounty = new RegExp(CANADIAN_COUNTY, 'i')
 
 export interface TownsOfStreet {
   country: string
@@ -169,6 +178,8 @@ export interface TownsOfStreet {
 export function shownTown({ country, locality, postalCity, municipality, postTown, village }: TownsOfStreet): string | undefined {
   if (postalCity && !(village && locality) && WRITES_POSTAL_CITY.includes(country))
     return postalCity.replace(partLetter, '')
+  if (country === 'CA' && locality && canadianCounty.test(locality))
+    return postalCity ?? postTown ?? locality
   if (!showsPostTown(country))
     return locality ?? postalCity ?? municipality ?? undefined
   // Scranton's register calls it `SCRANTON City`, and Idaho's capital is Boise City on paper (#375).
@@ -262,18 +273,38 @@ export function townOfFilledCodeSql(rows: string, postTowns: string): string {
     LEFT JOIN read_parquet(${quoteSql(postTowns)}) t ON t.postcode = CASE WHEN s.post_town IS NULL AND s.locality IS NULL AND s.postal_city IS NULL THEN left(trim(s.postcode), 5) END)`
 }
 
+/** A Canadian postal code without its space. */
+const FULL_CODE = (row: string): string => `upper(replace(${row}.postcode, ' ', ''))`
+/** A code names a town when so many addresses have it there, and nearly all of the ones that name a town. */
+const MIN_CODE_ADDRESSES = 5
+const MIN_CODE_SHARE = 0.9
+
+/** Countries whose register names a county for some addresses and the town of the same postcode for others (#316). */
+export const namesCounties = (country: string): boolean => country.toUpperCase() === 'CA'
+
+/** The DuckDB statement that writes `(code, town)`: the town the register's own rows give a postcode that county rows have. */
+export function codeTownsSql(rows: string, out: string): string {
+  return `COPY (
+  SELECT code, arg_max(town, n) AS town
+  FROM (SELECT ${FULL_CODE('s')} AS code, s.locality AS town, count(*) AS n FROM ${rows} s WHERE s.country = 'CA' AND s.postcode IS NOT NULL AND s.locality IS NOT NULL AND NOT ${inCanadianCounty('s')} GROUP BY ALL)
+  WHERE length(code) = 6
+  GROUP BY code HAVING max(n) >= ${MIN_CODE_ADDRESSES} AND max(n) >= ${MIN_CODE_SHARE} * sum(n)
+  ORDER BY code
+) TO ${quoteSql(out)} (FORMAT parquet)`
+}
+
 /**
  * `rows` (a FROM clause) with a `post_town` column: the municipality of its settlement from
- * `settlementTowns` (app/Data/Settlements.ts), else the town of its code. `shownTown` shows it only
+ * `settlementTowns` (app/Data/Settlements.ts), else that of `codeTowns` for a row in a county, else the town of its code. `shownTown` shows it only
  * for a street with no other name. Each file has a key once. The joins have equalities only: with any other condition in
  * a left join DuckDB compares every row with every code, which 100M rows never get through.
  */
-export function postTownRowsSql(rows: string, postTowns?: string, settlementTowns?: string): string {
+export function postTownRowsSql(rows: string, postTowns?: string, settlementTowns?: string, codeTowns?: string): string {
   const length = `CASE s.country ${Object.entries(POST_TOWN_COUNTRIES).map(([code, { codeLength }]) => `WHEN '${code}' THEN ${codeLength}`).join(' ')} END`
   const code = `regexp_replace(trim(s.postcode), ${quoteSql(`^(${Object.values(POST_TOWN_COUNTRIES).flatMap(({ codePrefix }) => codePrefix ?? []).join('|')})`)}, '')`
   const ofCode = postTowns && `CASE WHEN (s.region IS NULL OR coalesce(t.region, s.region) = s.region) THEN t.town END`
-  const towns = [settlementTowns && 'm.town', ofCode].filter(Boolean)
+  const towns = [settlementTowns && 'm.town', codeTowns && 'c.town', ofCode].filter(Boolean)
   return `(SELECT s.*, ${towns.length ? `coalesce(${[...towns, 'NULL'].join(', ')})` : 'CAST(NULL AS VARCHAR)'} AS post_town FROM ${rows} s${settlementTowns
     ? ` LEFT JOIN read_parquet(${quoteSql(settlementTowns)}) m ON m.locality = s.locality AND m.postcode = coalesce(s.postcode, '') AND m.cell_lat = ${settlementCell('s.lat')} AND m.cell_lon = ${settlementCell('s.lon')}`
-    : ''}${postTowns ? ` LEFT JOIN read_parquet(${quoteSql(postTowns)}) t ON t.postcode = left(${code}, ${length})` : ''})`
+    : ''}${codeTowns ? ` LEFT JOIN read_parquet(${quoteSql(codeTowns)}) c ON c.code = CASE WHEN ${inCanadianCounty('s')} THEN ${FULL_CODE('s')} END` : ''}${postTowns ? ` LEFT JOIN read_parquet(${quoteSql(postTowns)}) t ON t.postcode = left(${code}, ${length})` : ''})`
 }
