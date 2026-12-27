@@ -398,10 +398,10 @@ describe('Typesense adapter (#46)', () => {
   })
 
   it('asks near the point first for a word that every street has (#343)', async () => {
-    for (const [text, words, start] of [['rue', 'rue'], ['calle', 'calle'], ['rue de', 'rue', 'de'], ['rue de la', 'rue de', 'la'], ['via r', 'via', 'r'], ['w m', 'w', 'm'], ['st ma', 'st', 'ma']] as Array<[string, string, string?]>)
+    for (const [text, words, start] of [['rue', 'rue'], ['calle', 'calle'], ['rue de', 'rue', 'de'], ['rue de la', 'rue de', 'la'], ['via r', 'via', 'r'], ['w m', 'w', 'm'], ['st ma', 'st', 'ma'], ['via v', 'via', 'v']] as Array<[string, string, string?]>)
       expect(onlyCommon(text.split(' '), true)).toEqual({ words: words.split(' '), ...(start ? { start } : {}) })
-    // Another word, the beginning of any, and letters that every name found has.
-    for (const text of ['rivoli', 'rue rivoli', 'elm st', 'de', 'n', 'via v', 'rue 5'])
+    // Another word, or the beginning of any.
+    for (const text of ['rivoli', 'rue rivoli', 'elm st', 'de', 'n', 'rue 5'])
       expect(onlyCommon(text.split(' '), true)).toBeUndefined()
 
     const doc = (n: number, name: string, kind = 'street', country = 'FR') => ({ id: `${name}${n}`, kind, name, locality: ['Paris'], country, location: [48.86, 2.35], importance: 0.5, _meta: { textMatch: 100, textMatchInfo: { tokens_matched: 1, typo_prefix_score: 0, num_tokens_dropped: 0 } } })
@@ -429,6 +429,14 @@ describe('Typesense adapter (#46)', () => {
     expect(de.calls).toEqual([[['*', 'true,true', 'cell'], ['*', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
     expect(de.names).toEqual(new Set(['Rue de Rivoli']))
 
+    // Every rue begins with the letter: another word has to, among four pages of them where the first streets have none.
+    const mixed = [...page('Rue de Paris', 40), ...page('Rue de Rennes', 10)]
+    const r = await asked('rue r', () => mixed)
+    expect(r.calls).toEqual([[['*', 'true,true', 'cell'], ['*', 'true,true', 'cell'], ['rue', 'false,false', 'kind']]])
+    expect(r.names).toEqual(new Set(['Rue de Rennes']))
+    const later = await asked('rue r', s => s.q === 'rue' ? mixed : page('Rue de Paris', 50))
+    expect(later.calls.slice(1)).toEqual([Array.from({ length: 4 }, () => ['rue', 'false,false', 'cell'])])
+    expect(later.names).toEqual(new Set(['Rue de Rennes']))
     // The first pages have few or none, for avenues come first there: the word is searched for near the point, the area gathered first.
     for (const first of [[...page('Rue de Lyon', 4), ...page('Cours Vitton', 46)], page('Avenue Foch', 50)]) {
       const lyon = await asked('rue', s => s.q === 'rue' ? page('Rue Garibaldi', 12) : s.offset ? page('Avenue Foch', 50) : first)
@@ -451,6 +459,21 @@ describe('Typesense adapter (#46)', () => {
     await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'rue rivoli', countries: ['FR'] }], { onEngineSearches: round => void rounds.push(round) })
     expect(rounds[0]!.searches).toEqual([{ q: 'rue rivoli', fields: 'name,name_alt,locality,postcodes,region', prefix: 'true,true,true,true,false', filter: 'country:=[`FR`]', found: 7, ms: 0 }])
     expect(rounds[0]!.ms).toBeGreaterThanOrEqual(0)
+  })
+
+  it('takes a half-typed letter for a word not typed yet, or where there is none for any (#343)', async () => {
+    const doc = (n: number, name: string) => ({ id: `${name}${n}`, kind: 'street', name, locality: ['Lyon'], country: 'FR', location: [45.76, 4.84], importance: 0.5, _meta: { textMatch: 100 } })
+    const page = (name: string, count: number) => Array.from({ length: count }, (_, n) => doc(n, name))
+    const names = async (hits: (s: Record<string, unknown>) => ReturnType<typeof page>, text = 'rue de r') => {
+      const { driver, calls } = fakeDriver({ found: 4000, hits })
+      const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, countries: ['FR'], dropTokens: true, limit: 10 }])
+      return { names: new Set(list!.map(hit => hit.document.name)), calls: calls.map(c => c.map(s => [s.q, s.offset])) }
+    }
+    // The first page is full of others, which all have the r of rue: the next pages are read, for a filter would leave them all.
+    const later = await names(s => s.offset === 100 ? page('Rue de la République', 12) : page('Rue de Paris', 50))
+    expect(later.calls.slice(1)).toEqual([[['rue de', 50], ['rue de', 100], ['rue de', 150]]])
+    expect(later.names).toEqual(new Set(['Rue de la République']))
+    expect((await names(() => page('Rue de Paris', 50))).names).toEqual(new Set(['Rue de Paris']))
   })
 
   it('gathers the streets near the point first only for words that every street has (#343)', async () => {

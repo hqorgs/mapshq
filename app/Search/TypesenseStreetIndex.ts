@@ -315,12 +315,18 @@ const STREETS_FIRST = `_eval(kind:=[${STREET_KINDS.filter(kind => kind !== 'stre
 /** Most towns that join the streets of a query that ends in two letters (`townsPage`). */
 const MAX_TOWNS_BEGUN = 5
 
-/** Whether a word of `fields` begins with `letter`, as Typesense matches a one-letter prefix there. */
-function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS)[number][], letter: string): boolean {
+/**
+ * Whether a word of `fields` begins with `letter`, as Typesense matches a
+ * one-letter prefix there. Not one of the words `typed` before it: for
+ * `rue de r` the engine is content with the `rue` of any street.
+ */
+function startsAWord(doc: StreetDocument, fields: readonly (typeof PREFIX_FIELDS)[number][], letter: string, typed: readonly string[] = []): boolean {
+  const used = typed.filter(word => word.startsWith(letter))
   for (const field of fields) {
     const value = doc[field]
     for (const text of Array.isArray(value) ? value : value ? [value] : []) {
-      if (tokenize(foldText(String(text))).some(word => word.startsWith(letter)))
+      const begun = tokenize(foldText(String(text))).filter(word => word.startsWith(letter))
+      if (used.reduce((left, word) => left - Number(begun.includes(word)), begun.length) > 0)
         return true
     }
   }
@@ -363,9 +369,8 @@ const COMMON_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
 /**
  * What a query of nothing but such words asks for (`nearFirst`): the names with
  * all of `words`, and a word that begins with `start` where the last one is a
- * letter or two (`rue de`, `via r`). Undefined for any other query, where one
- * of the words begins with those letters itself, as every name then does, and
- * for a last word of two letters alone, which may become any other (`de`).
+ * letter or two (`rue de`, `via r`). Undefined for any other query, and for a
+ * last word of two letters alone, which may become any other (`de`).
  */
 export function onlyCommon(tokens: readonly string[], prefix: boolean): { words: string[], start?: string } | undefined {
   const last = tokens[tokens.length - 1]
@@ -373,9 +378,7 @@ export function onlyCommon(tokens: readonly string[], prefix: boolean): { words:
   const words = begun ? tokens.slice(0, -1) : [...tokens]
   if (!words.length || !words.every(word => COMMON_WORDS.has(word)) || (!begun && last!.length < 3))
     return undefined
-  if (!begun)
-    return { words }
-  return words.some(word => word.startsWith(last!)) ? undefined : { words, start: last }
+  return begun ? { words, start: last } : { words }
 }
 
 /** Whether each of `tokens` is in the names of a large share of all streets: a common word, or while typing the first letter or two of any. */
@@ -718,7 +721,7 @@ export class TypesenseStreetIndex implements StreetIndex {
    * Letters after it are searched for alone, near the point: as a filter they
    * gather every word they begin in the whole index first (`via ro`: each
    * `road`). Not where they are such a word already: `de` is in millions of
-   * names as well. The towns with that name are asked for beside it. An avenue
+   * names as well, and any `rue` begins with the `r` of `rue r`. The towns with that name are asked for beside it. An avenue
    * or a boulevard counts for more than a rue (`Importance.ts`), so near Paris
    * the first pages have few: the words are searched for near the point then,
    * and where too few are near after all, the search goes on as typed.
@@ -735,14 +738,18 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (!common || !near.length) return []
       const { words, start } = common
       const names = this.namesPage(h, words, near, options.cutoffMs)
-      const streets = { ...names, q: start && !COMMON_WORDS.has(start) ? start : '*', prefix: fields.map(() => 'true').join(','), sort_by: STREETS_FIRST }
+      const inAWord = !!start && words.some(word => word.startsWith(start))
+      const streets = { ...names, q: start && !inAWord && !COMMON_WORDS.has(start) ? start : '*', prefix: fields.map(() => 'true').join(','), sort_by: STREETS_FIRST }
       const largest = this.townsPage(h, words, boxCells, options.cutoffMs)
       return [{
         h,
         tokens,
+        typed: words,
         start,
         fields,
-        words: { ...this.searchParams({ ...h, fields, prefix: !!start, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, start ? [...words, start] : words, near, options.cutoffMs), ...NOT_EXACT },
+        words: start && !inAWord
+          ? { ...this.searchParams({ ...h, fields, prefix: true, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, [...words, start], near, options.cutoffMs), ...NOT_EXACT }
+          : { ...names, limit: this.settings.letterHintDepth * (inAWord ? this.settings.letterHintPages : 1) },
         pages: Array.from({ length: NEAR_PAGES }, (_, page) => searches.push({ index: collection, ...streets, offset: page * this.settings.letterHintDepth }) - 1),
         ...(largest ? { towns: searches.push({ index: collection, ...largest }) - 1 } : {}),
       }]
@@ -752,10 +759,10 @@ export class TypesenseStreetIndex implements StreetIndex {
     const { letterHintEnough, perPage, buckets } = this.settings
     type Plan = typeof plan[number]
     // Each has the words as typed, so none matches better than another.
-    const named = ({ h, tokens, start, fields }: Plan, result: SearchEngineMultiSearchResult | undefined): StreetHit[] => !result || result.error
+    const named = ({ h, tokens, typed, start, fields }: Plan, result: SearchEngineMultiSearchResult | undefined): StreetHit[] => !result || result.error
       ? []
       : this.toHits((result.hits ?? []) as Array<Record<string, any>>, { ...h, fields, dropTokens: false }, tokens, 1, true)
-          .filter(hit => hit.matchedFields !== undefined && (!start || startsAWord(hit.document, fields, start)))
+          .filter(hit => hit.matchedFields !== undefined && (!start || startsAWord(hit.document, fields, start, typed)))
           .map(hit => ({ ...hit, textScore: 1 }))
     const enoughFor = ({ h }: Plan): number => Math.min(h.limit ?? perPage, letterHintEnough)
     const largest = (entry: Plan): StreetHit[] => named(entry, entry.towns === undefined ? undefined : results[entry.towns]).slice(0, MAX_TOWNS_BEGUN)
@@ -953,7 +960,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const hasEnough = (entry: typeof plan[number], i: number): boolean => {
       const { h, tokens, hint } = entry.p
       return this.toHits((results[i]?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false)
-        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, nameFields(h), hint!))
+        .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, nameFields(h), hint!, tokens.slice(0, -1)))
         .length >= Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
     }
     const fillsAnswer = (entry: typeof plan[number], i: number): boolean => totalHits(results[i]) <= (results[i]?.hits?.length ?? 0) || hasEnough(entry, i)
@@ -985,6 +992,15 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (found > depth * this.settings.letterHintPages) {
         entry.namesOnly = isAnswered(entry)
         if (entry.namesOnly) continue
+        // Every street found has the letter already, in a word typed before it: a filter leaves them all, so more are read.
+        if (entry.p.engine.tokens.some(word => word.startsWith(entry.p.hint!))) {
+          for (const i of entry.indices.filter(i => !fillsAnswer(entry, i))) {
+            for (let page = 2; page <= this.settings.letterHintPages; page++)
+              add(i, { ...searches[i]!, offset: (page - 1) * depth })
+          }
+          unsettled.push(entry)
+          continue
+        }
         const letter = prefixFilter(entry.p.hint!, prefixFields(entry.p.h))
         for (const i of entry.indices.filter(i => !fillsAnswer(entry, i))) {
           const search = searches[i]!
@@ -1099,13 +1115,18 @@ export class TypesenseStreetIndex implements StreetIndex {
         // them all, or, when none does and tokens may be dropped, the rest.
         const letter = entry.p.hint!
         const fields = prefixFields(entry.p.h)
-        const full = hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, fields, letter))
+        // In a word not typed yet, or where none has one, in any.
+        const having = (of: readonly StreetHit[], fields: readonly (typeof PREFIX_FIELDS)[number][]): StreetHit[] => {
+          const other = of.filter(hit => startsAWord(hit.document, fields, letter, entry.p.tokens.slice(0, -1)))
+          return other.length ? other : of.filter(hit => startsAWord(hit.document, fields, letter))
+        }
+        const full = having(hits.filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined), fields)
         // Out of time, nobody knows that none does.
         hits = full.length || !entry.p.h.dropTokens || entry.partial ? full : hits
         // Names with the letter fill the answer, so a street that only borrows it from its
         // town ("9th Avenue, Sacramento" for "9th s") is left out: ranking would mix it in.
         if (entry.namesOnly)
-          hits = hits.filter(hit => startsAWord(hit.document, nameFields(entry.p.h), letter))
+          hits = having(hits, nameFields(entry.p.h))
         const limit = entry.p.h.limit ?? this.settings.perPage
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
