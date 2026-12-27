@@ -15,7 +15,8 @@
  * phone, website or category. A record Foursquare contributed to is left out,
  * so its notice is not needed. One in 32 is held out (`HELD_OUT`), and
  * `bench:recall` (#319) asks only for those: it would measure the data
- * against itself otherwise.
+ * against itself otherwise. So is a point where a geocoder gave up and put
+ * businesses of many streets (#392).
  *
  * **Attached.** A business belongs to the nearest street of its match key, by
  * the points of the street's houses (`HOUSE_STREET_M`) or of a street without
@@ -48,13 +49,13 @@ import { canonicalText } from '../Search/CountryProfile'
 import { profileFor } from '../Search/profiles'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
-import { boundsFilter, overturePlacesPath, poiSourceSlug } from './Pois'
+import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { usStreetMatcher } from './TigerRanges'
 
 /** Bump when the output changes for the same input. */
-export const BUSINESS_HOUSES_VERSION = 2
+export const BUSINESS_HOUSES_VERSION = 3
 
 /** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
 export const HOUSE_STREET_M = 300
@@ -140,7 +141,7 @@ export function stageBusinessesSql(input: { places: string, country: string, out
   const first = profileFor(country)?.numberPosition !== 'last'
   const street = ['US', 'CA'].includes(country) ? `regexp_replace(part.street, ${quoteSql(UNIT_AFTER)}, '')` : 'part.street'
   return `COPY (
-  SELECT DISTINCT upper(replace(part.number, ' ', '')) AS number, trim(${street}) AS street, lat, lon
+  WITH houses AS (SELECT upper(replace(part.number, ' ', '')) AS number, trim(${street}) AS street, lat, lon, round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x
   FROM (
     SELECT regexp_extract(line, ${quoteSql(first ? NUMBER_FIRST : NUMBER_LAST)}, ${first ? `['number', 'street']` : `['street', 'number']`}) AS part, lat, lon
     FROM (
@@ -152,7 +153,12 @@ export function stageBusinessesSql(input: { places: string, country: string, out
         AND NOT ${HELD_OUT}
     )
   )
-  WHERE part.number <> '' AND NOT regexp_matches(part.number, '^0') AND length(trim(${street})) > 1
+  WHERE part.number <> '' AND NOT regexp_matches(part.number, '^0') AND length(trim(${street})) > 1),
+  -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql, #392).
+  lost AS (
+    SELECT y, x FROM (SELECT y, x, left(regexp_replace(strip_accents(lower(street)), '[^\\p{L}\\d]+', '', 'g'), 6) AS begun, count(*) AS n FROM houses GROUP BY ALL)
+    GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n))
+  SELECT DISTINCT number, street, lat, lon FROM houses ANTI JOIN lost USING (y, x)
   ORDER BY street, number, lat, lon
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd)`
 }

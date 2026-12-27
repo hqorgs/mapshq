@@ -89,6 +89,20 @@ describe('business addresses as house numbers (#322)', () => {
     expect(rows).toEqual(['1', '2', '3', '7'].map(number => ({ number, street: 'High Street', ...at })))
   })
 
+  it('leaves out the point where a geocoder gave up, and keeps a mall written in many ways (#392)', async () => {
+    const places = join(dir, 'lost.parquet')
+    const out = join(dir, 'lost-staged.parquet')
+    const streets = ['Kirchgasse', 'Mainzer Str.', 'Eichenweg', 'Harzweg', 'Deichweg', 'Bassumer Str.', 'Ringstr.', 'Am Markt', 'Schulstr.', 'Goethestr.']
+    await writePlaces(places, [
+      ...streets.map((street, i) => ({ line: `${street} ${i + 1}`, country: 'DE', lat: 49.87, lon: 8.92 })),
+      ...streets.map((_, i) => ({ line: `Centerstraße ${i + 1}`, country: 'DE', lat: 49.88, lon: 8.92 })),
+      { line: 'Kirchgasse 1', country: 'DE', lat: 52.5, lon: 13.4 },
+    ])
+    await duckdbExec(stageBusinessesSql({ places, country: 'DE', out }))
+    const rows = await Array.fromAsync(duckdbRows<{ street: string, n: number }>(`SELECT street, count(*)::INTEGER AS n FROM read_parquet('${out}') GROUP BY street ORDER BY street`))
+    expect(rows).toEqual([{ street: 'Centerstraße', n: 10 }, { street: 'Kirchgasse', n: 1 }])
+  })
+
   it('attaches numbers to streets without houses, and leaves a register\'s streets alone', async () => {
     const buildDir = join(dir, 'build')
     mkdirSync(join(buildDir, 'addresses'), { recursive: true })
