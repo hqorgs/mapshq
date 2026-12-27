@@ -107,8 +107,10 @@ the shared box, not for MapsHQ alone.
 - **The savings plan** saves 34% and was used to 99.95%.
 - **Cloudflare** is billed apart and is not in these figures.
 
-Two optional boxes are still list-price estimates: an EU replica (`m7g.xlarge`, #99), about $125, and a
-routing box (`m7g.large`, ADR 0006), about $58.
+Two optional boxes are still list-price estimates: an EU replica (#99), about $182, and a routing box
+(`m7g.large`, ADR 0006), about $58. The replica is an `m7g.xlarge` in Frankfurt ($0.1955 an hour on 27
+December, $143), 100 GB of gp3 ($10), an address ($4), Cloudflare's load balancing between the two ($20)
+and transfer between regions ($5).
 
 ## Scaling triggers
 

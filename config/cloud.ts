@@ -255,6 +255,14 @@ export const tsCloud: TsCloudConfig = {
         // set as secrets, never here. Quota admissions cross it in blocks of this many units.
         MAPS_METERING_LEASE_SIZE: '50',
       },
+      infrastructure: {
+        compute: {
+          // 4 vCPU, 16 GiB, arm64: a refresh takes Typesense to 5.4 GB beside 5.6 GB of address
+          // files. The disk holds two releases of 18.5 GB (docs/operations/capacity-and-cost.md).
+          size: 'm7g.xlarge',
+          disk: { size: 100, type: 'gp3', encrypted: true },
+        },
+      },
     },
   },
 

@@ -35,6 +35,11 @@ describe('EU replica support (#99)', () => {
     expect(eu?.region).toBe('eu-central-1')
     expect(eu?.variables?.MAPS_REPLICA_ROLE).toBe('replica')
     expect(eu?.variables?.MAPS_REGION).toBe('eu-central-1')
+    // Room for a refresh beside the address files, and for two releases on disk (ADR 0002).
+    expect(eu?.infrastructure?.compute?.size).toBe('m7g.xlarge')
+    expect(eu?.infrastructure?.compute?.disk?.size).toBeGreaterThanOrEqual(2 * 18.5 + 30)
+    // The shared host's own settings stay as they are.
+    expect(tsCloud.infrastructure?.compute?.size).toBe('m7g.large')
 
     const cost = multiRegionCostSummary()
     expect(cost.euReplicaDeltaUsd).toBeGreaterThan(0)
