@@ -474,6 +474,8 @@ function namesOf(town: StreetDocument, typed: string): string[] {
  * Sainte-Marie, for the engine completes a word to a few of those that start
  * with it. Undefined when most of the streets found have the word in their
  * name: `rue du gen` is General de Gaulle's street, not one in Gennevilliers.
+ * Two letters count where a street is named before them in a known country
+ * (`rue victor hugo pa`), and they are no region's code (`main st il`, #394).
  */
 function townBeingTyped(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns: BigTowns): { towns: string[], street: string } | undefined {
   if (search.prefix === false)
@@ -484,7 +486,9 @@ function townBeingTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
     if (n >= words.length)
       continue
     const tail = words.slice(-n).join(' ')
-    if (tail.length < MIN_TOWN_PREFIX || !/^[a-z]/.test(tail))
+    const two = /^[a-z]{2}$/.test(tail) && words.length > 2 && !!(search.countries?.length || reading.spokenIn?.length)
+      && !streets.some(({ document }) => document.region?.includes(tail))
+    if ((tail.length < MIN_TOWN_PREFIX && !two) || !/^[a-z]/.test(tail))
       continue
     const all = towns.startingWith(tail, search.countries)
     if (!all.length)
