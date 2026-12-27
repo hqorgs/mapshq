@@ -71,7 +71,9 @@ for a build. The production API is not involved.
 
 `ReapBuilderJob` runs every ten minutes on the host. For each run that is over it:
 
-- terminates the machine: finished, silent for `silenceMinutes` (90), or older than `maxAgeHours` (24);
+- terminates the machine: finished, silent for `silenceMinutes` (90), nothing new in its log for three hours
+  (`STILL_HOURS` in `app/Data/RemoteBuild.ts`: a build that hangs goes on reporting), or older than
+  `maxAgeHours` (24);
 - removes security groups and key pairs runs leaked;
 - reads the builder's own record of the build (`jobs/index-build/<run>/builds.json`) and copies its
   status, gate and steps onto the build row, or fails the row with the builder's error and the last
