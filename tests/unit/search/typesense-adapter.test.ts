@@ -552,23 +552,46 @@ describe('Typesense adapter (#46)', () => {
     expect(few.calls.flat().map(s => s.q)).not.toContain('white co')
 
     // The names of one spelling fill the answer, and the other has a single one.
-    const asked = async (harbours: number, name = 'Harbour Street') => {
-      const { driver, calls } = fakeDriver({ hits: s => String(s.q).startsWith('harbour') ? page(name, harbours) : page('Harbor Stables', 1) })
+    const isTowns = (s: Record<string, unknown>) => String(s.filter_by).startsWith('kind:=')
+    const asked = async (harbours: number, name = 'Harbour Street', town?: string) => {
+      const { driver, calls } = fakeDriver({ hits: s => isTowns(s) ? town ? [{ ...doc(0, town), kind: 'place' }] : [] : String(s.q).startsWith('harbour') ? page(name, harbours) : page('Harbor Stables', 1) })
       const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['harbour st', 'harbor st'].map(text => ({ text, countries: ['CA'], limit: 10 })))
       return { found: lists.map(list => list.length), typed: calls.flat().map(s => s.q).filter(q => String(q).endsWith(' st')) }
     }
     expect(await asked(12)).toEqual({ found: [10, 1], typed: [] })
-    // All there are, and called just that: few are enough. Else they are searched for as typed.
+    // All there are, and called just that, or going on so: few are enough.
     expect(await asked(3)).toEqual({ found: [3, 1], typed: [] })
-    expect((await asked(3, 'Harbour Stables')).typed).toEqual(['harbour st', 'harbor st'])
+    expect(await asked(3, 'Harbour Stables Road')).toEqual({ found: [3, 1], typed: [] })
+    // Not where a town is called Harbour, whose streets may be meant.
+    expect((await asked(3, 'Harbour Stables Road', 'Harbour')).typed).toEqual(['harbour st', 'harbor st'])
+    const old = fakeDriver({ hits: s => isTowns(s) ? [] : page('Old Harbour', 3) })
+    await new TypesenseStreetIndex(old.driver, { release: 'r1' }).search([{ text: 'harbour st', countries: ['CA'], limit: 10 }])
+    expect(old.calls.flat().map(s => s.q)).toContain('harbour st')
+
+    // A name that begins with the letters itself: another word has to.
+    const stephanie = fakeDriver({ hits: s => isTowns(s) ? [] : [doc(1, 'Stephanie Street'), doc(2, 'Stephanie Road')] })
+    const [stephanies] = await new TypesenseStreetIndex(stephanie.driver, { release: 'r1' }).search([{ text: 'stephanie st', countries: ['CA'], limit: 10 }])
+    expect(stephanies!.map(hit => hit.document.name)).toEqual(['Stephanie Street'])
+    expect(stephanie.calls).toHaveLength(1)
+
+    // A misspelt name of one word, with its type begun.
+    const walton = fakeDriver({ hits: s => Number(s.num_typos) && !isTowns(s) ? [doc(1, 'Walton Street'), doc(2, 'Walton Road')] : [] })
+    const [waltons] = await new TypesenseStreetIndex(walton.driver, { release: 'r1' }).search([{ text: 'wialton st', countries: ['CA'], limit: 10 }])
+    expect(waltons!.map(hit => hit.document.name)).toEqual(['Walton Street'])
+    expect(walton.calls.flat().map(s => s.q)).not.toContain('wialton st')
+
+    // Another spelling whose names take two pages.
+    const dundas = fakeDriver({ hits: s => isTowns(s) ? [] : page('Dundas Street', 84).slice(Number(s.offset ?? 0), Number(s.offset ?? 0) + 50), found: 84 })
+    await new TypesenseStreetIndex(dundas.driver, { release: 'r1' }).search(['dundas st', 'dunda s st'].map(text => ({ text, countries: ['CA'], limit: 10 })))
+    expect(dundas.calls.flat().map(s => s.q)).not.toContain('dunda s st')
   })
 
   it('answers two trailing letters from the names with the words before them, when a page has enough (#343)', async () => {
     expect(twoLetterStart(['elm', 'st'], true)).toBe('st')
     for (const [tokens, prefix] of [[['elm', 'st'], false], [['elm', 's'], true], [['elm', 'str'], true], [['st'], true], [['5', '10'], true]] as Array<[string[], boolean]>)
       expect(twoLetterStart(tokens, prefix)).toBeUndefined()
-    // Every name found has the letters already, or every street the word.
-    expect(twoLetterStart(['main', 'ma'], true)).toBeUndefined()
+    expect(twoLetterStart(['main', 'ma'], true)).toBe('ma')
+    // Every street has the word.
     expect(twoLetterStart(['st', 'ge'], true)).toBeUndefined()
 
     const doc = (n: number, name: string) => ({ id: `${name}${n}`, kind: 'street', name, locality: ['Chicago'], country: 'US', location: [41.88, -87.63], importance: 0.5, _meta: { textMatch: 100 } })
