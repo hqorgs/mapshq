@@ -1,5 +1,5 @@
 import type { SearchEngineDriver } from '@stacksjs/types'
-import type { StreetHypothesis } from '../../../app/Search/StreetIndex'
+import type { EngineRound, StreetHypothesis } from '../../../app/Search/StreetIndex'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -443,6 +443,14 @@ describe('Typesense adapter (#46)', () => {
     // Without a point nothing is near.
     const nowhere = await asked('rue', () => [], { proximity: undefined })
     expect(nowhere.calls).toHaveLength(1)
+  })
+
+  it('tells what the engine was asked, where one wants to know (#343)', async () => {
+    const { driver } = fakeDriver({ found: 7 })
+    const rounds: EngineRound[] = []
+    await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'rue rivoli', countries: ['FR'] }], { onEngineSearches: round => void rounds.push(round) })
+    expect(rounds[0]!.searches).toEqual([{ q: 'rue rivoli', fields: 'name,name_alt,locality,postcodes,region', prefix: 'true,true,true,true,false', filter: 'country:=[`FR`]', found: 7, ms: 0 }])
+    expect(rounds[0]!.ms).toBeGreaterThanOrEqual(0)
   })
 
   it('gathers the streets near the point first only for words that every street has (#343)', async () => {

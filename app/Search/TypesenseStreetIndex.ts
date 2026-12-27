@@ -649,7 +649,7 @@ export class TypesenseStreetIndex implements StreetIndex {
    * search that asks for more than a page (`max-per-page`, config/cloud.ts), so
    * one that does is asked page by page in the same request.
    */
-  private async askPages(searches: SearchEngineMultiSearchQuery[], signal: AbortSignal): Promise<{ results: SearchEngineMultiSearchResult[] }> {
+  private async askPages(searches: SearchEngineMultiSearchQuery[], signal: AbortSignal, { onEngineSearches }: SearchOptions = {}): Promise<{ results: SearchEngineMultiSearchResult[] }> {
     const size = this.settings.maxPerPage
     const pages = searches.flatMap((search, of) => {
       const count = Math.max(1, Math.ceil((search.limit ?? 0) / size))
@@ -657,7 +657,15 @@ export class TypesenseStreetIndex implements StreetIndex {
         ? [{ of, search }]
         : Array.from({ length: count }, (_, page) => ({ of, search: { ...search, limit: size, offset: (search.offset ?? 0) + page * size } }))
     })
+    const asked = performance.now()
     const answers = (await this.driver.multiSearch(pages.map(p => p.search), {}, { signal })).results
+    onEngineSearches?.({
+      ms: performance.now() - asked,
+      searches: pages.map(({ search }, i) => {
+        const answer = answers[i]
+        return { q: String(search.q), fields: String(search.query_by), prefix: String(search.prefix), ...(search.filter_by ? { filter: String(search.filter_by) } : {}), found: totalHits(answer), ms: answer && !answer.error ? answer.processingTimeMs : 0 }
+      }),
+    })
     if (pages.length === searches.length)
       return { results: answers }
     return {
@@ -740,7 +748,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       }]
     })
     if (!plan.length) return answered
-    const { results } = await this.guarded('search', signal => this.askPages(searches, signal), options.signal)
+    const { results } = await this.guarded('search', signal => this.askPages(searches, signal, options), options.signal)
     const { letterHintEnough, perPage, buckets } = this.settings
     type Plan = typeof plan[number]
     // Each has the words as typed, so none matches better than another.
@@ -767,7 +775,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       else if (read.every(result => result && !result.error) && totalHits(read[0]) > read.reduce((sum, result) => sum + (result?.hits?.length ?? 0), 0)) short.push({ entry, read })
     }
     if (short.length) {
-      const again = await this.guarded('search', signal => this.askPages(short.map(({ entry }) => ({ index: collection, ...entry.words })), signal), options.signal)
+      const again = await this.guarded('search', signal => this.askPages(short.map(({ entry }) => ({ index: collection, ...entry.words })), signal, options), options.signal)
       short.forEach(({ entry, read }, i) => {
         const near = nearOf(entry, [...read, again.results[i]])
         if (near.length >= enoughFor(entry)) answer(entry, near)
@@ -808,7 +816,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const page = this.townsPage(h, tokens.slice(0, -1), boxCells, options.cutoffMs)
       return { h, tokens, start, fields, indices, ...(page ? { towns: searches.push({ index: collection, ...page }) - 1 } : {}) }
     })
-    const { results } = await this.guarded('search', signal => this.askPages(searches, signal), options.signal)
+    const { results } = await this.guarded('search', signal => this.askPages(searches, signal, options), options.signal)
     const { letterHintDepth: depth, letterHintPages: most, letterHintEnough, perPage } = this.settings
     type Plan = typeof plan[number]
     const enoughFor = ({ h }: Plan): number => Math.min(h.limit ?? perPage, letterHintEnough)
@@ -844,7 +852,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       }
     }
     if (further.length) {
-      const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal), options.signal)
+      const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal, options), options.signal)
       for (const { entry, counted, rest, searches: asked } of further) {
         const pages = again.results.splice(0, asked.length)
         if (pages.every(result => !result.error) && wanted(entry, [...counted, ...pages]) >= enoughFor(entry))
@@ -908,7 +916,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       }
     }
 
-    const results = searches.length ? [...(await this.guarded('search', signal => this.askPages(searches, signal), options.signal)).results] : []
+    const results = searches.length ? [...(await this.guarded('search', signal => this.askPages(searches, signal, options), options.signal)).results] : []
 
     // Other kinds or countries took places on a full page (`starbucks`): ask
     // with the filter after all. With this many hits it costs little.
@@ -924,7 +932,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
     if (crowded.length) {
       try {
-        const streets = await this.guarded('search', signal => this.askPages(crowded.map(i => searches[i]!), signal), options.signal)
+        const streets = await this.guarded('search', signal => this.askPages(crowded.map(i => searches[i]!), signal, options), options.signal)
         crowded.forEach((i, n) => { results[i] = streets.results[n]! })
       }
       catch (error) {
@@ -1041,7 +1049,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     if (followUps.length) {
       try {
         for (let asked = followUps.splice(0); asked.length; asked = followUps.splice(0)) {
-          const again = await this.guarded('search', signal => this.askPages(asked.map(f => f.search), signal), options.signal)
+          const again = await this.guarded('search', signal => this.askPages(asked.map(f => f.search), signal, options), options.signal)
           asked.forEach((f, n) => f.apply(again.results[n]!))
           asked.forEach((f, n) => f.more?.(again.results[n]!).forEach(({ i, search }) => add(i, search)))
         }
@@ -1192,7 +1200,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       exclude_fields: 'cell,town',
       limit: ids.length,
       filter_by: `id:=[${ids.map(id => `\`${id}\``).join(',')}]`,
-    }], signal), options.signal)
+    }], signal, options), options.signal)
     const result = results[0]
     if (!result || result.error) throw new Error(`Typesense get failed: ${result?.error?.message ?? 'no result'}`)
     const byId = new Map<string, StreetDocument>()
@@ -1222,7 +1230,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         ...filters,
         ...(query.maxMeters !== undefined ? [`location:(${query.point.lat}, ${query.point.lng}, ${query.maxMeters / 1000} km)`] : []),
       ].join(' && '),
-    }], signal), options.signal)
+    }], signal, options), options.signal)
     const result = results[0]
     if (!result || result.error) throw new Error(`Typesense nearest failed: ${result?.error?.message ?? 'no result'}`)
     return (result.hits as Array<Record<string, any>>).map(hit => ({

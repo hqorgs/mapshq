@@ -147,6 +147,14 @@ describe('GET /v1/suggest (#53)', () => {
     const total = top.shares.reduce((sum: number, x: { weight: number }) => sum + x.weight, 0)
     expect(top.shares.reduce((sum: number, x: { part: string, weight: number }) => sum + x.weight * top[x.part], 0) / total).toBeCloseTo(top.blend, 12)
 
+    // What the engine was asked is for MapsHQ's own keys alone.
+    expect(body).not.toHaveProperty('debug_searches')
+    const internal = await testKey(['geocode', 'debug', 'internal'])
+    const own = await (await http.get('/v1/suggest', { query: { q: '1600 pennsy', debug: '1' }, headers: internal.headers })).json<Body & { debug_searches?: unknown[] }>()
+    expect(own.debug_searches).toBeArray()
+    const unasked = await (await http.get('/v1/suggest', { query: { q: '1600 pennsy' }, headers: internal.headers })).json()
+    expect(unasked).not.toHaveProperty('debug_searches')
+
     // Without debug=1 a debug key gets the ordinary answer.
     expect((await (await http.get('/v1/suggest', { query: { q: '1600 pennsy' }, headers })).json<{ debug?: unknown }>()).debug).toBeUndefined()
 

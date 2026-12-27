@@ -8,6 +8,7 @@
 //   gh workflow run load.yml -f queries='us@41.88,-87.63:main s|us/address:high st'
 // QUERIES asks only those searches, each "country:text" with an optional point
 // (`@lat,lng`) and types (`/address`), and shows the answers and the API's time.
+// One that ends in `?` also lists what the search engine was asked, and how long each search took it.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const BASE = process.env.BASE ?? 'https://api.mapshq.org'
@@ -424,6 +425,9 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
 
 /** What the API said its last answer took; a cached answer says nothing. */
 let apiTime = ''
+/** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts). */
+let engine: string[] = []
+interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number }> }
 const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
   const url = new URL(path, BASE)
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
@@ -434,7 +438,12 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const degraded = response.headers.get('x-mapshq-degraded') ? ' (degraded: part of the data could not be read)' : ''
-  const texts = ((await response.json()) as { results?: Array<{ text: string }> }).results?.map(r => r.text + degraded) ?? []
+  const body = await response.json() as { results?: Array<{ text: string }>, debug_searches?: Round[] }
+  engine = body.debug_searches?.flatMap(({ ms, searches }, i) => [
+    `round ${i + 1}: ${ms.toFixed(1)} ms`,
+    ...searches.map(s => `  ${s.ms} ms, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
+  ]) ?? []
+  const texts = body.results?.map(r => r.text + degraded) ?? []
   return texts.length || !degraded ? texts : [degraded.trim()]
 }
 
@@ -454,8 +463,9 @@ for (const query of QUERIES) {
   const at = query.indexOf(':')
   const [scope, q] = [query.slice(0, Math.max(0, at)), query.slice(at + 1).trim()]
   const [, countries = '', proximity = '', types = ''] = /^([a-z,]*)(?:@([-\d.,]+))?(?:\/([a-z,]+))?$/.exec(scope) ?? []
-  const got = await ask('/v1/suggest', { q, countries, proximity, types, limit: '5' }).catch(error => [String(error)])
-  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`)].join('\n'))
+  const explained = q.endsWith('?')
+  const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
+  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? engine.map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = ''] of checks)
