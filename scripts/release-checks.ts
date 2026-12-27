@@ -425,8 +425,9 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
 
 /** What the API said its last answer took; a cached answer says nothing. */
 let apiTime = ''
-/** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts). */
+/** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts), and what the host is short of. */
 let engine: string[] = []
+let host = ''
 interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number }> }
 const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
   const url = new URL(path, BASE)
@@ -438,7 +439,8 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const degraded = response.headers.get('x-mapshq-degraded') ? ' (degraded: part of the data could not be read)' : ''
-  const body = await response.json() as { results?: Array<{ text: string }>, debug_searches?: Round[] }
+  const body = await response.json() as { results?: Array<{ text: string }>, debug_searches?: Round[], debug_host?: unknown }
+  host = body.debug_host ? JSON.stringify(body.debug_host) : ''
   engine = body.debug_searches?.flatMap(({ ms, searches }, i) => [
     `round ${i + 1}: ${ms.toFixed(1)} ms`,
     ...searches.map(s => `  ${s.ms} ms, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
@@ -465,7 +467,7 @@ for (const query of QUERIES) {
   const [, countries = '', proximity = '', types = ''] = /^([a-z,]*)(?:@([-\d.,]+))?(?:\/([a-z,]+))?$/.exec(scope) ?? []
   const explained = q.endsWith('?')
   const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
-  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? engine.map(line => `    | ${line}`) : [])].join('\n'))
+  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = ''] of checks)

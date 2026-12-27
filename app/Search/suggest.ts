@@ -28,6 +28,7 @@ import type { ResultCandidate } from './format'
 import type { PostcodeRecord } from './postcodes'
 import type { ResultEnvelope } from './types'
 import { ApiError } from '../Support/ApiError'
+import { hostReport } from '../Support/hostReport'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { isAtPostcode } from './atPostcode'
@@ -121,7 +122,7 @@ export interface SuggestRequest {
   params: GeoParams
   /** Attach ranking score parts (secret keys only; the action decides). */
   debug?: boolean
-  /** Also answer what the engine was asked and how long it took (`debug_searches`): for MapsHQ's own keys. */
+  /** Also answer what the engine was asked and how long it took (`debug_searches`), and what the host is short of (`debug_host`): for MapsHQ's own keys. */
   engine?: boolean
   /**
    * The query is finished, not being typed (`/v1/search`): its last word is
@@ -1231,7 +1232,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (request.debug)
     (body as ResultEnvelope & { debug?: DebugEntry[] }).debug = ranked.slice(0, publicIds.length).map((r, i) => debugEntry(r, publicIds[i]!, hypotheses[r.hypothesis ?? 0]))
   if (request.engine)
-    (body as ResultEnvelope & { debug_searches?: EngineRound[] }).debug_searches = engine
+    Object.assign(body, { debug_searches: engine, debug_host: hostReport() })
   lap('format')
 
   return { body, timings, degraded: tier1Result.degraded || townsDegraded || degraded || unitsDegraded, ...(release ? { release } : {}) }

@@ -64,6 +64,11 @@ C=$(ls -d '/sys/fs/cgroup/system.slice/system-mapshq\x2dmain.slice/'*.service | 
 grep '^anon ' "$C/memory.stat"; cat "$C/memory.swap.current" "$C/memory.high" "$C/memory.pressure"
 ```
 
+Without a login on the host: `/v1/suggest` with `debug=1` and a key with the `internal` scope answers
+the same figures in `debug_host`, with the engine's memory, the load, and how much of the time
+something waited for the CPU, the disk or memory. The `Load test & latency budget` workflow prints
+them for a query that ends in `?`.
+
 `anon` plus swap is what it needs. If that is steady and above the limit, raise the limit. A process that
 keeps growing until it is killed is a leak: open an issue with the BugHQ and journal evidence,
 and restart it meanwhile.
