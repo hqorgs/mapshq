@@ -96,6 +96,6 @@ describe('Ireland\'s valuation list (#381)', () => {
     const staged = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT number, placement FROM read_parquet('${stagedFile(join(dir, 'build'), 'IE', 'ie-valuation')}') WHERE number IS NOT NULL`))
     expect(staged).toEqual([{ number: '10', placement: 'parcel' }])
 
-    await expect(prepareIrishValuation({ ...options, dir: join(dir, 'few') })).rejects.toThrow('at least 70000 expected')
+    await expect(prepareIrishValuation({ ...options, dir: join(dir, 'few') })).rejects.toThrow('at least 60000 expected')
   })
 })
