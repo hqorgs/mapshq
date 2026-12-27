@@ -1051,12 +1051,14 @@ export class TypesenseStreetIndex implements StreetIndex {
     // for avenue). If not ("west k"), the engine looks for the letter itself,
     // as a filter: a page of a word this common costs as much as the first, and
     // three more of them left no time for an answer (#262).
-    const hasEnough = (entry: typeof plan[number], i: number): boolean => {
+    const enoughFor = ({ p }: typeof plan[number]): number => Math.min(p.h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
+    const namesWith = (entry: typeof plan[number], result: (typeof results)[number] | undefined): number => {
       const { h, tokens, hint } = entry.p
-      return this.toHits((results[i]?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false)
+      return this.toHits((result?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, false)
         .filter(hit => !hit.droppedTokens && hit.matchedFields !== undefined && startsAWord(hit.document, nameFields(h), hint!, tokens.slice(0, -1)))
-        .length >= Math.min(h.limit ?? this.settings.perPage, this.settings.letterHintEnough)
+        .length
     }
+    const hasEnough = (entry: typeof plan[number], i: number): boolean => namesWith(entry, results[i]) >= enoughFor(entry)
     const fillsAnswer = (entry: typeof plan[number], i: number): boolean => totalHits(results[i]) <= (results[i]?.hits?.length ?? 0) || hasEnough(entry, i)
     // Enough around the point are an answer, beside the country's first page (#343).
     const isAnswered = (entry: typeof plan[number]): boolean => (entry.indices.length > 1 && hasEnough(entry, entry.indices[0]!)) || entry.indices.every(i => fillsAnswer(entry, i))
@@ -1106,12 +1108,13 @@ export class TypesenseStreetIndex implements StreetIndex {
           }
           // The page may be full of the streets of a town with that word (Oak Park for "oak s"), so the names are
           // looked through before the filter, which takes near a point up to a second (#343). Then three more pages
-          // of them, where one is quick: for "rue d" in Canada 60 ms each, and the filter 525.
+          // of them, where one is quick and has its share: for "rue d" in Canada 60 ms each, and the filter 525.
           const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.namesPage(entry.p.h, entry.p.engine.tokens)
           const names = { ...search, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold }
           const asTyped = (): Asked[] => fillsAnswer(entry, i) || isAnswered(entry) ? [] : [{ i, search: filtered }]
           const deeper = (first: (typeof results)[number]): Asked[] => {
-            if (first.error || totalHits(first) <= depth || first.processingTimeMs > this.settings.letterHintPageMs || Number(search.limit) !== depth) return asTyped()
+            if (first.error || totalHits(first) <= depth || first.processingTimeMs > this.settings.letterHintPageMs || Number(search.limit) !== depth
+              || namesWith(entry, first) * this.settings.letterHintPages < enoughFor(entry)) return asTyped()
             const count = Math.min(this.settings.letterHintPages, Math.ceil(totalHits(first) / depth)) - 1
             // Once, after the last of them.
             return asTyped().length ? Array.from({ length: count }, (_, page) => ({ i, search: { ...names, offset: (page + 1) * depth }, ...(page === count - 1 ? { more: asTyped } : {}) })) : []
