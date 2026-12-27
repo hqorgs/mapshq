@@ -131,7 +131,8 @@
       "inOverture": true,
       "address": {
         "sources": [
-          "overture-mx-inegi"
+          "overture-mx-inegi",
+          "inegi-mx-denue"
         ]
       },
       "street": {
@@ -151,7 +152,7 @@
       },
       "expectedLevel": "rooftop",
       "knownGaps": [
-        "15.7M of 30.7M Overture rows have no house number (B0), so about half of Mexican results resolve at street level."
+        "15.7M of 30.7M Overture rows have no house number (B0), so many Mexican results resolve at street level. INEGI's directory of businesses adds the house numbers of about a million of them, at approximate positions (#383)."
       ],
       "owners": [
         "M22",
@@ -172,7 +173,8 @@
       "licenceRows": [
         "S11",
         "S30",
-        "S48"
+        "S48",
+        "S87"
       ]
     },
     {
@@ -2212,12 +2214,14 @@
       "inOverture": false,
       "address": {
         "sources": [
+          "tailte-ie-valuation",
           "overture-business-ie",
           "osm-ie"
         ]
       },
       "street": {
         "sources": [
+          "tailte-ie-valuation",
           "overture-business-ie",
           "osm-ie"
         ]
@@ -2233,7 +2237,7 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "No open address register. The guaranteed level is place: GeoNames, and the towns and 50,380 townlands of the National Placenames Gazetteer (#356), which are the address outside towns. Streets and house numbers are known only where a business has its address (Overture places, #323): about 21,000 houses, at approximate positions. Most side streets are missing.",
+        "No open address register. The guaranteed level is place: GeoNames, and the towns and 50,380 townlands of the National Placenames Gazetteer (#356), which are the address outside towns. Streets and house numbers come from the valuation list of commercial property (#381) and from businesses (Overture places, #323), at approximate positions. Side streets with homes only are missing.",
         "The separate OSM gap layer would add streets and house numbers where OSM has address tags, pending counsel review (#27).",
         "An open national register published as an EU high-value dataset would replace OSM; #27 checks first.",
         "Eircode (the national postcode database) is not open; postcodes are not available."
@@ -2258,7 +2262,8 @@
         "S30",
         "S31",
         "S48",
-        "S82"
+        "S82",
+        "S86"
       ]
     },
     {
@@ -3103,6 +3108,21 @@
       "licenseUrl": "https://www.inegi.org.mx/contenidos/inegi/doc/terminos_info.pdf",
       "attributionText": "Fuente: INEGI, Censos Económicos, {updated}. Transformed by MapsHQ; not an INEGI product.",
       "notes": "INEGI may change its terms at any time."
+    },
+    {
+      "shareAlike": false,
+      "slug": "inegi-mx-denue",
+      "name": "Directory of economic units (DENUE, INEGI): addresses",
+      "country": "MX",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S87",
+      "status": "conditional",
+      "licenseSpdx": "LicenseRef-INEGI-Libre-Uso",
+      "licenseName": "Términos de Libre Uso de la Información del INEGI",
+      "licenseUrl": "https://www.inegi.org.mx/contenidos/inegi/doc/terminos_info.pdf",
+      "attributionText": "Fuente: INEGI, Directorio Estadístico Nacional de Unidades Económicas (DENUE), {updated}. Transformed by MapsHQ; not an INEGI product.",
+      "notes": "House numbers for streets known from INEGI's addresses, approximate (#383). Only the street, the outside number and the position are read: no name, activity, phone or e-mail."
     },
     {
       "shareAlike": false,
@@ -4448,6 +4468,21 @@
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "attributionText": "© Tailte Éireann, licensed under CC BY 4.0",
       "notes": "Centres of population and townlands, with English and Irish names and the county (#356). Names are recased from capitals, and places GeoNames has are merged with it."
+    },
+    {
+      "shareAlike": false,
+      "slug": "tailte-ie-valuation",
+      "name": "Valuation list: addresses of commercial property (Tailte Éireann)",
+      "country": "IE",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S86",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "© Tailte Éireann, licensed under CC BY 4.0",
+      "notes": "Address lines and point only (#381): no valuation, no use, no occupier and no Eircode, which has a licence of its own. Streets are recased and their towns looked up. Approximate positions."
     },
     {
       "shareAlike": false,

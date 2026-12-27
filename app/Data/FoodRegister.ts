@@ -27,8 +27,6 @@ import { quoteSql } from './Staging'
 
 /** `DataSource` slug of the register. */
 export const FOOD_REGISTER_SOURCE = 'fsa-gb-food-hygiene'
-/** The countries it covers. */
-export const FOOD_REGISTER_COUNTRIES: ReadonlySet<string> = new Set(['GB'])
 export const FOOD_REGISTER_URL = 'https://api.ratings.food.gov.uk/Authorities'
 const fileUrl = (code: string): string => `https://ratings.food.gov.uk/OpenDataFiles/FHRS${code}en-GB.json`
 

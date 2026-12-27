@@ -2,7 +2,7 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { buildConfig, buildDir, failBuild, loadBuild, markStep, sourceCacheDir } from '../Data/BuildProgress'
 import { AGREEING_M, buildBusinessHouses, businessesAgree, businessSourceRelease, clearedRelease } from '../Data/BusinessHouses'
-import { FOOD_REGISTER_COUNTRIES, FOOD_REGISTER_SOURCE, FOOD_REGISTER_URL, prepareFoodRegister } from '../Data/FoodRegister'
+import { HOUSE_REGISTERS } from '../Data/HouseRegisters'
 import { attachSourceReleases } from '../Data/Orchestration'
 
 export interface BuildBusinessHousesPayload {
@@ -30,7 +30,6 @@ export default new Job({
     const started = performance.now()
     const build = loadBuild(payload.indexBuildId)
     const country = payload.country.toUpperCase()
-    const { foodRegisterVersion } = buildConfig()
     const overtureRelease = payload.overtureRelease ?? buildConfig().overtureRelease
 
     await markStep(build, country, 'businesses', 'running')
@@ -40,14 +39,17 @@ export default new Job({
         log.info(`[job] BuildBusinessHousesJob ${country}: no places source cleared for ingest`)
       }
       else {
-        const registerId = FOOD_REGISTER_COUNTRIES.has(country) ? await clearedRelease(FOOD_REGISTER_SOURCE, foodRegisterVersion, FOOD_REGISTER_URL) : null
+        const list = HOUSE_REGISTERS[country]
+        const version = list?.version() ?? ''
+        const registerId = list ? await clearedRelease(list.slug, version, list.url) : null
         await attachSourceReleases(build.id as number, registerId === null ? [releaseId] : [releaseId, registerId])
-        const register = registerId === null
+        const register = !list || registerId === null
           ? undefined
-          : { file: await prepareFoodRegister({ version: foodRegisterVersion, dir: sourceCacheDir('food-register', foodRegisterVersion) }), slug: FOOD_REGISTER_SOURCE, version: foodRegisterVersion }
+          : { file: await list.prepare({ version, dir: sourceCacheDir(list.name, version) }), slug: list.slug, version }
         const { skipped, report } = await buildBusinessHouses({ buildDir: buildDir(build.release as string), country, overtureRelease, ...register ? { register } : {} })
-        const share = report.compared ? `${(100 * report.agreeing / report.compared).toFixed(1)}% of ${report.compared.toLocaleString()} known houses within ${AGREEING_M} m of the register` : 'no register to compare with'
-        log.info(`[job] BuildBusinessHousesJob ${country}${skipped ? ' (current, kept)' : ''}: ${report.houses.toLocaleString()} houses from ${report.read.toLocaleString()} businesses, ${report.onStreet.toLocaleString()} of them on a known street; ${share}${businessesAgree(report) ? '' : ', too few, so none are used'}; ${((performance.now() - started) / 1000).toFixed(1)} s`)
+        const share = (compared: number, agreeing: number): string => compared ? `${(100 * agreeing / compared).toFixed(1)}% of ${compared.toLocaleString()} known houses within ${AGREEING_M} m of the register${businessesAgree({ compared, agreeing }) ? '' : ', too few, so none are used'}` : 'no register to compare with'
+        const listed = register ? `; ${report.registerHouses.toLocaleString()} from ${register.slug}, ${share(report.registerCompared, report.registerAgreeing)}` : ''
+        log.info(`[job] BuildBusinessHousesJob ${country}${skipped ? ' (current, kept)' : ''}: ${report.houses.toLocaleString()} houses from ${report.read.toLocaleString()} businesses, ${report.onStreet.toLocaleString()} of them on a known street; ${share(report.compared, report.agreeing)}${listed}; ${((performance.now() - started) / 1000).toFixed(1)} s`)
       }
       await markStep(build, country, 'businesses', 'done')
     }

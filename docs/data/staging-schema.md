@@ -100,6 +100,7 @@ After writing, the file's own schema is checked again before it is moved into pl
 | `us-nad` | `nad`, slug `nad-us` only | The USDOT NAD, compile from `MAPS_US_NAD_VERSION`; see docs/data/us-coverage.md |
 | `us-cities` | `national`, the slugs in `US_CITY_SOURCES` only | Address files US cities publish themselves, snapshot from `MAPS_US_CITIES_VERSION`; see docs/data/us-coverage.md |
 | `ca-cities` | `national`, the slugs in `CA_CITY_SOURCES` only | Address files Canadian municipalities publish themselves, snapshot from `MAPS_CA_CITIES_VERSION`; a village municipality's rows name no place and take the nearest registered house's |
+| `ie-valuation` | `national`, slug `tailte-ie-valuation` only | Streets and houses of Ireland's valuation list, snapshot from `MAPS_IE_VALUATION_VERSION`; see below |
 | `ni-streets` | `national`, slug `osni-gb-streetnames` only | Northern Ireland's street gazetteer with the settlement around each street, snapshot from `MAPS_NI_STREETS_VERSION`; see below |
 | `openaddresses` | `openaddresses` | One pinned file per source with its SHA-256, `app/Data/sources/openaddresses.ts`; see docs/data/openaddresses-europe.md |
 
@@ -129,6 +130,12 @@ Its 25,643 streets come from Ordnance Survey of Northern Ireland's gazetteer (#3
 a point each. `prepare` (`app/Data/sources/ni-streets.ts`) gives each the settlement its point lies
 in, by the outlines of the statistics agency, or the nearest one, and the nearest town of 2,500
 people or more as `postal_city`. It has no postcodes.
+
+Ireland's valuation list (#381, S86) has the address lines and the point of 156,000 commercial
+properties. `prepare` (`app/Data/IrishValuation.ts`) reads the street and the house number, leaves out
+the valuer's own lot numbers, and gives each street the town its line names, when the national
+gazetteer has it nearby. A property with no such town takes the nearest one's. One row is one house,
+or a point of a street without a number, which stages as a street.
 
 The same archive carries Great Britain's 1.74 million unit postcodes, which OS takes from
 Code-Point Open and places in a populated place, district and region (Code-Point Open itself names

@@ -1,0 +1,101 @@
+import type { ValuationRow } from '../../app/Data/IrishValuation'
+import type { CoverageMatrix } from '../../database/data/coverage-matrix.schema'
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { duckdbRows } from '../../app/Data/duckdb'
+import { IRISH_COUNCILS, IRISH_VALUATION_SOURCE, prepareIrishValuation, readValuationAddress, valuationTowns } from '../../app/Data/IrishValuation'
+import { mappingForSource, SOURCE_MAPPINGS } from '../../app/Data/sources'
+import { stagedFile, stageCountry } from '../../app/Data/Staging'
+import matrixJson from '../../database/data/coverage-matrix.json'
+
+setDefaultTimeout(60_000)
+
+const read = (...lines: string[]): string | null => {
+  const found = readValuationAddress(Object.fromEntries(lines.map((line, i) => [`Address${i + 1}`, line])) as ValuationRow)
+  return found && [found.number ?? '-', found.street, ...found.places].join(' | ')
+}
+
+describe('Ireland\'s valuation list (#381)', () => {
+  let dir = ''
+  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'mapshq-irish-valuation-')) })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('has a cleared licence row and stages for Ireland only', () => {
+    const row = (matrixJson as CoverageMatrix).sources.find(s => s.slug === IRISH_VALUATION_SOURCE)
+    expect(row).toMatchObject({ country: 'IE', licenceRow: 'S86', licenseSpdx: 'CC-BY-4.0', shareAlike: false })
+    expect(mappingForSource({ slug: IRISH_VALUATION_SOURCE, provider: 'national' })?.name).toBe('ie-valuation')
+    expect(SOURCE_MAPPINGS['ie-valuation']!.sourceSlugs('GB')).toEqual([])
+    expect(new Set(IRISH_COUNCILS).size).toBe(31)
+  })
+
+  it('reads the street, the number on the door and the places behind them', () => {
+    expect(read('5 AILESBURY ROAD', 'DUBLIN 4')).toBe('5 | Ailesbury Road | DUBLIN')
+    expect(read('25 CONNOLLY STREET', 'CLONAKILTY', 'COUNTY CORK')).toBe('25 | Connolly Street | CLONAKILTY')
+    expect(read('Unit 2', '35 Georges Street Upper', 'Dun Laoghaire', 'Co. Dublin')).toBe('35 | Georges Street Upper | Dun Laoghaire')
+    expect(read('119', 'Oliver Plunkett Street', 'Cork City')).toBe('119 | Oliver Plunkett Street | Cork')
+    expect(read('Main St', 'Aughrim', 'Ballinasloe', 'Co. Galway')).toBe('- | Main Street | Aughrim | Ballinasloe')
+    expect(read('24b MAIN STREET', 'BALLYBOFEY/STRANORLAR', 'CO DONEGAL')).toBe('24B | Main Street | BALLYBOFEY | STRANORLAR')
+    expect(read('LOCAL NO/MAP REF: 5B/1', 'GLENKEEN', 'MILFORD')).toBeNull()
+    expect(read('NA - Address Not Available')).toBeNull()
+  })
+
+  it('takes no lot number of the valuer for a house', () => {
+    expect(read('43.44/1    (LOCAL NO 26) TRIMGATE STREET', 'NAVAN', 'CO. MEATH')).toBe('26 | Trimgate Street | NAVAN')
+    expect(read('1AD MAIN STREET', 'VIRGINIA', 'CO. CAVAN')).toBe('- | Main Street | VIRGINIA')
+    expect(read('Main Street (Lot 83)', 'Headford', 'Galway')).toBe('- | Main Street | Headford | Galway')
+    expect(read('1.2 HATCH STREET UPPER', 'DUBLIN 2')).toBe('- | Hatch Street Upper | DUBLIN')
+  })
+
+  it('finds the town by the gazetteer, by what many write, and by the neighbours', () => {
+    const at = (places: string[], lat: number, lng: number): { street: string, places: string[], lat: number, lng: number } => ({ street: 'Main Street', places, lat, lng })
+    const gazetteer = [{ name: 'Aughrim', lat: 53.303, lng: -8.316 }, { name: 'Ballinasloe', lat: 53.331, lng: -8.219 }, { name: 'Dublin', lat: 53.349, lng: -6.26 }, { name: 'Rathmines', lat: 53.322, lng: -6.265 }]
+    const [village, suburb, neighbour, far, ...port] = valuationTowns([
+      at(['AUGHRIM', 'Ballinasloe'], 53.304, -8.317),
+      at(['Rathmines', 'Dublin'], 53.323, -6.266),
+      at([], 53.3045, -8.318),
+      at(['Aughrim'], 51.9, -8.4),
+      ...Array.from({ length: 12 }, (_, i) => at(['DUN LAOGHAIRE'], 53.294 + i / 10_000, -6.134)),
+    ], gazetteer)
+    expect(village).toEqual({ locality: 'Aughrim', postalCity: 'Ballinasloe' })
+    expect(suburb).toEqual({ locality: 'Dublin', postalCity: 'Rathmines' })
+    expect(neighbour).toEqual(village!)
+    expect(far).toBeUndefined()
+    expect(port.every(town => town?.locality === 'Dun Laoghaire')).toBe(true)
+  })
+
+  it('writes one row per house, moved to WGS 84, and stages it as approximate', async () => {
+    const asked: string[] = []
+    const property = (Address1: string, Address2: string, Xitm: number, Yitm: number): ValuationRow => ({ Address1, Address2, Address3: 'CO. GALWAY', Xitm, Yitm })
+    const get = (async (url: string) => {
+      asked.push(url)
+      if (url.includes('Townlands'))
+        return Response.json({ features: Array.from({ length: 48_000 }, (_, i) => ({ attributes: { English_Na: `T${i}`, ID: i + 1 }, geometry: { x: -8, y: 53 } })) })
+      if (url.includes('Centres_of_Population'))
+        return Response.json({ features: Array.from({ length: 1_900 }, (_, i) => ({ attributes: { English_Na: i ? `Nowhere ${i}` : 'BALLINASLOE', ID: null }, geometry: { x: -8.219, y: i ? 40 : 53.331 } })) })
+      return Response.json([
+        property('10 DUNLO STREET', 'BALLINASLOE', 585_400, 731_100), property('10 Dunlo St', 'Ballinasloe', 585_410, 731_100),
+        // One number at two ends of the town says nothing.
+        property('12 DUNLO STREET', 'BALLINASLOE', 585_400, 731_100), property('12 DUNLO STREET', 'BALLINASLOE', 586_400, 731_100),
+        property('MAIN STREET', 'BALLINASLOE', 585_700, 731_200), { ...property('5 MAIN STREET', 'BALLINASLOE', 0, 0), Xitm: null },
+      ])
+    }) as unknown as typeof fetch
+    const options = { version: '2026-12-27', fetch: get, kept: null, councils: ['GALWAY COUNTY COUNCIL'], pauseMs: 0 }
+    const input = await prepareIrishValuation({ ...options, dir: join(dir, 'one'), least: 5 })
+    expect(asked[0]).toContain('Fields=Address%2CITM&LocalAuthority=GALWAY+COUNTY+COUNCIL')
+    const rows = await Array.fromAsync(duckdbRows<{ street: string, number: string | null, locality: string, lat: number, lon: number }>(`SELECT * FROM read_parquet('${input}') ORDER BY street, number`))
+    expect(rows.filter(r => r.number).map(r => [r.street, r.number, r.locality])).toEqual([['Dunlo Street', '10', 'Ballinasloe']])
+    expect(new Set(rows.map(r => r.street))).toEqual(new Set(['Dunlo Street', 'Main Street']))
+    expect(rows[0]!.lat).toBeCloseTo(53.33, 1)
+    expect(rows[0]!.lon).toBeCloseTo(-8.22, 1)
+
+    const mapping = SOURCE_MAPPINGS['ie-valuation']!
+    const { report } = await stageCountry({ buildDir: join(dir, 'build'), mapping, country: 'IE', version: '2026-12-27', input })
+    expect(report).toMatchObject({ country: 'IE' })
+    const staged = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT number, placement FROM read_parquet('${stagedFile(join(dir, 'build'), 'IE', 'ie-valuation')}') WHERE number IS NOT NULL`))
+    expect(staged).toEqual([{ number: '10', placement: 'parcel' }])
+
+    await expect(prepareIrishValuation({ ...options, dir: join(dir, 'few') })).rejects.toThrow('at least 60000 expected')
+  })
+})

@@ -165,6 +165,29 @@ describe('business addresses as house numbers (#322)', () => {
     expect(await buildBusinessHouses(options)).toMatchObject({ skipped: false, report: { houses: 2, registerHouses: 0 } })
   })
 
+  it('adds the numbers an official list has and a street with houses lacks, if the list agrees with the register (#383)', async () => {
+    const run = async (name: string, off: number): Promise<{ numbers: string[], report: Awaited<ReturnType<typeof buildBusinessHouses>>['report'] }> => {
+      const buildDir = join(dir, name)
+      mkdirSync(join(buildDir, 'addresses'), { recursive: true })
+      // 600 houses of the register on one street, every other number.
+      await duckdbExec(`COPY (SELECT 5::BIGINT AS street_id, (i * 2)::VARCHAR AS house_number, NULL::VARCHAR AS unit, NULL::VARCHAR AS postcode, (19400000 + i * 20)::INTEGER AS lat_e6, -99100000::INTEGER AS lng_e6, 'rooftop' AS placement, 'register' AS source, 'Avenida Juárez' AS street FROM range(1, 601) t(i)) TO '${tier2InputFile(buildDir, 'MX')}' (FORMAT parquet);
+        COPY (SELECT 9::BIGINT AS street_id, 'x' AS street, NULL::VARCHAR AS postcode, 0::INTEGER AS lat_e6, 0::INTEGER AS lng_e6, 's' AS source_slug, 'x' AS source_id WHERE false) TO '${streetOnlyFile(buildDir, 'MX')}' (FORMAT parquet);
+        COPY (SELECT i AS line, r.reading, i::VARCHAR AS number, r.street, 19.4 + i / 100000 + ${off} AS lat, -99.1 AS lon FROM range(1, 1201) t(i), (VALUES (0, 'CALLE JUÁREZ'), (1, 'AVENIDA JUÁREZ')) r(reading, street)) TO '${join(buildDir, 'list.parquet')}' (FORMAT parquet)`)
+      const places = join(buildDir, 'places.parquet')
+      await writePlaces(places, [{ line: 'Avenida Juárez 301', country: 'MX', lat: 19.403, lon: -99.1 }])
+      const { report } = await buildBusinessHouses({ buildDir, country: 'MX', overtureRelease: '2026-12-16.0', places, register: { file: join(buildDir, 'list.parquet'), slug: 'inegi-mx-denue', version: '2026-12-27' } })
+      const numbers = await Array.fromAsync(duckdbRows<{ n: string }>(`SELECT house_number AS n FROM read_parquet('${businessHousesFile(buildDir, 'MX')}') ORDER BY house_number::INTEGER`))
+      return { numbers: numbers.map(r => r.n), report }
+    }
+    const near = await run('list-near', 0)
+    expect(near.numbers).toEqual(Array.from({ length: 600 }, (_, i) => String(i * 2 + 1)))
+    expect(near.report).toMatchObject({ registerCompared: 600, registerAgreeing: 600, registerHouses: 600, compared: 0 })
+    // The same list 220 m off: it says otherwise, and none is used.
+    const off = await run('list-off', 0.002)
+    expect(off.numbers).toEqual([])
+    expect(off.report).toMatchObject({ registerCompared: 600, registerAgreeing: 0, registerHouses: 0 })
+  })
+
   it('uses none where the register too often says otherwise', () => {
     expect(businessesAgree({ compared: 1000, agreeing: 949 })).toBe(true)
     expect(businessesAgree({ compared: 1000, agreeing: 791 })).toBe(false)
