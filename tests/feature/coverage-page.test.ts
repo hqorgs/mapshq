@@ -115,6 +115,8 @@ describe('public coverage (#128)', () => {
 
     await DataSource.create({ slug: 'overture-de-be', name: 'Berlin addresses', country: 'DE', provider: 'overture', tier: 'address', status: 'approved', licenseSpdx: 'CC-BY-4.0', attributionText: 'Berlin' })
     await DataSource.create({ slug: 'basis-dlm-de-by', name: 'ATKIS Basis-DLM: streets of Bavaria', country: 'DE', provider: 'national', tier: 'street', status: 'conditional', licenseSpdx: 'CC-BY-4.0', attributionText: 'Bayerische Vermessungsverwaltung' })
+    await DataSource.create({ slug: 'geonames-se', name: 'GeoNames: Sweden', country: 'SE', provider: 'geonames', tier: 'place', status: 'conditional', licenseSpdx: 'CC-BY-4.0', attributionText: 'GeoNames (geonames.org), CC BY 4.0' })
+    await DataSource.create({ slug: 'overture-business-se', name: 'Overture Maps business addresses: Sweden', country: 'SE', provider: 'overture', tier: 'address', status: 'conditional', licenseName: 'CDLA-Permissive-2.0', attributionText: 'Overture Maps Foundation' })
 
     await seedBuild('cov-r1', [
       { country: 'FR', level: 'rooftop', sources: ['overture-fr'], addressPoints: 26_000_000, streets: 1_200_000, roundTrip: { country: 'FR', level: 'rooftop', kind: 'address', sampled: 2000, variants: { full: { queries: 2000, top1: 0.962, top5: 0.991 } }, confidence: { rooftop: 1900, interpolated: 24 }, threshold: { top1: 0.9, top5: 0.97 }, passed: true, levelVerified: true, misses: [] } },
@@ -314,6 +316,26 @@ describe('public coverage (#128)', () => {
       expect(html).toMatch(/data-region="US-NV"[\s\S]*?data-region-level="street">\s*Street/)
       expect(html).toMatch(/data-region="US-TX"[\s\S]*?data-region-level="rooftop">\s*Address points/)
       expect(html).toContain('finds the street and not the house')
+    }
+    finally {
+      goLive('cov-r1')
+      clearCoverageReport()
+    }
+  })
+
+  it('says how many houses a source has only once the live release has it: businesses in Sweden (#395)', async () => {
+    await seedBuild('cov-se-before', [{ country: 'SE', level: 'place', sources: ['geonames-se'], places: 1327 }])
+    await seedBuild('cov-se-after', [{ country: 'SE', level: 'place', sources: ['geonames-se', 'overture-business-se'], places: 1327, addressPoints: 213_461, streets: 76_222 }])
+    const sweden = async (release: string): Promise<string[]> => {
+      goLive(release)
+      clearCoverageReport()
+      const shown = [JSON.stringify(byCode(await report(), 'SE').knownGaps), (await page('coverage/[country].stx', { country: 'se' })).html, (await page('coverage/index.stx')).html]
+      return shown.map(text => `${text.includes('No open address register')} ${text.includes('215,000 houses')}`)
+    }
+    try {
+      expect(await sweden('cov-se-before')).toEqual(['true false', 'true false', 'true false'])
+      // The overview has room for the first of them alone.
+      expect(await sweden('cov-se-after')).toEqual(['true true', 'true true', 'true false'])
     }
     finally {
       goLive('cov-r1')

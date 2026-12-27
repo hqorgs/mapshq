@@ -141,6 +141,15 @@ describe('coverage matrix', () => {
     for (const source of matrix.sources) expect([source.slug, referenced.has(source.slug)]).toEqual([source.slug, true])
   })
 
+  it('says of a source only what a source of that country can make true (#395)', () => {
+    for (const country of matrix.countries) {
+      const own = new Set([...TIERS.flatMap(t => country[t].sources), ...(country.regions ?? []).flatMap(r => [...r.address.sources, ...r.street?.sources ?? []])])
+      for (const gap of country.sourceGaps ?? []) expect([gap.text, gap.sources.filter(slug => !own.has(slug))]).toEqual([gap.text, []])
+      // The other texts are shown before any release has these: they name no count of a source to come.
+      expect([country.code, country.knownGaps.filter(text => /Overture places, #|known only where a business/.test(text))]).toEqual([country.code, []])
+    }
+  })
+
   it('states the United Kingdom level honestly', () => {
     const gb = matrix.countries.find(c => c.code === 'GB')!
     expect(gb.expectedLevel).toBe('street')
