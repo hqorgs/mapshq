@@ -25,6 +25,7 @@ import { expectedDocuments, MANIFEST_FILE, readManifest } from '../Data/Manifest
 import { streetIndex } from '../Search/engine'
 import { readPointer } from '../Search/release'
 import { addressStore, ensureTier1, followPointer } from '../Search/runtime'
+import { warmSearch } from '../Search/warm'
 
 export type NotReadyReason =
   /** The engine is reachable but still loading its index (Typesense 503 after restart). */
@@ -61,6 +62,7 @@ export async function searchEngineProbe(): Promise<void> {
     throw new SearchNotReady(health.loading ? 'warming' : 'engine-unavailable', health.detail)
   if (!health.ready)
     throw new SearchNotReady('no-active-release', health.detail)
+  warmSearch()
 }
 
 /** How often a lookup that ran out of time is asked again before the store counts as down. */

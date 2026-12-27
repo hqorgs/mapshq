@@ -1,0 +1,117 @@
+/**
+ * The first words of an address, asked for before anyone types them (#343).
+ *
+ * Everyone in France begins with `rue`, and half a million streets have it: the
+ * engine takes 300 to 700 ms for each of `ru`, `rue`, `rue d` and `rue de` the
+ * first time, and a few of them at once fill its slots and make everybody else
+ * wait. Its answers are kept (`typesense.costlyMs`), but not across a deploy or
+ * for a new release. So a process that starts serving a release asks for these
+ * itself, one at a time and half the time at most.
+ */
+
+import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
+import { activeRelease, suggestConfig, suggestDeps } from './runtime'
+import { suggest } from './suggest'
+
+interface FirstWords { country?: string, words: readonly string[], after: readonly string[] }
+
+const FRENCH = ['de la', 'du', 'des'] as const
+const SPANISH = ['de la', 'del'] as const
+
+/**
+ * The words the golden addresses of a country begin with, where a type comes
+ * before the name, and those that go on after them. Small countries are quick.
+ * Last, the most common of them without a country.
+ */
+export const FIRST_WORDS: readonly FirstWords[] = [
+  { country: 'FR', words: ['rue', 'avenue', 'place'], after: FRENCH },
+  { country: 'ES', words: ['calle', 'plaza', 'avenida'], after: SPANISH },
+  { country: 'IT', words: ['via', 'piazza', 'viale'], after: ['della', 'del'] },
+  { country: 'MX', words: ['calle', 'avenida'], after: SPANISH },
+  { country: 'PL', words: ['ulica', 'plac', 'aleja'], after: [] },
+  { country: 'PT', words: ['rua', 'avenida'], after: ['da', 'do'] },
+  { country: 'BE', words: ['rue', 'avenue'], after: FRENCH },
+  { country: 'CA', words: ['rue', 'avenue'], after: FRENCH },
+  { country: 'CH', words: ['rue'], after: FRENCH },
+  { country: 'HR', words: ['ulica'], after: [] },
+  { country: 'GB', words: ['west', 'east', 'north', 'south'], after: [] },
+  { country: 'US', words: ['west', 'east', 'north', 'south'], after: [] },
+  { words: ['rue', 'calle', 'via', 'ulica', 'rua'], after: ['de la'] },
+]
+
+/** What is typed on the way to `word` and each of `after`: `r`, `ru`, `rue`, `rue d`, `rue de`, ... */
+export function typedOnTheWay(word: string, after: readonly string[]): string[] {
+  const whole = after.length ? after.map(next => `${word} ${next}`) : [word]
+  return [...new Set(whole.flatMap(text => Array.from(text, (_, i) => text.slice(0, i + 1))).filter(text => !text.endsWith(' ')))]
+}
+
+export interface AskOptions {
+  /** Asks for a text as someone in `country` types it. A failure is one search not kept. */
+  ask: (q: string, country?: string) => Promise<unknown>
+  /** A word answered faster than this needs no keeping, nor what is typed on the way to it. */
+  costlyMs: number
+  /** Another release serves by now. */
+  isOver?: () => boolean
+  now?: () => number
+  sleep?: (ms: number) => Promise<void>
+}
+
+/** Asks for all of `first`, with and without a house number before it. Returns how many searches that took. */
+export async function askFirstWords(first: readonly FirstWords[], options: AskOptions): Promise<number> {
+  const now = options.now ?? (() => performance.now())
+  const sleep = options.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)))
+  let asked = 0
+  const time = async (q: string, country?: string): Promise<number> => {
+    const start = now()
+    await options.ask(q, country).catch(() => {})
+    asked++
+    const took = now() - start
+    // As long again for the people who are typing.
+    await sleep(took)
+    return took
+  }
+  for (const { country, words, after } of first) {
+    for (const word of words) {
+      if (options.isOver?.()) return asked
+      if (await time(word, country) < options.costlyMs) continue
+      for (const text of typedOnTheWay(word, after)) {
+        if (options.isOver?.()) return asked
+        // One letter alone is no query yet, and after a number it is.
+        if (text.length > 1 && text !== word) await time(text, country)
+        await time(`1 ${text}`, country)
+      }
+    }
+  }
+  return asked
+}
+
+/** The time a search has here: nobody waits for it. */
+const WARM_DEADLINE_MS = 10_000
+
+let warmed: string | undefined
+
+/**
+ * Asks for the first words of the release being served, once, in the
+ * background. The readiness probe calls it, so it runs in the server alone and
+ * begins before the first visitor of a new version.
+ */
+export function warmSearch(): void {
+  const release = activeRelease()?.id
+  if (!config.mapshq.release.warm || !release || warmed === release)
+    return
+  warmed = release
+  const start = performance.now()
+  suggestDeps()
+    .then(deps => askFirstWords(FIRST_WORDS, {
+      ask: (q, country) => suggest({ q, params: { limit: config.mapshq.params.defaultLimit, ...(country ? { countries: [country] } : {}) } }, deps, { ...suggestConfig(), deadlineMs: WARM_DEADLINE_MS }),
+      costlyMs: config.mapshq.typesense.costlyMs,
+      isOver: () => warmed !== activeRelease()?.id,
+    }))
+    .then(asked => log.info(`[search] asked for the first words of addresses in ${release}: ${asked} searches in ${Math.round((performance.now() - start) / 1000)} s`))
+    .catch((error) => {
+      // Asked again by the next probe.
+      if (warmed === release) warmed = undefined
+      log.warn('[search] could not ask for the first words of addresses', error)
+    })
+}

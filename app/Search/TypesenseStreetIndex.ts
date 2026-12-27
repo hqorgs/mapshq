@@ -388,6 +388,13 @@ const COMMON_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
   ...profile.optionalWords.articles,
 ].flat()).map(foldText).filter(word => /^[a-z]+$/.test(word)))
 
+/** Of those, the types and the words between: a type and its articles are in more names than any other word (`rue de la`). */
+const TYPES_AND_ARTICLES: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
+  ...profile.streetTypes,
+  ...profile.optionalWords.between,
+  ...profile.optionalWords.articles,
+].flat()).map(foldText))
+
 /**
  * What a query of nothing but such words asks for (`nearFirst`): the names with
  * all of `words`, and a word that begins with `start` where the last one is a
@@ -892,7 +899,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const fields = nameFields(h)
       if (!start || !fields.length || h.town !== undefined || h.categories?.length) return []
       // Half a country is called avenue, and few of the first go on with `at`: that page is not worth its price.
-      const common = tokens.slice(0, -1).every(word => COMMON_WORDS.has(word)) && (start.length === 1 || !COMMON_WORDS.has(start))
+      const common = tokens.slice(0, -1).every(word => TYPES_AND_ARTICLES.has(word)) && (start.length === 1 || !COMMON_WORDS.has(start))
       return common && !cellsNear(h, h.bbox ? cellsInBbox(h.bbox) : undefined).length ? [] : [{ h, tokens, start, fields }]
     })
     if (!short.length) return { answered, towns, looked }

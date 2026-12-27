@@ -92,6 +92,8 @@ const mapshq = {
     canaryRows: 20,
     /** How long `maps:publish` waits for the API to report the new release before it gives up. */
     confirmTimeoutMs: 60_000,
+    /** Whether a process asks for the most common first words itself when it starts serving a release (`app/Search/warm.ts`). */
+    warm: env.APP_ENV === 'production',
   },
 
   /**
@@ -260,8 +262,8 @@ const mapshq = {
      * not the latency target (ADR 0001: p50 under 20 ms, p95 under 60 ms,
      * checked nightly by `maps:loadtest`): a broad two-token prefix such as
      * "main st" takes 150 to 210 ms in Typesense 30.2 at 15.5M documents
-     * (#6), and the first person to type a common word alone ("via", "calle")
-     * waits longer still. Overload is shed sooner, by
+     * (#6), and a common word alone ("via", "calle") longer still, which is why
+     * those are asked for ahead (`release.warm`). Overload is shed sooner, by
      * `typesense.queueTimeoutMs`.
      */
     deadlineMs: env.MAPS_SUGGEST_DEADLINE_MS ?? 1500,
@@ -370,7 +372,7 @@ const mapshq = {
      * long they took (#343). At most so many of them, and so many bytes.
      */
     costlyMs: 50,
-    costlyEntries: 1000,
+    costlyEntries: 2000,
     costlyBytes: 64 * 1024 * 1024,
     /**
      * Calls to Typesense at once from this process; past it they wait their

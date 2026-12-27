@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'bun:test'
+import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
+import { askFirstWords, FIRST_WORDS, typedOnTheWay } from '../../../app/Search/warm'
+
+describe('the first words of addresses, asked for ahead (#343)', () => {
+  it('names what is typed on the way to a word and those after it, each once', () => {
+    expect(typedOnTheWay('rue', ['de la', 'du'])).toEqual(['r', 'ru', 'rue', 'rue d', 'rue de', 'rue de l', 'rue de la', 'rue du'])
+    expect(typedOnTheWay('west', [])).toEqual(['w', 'we', 'wes', 'west'])
+    expect(FIRST_WORDS.every(({ country }) => !country || PROFILE_COUNTRIES.includes(country))).toBe(true)
+  })
+
+  it('asks for a slow word with and without a number, leaves a quick one, and rests as long as it worked', async () => {
+    let clock = 0
+    const asked: string[] = []
+    const rests: number[] = []
+    const count = await askFirstWords([{ country: 'ES', words: ['via', 'calle'], after: [] }], {
+      costlyMs: 50,
+      now: () => clock,
+      sleep: async (ms) => { rests.push(ms) },
+      ask: async (q, country) => {
+        asked.push(`${country}:${q}`)
+        clock += q.includes('c') ? 300 : 5
+        if (q === 'cal') throw new Error('out of time')
+      },
+    })
+    expect(asked).toEqual(['ES:via', 'ES:calle', 'ES:1 c', 'ES:ca', 'ES:1 ca', 'ES:cal', 'ES:1 cal', 'ES:call', 'ES:1 call', 'ES:1 calle'])
+    expect(count).toBe(asked.length)
+    expect(rests).toEqual([5, ...Array.from({ length: 9 }, () => 300)])
+  })
+
+  it('stops when another release serves', async () => {
+    const asked: string[] = []
+    await askFirstWords([{ words: ['rue', 'via'], after: [] }], { costlyMs: 0, sleep: async () => {}, isOver: () => asked.length >= 2, ask: async q => void asked.push(q) })
+    expect(asked).toEqual(['rue', '1 r'])
+  })
+})
