@@ -89,9 +89,10 @@ export interface Hypothesis {
    * (`other-spelling`), or the query without the postcode it opens with
    * (`without-postcode`), or without what comes before the street
    * (`without-name`), or the name of a house and its village
-   * (`named-house`, `namedHouse.ts`).
+   * (`named-house`, `namedHouse.ts`), or its number in a village that has
+   * no such street (`village-house`, the same file).
    */
-  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode' | 'without-name' | 'named-house'
+  reason: 'primary' | 'postcode-not-number' | 'other-profile' | 'street-type-typo' | 'other-spelling' | 'without-postcode' | 'without-name' | 'named-house' | 'village-house'
   /** How many words a `without-name` reading leaves out. */
   nameWords?: number
   /** The countries that speak the language of the query's street type, where that narrows the search and no country was asked for (#320). */
@@ -630,6 +631,10 @@ function hypothesisFrom(
       const ofStreets = profile.streetPostcodeArea && coarse ? coarse : area
       postcodeWord = ofStreets && tokens.length > 1 ? ofStreets(postcode) : postcode
       words.push(postcodeWord)
+    }
+    // `9028 evergreen wy everett wa`: a state follows, so this one is the street's type.
+    else if (best.class === 'regionCode' && i > 0 && profile.nameEndings.has(token.text) && tokens.slice(i + 1).some(({ candidates }) => candidates.some(c => c.class === 'regionCode'))) {
+      words.push(profile.nameEndings.get(token.text)!)
     }
     else if (best.class === 'regionCode') {
       regionCode = best.value
