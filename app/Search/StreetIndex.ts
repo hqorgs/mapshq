@@ -174,6 +174,13 @@ export interface StreetHit {
   matchedFields?: StreetField[]
 }
 
+/** One request to the engine, and the searches in it, in the engine's own words. */
+export interface EngineRound {
+  /** Its whole time, the wait for the engine included. */
+  ms: number
+  searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number }>
+}
+
 export interface SearchOptions {
   signal?: AbortSignal
   /** Engine-side time budget; engines that support it stop early and return what they have. */
@@ -183,6 +190,8 @@ export interface SearchOptions {
    * Engines that match natively may skip working them out otherwise.
    */
   explain?: boolean
+  /** Told of every request to the engine: what it was asked, and how long each search took it (`debug`, internal keys). */
+  onEngineSearches?: (round: EngineRound) => void
   /**
    * Called when the engine ran out of time after it had found some of the
    * answer, which is then returned: right as far as it goes, and not to be

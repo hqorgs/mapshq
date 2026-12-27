@@ -10,6 +10,7 @@
  */
 
 import type { MapsKeyContext } from '../Middleware/RequireMapsKey'
+import { INTERNAL_SCOPE } from '../Billing/meter'
 
 export const DEBUG_SCOPE = 'debug'
 
@@ -30,4 +31,9 @@ export function debugAllowed(request: DebugRequest): boolean {
   if (!maps)
     return false
   return maps.source === 'playground' || maps.key.scopes.includes(DEBUG_SCOPE)
+}
+
+/** Whether the breakdown also has what the engine was asked and how long it took: for MapsHQ's own load tests and checks, on a key no customer can have. */
+export function engineDebugAllowed(request: DebugRequest): boolean {
+  return debugAllowed(request) && !!request._maps?.key.scopes.includes(INTERNAL_SCOPE)
 }

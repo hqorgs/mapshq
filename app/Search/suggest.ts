@@ -19,7 +19,7 @@ import type { Hypothesis } from './Query/hypotheses'
 import type { RankCandidate, RankedCandidate, RankWeights, ScoreParts } from './rank'
 import type { Resolution } from './resolveHouseNumber'
 import type { BigTowns } from './BigTowns'
-import type { LatLng, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
+import type { EngineRound, LatLng, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex, StreetKind } from './StreetIndex'
 import { unitAsWritten } from './CountryProfile'
 import { haversineMeters, IndexBusyError, IndexTimeoutError, IndexUnavailableError, MIN_SHORT_TYPO_LETTERS, ownTowns, STREET_FIELDS, STREET_KINDS } from './StreetIndex'
 import { editDistance, tokenMatch } from './MemoryStreetIndex'
@@ -121,6 +121,8 @@ export interface SuggestRequest {
   params: GeoParams
   /** Attach ranking score parts (secret keys only; the action decides). */
   debug?: boolean
+  /** Also answer what the engine was asked and how long it took (`debug_searches`): for MapsHQ's own keys. */
+  engine?: boolean
   /**
    * The query is finished, not being typed (`/v1/search`): its last word is
    * matched whole, never as a prefix.
@@ -165,7 +167,7 @@ function isSlow(error: unknown, signal?: AbortSignal): boolean {
 async function searchTier1(
   deps: SuggestDeps,
   searches: StreetHypothesis[],
-  options: { signal: AbortSignal, cutoffMs: number, explain?: boolean },
+  options: Pick<SearchOptions, 'explain' | 'onEngineSearches'> & { signal: AbortSignal, cutoffMs: number },
 ): Promise<{ hitLists: StreetHit[][], degraded: boolean }> {
   try {
     let partial = false
@@ -826,7 +828,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // 2. Tier 1, within what is left of the deadline (falling back to on-disk prefix index in degraded mode, #9).
   const remaining = (): number => Math.max(1, config.deadlineMs - (now() - start))
   const signal = AbortSignal.timeout(remaining())
-  const tier1Result = await searchTier1(deps, [...searches, ...houses.map(toSearch)], { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+  const engine: EngineRound[] = []
+  const explain = { ...(request.debug ? { explain: true } : {}), ...(request.engine ? { onEngineSearches: (round: EngineRound) => void engine.push(round) } : {}) }
+  const tier1Result = await searchTier1(deps, [...searches, ...houses.map(toSearch)], { signal, cutoffMs: remaining(), ...explain })
   const villages = tier1Result.hitLists.slice(searches.length)
   const marked = (lists: StreetHit[][]): StreetHit[][] => lists.map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : hypotheses[i]!.nameWords ? list.map(hit => missingName(hit, hypotheses[i]!)) : list)
   let hitLists = marked(tier1Result.hitLists.slice(0, searches.length)).map((list, i) => lackingPostcode(list, hypotheses[i]!, searches[i]!))
@@ -868,7 +872,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     : []
   if (again.length) {
     try {
-      const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+      const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...explain })
       const known = there.hitLists.map((hits, n) => {
         const { i, search, shorter, noPostcode, named, spare, there } = again[n]!
         const list = search.text === searches[i]!.text ? hits : asTyped(hits)
@@ -929,7 +933,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       if (!asked.length)
         return []
       try {
-        const more = await searchTier1(deps, asked.map(({ i, street, town }) => ({ ...searches[i]!, text: street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false })), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+        const more = await searchTier1(deps, asked.map(({ i, street, town }) => ({ ...searches[i]!, text: street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false })), { signal, cutoffMs: remaining(), ...explain })
         townsDegraded ||= more.degraded
         const without = [...new Set(asked.map(({ i }) => i))].filter(i => asked.every((one, n) => one.i !== i || !more.hitLists[n]!.length))
         asked.forEach(({ i }, n) => { hitLists[i] = [...hitLists[i]!, ...more.hitLists[n]!] })
@@ -968,7 +972,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     })
     if (asked.length) {
       try {
-        const more = await searchTier1(deps, asked.map(a => a.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+        const more = await searchTier1(deps, asked.map(a => a.search), { signal, cutoffMs: remaining(), ...explain })
         asked.forEach(({ i, town, region, misspelt, ofStreets }, n) => {
           // By its exact name, or as the query means it with a letter wrong in the town or its region.
           const named = more.hitLists[n]!.filter(({ document }) => ((ofStreets || region !== undefined) && meansTown(foldText(q), document))
@@ -1064,7 +1068,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     })
     if (renamed.length) {
       try {
-        const more = await searchTier1(deps, renamed.map(r => r.search), { signal, cutoffMs: remaining(), ...(request.debug ? { explain: true } : {}) })
+        const more = await searchTier1(deps, renamed.map(r => r.search), { signal, cutoffMs: remaining(), ...explain })
         const known = new Set(hitLists.flat().map(hit => hit.document.id))
         const found = renamed.map(({ fits }, n) => more.hitLists[n]!.filter(hit => !known.has(hit.document.id) && (!fits || fits(hit.document)) && (!params.bbox || inBbox(hit, params.bbox))))
         townsDegraded ||= more.degraded
@@ -1226,6 +1230,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const body = formatResults(results, deps.attribution([...sources]), { bbox: false, ...(params.language ? { language: params.language } : {}) })
   if (request.debug)
     (body as ResultEnvelope & { debug?: DebugEntry[] }).debug = ranked.slice(0, publicIds.length).map((r, i) => debugEntry(r, publicIds[i]!, hypotheses[r.hypothesis ?? 0]))
+  if (request.engine)
+    (body as ResultEnvelope & { debug_searches?: EngineRound[] }).debug_searches = engine
   lap('format')
 
   return { body, timings, degraded: tier1Result.degraded || townsDegraded || degraded || unitsDegraded, ...(release ? { release } : {}) }

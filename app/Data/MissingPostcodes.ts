@@ -18,7 +18,8 @@
  * Slovakia's and Slovenia's and 98.8% of Czechia's. A town's one code that no
  * business confirms is right for 75% of them in Czechia and 84% in Austria.
  * Greece has no postal file at GeoNames, so all three businesses have to agree
- * everywhere (#387): right for 99.2% of the codes Thessaloniki publishes itself.
+ * everywhere (#387): right for 99.2% of the codes three cities publish
+ * themselves, and it gives 57% of the addresses one.
  * One the register gives is never changed: those only tell how often the rule
  * is right, and a country where that is less than `RIGHT_SHARE` takes none.
  *

@@ -2133,7 +2133,7 @@
       "expectedLevel": "street",
       "knownGaps": [
         "House numbers come from what property owners declared to the Hellenic Cadastre, so a street has the numbers its owners gave, not all of them; about 1.2 million addresses against about 6 million. Eight cities add their own numbering (#385).",
-        "About half of the addresses have a postcode: those of three cities, and where the nearest businesses agree on one (#387).",
+        "More than half of the addresses have a postcode: those of three cities, and where the nearest businesses agree on one (#387).",
         "Coverage is thin where declarations are: several islands and rural municipalities have few or no addresses."
       ],
       "owners": [

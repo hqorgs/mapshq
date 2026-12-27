@@ -9,7 +9,7 @@ import { RESULT_ENVELOPE_SCHEMA } from '../../Search/resultSchema'
 import { effectiveTypes } from '../../Search/poiAccess'
 import { suggestConfig, suggestDeps } from '../../Search/runtime'
 import { parseSessionToken, suggestCall } from '../../Search/Session'
-import { debugAllowed } from '../../Search/debug'
+import { debugAllowed, engineDebugAllowed } from '../../Search/debug'
 import { mergeOverlayResults, searchOverlays } from '../../Search/Overlay/OverlayLookup'
 import { cacheableQuery, cachedResults, cacheTiming } from '../../Search/ResultCache'
 import { serverTiming, suggest } from '../../Search/suggest'
@@ -114,7 +114,7 @@ export default new Action({
       // The cache holds only the shared answer: a project's own overlays (#153) are merged after it.
       const deps = await suggestDeps()
       const [answer, overlayHits] = await Promise.all([
-        cachedResults('suggest', cacheableQuery(q, params), deps.release, query => suggest({ ...query, ...(debug ? { debug: true } : {}) }, deps, suggestConfig()), { bypass: debug }),
+        cachedResults('suggest', cacheableQuery(q, params), deps.release, query => suggest({ ...query, ...(debug ? { debug: true, engine: engineDebugAllowed(request as never) } : {}) }, deps, suggestConfig()), { bypass: debug }),
         searchOverlays(maps?.projectId, q, {
           limit: params.limit,
           ...(params.countries ? { countries: params.countries } : {}),
