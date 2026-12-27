@@ -63,6 +63,8 @@ const LOCAL_NUMBER = /\(?\s*\bLOCAL\s*NO\b\.?:?\s*(\d{1,4} ?[A-Z]?)\b\s*\)?/i
 const MAP_REFERENCE = /\(?\s*\b(?:LOCAL\s*NO\s*\/\s*MAP\s*REF|MAP\s*REF|LOT(?:\s*NO)?)\b[.:]?\s*[^),;]*\)?/gi
 /** Lots: `43.44/1`, `1AD`, `60B.61B`, `7AE`. */
 const LOTS = /^(?:\d+[A-Z]*(?:[./]\d*[A-Z]*)+|\d+[A-Z]{2,3})\s+(?=\S*\p{L}{2})/iu
+/** A note on the property (`(Gr Fl) Fitzwilliam Square`), and the other street of a corner (`Woodstock Street/Barrack Street`). */
+const NOTE = /\([^)]*\)|(?<=\p{L}{3})\s*\/\s*\p{L}.*$/gu
 const COUNTY = /^(?:co|county)\b\.?\s*\p{L}+$|\s+(?:co|county)\b\.?\s*\p{L}+$/iu
 
 /** The street, house number and places of one property's address lines; null when no line names a street. */
@@ -71,7 +73,7 @@ export function readValuationAddress(row: ValuationRow): ValuationAddress | null
     .flatMap(line => (line ?? '').replace(/\s+/g, ' ').split(/[,;]/)).map(part => part.trim().replace(/\.$/, '')).filter(Boolean)
   for (const [i, part] of parts.entries()) {
     const local = LOCAL_NUMBER.exec(part)?.[1]
-    const line = part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(/\s+/g, ' ').trim()
+    const line = part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(/\s+/g, ' ').trim()
     const lots = LOTS.exec(line)?.[0]
     const name = lots ? line.slice(lots.length) : line
     const numbered = local ? `${local} ${name.replace(/^\d+\s?[A-Z]?\s+/i, '')}` : lots ? `1 ${name}` : /^\d{1,4}\s?[A-Z]?$/i.test(name) && parts[i + 1] ? `${name} ${parts[i + 1]}` : name

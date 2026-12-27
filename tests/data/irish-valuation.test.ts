@@ -38,6 +38,8 @@ describe('Ireland\'s valuation list (#381)', () => {
     expect(read('Main St', 'Aughrim', 'Ballinasloe', 'Co. Galway')).toBe('- | Main Street | Aughrim | Ballinasloe')
     expect(read('24b MAIN STREET', 'BALLYBOFEY/STRANORLAR', 'CO DONEGAL')).toBe('24B | Main Street | BALLYBOFEY | STRANORLAR')
     expect(read('LOCAL NO/MAP REF: 5B/1', 'GLENKEEN', 'MILFORD')).toBeNull()
+    expect(read('12 (Gr Fl) Fitzwilliam Square', 'Wicklow')).toBe('12 | Fitzwilliam Square | Wicklow')
+    expect(read('25B Woodstock Street/Barrack Street', 'Athy')).toBe('25B | Woodstock Street | Athy')
     expect(read('NA - Address Not Available')).toBeNull()
   })
 
