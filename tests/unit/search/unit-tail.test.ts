@@ -60,15 +60,28 @@ describe('the flat after a house number', () => {
 
   it('is a floor and a side in Portugal (#351)', () => {
     for (const [q, unit] of [
-      ['Rua Augusta 36, 1º Dto, Lisboa', '1o dto'], ['Rua Augusta nº 36 1º Dto, Lisboa', '1o dto'], ['Rua Augusta 36, 1.º Dt.º, Lisboa', '1o dto'], ['Rua Augusta 36 - 2º Esq, Lisboa', '2o esq'],
-      ['Rua Augusta 36, R/C Dto, Lisboa', 'rc dto'], ['Rua Augusta 36, r/c, Lisboa', 'rc'], ['Rua Augusta 36, 2º Frente, Lisboa', '2o frente'], ['Rua Augusta 36, 3.ºD, Lisboa', '3od'],
-      ['Rua Augusta 36, 1º, Lisboa', '1o'], ['Rua Augusta 36 1º Lisboa', '1o'], ['Rua Augusta 36 2 Esq Lisboa', '2 esq'],
+      ['Rua Augusta 36, 1º Dto, Lisboa', '1 dto'], ['Rua Augusta nº 36 1º Dto, Lisboa', '1 dto'], ['Rua Augusta 36, 1.º Dt.º, Lisboa', '1 dto'], ['Rua Augusta 36 - 2º Esq, Lisboa', '2 esq'],
+      ['Rua Augusta 36, R/C Dto, Lisboa', 'rc dto'], ['Rua Augusta 36, r/c, Lisboa', 'rc'], ['Rua Augusta 36, 2º Frente, Lisboa', '2 ft'], ['Rua Augusta 36, 3.ºD, Lisboa', '3 d'],
+      ['Rua Augusta 36, 3º Esquerdo Frente, Lisboa', '3 esq ft'], ['Rua Augusta 36 3 ESQ FT Lisboa', '3 esq ft'], ['Rua Augusta 36, 2º Centro, Lisboa', '2 centro'], ['Rua Augusta 36, cave esq, Lisboa', 'cv esq'],
+      ['Rua Augusta 36, 1º, Lisboa', '1'], ['Rua Augusta 36 1º Lisboa', '1'], ['Rua Augusta 36 2 Esq Lisboa', '2 esq'],
     ] as const)
       expect([q, ...read('PT', q)]).toEqual([q, 'rua augusta lisboa', '36', unit])
     expect(buildHypotheses('Rua Augusta 36, 1.º Dt.º, Lisboa', { countries: ['PT'] })[0]!.unitText).toBe('1º Dtº')
+    // A house, block or entrance of a plot, and a building with a run of numbers (#321).
+    for (const [q, house, unit] of [
+      ['Rua Augusta 12 casa 3, Lisboa', '12', 'casa 3'], ['Rua Augusta 5 Bloco 2, 1º Dto, Lisboa', '5', 'bl 2 1 dto'], ['Rua Augusta 5 BL 02 1 DTO Lisboa', '5', 'bl 2 1 dto'], ['Rua Augusta 9 C09, Lisboa', '9', 'c 9'],
+      ['Rua Augusta 98-100, 3º Esq, Lisboa', '98-100', '3 esq'], ['Rua Augusta casa 9, Lisboa', 'casa 9', null], ['Rua Augusta B9, Lisboa', 'b9', null], ['Rua Augusta C8 P5, Lisboa', 'c8 p5', null],
+      ['Rua Augusta CCI 103, Lisboa', '103', null],
+    ] as const)
+      expect([q, ...read('PT', q)]).toEqual([q, 'rua augusta lisboa', house, unit])
+    // Names of streets and towns.
+    expect(read('PT', 'Rua Augusta 7 Casa Branca')).toEqual(['rua augusta casa branca', '7', null])
+    expect(read('PT', 'Rua C8 12, Lisboa')).toEqual(['rua c8 lisboa', '12', null])
+    expect(read('PT', 'Rua C8, Lisboa')).toEqual(['rua c8 lisboa', null, null])
+    expect(read('PT', 'Rua da Casa 9, Lisboa')).toEqual(['rua casa lisboa', '9', null])
     // A date in a street's name, and a town that is still being typed.
     expect(read('PT', 'Rua 1º de Dezembro 36, Lisboa').slice(1)).toEqual(['36', null])
-    expect(read('PT', 'Rua Augusta 36 1º e')).toEqual(['rua augusta e', '36', '1o'])
+    expect(read('PT', 'Rua Augusta 36 1º e')).toEqual(['rua augusta e', '36', '1'])
     expect(buildHypotheses('Rua Augusta 36, 1º Dto, Lisboa')[0]!.country).toBe('PT')
   })
 
