@@ -1,0 +1,3 @@
+import { duckdbRows } from '../app/Data/duckdb'
+const from = `FROM read_parquet('s3://overturemaps-us-west-2/release/2026-12-16.0/theme=places/type=place/*') WHERE addresses[1].country = 'US' AND addresses[1].postcode IN ('95817-2307', '95817-1460') AND confidence >= 0.6`
+for await (const r of duckdbRows(`SELECT addresses[1].postcode AS pc, regexp_replace(addresses[1].freeform, '(#|Ste|Rm|Fl|Unit|Apt).*$', '') AS line, round(bbox.ymin, 5) AS y, round(bbox.xmin, 5) AS x, count(*) AS n ${from} GROUP BY ALL ORDER BY n DESC LIMIT 40`, { s3: true })) console.log(`| ${Object.values(r as object).join(' | ')} |`)
