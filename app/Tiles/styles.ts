@@ -62,10 +62,13 @@ function appendKeyToUrl(rawUrl: string, key: string | undefined, tilesHost: stri
   return rawUrl
 }
 
-/** Rewrite MapsHQ tile source URLs in `doc` to include `key` (and set optional glyphs/sprite). */
+/**
+ * Rewrite MapsHQ tile source URLs in `doc` to include `key`, set optional
+ * glyphs and sprite, and put the labels in `language` (#404).
+ */
 export function personalizeStyleDocument(
   rawDoc: Record<string, unknown>,
-  options: { key?: string, glyphsUrl?: string, spriteUrl?: string, tilesHost?: string } = {},
+  options: { key?: string, glyphsUrl?: string, spriteUrl?: string, tilesHost?: string, language?: string } = {},
 ): Record<string, unknown> {
   const tilesHost = options.tilesHost ?? new URL(config.mapshq.tiles.baseUrl).hostname
   const doc = structuredClone(rawDoc)
@@ -83,6 +86,8 @@ export function personalizeStyleDocument(
     doc.glyphs = options.glyphsUrl
   if (options.spriteUrl && !doc.sprite)
     doc.sprite = options.spriteUrl
+  if (options.language)
+    return tsMapsStyles.withLanguage(doc as never, options.language) as unknown as Record<string, unknown>
   return doc
 }
 

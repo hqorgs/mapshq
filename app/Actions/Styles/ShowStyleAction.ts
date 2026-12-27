@@ -5,6 +5,8 @@ import { getTraceId } from '@stacksjs/router'
 import Style from '../../Models/Style'
 import StyleVersion from '../../Models/StyleVersion'
 import { BUILTIN_STYLE_IDS, buildBuiltinStyle, personalizeStyleDocument, styleContentHash } from '../../Tiles/styles'
+import { documentedParams } from '../../Search/paramDocs'
+import { parseLanguage } from '../../Search/params'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
 
 /**
@@ -20,10 +22,12 @@ export default new Action({
   description: 'Serve a built-in hosted Mapbox Style Spec document',
   method: 'GET',
 
+  validations: documentedParams('language'),
+
   responses: {
     200: { description: 'Mapbox GL Style Spec v8 JSON document' },
     304: { description: 'Not Modified (ETag matched)' },
-    ...problemResponses('not_found', 'internal_error'),
+    ...problemResponses('invalid_parameter', 'not_found', 'internal_error'),
   },
 
   async handle(request) {
@@ -80,6 +84,7 @@ export default new Action({
         key: embedKey,
         glyphsUrl: styleCfg.glyphsUrl || undefined,
         spriteUrl: styleCfg.spriteUrl || undefined,
+        language: parseLanguage(name => request.get(name) as string | null | undefined),
       })
       const includeTerrain = request.get('terrain') === 'true' || request.get('terrain') === '1'
       if (includeTerrain) {

@@ -1,5 +1,6 @@
 import type { BuiltinThemeId, Palette, SnazzyStyleRule, ThemeDefinition } from 'ts-maps'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+import { pageLanguage } from '../functions/pageLanguage'
 
 type MapModule = typeof import('ts-maps')
 type TsMap = InstanceType<MapModule['Map']>
@@ -190,6 +191,7 @@ export function mountThemePreview(
       ...(options.tiles ? { baseUrl: options.tiles } : {}),
       ...(options.apiKey ? { key: options.apiKey } : {}),
       theme: isBuiltin ? (def.id as BuiltinThemeId) : def,
+      language: pageLanguage(),
     })
   }
 

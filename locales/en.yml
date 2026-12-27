@@ -895,7 +895,7 @@ feature_pages:
       name: 'Hosted styles'
       tagline: 'Light and dark basemaps, ready to load by name.'
       body: 'Pick a hosted style and load it by name: the layers, fonts and icons it needs come with it. Every style follows the same schema, so switching from light to dark is one line.'
-      point_1: 'Light and dark styles, versioned and kept current'
+      point_1: 'Light and dark styles, labelled in the language you ask for'
       point_2: 'Fonts and sprites hosted beside the style'
       point_3: 'Browse them all in the theme gallery'
     static_maps:

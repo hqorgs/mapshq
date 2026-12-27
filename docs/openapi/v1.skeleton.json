@@ -2639,6 +2639,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "BCP 47 tag of the language to label the map in. A place without a name in it keeps its name in Latin letters, or its local one",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2689,6 +2698,15 @@
             "in": "path",
             "required": true,
             "description": "Custom style slug",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "BCP 47 tag of the language to label the map in. A place without a name in it keeps its name in Latin letters, or its local one",
             "schema": {
               "type": "string"
             }
