@@ -49,7 +49,10 @@ cloud job:logs index-build --run <run> --full # the whole log, once the run ende
 The admin builds page shows the build row: `staging` while the machine works, then the outcome. It
 also shows the machine, when it last reported and its last ten log lines, copied from the run's
 heartbeat every ten minutes. A machine silent for 90 minutes is terminated.
-A full build of all launch countries takes about three hours (the US alone about an hour).
+
+Three countries are built at once, the longest first (`MAPS_BUILD_WORKERS`, #369). With one at a
+time a full build took 7.3 hours. The build's report says how long each country took, and the admin
+builds page shows it beside the country's steps.
 
 ## Run a benchmark
 

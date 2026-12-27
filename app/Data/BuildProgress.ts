@@ -8,7 +8,8 @@
  */
 
 import type { BuildStatus } from './BuildState'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { db, mutationCount } from '@stacksjs/database'
 import { path } from '@stacksjs/path'
@@ -74,19 +75,65 @@ export function activeBuild(): Build | null {
 /**
  * Moves the build into `status` unless it is already there or, among the
  * working statuses, already past it (another country of the build is further
- * along, #37); throws on a move `transition` refuses. Reads the build afresh,
- * since country jobs of one build update it side by side.
+ * along, #37); throws on a move `transition` refuses. Country jobs of one
+ * build update it from workers of their own, so the move only lands when the
+ * status is still the one that was read (#369): otherwise a country staging
+ * could take back the status another had just moved to `emitting`.
  */
 export async function enterStatus(build: Build, status: BuildStatus): Promise<void> {
-  const fresh = loadBuild(build.id as number)
-  const current = fresh.status as BuildStatus
-  if (current === status || alreadyPassed(current, status)) return
-  await fresh.update({
-    status: transition(current, status),
-    ...(fresh.startedAt ? {} : { startedAt: new Date().toISOString() }),
-    // A resumed build is at work again, so it holds the builder (`holdsBuilder`).
-    ...(fresh.finishedAt && WORKING_STATUSES.includes(status) ? { finishedAt: null } : {}),
-  })
+  const id = build.id as number
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const fresh = loadBuild(id)
+    const current = fresh.status as BuildStatus
+    if (current === status || alreadyPassed(current, status)) return
+    const next = transition(current, status)
+    const moved = await db.updateTable('index_builds').set({ status: next } as never).where('id', '=', id).where('status', '=', current).executeTakeFirst()
+    if (mutationCount(moved) > 0) {
+      const times = {
+        ...(fresh.startedAt ? {} : { startedAt: new Date().toISOString() }),
+        // A resumed build is at work again, so it holds the builder (`holdsBuilder`).
+        ...(fresh.finishedAt && WORKING_STATUSES.includes(status) ? { finishedAt: null } : {}),
+      }
+      if (Object.keys(times).length)
+        await loadBuild(id).update(times)
+      return
+    }
+    await Bun.sleep(5 + Math.random() * 20)
+  }
+  throw new Error(`IndexBuild ${id}: could not enter ${status}; its status kept changing`)
+}
+
+/** When the steps this process is running started, by build, country and step. */
+const stepStarts = new Map<string, number>()
+
+/** The seconds each step of `country` took so far; the file is only written by the process building it. */
+const timingsFile = (dir: string, country: string): string => join(dir, 'timings', `${country}.json`)
+
+function recordStepTime(build: Build, country: string, step: string, state: StepState): void {
+  const key = `${build.id} ${country} ${step}`
+  if (state === 'running') {
+    stepStarts.set(key, performance.now())
+    return
+  }
+  const started = stepStarts.get(key)
+  if (started === undefined) return
+  stepStarts.delete(key)
+  const file = timingsFile(buildDir(String(build.release)), country)
+  const seconds: Record<string, number> = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  // Added up: a country with several sources stages them one after the other.
+  seconds[step] = Math.round(((seconds[step] ?? 0) + (performance.now() - started) / 1000) * 10) / 10
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(seconds)}\n`)
+}
+
+/** Seconds per step of each country built here (#369), the longest country first; empty where no country was. */
+export function stepTimes(release: string): Array<{ country: string, seconds: number, steps: Record<string, number> }> {
+  const dir = join(buildDir(release), 'timings')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir).filter(name => name.endsWith('.json')).map((name) => {
+    const steps = JSON.parse(readFileSync(join(dir, name), 'utf8')) as Record<string, number>
+    return { country: name.slice(0, -'.json'.length), seconds: Math.round(Object.values(steps).reduce((sum, s) => sum + s, 0)), steps }
+  }).sort((a, b) => b.seconds - a.seconds || a.country.localeCompare(b.country))
 }
 
 /**
@@ -98,6 +145,7 @@ export async function enterStatus(build: Build, status: BuildStatus): Promise<vo
  */
 export async function markStep(build: Build, country: string, step: string, state: StepState): Promise<void> {
   const id = build.id as number
+  recordStepTime(build, country, step, state)
   for (let attempt = 0; attempt < 50; attempt++) {
     const row = await db.selectFrom('index_builds').select('steps').where('id', '=', id).executeTakeFirst() as { steps: string | null } | undefined
     if (!row)

@@ -10,6 +10,7 @@
 
 import { existsSync, mkdirSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
+import process from 'node:process'
 import { config } from '@stacksjs/config'
 import { path } from '@stacksjs/path'
 
@@ -60,14 +61,25 @@ export function duckdbLimits(): { memoryLimit: string, maxTemp: string, threads:
  */
 export const OVERTURE_SECRET = 'CREATE OR REPLACE SECRET overture (TYPE s3, KEY_ID \'\', SECRET \'\', REGION \'us-west-2\', SCOPE \'s3://overturemaps-us-west-2\');'
 
+let processes = 0
+
+/**
+ * A spill directory of its own for each DuckDB process: they all name their
+ * spill files alike, so two that spill at once must not share one (#369).
+ * DuckDB makes it when it first spills and removes it when it ends.
+ */
+function spillDir(): string {
+  const root = path.projectPath('storage/framework/cache/duckdb')
+  mkdirSync(root, { recursive: true })
+  return `${root}/${process.pid}-${++processes}`
+}
+
 function prelude(options: DuckDbOptions): string {
-  const tmp = path.projectPath('storage/framework/cache/duckdb')
-  mkdirSync(tmp, { recursive: true })
   const s3 = options.s3 ? `INSTALL httpfs; LOAD httpfs; ${OVERTURE_SECRET} ` : ''
   // json reads the NDJSON id maps Bun writes for the builders.
   // Disable the progress bar before INSTALL/LOAD so DuckDB 2.x never emits ANSI sequences into stdout.
   const limits = duckdbLimits()
-  return `SET enable_progress_bar=false; INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${tmp}'; SET max_temp_directory_size='${limits.maxTemp}'; SET memory_limit='${limits.memoryLimit}'; SET threads=${limits.threads};`
+  return `SET enable_progress_bar=false; INSTALL json; LOAD json; ${s3}SET preserve_insertion_order=false; SET temp_directory='${spillDir()}'; SET max_temp_directory_size='${limits.maxTemp}'; SET memory_limit='${limits.memoryLimit}'; SET threads=${limits.threads};`
 }
 
 function binary(): string {
