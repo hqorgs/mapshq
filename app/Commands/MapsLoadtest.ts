@@ -12,7 +12,7 @@ import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
 import { B2_ADDRESSES, costByShape, sampleB2Addresses } from '../Data/bench/latency'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
-import { askAgain, budgetFailures, errorsAllowed, parseServerTiming, prefixStreams, runLoad, slowest, withContexts, withNumberedStreets } from '../Search/loadtest'
+import { askAgain, budgetFailures, errorsAllowed, mixed, parseServerTiming, prefixStreams, runLoad, slowest, withContexts, withNumberedStreets } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 import { streamStreetDocuments } from '../Search/release'
 import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
@@ -30,23 +30,26 @@ const SLOWEST = 40
 /** The latency budget of ADR 0001: p50 under 20 ms, p95 under 60 ms. */
 export const LATENCY_BUDGET = { p50: 20, p95: 60 }
 
-interface Options { baseUrl: string, profile: string, rps?: string, duration?: string, key?: string, json?: boolean, country?: string, release?: string, notify?: boolean }
+interface Options { baseUrl: string, profile: string, rps?: string, duration?: string, key?: string, json?: boolean, country?: string, release?: string, seed?: string, notify?: boolean }
 
 /**
  * The addresses a run types: the B2 corpus of a release, spread by a seeded
- * hash so any stretch of it is a mix of countries, or the golden ones. Either
- * way with and without a country filter and a proximity, as forms send them.
+ * hash so any stretch of it is a mix of countries, or the golden ones in the
+ * order of a seed (`mixed`). Either way with and without a country filter and a
+ * proximity, as forms send them.
  */
-export async function loadAddresses(options: { release?: string, country?: string }): Promise<LoadQuery[]> {
+export async function loadAddresses(options: { release?: string, country?: string, seed?: number }): Promise<LoadQuery[]> {
   const only = options.country?.toUpperCase()
   if (options.release) {
     const sampled = await sampleB2Addresses(streamStreetDocuments(options.release), { count: B2_ADDRESSES, dir: options.release })
     return withContexts(sampled.filter(a => !only || a.country === only).map(a => ({ q: a.q, country: a.country })), REGION_EXTRACT_BBOXES)
   }
+  const seed = options.seed ?? 1
   const files = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f) && (!only || f === `${only.toLowerCase()}.jsonl`))
   const rows = files.flatMap(f => readGoldenFile(join(GOLDEN_DIR, f))).filter(r => r.class === 'clean')
     .map(r => ({ q: r.q, country: r.country, ...(r.proximity ? { proximity: r.proximity } : {}), ...(r.countries ? { countries: r.countries } : {}) }))
-  return withContexts(!only || only === 'US' ? withNumberedStreets(rows) : rows, REGION_EXTRACT_BBOXES)
+  const typed = mixed(rows, seed)
+  return withContexts(!only || only === 'US' ? withNumberedStreets(typed, 10, (seed - 1) * 1000) : typed, REGION_EXTRACT_BBOXES)
 }
 
 export default defineCommand((cli) => {
@@ -59,6 +62,7 @@ export default defineCommand((cli) => {
     .option('--key <key>', 'X-MapsHQ-Key to send (an internal, non-billable key)')
     .option('--country <code>', 'Only this country\'s addresses')
     .option('--release <dir>', 'Type 20,000 addresses sampled from this built release instead of the golden ones')
+    .option('--seed <n>', 'Which addresses come first, and their typos: another number types others', { default: '1' })
     .option('--notify', 'Send LatencyBudgetExceeded alert when the budget fails')
     .option('--json', 'Print the report as JSON')
     .action(async (options: Options) => {
@@ -69,8 +73,10 @@ export default defineCommand((cli) => {
         const rps = options.rps ? Number(options.rps) : profile.rps
         const durationSec = options.duration ? Number(options.duration) : profile.durationSec
 
-        const addresses = await loadAddresses(options)
-        const queries = prefixStreams(addresses)
+        const seed = Number(options.seed ?? 1)
+        if (!Number.isInteger(seed)) throw new Error(`--seed is a whole number, not ${options.seed}`)
+        const addresses = await loadAddresses({ ...options, seed })
+        const queries = prefixStreams(addresses, { seed })
         if (!queries.length) throw new Error(`no addresses in ${options.release ?? GOLDEN_DIR}`)
 
         const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}
@@ -100,6 +106,7 @@ export default defineCommand((cli) => {
         }
         else {
           const ms = (v: number): string => `${v.toFixed(1)} ms`
+          log.info(`seed ${seed}: ${new Set(timed.map(({ query }) => query.q)).size} different texts`)
           log.info(`${report.requests} requests at ${report.rps.achieved.toFixed(1)}/s (target ${rps}/s): p50 ${ms(report.latency.p50)}, p95 ${ms(report.latency.p95)}, p99 ${ms(report.latency.p99)}, errors ${(report.errorRate * 100).toFixed(2)}%, refused ${(report.refusedRate * 100).toFixed(2)}%`)
           if (report.server)
             log.info(`  in the API (Server-Timing): p50 ${ms(report.server.p50)}, p95 ${ms(report.server.p95)}, p99 ${ms(report.server.p99)}`)

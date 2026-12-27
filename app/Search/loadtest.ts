@@ -118,10 +118,11 @@ function ordinal(n: number): string {
  * `rows` with a numbered street after every `every`-th one (`1201 28th st`).
  * The golden rows have none, so a replay of them never typed "28th s": a word
  * thousands of streets share and one letter, the costliest thing people type
- * (#230). Spread out, so a short run meets them too. Deterministic.
+ * (#230). Spread out, so a short run meets them too. Deterministic: from the
+ * `start`-th of them.
  */
-export function withNumberedStreets<T extends { q: string, country: string }>(rows: readonly T[], every = 10): Array<T | { q: string, country: string }> {
-  let n = 0
+export function withNumberedStreets<T extends { q: string, country: string }>(rows: readonly T[], every = 10, start = 0): Array<T | { q: string, country: string }> {
+  let n = start
   return rows.flatMap((row, i) => {
     if (i % every !== 0)
       return [row]
@@ -129,6 +130,17 @@ export function withNumberedStreets<T extends { q: string, country: string }>(ro
     const q = `${100 + (n * 211) % 4900} ${street} ${['st', 'ave'][n++ % 2]}`
     return [row, { q, country: 'US' }]
   })
+}
+
+/**
+ * `rows` in an order of their own for each `seed`, the same on every run with
+ * it. The golden files come one country after another, and a run of 6,000
+ * searches types some 250 addresses: without this only the first few countries.
+ */
+export function mixed<T extends { q: string, country: string }>(rows: readonly T[], seed: number): T[] {
+  return rows.map(row => ({ row, at: Bun.hash(`${seed} ${row.country} ${row.q}`) }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .map(({ row }) => row)
 }
 
 /** Every prefix of each address from three characters; `typoRate` of them carry one typo. */

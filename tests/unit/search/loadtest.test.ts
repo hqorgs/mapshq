@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
+import { GOLDEN_DIR, readGoldenFile } from '../../../app/Search/goldenSearch'
 import { askAgain, budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
@@ -13,6 +16,16 @@ describe('load test (#61)', () => {
     expect(changed).toBeGreaterThan(0.05)
     expect(changed).toBeLessThan(0.15)
     expect(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 })).toEqual(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 }))
+  })
+
+  it('types addresses of every country in a short run, others for another seed (#343)', async () => {
+    const order = async (seed?: number) => (await loadAddresses(seed === undefined ? {} : { seed })).map(a => a.q)
+    const [first, again, other] = [await order(), await order(1), await order(2)]
+    expect(again).toEqual(first)
+    expect(other.slice(0, 250).filter(q => first.slice(0, 250).includes(q)).length).toBeLessThan(25)
+    const golden = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f)).flatMap(f => readGoldenFile(join(GOLDEN_DIR, f)).filter(r => r.class === 'clean'))
+    const countryOf = new Map(golden.map(r => [r.q, r.country]))
+    expect(new Set(first.slice(0, 250).map(q => countryOf.get(q)).filter(Boolean)).size).toBeGreaterThan(20)
   })
 
   it('names the slowest searches, each text once, as they can be asked for again (#343)', () => {
