@@ -1007,7 +1007,8 @@ export class TypesenseStreetIndex implements StreetIndex {
    * names wanted: those near the point where it has more than a page. Fewer
    * are an answer when they are all there is and one is called just that
    * (Camden Street for `camden st`), or goes on so (Grand Trunk Avenue for
-   * `grand tr`) and no town has the words for its name. Else (`via po`) the
+   * `grand tr`), no town has the words for its name, and none called just the
+   * words before is in a town so begun. Else (`via po`) the
    * search goes on as typed. `read` gets the hypotheses whose names are all
    * known, and `many` those with too many names to know. One letter is answered
    * here only where more names have the words than `search` looks through
@@ -1051,8 +1052,17 @@ export class TypesenseStreetIndex implements StreetIndex {
       const places = entry.towns === undefined ? undefined : results[entry.towns]
       return !places || !!places.error || (places.hits as Array<Record<string, any>>).some(hit => namesOf(fromEngine(hit)).some(called => called.join(' ') === entry.tokens.slice(0, -1).join(' ')))
     }).map(({ h }) => readingOf(h)))
-    const isCalledThat = (entry: Plan, own: readonly SearchEngineMultiSearchResult[]): boolean => named(entry, own).some(hit =>
-      isNamedWithType(hit, entry.tokens) || (!mayBeTown.has(readingOf(entry.h)) && goesOn(hit, entry.tokens.slice(0, -1), entry.start)))
+    // Piazza Dante in Rome is meant by `piazza dante ro` as well as Piazza Dante Rosati: `allNamed` has both, from the same pages.
+    const isInTownBegun = ({ h, tokens, start }: Plan, own: readonly SearchEngineMultiSearchResult[]): boolean => {
+      const words = tokens.slice(0, -1)
+      return !!wholeName(tokens, true) && own.flatMap(result => (result.hits ?? []) as Array<Record<string, any>>).map(fromEngine).some(document =>
+        namesOf(document).some(called => called.join(' ') === words.join(' ')) && startsAWord(document, PREFIX_FIELDS.filter(f => !h.fields || h.fields.includes(f)), start, words))
+    }
+    const isCalledThat = (entry: Plan, own: readonly SearchEngineMultiSearchResult[]): boolean => {
+      const hits = named(entry, own)
+      if (hits.some(hit => isNamedWithType(hit, entry.tokens))) return true
+      return !mayBeTown.has(readingOf(entry.h)) && hits.some(hit => goesOn(hit, entry.tokens.slice(0, -1), entry.start)) && !isInTownBegun(entry, own)
+    }
     const further: Array<{ entry: Plan, counted: SearchEngineMultiSearchResult[], rest: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[], isAll: boolean }> = []
     for (const entry of plan) {
       const largest = entry.towns === undefined ? undefined : results[entry.towns]

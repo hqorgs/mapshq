@@ -504,6 +504,15 @@ describe('Typesense adapter (#46)', () => {
     const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['avenue du docteur pen', 'avenue du dr pen'].map(text => ({ text, countries: ['CA'], limit: 10 })))
     expect(lists.map(list => list.map(hit => hit.document.name))).toEqual([['Avenue du Docteur-Penfield'], []])
     expect(calls.flat().filter(s => String(s.q).endsWith(' pen'))).toEqual([])
+    // Two letters may go on with one street's name and begin the town of another, called just that: both are answers (#320).
+    const dante = [doc(1, 'Piazza Dante Rosati', 'Argegno'), doc(2, 'Piazza Dante', 'Roma'), doc(3, 'Piazza Dante', 'Agosta')]
+    const begun = async (streets: typeof dante) => {
+      const { driver, calls } = fakeDriver({ hits: s => s.q === 'piazza dante' && !String(s.filter_by).includes('place') ? streets : [] })
+      const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'piazza dante ro', countries: ['CA'], limit: 10 }])
+      return { towns: list!.map(hit => hit.document.locality[0]).sort(), rounds: calls.length }
+    }
+    expect(await begun(dante)).toEqual({ towns: ['Argegno', 'Roma'], rounds: 1 })
+    expect(await begun([dante[0]!, dante[2]!])).toEqual({ towns: ['Argegno'], rounds: 1 })
     // A misspelt street: none has the name, so those spelled almost like it are read. Four words need no type among them.
     for (const [text, name] of [['rue clarck mon', 'rue Clark'], ['côte du beaber hall mon', 'côte du Beaver Hall']] as const) {
       const near = fakeDriver({ hits: s => Number(s.num_typos) ? [doc(1, name, 'Sherbrooke'), doc(2, name, 'Montréal')] : [] })
