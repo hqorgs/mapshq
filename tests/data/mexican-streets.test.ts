@@ -3,9 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { currentMexicanStreets, findMexicanStreets, MEXICAN_STREETS_MAPPING, mexicanStreetShown, mexicanStreetWords, namesMexicanStreet, stageMexicanStreets } from '../../app/Data/MexicanStreets'
+import { mexicanStreetShown, mexicanStreetWords, namesMexicanStreet } from '../../app/Data/MexicanStreets'
 import { stageDir, stagedFile } from '../../app/Data/Staging'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { currentUnlistedStreets, findUnlistedStreets, stageUnlistedStreets, UNLISTED_STREETS_MAPPING } from '../../app/Data/UnlistedStreets'
 
 // Each case runs several DuckDB processes.
 setDefaultTimeout(60_000)
@@ -25,13 +26,13 @@ describe('Mexico\'s streets that no address names (#389)', () => {
 
   type Address = [street: string, town: string, lat: number, lon: number]
   type House = [street: string, number: string, lat: number, lon: number]
-  async function build(name: string, addresses: Address[], houses: House[]): Promise<{ buildDir: string, directory: string, version: string }> {
+  async function build(name: string, addresses: Address[], houses: House[]): Promise<{ buildDir: string, country: string, businesses: string, version: string }> {
     const buildDir = join(root, name)
     mkdirSync(stageDir(buildDir, 'MX'), { recursive: true })
     const q = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
     await duckdbExec(`COPY (SELECT street, 'MX-AGU' AS region, NULL::VARCHAR AS district, town AS locality, NULL::VARCHAR AS postal_city, lat, lon FROM (VALUES ${addresses.map(([s, t, lat, lon]) => `(${q(s)}, ${q(t)}, ${lat}::DOUBLE, ${lon}::DOUBLE)`).join(', ')}) v(street, town, lat, lon)) TO '${join(stageDir(buildDir, 'MX'), 'overture-addresses.parquet')}' (FORMAT parquet);
 COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses.map(([s, n, lat, lon]) => `(${q(n)}, ${q(s)}, ${lat}::DOUBLE, ${lon}::DOUBLE)`).join(', ')}) v(number, street, lat, lon)) TO '${directory}' (FORMAT parquet)`)
-    return { buildDir, directory, version: VERSION }
+    return { buildDir, country: 'MX', businesses: directory, version: VERSION }
   }
 
   it('compares names without kind, side and title', () => {
@@ -63,10 +64,10 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
       // One house is enough where the register has nothing, but none is without a town.
       ['CALLE PAMPLONA', '118', 21.88 + 900 * M, -102.29], ['CALLE LEJANA', '1', 25, -110],
     ])
-    expect(await findMexicanStreets(options)).toMatchObject({ houses: 4, unknown: 4, placeless: 1, streets: 2, gained: 3 })
-    const staged = await stageMexicanStreets({ buildDir: options.buildDir, version: VERSION, changed: true, blockedSlugs: [] })
-    expect(staged).toMatchObject({ mapping: 'mx-denue-streets', rowsStaged: 3 })
-    const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT * FROM read_parquet('${stagedFile(options.buildDir, 'MX', MEXICAN_STREETS_MAPPING.name)}') ORDER BY street, lat`))
+    expect(await findUnlistedStreets(options)).toMatchObject({ houses: 4, unknown: 4, placeless: 1, streets: 2, gained: 3 })
+    const staged = await stageUnlistedStreets({ buildDir: options.buildDir, country: 'MX', version: VERSION, changed: true, blockedSlugs: [] })
+    expect(staged).toMatchObject({ mapping: 'unlisted-streets', rowsStaged: 3 })
+    const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT * FROM read_parquet('${stagedFile(options.buildDir, 'MX', UNLISTED_STREETS_MAPPING.name)}') ORDER BY street, lat`))
     expect(Object.keys(rows[0]!).sort()).toEqual([...STAGING_COLUMN_NAMES].sort())
     expect(rows.map(r => [r.street, r.locality, r.region, r.number, r.source_slug])).toEqual([
       ['CALLE PAMPLONA', 'Aguascalientes', 'MX-AGU', null, 'inegi-mx-denue'],
@@ -79,7 +80,7 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
     const register = ['CALLE PUERTO YABAROS', 'CALLE JOSÉ MARÍA MORELOS', 'AVENIDA ESTANISLAO RAMÍREZ R.', 'PRIVADA 11 ORIENTE', 'CALLE XICOTÉNCATL', 'CALLE RÍO GRIJALVA', 'CALLE CAMINO VIEJO A HUIXQUILUCAN', 'CALLE 3', 'PASEO DE LA MARINA']
     const written = ['CALLE PUERTO YAVAROS', 'CALLE MORELOS', 'AVENIDA ESTANISLAO RAMIREZ RUIZ', 'CALLE DECIMA PRIMERA ORIENTE', 'CALLE XICOTENCALT', 'AVENIDA RÍO GRIJALVA', 'CALLE A HUIXQUILUCAN', 'CALLE TRES', 'BOULEVARD BOULEVAR MARINA']
     const options = await build('spelled', register.map((s, i) => [s, 'Aguascalientes', 21.88 + i * 5 * M, -102.29]), written.flatMap((s, i): House[] => [[s, '1', 21.88 + i * 5 * M, -102.29], [s, '2', 21.88 + i * 5 * M, -102.2901]]))
-    expect(await findMexicanStreets(options)).toMatchObject({ houses: 18, streets: 0 })
+    expect(await findUnlistedStreets(options)).toMatchObject({ houses: 18, streets: 0 })
   })
 
   it('wants two houses of a street between others, and tells numbers apart', async () => {
@@ -87,16 +88,16 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
       ['CALLE CERRO OLIMPO', '396', 21.88, -102.29], ['CALLE CERRO OLIMPO', '398', 21.8801, -102.29], ['CALLE 7', '1', 21.88, -102.29], ['CALLE 7', '3', 21.8801, -102.29],
       ['CALLE COLONIA CENTRO', '1', 21.88, -102.29],
     ])
-    expect(await findMexicanStreets(options)).toMatchObject({ unknown: 5, writtenOtherwise: 0, streets: 2, gained: 4 })
+    expect(await findUnlistedStreets(options)).toMatchObject({ unknown: 5, writtenOtherwise: 0, streets: 2, gained: 4 })
   })
 
   it('keeps what it found from the same inputs, and refuses to run without addresses', async () => {
     const options = await build('again', [['CALLE MORELOS', 'Aguascalientes', 21.88, -102.29]], [['CALLE PAMPLONA', '118', 21.889, -102.29]])
-    expect(await currentMexicanStreets(options)).toBeNull()
-    await findMexicanStreets(options)
-    expect(await currentMexicanStreets(options)).toMatchObject({ streets: 1 })
-    expect(await currentMexicanStreets({ ...options, version: '2027-01-01' })).toBeNull()
-    await expect(findMexicanStreets({ ...options, buildDir: join(root, 'none') })).rejects.toThrow('stage them first')
-    expect(MEXICAN_STREETS_MAPPING.sourceSlugs('US')).toEqual([])
+    expect(await currentUnlistedStreets(options)).toBeNull()
+    await findUnlistedStreets(options)
+    expect(await currentUnlistedStreets(options)).toMatchObject({ streets: 1 })
+    expect(await currentUnlistedStreets({ ...options, version: '2027-01-01' })).toBeNull()
+    await expect(findUnlistedStreets({ ...options, buildDir: join(root, 'none') })).rejects.toThrow('stage them first')
+    expect(UNLISTED_STREETS_MAPPING.sourceSlugs('US')).toEqual([])
   })
 })

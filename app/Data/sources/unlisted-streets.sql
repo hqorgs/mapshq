@@ -1,13 +1,13 @@
--- Streets of INEGI's business directory that no Mexican address names (#389) to the staging schema (#21, docs/data/staging-schema.md).
+-- Streets that only businesses name (#389, #390) to the staging schema (#21, docs/data/staging-schema.md).
 --
--- Placeholders: {{input}} is the Parquet `findMexicanStreets` writes (app/Data/MexicanStreets.ts), {{country}} the ISO code.
--- The file covers Mexico only, so any other country stages nothing.
+-- Placeholders: {{input}} is the Parquet `findUnlistedStreets` writes (app/Data/UnlistedStreets.ts), {{country}} the ISO code.
+-- Each country has its own file, of that country only.
 --
 -- A row is one point of a street, not an address: no number, no unit. The houses are joined to the street later (app/Data/BusinessHouses.ts).
 SELECT
-  'inegi-mx-denue' AS source_key,
+  'businesses' AS source_key,
   record AS source_id,
-  'MX' AS country,
+  {{country}} AS country,
   region,
   district,
   locality,
@@ -22,4 +22,3 @@ SELECT
   false AS retired,
   CAST(NULL AS VARCHAR) AS street_alt
 FROM read_parquet({{input}})
-WHERE {{country}} = 'MX'
