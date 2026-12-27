@@ -12,7 +12,7 @@ import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
 import { B2_ADDRESSES, costByShape, sampleB2Addresses } from '../Data/bench/latency'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
-import { askAgain, budgetFailures, errorsAllowed, mixed, parseServerTiming, prefixStreams, runLoad, slowest, withContexts, withNumberedStreets } from '../Search/loadtest'
+import { askAgain, budgetFailures, errorsAllowed, mixed, parseServerTiming, prefixStreams, runLoad, slowest, typistsAt, withContexts, withNumberedStreets } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 import { streamStreetDocuments } from '../Search/release'
 import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
@@ -76,7 +76,7 @@ export default defineCommand((cli) => {
         const seed = Number(options.seed ?? 1)
         if (!Number.isInteger(seed)) throw new Error(`--seed is a whole number, not ${options.seed}`)
         const addresses = await loadAddresses({ ...options, seed })
-        const queries = prefixStreams(addresses, { seed })
+        const queries = prefixStreams(addresses, { seed, typists: typistsAt(rps) })
         if (!queries.length) throw new Error(`no addresses in ${options.release ?? GOLDEN_DIR}`)
 
         const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}

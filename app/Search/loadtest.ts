@@ -143,14 +143,27 @@ export function mixed<T extends { q: string, country: string }>(rows: readonly T
     .map(({ row }) => row)
 }
 
-/** Every prefix of each address from three characters; `typoRate` of them carry one typo. */
-export function prefixStreams(addresses: readonly LoadQuery[], options: { typoRate?: number, seed?: number, minLength?: number } = {}): LoadQuery[] {
+/** Searches a second of one person typing. */
+const KEYS_A_SECOND = 5
+
+/** How many people type at once at a rate of searches: one alone never types 50 a second. */
+export const typistsAt = (rps: number): number => Math.max(1, Math.round(rps / KEYS_A_SECOND))
+
+/**
+ * Every prefix of each address from three characters; `typoRate` of them carry
+ * one typo. With `typists`, that many type side by side, each an address after
+ * another: one after another, the four slow searches of a single `rue de` come
+ * within 80 ms and everything behind them waits (#343).
+ */
+export function prefixStreams(addresses: readonly LoadQuery[], options: { typoRate?: number, seed?: number, minLength?: number, typists?: number } = {}): LoadQuery[] {
   const typoRate = options.typoRate ?? 0.07
   const seed = options.seed ?? 1
   const min = options.minLength ?? 3
-  const out: LoadQuery[] = []
+  const streams: LoadQuery[][] = []
   let n = 0
   for (const a of addresses) {
+    const own: LoadQuery[] = []
+    streams.push(own)
     for (let len = min; len <= a.q.length; len++) {
       const prefix = a.q.slice(0, len)
       if (prefix.endsWith(' '))
@@ -158,7 +171,25 @@ export function prefixStreams(addresses: readonly LoadQuery[], options: { typoRa
       n++
       // A deterministic share, spread evenly: every round(1/rate)-th query.
       const typo = typoRate > 0 && n % Math.max(1, Math.round(1 / typoRate)) === 0 ? typoVariant(prefix, seed * 7919 + n) : null
-      out.push({ ...a, q: typo ?? prefix })
+      own.push({ ...a, q: typo ?? prefix })
+    }
+  }
+  const typists = options.typists ?? 1
+  if (typists <= 1)
+    return streams.flat()
+  const out: LoadQuery[] = []
+  const typing = streams.splice(0, typists)
+  while (typing.length) {
+    for (let i = 0; i < typing.length;) {
+      const next = typing[i]!.shift()
+      if (next) {
+        out.push(next)
+        i++
+      }
+      else {
+        // Done with that one: the next address, or the last of the typists go on.
+        typing.splice(i, 1, ...streams.splice(0, 1))
+      }
     }
   }
   return out

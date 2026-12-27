@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
 import { GOLDEN_DIR, readGoldenFile } from '../../../app/Search/goldenSearch'
-import { askAgain, budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
+import { askAgain, budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, typistsAt, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -26,6 +26,15 @@ describe('load test (#61)', () => {
     const golden = readdirSync(GOLDEN_DIR).filter(f => /^[a-z]{2}\.jsonl$/.test(f)).flatMap(f => readGoldenFile(join(GOLDEN_DIR, f)).filter(r => r.class === 'clean'))
     const countryOf = new Map(golden.map(r => [r.q, r.country]))
     expect(new Set(first.slice(0, 250).map(q => countryOf.get(q)).filter(Boolean)).size).toBeGreaterThan(20)
+  })
+
+  it('lets as many people type side by side as the rate takes (#343)', () => {
+    expect([typistsAt(1), typistsAt(20), typistsAt(50)]).toEqual([1, 4, 10])
+    const addresses = ['rue a', 'via bb', 'calle'].map(q => ({ q }))
+    const alone = prefixStreams(addresses, { typoRate: 0 }).map(a => a.q)
+    const together = prefixStreams(addresses, { typoRate: 0, typists: 2 }).map(a => a.q)
+    expect(together).toEqual(['rue', 'via', 'rue a', 'via b', 'cal', 'via bb', 'call', 'calle'])
+    expect(together.toSorted()).toEqual(alone.toSorted())
   })
 
   it('names the slowest searches, each text once, as they can be asked for again (#343)', () => {
