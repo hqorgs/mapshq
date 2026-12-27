@@ -13,7 +13,7 @@ for (const country of ['CY', 'BG', 'MT', 'IE', 'RO', 'HU', 'SE']) {
   const key = (name: string): string => foldText(name).replace(/[^\p{L}\p{N}]+/gu, '')
   const byName = new Map<string, Array<{ lat: number, lng: number }>>()
   for (const p of places) {
-    for (const name of new Set([p.name, p.asciiName, ...(p.alternateNames ?? [])].filter(Boolean).map(n => key(n as string)))) byName.set(name, [...byName.get(name) ?? [], p])
+    for (const name of new Set([p.name, p.ascii, ...p.alternates].filter(Boolean).map(n => key(n as string)))) byName.set(name, [...byName.get(name) ?? [], p])
   }
   const towns = new Map<string, { n: number, streets: Set<string>, near: Record<string, number>, lat: number, lon: number, sample: string, codes: Set<string> }>()
   let houses = 0
