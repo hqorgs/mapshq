@@ -116,7 +116,7 @@ export default new Job({
       await StageSourceJob.dispatchNow({ indexBuildId: id, sourceReleaseId: stage.sourceReleaseId, countries: [country], ...(stage.input ? { input: stage.input } : {}) })
     }
     assertNotCancelled(id)
-    await StageStreetGapsJob.dispatchNow({ indexBuildId: id, country })
+    await StageStreetGapsJob.dispatchNow({ indexBuildId: id, country, ...(payload.overtureRelease ? { overtureRelease: payload.overtureRelease } : {}) })
     assertNotCancelled(id)
     await ConflateCountryJob.dispatchNow({ indexBuildId: id, country, ...(payload.overtureRelease ? { overtureRelease: payload.overtureRelease } : {}) })
     assertNotCancelled(id)
