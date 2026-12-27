@@ -318,7 +318,7 @@ export function misplacedPoisSql(rows: string): string {
   return `WITH taken AS MATERIALIZED (${rows}),
 crowded AS (SELECT ${at('taken')} FROM taken GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS}),
 lines AS (
-  SELECT y, x, regexp_replace(strip_accents(lower(street_line)), '[^\p{L}]+', '', 'g') AS letters
+  SELECT y, x, regexp_replace(strip_accents(lower(street_line)), '[^\\p{L}]+', '', 'g') AS letters
   FROM (SELECT street_line, ${at('taken')} FROM taken) JOIN crowded USING (y, x)
 ),
 lost AS (SELECT y, x FROM lines WHERE length(letters) >= 4 GROUP BY ALL HAVING count(DISTINCT left(letters, 6)) >= ${LOST_POINT_STREETS}),
