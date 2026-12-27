@@ -78,16 +78,18 @@ mkdir -p "$work/builds" "$work/releases" "$work/tmp"
 workers="${MAPS_BUILD_WORKERS:-3}"
 # DuckDB's limits from this machine, not the small-host defaults, shared between
 # the workers: two thirds of RAM (at most 40% for one; Bun and the search engine
-# have the rest) and 80% of the work disk's free space for spills. Every worker
-# may use every CPU, since most of the time the others wait on their Bun process.
+# have the rest) and 80% of the work disk's free space for spills. Of the threads,
+# which each need memory of their own (about 1.5 GB for the United States), a
+# worker gets twice its share: often the others wait on their Bun process.
 mem_gb=$(awk -v n="$workers" '/MemTotal/ { s = 0.66 / n; printf "%d", $2 * (s < 0.4 ? s : 0.4) / 1048576 }' /proc/meminfo)
 spill_gb=$(df -Pk "$work" | awk -v n="$workers" 'NR == 2 { s = 0.8 / n; printf "%d", $4 * (s < 0.4 ? s : 0.4) / 1048576 }')
 cpus=$(nproc)
-echo "[index-build] ${workers} workers; DuckDB each: ${mem_gb}GB memory, ${spill_gb}GB spill, ${cpus} threads"
+threads=$(( workers > 2 ? 2 * cpus / workers : cpus ))
+echo "[index-build] ${workers} workers; DuckDB each: ${mem_gb}GB memory, ${spill_gb}GB spill, ${threads} threads"
 cat > .env <<EOF
 MAPS_DUCKDB_MEMORY_LIMIT=${mem_gb}GB
 MAPS_DUCKDB_MAX_TEMP=${spill_gb}GB
-MAPS_DUCKDB_THREADS=$cpus
+MAPS_DUCKDB_THREADS=$threads
 APP_ENV=local
 APP_URL=http://localhost
 QUEUE_DRIVER=database
