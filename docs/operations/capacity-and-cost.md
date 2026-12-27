@@ -38,6 +38,10 @@ Typesense's cgroup peaked at 7.9 GB since it last loaded the index on 14 Decembe
 - **The site was short of memory.** It needs 0.51 GB and was limited to 0.26, so half of it sat in swap.
   It reached its limit 4,423 times in 15 minutes, and pages took over ten seconds when StatusHQ checked
   every route at once. Its limit is now 768M, and `CheckSiteMemoryJob` alerts before this can recur.
+- **So was the API, three days later.** With the answers it keeps since #343 it needs 0.32 GB with hardly
+  any traffic and was limited to 0.38. On 27 December, under the accuracy comparison, it answered nothing
+  for five minutes ([#393](https://github.com/hqorgs/mapshq/issues/393)). Its limit is now 640M, which
+  leaves the site, the API and the workers within their 1.66 GB together.
 - **Suggest latency: p95 about 82 ms, over the 60 ms budget.** Over the 81,074 suggests from 03:00 to 09:00 UTC on
   25 December, 73% took at most 10 ms, 93% at most 50 ms and 96% at most 100 ms. Before 03:00 the router
   told MapsHQ every request took 0 ms, so a `maps:capacity` reading that reaches further back is too low.

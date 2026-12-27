@@ -54,9 +54,10 @@ du -sh "$(jq -r .dir /data/maps/current.json)"  # the Tier 2 files that should f
 
 ## 4. The Bun processes
 
-`main` and `api` each have a `MemoryHigh` in `config/cloud.ts` (768M and 384M). Past it the
+`main` and `api` each have a `MemoryHigh` in `config/cloud.ts` (768M and 640M). Past it the
 kernel swaps the process out and makes it wait: pages take seconds while `free` and the log look
-normal. `CheckSiteMemoryJob` alerts when one needs 85% (warning) or 100% (critical) of its limit,
+normal. The website passes `/v1` and `/api` on to `api` and answers 504 after 30 seconds, so those
+fail on both hosts while its own pages load. `CheckSiteMemoryJob` alerts when one needs 85% (warning) or 100% (critical) of its limit,
 swapped memory included, or is stalled for 5% or 20% of five minutes. By hand:
 
 ```sh
