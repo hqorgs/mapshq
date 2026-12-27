@@ -5,7 +5,7 @@
  *   bun scripts/greek-accents.ts [overture release]
  *
  * Read are the street lines of Greek business addresses in Overture's places,
- * no names; written are single words. Run it with a new OpenAddresses file, and
+ * no names, and none of Foursquare's records (Apache-2.0); written are single words. Run it with a new OpenAddresses file, and
  * raise CLUSTERING_VERSION with a new list.
  */
 import type { GreekAccentsFile } from '../app/Data/GreekNames'
@@ -27,7 +27,7 @@ try {
     streets.push({ street, n })
   const wanted = new Set(streets.flatMap(({ street }) => (street.match(GREEK_WORD) ?? []).map(word => withoutAccents(smallGreek(word)))))
   const written = new Map<string, Map<string, number>>()
-  for await (const { line } of duckdbRows<{ line: string }>(`SELECT DISTINCT a.freeform AS line, a.locality FROM (SELECT unnest(addresses) AS a FROM read_parquet('s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*', hive_partitioning = 0) WHERE bbox.xmin BETWEEN 19 AND 30 AND bbox.ymin BETWEEN 34 AND 42) WHERE a.country = 'GR' AND a.freeform IS NOT NULL`, { s3: true })) {
+  for await (const { line } of duckdbRows<{ line: string }>(`SELECT DISTINCT a.freeform AS line, a.locality FROM (SELECT unnest(addresses) AS a FROM read_parquet('s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*', hive_partitioning = 0) WHERE bbox.xmin BETWEEN 19 AND 30 AND bbox.ymin BETWEEN 34 AND 42 AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0) WHERE a.country = 'GR' AND a.freeform IS NOT NULL`, { s3: true })) {
     for (const word of new Set((line.match(GREEK_WORD) ?? []).map(smallGreek))) {
       const plain = withoutAccents(word)
       if (wanted.has(plain)) {
