@@ -951,7 +951,7 @@
             ]
           },
           "expectedLevel": "street",
-          "note": "The state sells its house coordinates, so only the numbers of businesses are known (#322), answered as approximate. Streets come from its open landscape model (Basis-DLM), from the first release that has it."
+          "note": "The state sells its house coordinates. Streets from its open landscape model (Basis-DLM) and the house numbers of businesses (#322), answered as approximate, come with the first release that has them."
         },
         {
           "code": "DE-BE",
