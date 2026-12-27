@@ -14,6 +14,22 @@ Eight European launch countries had no address dataset in Overture `2026-11-18.0
 | **Cyprus (`CY`)** | Department of Lands & Surveys (DLS) | An open file exists (data.gov.cy, CC BY 4.0) but has no house numbers and covers about 4% of the country. | `place` (GeoNames S30) | Watch data.gov.cy for a complete file with house numbers |
 | **Malta (`MT`)** | Planning Authority Malta | View-only / portal lookup; no open bulk address download with commercial redistribution licence. | `place` (GeoNames S30) | Monitor EU HVD release |
 
+## Cities that publish their own register
+
+Since #385 the build reads Sofia's register (125,245 addresses) and, beside Greece's cadastre, those of
+Thessaloniki, Piraeus, Ilion, Chania, Keratsini-Drapetsona, Chalandri, Egaleo and Corfu
+(`app/Data/sources/eu-cities.ts`, rows S88 and S89).
+
+Read on 2026-12-27 and not used:
+
+- **Gothenburg** (101,873 addresses), **Gävle** (34,415) and **Borås** (32,148), Sweden, are CC0. Malmö
+  withdrew the same kind of file on 2026-09-01, because it conflicts with the licence of the national
+  mapping agency and may hold personal data. The three need an answer from the cities, or a lawyer's.
+  Gothenburg's server also has a certificate that cannot be verified.
+- **Helsingborg** (CC BY 4.0) and **Oeiras**, Portugal (CC BY 4.0) refuse the download.
+- **Örebro** marks its file as not open; **Stockholm** and **Athens** state no licence.
+- **Romania, Hungary, Cyprus, Malta**: no city with positions was found.
+
 ## The European Commission's copies
 
 Eurostat's GISCO service publishes [address files by country](https://gisco-services.ec.europa.eu/pub/Inspire/ANNEX-1/Addresses/), some renewed in March 2026: Sweden, Hungary, Bulgaria, Romania, Cyprus and Malta among them (read 2026-12-26). They are not a source for us as they stand. The files carry no licence, the service's [list of owners](https://gisco-services.ec.europa.eu/addressapi/copyright) names the national agency for each country, and [Eurostat's reuse policy](https://ec.europa.eu/eurostat/help/copyright-notice) excludes data identified as belonging to others from commercial use. What they change is the question to ask an agency: whether the file the Commission already publishes may be used commercially, with credit (#355).

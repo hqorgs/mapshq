@@ -101,6 +101,7 @@ After writing, the file's own schema is checked again before it is moved into pl
 | `us-cities` | `national`, the slugs in `US_CITY_SOURCES` only | Address files US cities publish themselves, snapshot from `MAPS_US_CITIES_VERSION`; see docs/data/us-coverage.md |
 | `ca-cities` | `national`, the slugs in `CA_CITY_SOURCES` only | Address files Canadian municipalities publish themselves, snapshot from `MAPS_CA_CITIES_VERSION`; a village municipality's rows name no place and take the nearest registered house's |
 | `ie-valuation` | `national`, slug `tailte-ie-valuation` only | Streets and houses of Ireland's valuation list, snapshot from `MAPS_IE_VALUATION_VERSION`; see below |
+| `eu-cities` | `national`, the slugs in `EU_CITY_SOURCES` only | Address registers of European cities (Sofia, eight in Greece), one file per country, snapshot from `MAPS_EU_CITIES_VERSION`; `app/Data/sources/eu-cities.ts` |
 | `ni-streets` | `national`, slug `osni-gb-streetnames` only | Northern Ireland's street gazetteer with the settlement around each street, snapshot from `MAPS_NI_STREETS_VERSION`; see below |
 | `openaddresses` | `openaddresses` | One pinned file per source with its SHA-256, `app/Data/sources/openaddresses.ts`; see docs/data/openaddresses-europe.md |
 

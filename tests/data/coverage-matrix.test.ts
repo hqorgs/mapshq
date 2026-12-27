@@ -71,8 +71,8 @@ describe('coverage matrix', () => {
     for (const code of ['BG', 'CY', 'MT']) {
       const country = matrix.countries.find(c => c.code === code)!
       expect(country.group).toBe('europe-gap')
-      // They have the houses of businesses (#323), and no register.
-      expect(country.address.sources).toEqual([`overture-business-${code.toLowerCase()}`])
+      // They have the houses of businesses (#323), and no register but Sofia's (#385).
+      expect(country.address.sources).toEqual([...code === 'BG' ? ['bg-sofia'] : [], `overture-business-${code.toLowerCase()}`])
     }
   })
 
@@ -103,7 +103,7 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(86)
+    expect(statuses.size).toBe(88)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
   })

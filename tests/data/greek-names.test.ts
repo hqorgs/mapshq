@@ -19,6 +19,7 @@ describe('Greek street names as people write them (#386)', () => {
     expect(greekStreet('Παπανδρεου Αν.', accents)).toBe('Αν. Παπανδρέου')
     expect(greekStreet('Παροδος Πολιτη Κ.', accents)).toBe('Πάροδος Κ. Πολίτη')
     expect(greekStreet('Κρητης Παρ.', accents)).toBe('Κρήτης Παρ.')
+    expect(greekStreet('Κρητης Λεωφ.', accents)).toBe('Λεωφ. Κρήτης')
   })
 
   it('takes an accent only where the writers agree', () => {

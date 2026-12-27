@@ -1994,11 +1994,13 @@
       "inOverture": false,
       "address": {
         "sources": [
+          "bg-sofia",
           "overture-business-bg"
         ]
       },
       "street": {
         "sources": [
+          "bg-sofia",
           "overture-business-bg"
         ]
       },
@@ -2014,7 +2016,7 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "No open address register. The guaranteed level is place (GeoNames). Streets and house numbers are known only where a business has its address (Overture places, #323): about 50,000 houses, at approximate positions. Most side streets are missing.",
+        "No open national address register. Sofia and its villages have the city's own (#385). The guaranteed level is place (GeoNames). Elsewhere streets and house numbers are known only where a business has its address (Overture places, #323): about 50,000 houses, at approximate positions. Most side streets are missing.",
         "#27 looks for an approved national source; the OSM gap layer decision does not cover Bulgaria."
       ],
       "owners": [
@@ -2028,7 +2030,8 @@
       ],
       "licenceRows": [
         "S30",
-        "S48"
+        "S48",
+        "S88"
       ]
     },
     {
@@ -2094,17 +2097,33 @@
       "inOverture": false,
       "address": {
         "sources": [
-          "openaddresses-gr"
+          "openaddresses-gr",
+          "gr-thessaloniki",
+          "gr-piraeus",
+          "gr-ilion",
+          "gr-chania",
+          "gr-keratsini",
+          "gr-chalandri",
+          "gr-egaleo",
+          "gr-corfu"
         ]
       },
       "street": {
         "sources": [
-          "openaddresses-gr"
+          "openaddresses-gr",
+          "gr-thessaloniki",
+          "gr-piraeus",
+          "gr-ilion",
+          "gr-chania",
+          "gr-keratsini",
+          "gr-chalandri",
+          "gr-egaleo",
+          "gr-corfu"
         ]
       },
       "postcode": {
         "sources": [],
-        "notAvailable": "The Hellenic Cadastre publishes no postcodes with its addresses."
+        "notAvailable": "The Hellenic Cadastre publishes no postcodes with its addresses. Three cities give theirs with their own (#385), too few for a national list."
       },
       "poi": {
         "sources": [
@@ -2113,8 +2132,8 @@
       },
       "expectedLevel": "street",
       "knownGaps": [
-        "House numbers come from what property owners declared to the Hellenic Cadastre, so a street has the numbers its owners gave, not all of them; about 1.2 million addresses against about 6 million.",
-        "No postcodes, and street names are written without accents, as the source has them.",
+        "House numbers come from what property owners declared to the Hellenic Cadastre, so a street has the numbers its owners gave, not all of them; about 1.2 million addresses against about 6 million. Eight cities add their own numbering (#385).",
+        "No postcodes, but for a few cities.",
         "Coverage is thin where declarations are: several islands and rural municipalities have few or no addresses."
       ],
       "owners": [
@@ -2135,7 +2154,8 @@
       "licenceRows": [
         "S30",
         "S48",
-        "S49"
+        "S49",
+        "S89"
       ]
     },
     {
@@ -3880,6 +3900,141 @@
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "attributionText": "Hellenic Cadastre (Ελληνικό Κτηματολόγιο), data.gov.gr, CC BY 4.0, modified by MapsHQ",
       "notes": "Addresses as property owners declared them; no postcodes. Published on data.gov.gr, fetched as one pinned OpenAddresses file."
+    },
+    {
+      "shareAlike": false,
+      "slug": "bg-sofia",
+      "name": "Sofia address register",
+      "country": "BG",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S88",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Столична община (Sofia Municipality), urbandata.sofia.bg, CC BY, modified by MapsHQ",
+      "notes": "The city's official addresses, with its villages (#385). The portal states CC BY without a version."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-thessaloniki",
+      "name": "Thessaloniki address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Θεσσαλονίκης, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-piraeus",
+      "name": "Piraeus address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Πειραιά, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-ilion",
+      "name": "Ilion address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Ιλίου, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-chania",
+      "name": "Chania address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Χανίων, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-keratsini",
+      "name": "Keratsini-Drapetsona address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Κερατσινίου-Δραπετσώνας, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-chalandri",
+      "name": "Chalandri address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Χαλανδρίου, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-egaleo",
+      "name": "Egaleo address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Αιγάλεω, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "gr-corfu",
+      "name": "Corfu address numbers",
+      "country": "GR",
+      "provider": "national",
+      "tier": "address",
+      "licenceRow": "S89",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "Δήμος Κεντρικής Κέρκυρας και Διαποντίων Νήσων, CC BY 4.0, modified by MapsHQ",
+      "notes": "The municipality's own street numbering, beside the cadastre's (#385)."
     },
     {
       "shareAlike": false,

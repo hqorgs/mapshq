@@ -86,6 +86,8 @@ export interface UsCitySource {
   capitals?: true
   /** Its `sql` gives `street_alt` too, the street's other name, for a set that has the column. */
   twoNames?: true
+  /** `street_alt` for a street whose `sql` gives none, for a set that has the column. */
+  otherName?: (street: string) => string
   /** The languages of its street names, for their capitals; English without it. */
   languages?: readonly Language[]
   /** Words of its names that stay in capitals when the rest is recased. */
@@ -481,6 +483,15 @@ async function recasedSql(file: string, names: string, { codes = [], languages =
   return `SELECT rows.* REPLACE (names.cased AS street${twoNames ? ', others.cased AS street_alt' : ''}) FROM read_parquet(${quoteSql(file)}) rows LEFT JOIN ${cased} names ON names.street = rows.street${twoNames ? ` LEFT JOIN ${cased} others ON others.street = rows.street_alt` : ''}`
 }
 
+/** `file` with a second name for each street that has none, as a SELECT. */
+async function otherNamesSql(file: string, names: string, otherName: (street: string) => string): Promise<string> {
+  const sink = Bun.file(names).writer()
+  for await (const { street } of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM read_parquet(${quoteSql(file)}) WHERE street IS NOT NULL`))
+    sink.write(`${JSON.stringify({ street, other: otherName(street) })}\n`)
+  await sink.end()
+  return `SELECT rows.* REPLACE (coalesce(rows.street_alt, names.other) AS street_alt) FROM read_parquet(${quoteSql(file)}) rows LEFT JOIN read_json(${quoteSql(names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', other: 'VARCHAR'}) names ON names.street = rows.street`
+}
+
 export const prepareUsCities = (options: PrepareUsCitiesOptions): Promise<string> => prepareCities(US_CITY_SET, options)
 
 /** One snapshot of every city of `set` as Parquet (see the module comment); returns the file's path. */
@@ -493,7 +504,8 @@ export async function prepareCities(set: CitySet, options: PrepareUsCitiesOption
     return out
   const kept = options.kept === undefined ? keptSource(set.mapping, version, name) : options.kept
   const progress = async (m: string): Promise<void> => { await options.onProgress?.(m) }
-  const work = join(dir, '.work')
+  // Two countries of one set of cities may be prepared at the same time.
+  const work = join(dir, `.work-${set.mapping}`)
   rmSync(work, { recursive: true, force: true })
   mkdirSync(work, { recursive: true })
   const part = join(work, name)
@@ -521,12 +533,12 @@ export async function prepareCities(set: CitySet, options: PrepareUsCitiesOption
       }
       const city = join(work, `${i}.parquet`)
       const columns = Object.entries(set.columns ?? US_CITIES_INPUT_COLUMNS).filter(([c]) => c !== 'source_key')
-      await duckdbExec(`INSTALL spatial; LOAD spatial; COPY (SELECT ${quoteSql(source.sourceKey)} AS source_key, ${columns.map(([c, type]) => `CAST(${c === 'street_alt' && !source.twoNames ? 'NULL' : c} AS ${type}) AS ${c}`).join(', ')} FROM (${source.sql(name => paths.get(name)!)})) TO ${quoteSql(city)} (FORMAT PARQUET)`)
+      await duckdbExec(`INSTALL spatial; LOAD spatial; COPY (SELECT ${quoteSql(source.sourceKey)} AS source_key, ${columns.map(([c, type]) => `CAST(${c === 'street_alt' && !source.twoNames && !source.otherName ? 'NULL' : c} AS ${type}) AS ${c}`).join(', ')} FROM (${source.sql(name => paths.get(name)!)})) TO ${quoteSql(city)} (FORMAT PARQUET)`)
       const [counted] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM read_parquet(${quoteSql(city)}) WHERE lat IS NOT NULL AND lon IS NOT NULL`))
       if (Number(counted?.n ?? 0) < source.minRows)
         throw new SourceMappingError(`${source.sourceKey} gave ${Number(counted?.n ?? 0)} addresses, fewer than the ${source.minRows} expected; review its files and its mapping`)
       await progress(`${source.sourceKey}: ${Number(counted!.n)} addresses`)
-      selects.push(source.capitals ? await recasedSql(city, join(work, `${i}-names.ndjson`), source) : `SELECT * FROM read_parquet(${quoteSql(city)})`)
+      selects.push(source.capitals ? await recasedSql(city, join(work, `${i}-names.ndjson`), source) : source.otherName ? await otherNamesSql(city, join(work, `${i}-names.ndjson`), source.otherName) : `SELECT * FROM read_parquet(${quoteSql(city)})`)
     }
     await duckdbExec(`COPY (SELECT * FROM (${selects.join(' UNION ALL ')}) ORDER BY source_key, street, number, unit, source_id) TO ${quoteSql(part)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(set.versionKey)}: ${quoteSql(version)}, ${quoteSql(set.listKey)}: ${quoteSql(listOf(sources))} })`)
     renameSync(part, out)
