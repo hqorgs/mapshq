@@ -200,6 +200,8 @@ WITH source AS (
     CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) -?(\d+[A-Z]?|[A-Z]-?\d+|(?:SPC|SPACE|STE|SUITE|APT|UNIT|BLDG|LOT|TRLR|RM|CASITA) .+)$', ['house', 'unit'], 'i')
       WHEN country = 'MX' THEN regexp_extract(trim(number), '^(\d+[A-Z]?)(?:[ -]*)((?:MZA? ?\w+ ?)?LOTE ?\w+|MZA? ?\w+|LOCAL ?\w+|ALTOS|BAJOS)$', ['house', 'unit'])
       WHEN country = 'BE' THEN regexp_extract(trim(number), '^(\d+[A-Za-z]*)_(\w+)$', ['house', 'unit'])
+      -- A house, block or entrance of a plot behind its number: `12 CASA 3`, `5 BL 2`, `9 C09` (9,000 rows, #321).
+      WHEN country = 'PT' THEN regexp_extract(trim(number), '^(\d+[A-Z]?) ((?:CASA|BLOCO|BL|ENTRADA|ENT|EDIFICIO|ED|LOJA|LJ|HAB|FRACAO|[A-Z]) ?\d+[A-Z]?|CASA|ANEXO)$', ['house', 'unit'])
       -- A mobile home or a building of a large plot: `239horizon51`, `152bât 47` (13,500 rows). `40bis 2` is none.
       WHEN country = 'FR' AND NOT regexp_matches(trim(number), '^\d+(bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies)( |\d)', 'i')
       THEN regexp_extract(trim(number), '^(\d+)(\p{L}{3,} ?\d+\p{L}?|\p{L}{3,} \p{L}{1,2})$', ['house', 'unit']) END AS pair
@@ -328,7 +330,11 @@ SELECT
   CASE WHEN misread.house <> '' THEN misread.house
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit)
-    WHEN country = 'PT' THEN CASE WHEN trim(number) NOT IN ('S N', 'SN', 'S/N') THEN nullif(regexp_replace(trim(number), '^(?:(?:[Nn][ºo°.]*|NUM|CCI|CP) ?)?0*(\d)', '\1'), '') END
+    -- One building with the numbers of two or more: `98 100` (19,000 rows), which most rows write `98-100`.
+    WHEN country = 'PT' AND regexp_matches(trim(number), '^\d{1,4} \d{1,4}$')
+      AND split_part(trim(number), ' ', 2)::INTEGER - split_part(trim(number), ' ', 1)::INTEGER BETWEEN 1 AND 20
+    THEN split_part(trim(number), ' ', 1)::INTEGER || '-' || split_part(trim(number), ' ', 2)::INTEGER
+    WHEN country = 'PT' THEN CASE WHEN trim(number) NOT IN ('S N', 'SN', 'S/N') THEN nullif(regexp_replace(coalesce(nullif(pair.house, ''), trim(number)), '^(?:(?:[Nn][ºo°.]*|NUM|CCI|CP) ?)?0*(\d)', '\1'), '') END
     -- `01` is 1 and `00` none.
     WHEN country = 'ES' AND trim(number) LIKE '0%' THEN nullif(regexp_replace(trim(number), '^0+', ''), '')
     WHEN country = 'FR' AND pair.house <> '' THEN pair.house
@@ -348,7 +354,7 @@ SELECT
     WHEN country = 'BE' THEN nullif(trim(coalesce(nullif(pair.house, ''), number)), '') ELSE nullif(trim(number), '') END AS number,
   CASE WHEN country = 'GL' OR (country = 'CZ' AND nullif(trim(number), '') IS NOT NULL) THEN NULL
     WHEN country = 'US' THEN coalesce(nullif(trim(unit), ''), nullif(trim(flat.unit), ''), CASE WHEN pair.unit <> pair.house THEN nullif(regexp_replace(pair.unit, '^0+$', ''), '') END)
-    WHEN country IN ('CA', 'BE', 'MX', 'FR') THEN nullif(concat_ws(' ', nullif(if(country = 'FR', regexp_replace(pair.unit, '^(\p{L}+)(\d)', '\1 \2'), pair.unit), ''), nullif(trim(unit), '')), '')
+    WHEN country IN ('CA', 'BE', 'MX', 'FR', 'PT') THEN nullif(concat_ws(' ', nullif(CASE country WHEN 'FR' THEN regexp_replace(pair.unit, '^(\p{L}+)(\d)', '\1 \2') WHEN 'PT' THEN regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(pair.unit, '^(\p{L}+) ?0*(\d)', '\1 \2'), '^BLOCO ', 'BL '), '^ENTRADA ', 'ENT '), '^EDIFICIO ', 'ED '), '^LOJA ', 'LJ ') ELSE pair.unit END, ''), nullif(trim(unit), '')), '')
     ELSE nullif(trim(unit), '') END AS unit,
   CAST(bbox.ymin AS DOUBLE) AS lat,
   CAST(bbox.xmin AS DOUBLE) AS lon,

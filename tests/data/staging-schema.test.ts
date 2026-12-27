@@ -316,6 +316,19 @@ describe('staging schema (#21)', () => {
     expect(rows.slice(0, 3).map(row => row.number)).toEqual(['9', null, 'CASA 9'])
   })
 
+  it('reads the houses and flats of Portuguese numbers (#321)', async () => {
+    const file = join(root, 'portugal-numbers.parquet')
+    const numbers: Array<[string, string | null, string | null]> = [
+      ['36', '36', null], ['012 CASA 03', '12', 'CASA 3'], ['5 BL 2', '5', 'BL 2'], ['09 C09', '9', 'C 9'], ['12A ENTRADA 1', '12A', 'ENT 1'], ['7 CASA', '7', 'CASA'],
+      ['98 100', '98-100', null], ['08 010', '8-10', null], ['98-100', '98-100', null],
+      // No run of numbers, and a letter of the house.
+      ['941 3', '941 3', null], ['12 400', '12 400', null], ['14 A', '14 A', null], ['CCI 103', '103', null], ['LOTE 5', 'LOTE 5', null], ['C8 P5', 'C8 P5', null],
+    ]
+    await writeOverture(file, numbers.map(([number], i) => [`n${String(i).padStart(2, '0')}`, 'PT', 'R AUGUSTA', number, ['LISBOA'], 'pt/countrywide', -9.14, 38.71]))
+    const rows = await Array.fromAsync(duckdbRows<{ number: string, unit: string | null }>(`SELECT number, unit FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'PT' })}) ORDER BY source_id`))
+    expect(rows.map((row, i) => [numbers[i]![0], row.number, row.unit])).toEqual(numbers)
+  })
+
   it('takes an Estonian small place for the street of its village (#293)', async () => {
     const file = join(root, 'estonia.parquet')
     await writeOverture(file, [

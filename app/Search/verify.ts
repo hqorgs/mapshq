@@ -41,6 +41,7 @@ import { joinSpacedRange } from './Query/tokenize'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from './suggest'
 import { toDegrees } from './tier2/codec'
+import { flatForm } from './portugueseFlats'
 import { matchUnit, normalizeUnit } from './tier2/UnitCodec'
 import { verifyKeyOf } from './tier2/verifyKey'
 
@@ -381,7 +382,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
       return { status: 'answer', result: null, degraded, ...(release ? { release } : {}) }
     const { doc, resolution } = picked
     const unitLookup = requestedUnitRaw && resolution.entry?.units?.length
-      ? matchUnit(resolution.entry.units, requestedUnitRaw).exact
+      ? matchUnit(resolution.entry.units, country === 'PT' ? flatForm(foldText(requestedUnitRaw)) : requestedUnitRaw).exact
       : undefined
     const resolvedUnit = unitLookup?.unit ?? unitText ?? resolution.unit?.unit
     const location = unitLookup ? { lat: toDegrees(unitLookup.latE6), lng: toDegrees(unitLookup.lngE6) } : (resolution.location ?? doc.location)
