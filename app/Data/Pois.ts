@@ -305,8 +305,10 @@ export const LOST_POSTCODE_PLACES = 100
  * A geocoder that does not find an address answers the middle of the country
  * or the city, or one address for all. Businesses of 254 ZIP codes stand at
  * one point in Kansas (release 2026-12-16.0). So a point where places name
- * `LOST_POINT_STREETS` different streets is none of theirs. Streets are told
- * apart by their first letters, as one mall is written in many ways.
+ * `LOST_POINT_STREETS` different streets, and most of them no single one, is
+ * none of theirs. Streets are told apart by how they begin, as one mall is
+ * written in many ways. A name behind the house number keeps its digits: the
+ * hospital at `525 E 68th St # Starr` and `# Mb103` is on one street.
  *
  * In that release 36,504 places from all over Germany also carry the town and
  * postcode of Groß-Umstadt, which had 737 a month before. Two thirds share
@@ -315,13 +317,16 @@ export const LOST_POSTCODE_PLACES = 100
  */
 export function misplacedPoisSql(rows: string): string {
   const at = (table: string): string => `round(${table}.lat * 100000)::BIGINT AS y, round(${table}.lng * 100000)::BIGINT AS x`
+  const behindNumber = `'^\\d+[a-z]?(?:[-/]\\d+[a-z]?)*[ ,]+'`
   return `WITH taken AS MATERIALIZED (${rows}),
 crowded AS (SELECT ${at('taken')} FROM taken GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS}),
 lines AS (
-  SELECT y, x, regexp_replace(strip_accents(lower(street_line)), '[^\\p{L}]+', '', 'g') AS letters
-  FROM (SELECT street_line, ${at('taken')} FROM taken) JOIN crowded USING (y, x)
+  SELECT y, x, left(CASE WHEN regexp_matches(line, ${behindNumber}) THEN regexp_replace(regexp_replace(line, ${behindNumber}, ''), '[^\\p{L}\\d]+', '', 'g')
+    ELSE regexp_replace(line, '[^\\p{L}]+', '', 'g') END, 6) AS street
+  FROM (SELECT strip_accents(lower(trim(street_line))) AS line, ${at('taken')} FROM taken) JOIN crowded USING (y, x)
 ),
-lost AS (SELECT y, x FROM lines WHERE length(letters) >= 4 GROUP BY ALL HAVING count(DISTINCT left(letters, 6)) >= ${LOST_POINT_STREETS}),
+streets AS (SELECT y, x, street, count(*) AS n FROM lines WHERE length(street) >= 4 GROUP BY ALL),
+lost AS (SELECT y, x FROM streets GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n)),
 marked AS (
   SELECT t.*, lost.y IS NOT NULL AS on_lost_point
   FROM taken t LEFT JOIN lost ON lost.y = round(t.lat * 100000)::BIGINT AND lost.x = round(t.lng * 100000)::BIGINT

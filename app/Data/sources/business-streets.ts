@@ -20,7 +20,8 @@
  * - Another name for a town becomes its usual one, and still finds it: `GOTHENBURG` is Göteborg. It
  *   is one when businesses all over the town use it; a suburb's name is used in one corner of it.
  *   So does a spelling with one mistake, `Solletuna`.
- * - A business far from its town, and a number whose businesses lie apart, are left out.
+ * - A business far from its town, one on a point where a geocoder gave up (#392), and a number
+ *   whose businesses lie apart, are left out.
  *
  * Every house is stored as approximate (`parcel`).
  */
@@ -34,7 +35,7 @@ import { foldText } from '../../Search/normalize'
 import { profileFor } from '../../Search/profiles'
 import { HELD_OUT } from '../bench/recall'
 import { duckdbExec, duckdbRows } from '../duckdb'
-import { boundsFilter, overturePlacesPath } from '../Pois'
+import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath } from '../Pois'
 import { freshWriter } from '../sink'
 import { quoteSql } from '../Staging'
 
@@ -411,6 +412,7 @@ export function namesWithType(counts: ReadonlyMap<string, number>, hasType: (key
 /** The statements that turn read lines and towns into one row per house. */
 function housesSql(input: { raw: string, lines: string, towns: string, out: string, version: string }): string {
   const metres = (a: string, b: string): string => `(111320 * sqrt(pow(${a}lat - ${b}lat, 2) + pow((${a}lon - ${b}lon) * cos(radians(${a}lat)), 2)))`
+  const point = 'round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x'
   return `
 CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR'});
 CREATE TEMP TABLE t AS SELECT * FROM read_json(${quoteSql(input.towns)}, format = 'newline_delimited', columns = {country: 'VARCHAR', town: 'VARCHAR', name: 'VARCHAR', latin: 'VARCHAR', town_key: 'VARCHAR'});
@@ -432,7 +434,10 @@ CREATE TEMP TABLE town_names AS SELECT country, town_key, coalesce(mode(town ORD
 CREATE TEMP TABLE placed AS
   SELECT b.*, coalesce(s.main, b.town_key) AS main, median(b.lat) OVER w AS town_lat, median(b.lon) OVER w AS town_lon
   FROM b LEFT JOIN same_town s USING (country, town_key) WINDOW w AS (PARTITION BY b.country, coalesce(s.main, b.town_key));
-CREATE TEMP TABLE kept AS SELECT * FROM placed WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
+-- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql).
+CREATE TEMP TABLE lost AS
+  SELECT y, x FROM (SELECT ${point}, street_key, count(*) AS n FROM b WHERE street_key IS NOT NULL GROUP BY ALL) GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n);
+CREATE TEMP TABLE kept AS SELECT * EXCLUDE (y, x) FROM (SELECT *, ${point} FROM placed) ANTI JOIN lost USING (y, x) WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
 CREATE TEMP TABLE named AS
   SELECT country, main, street_key, bool_or(says_street) AS says, coalesce(mode(street ORDER BY street) FILTER (WHERE regexp_matches(street, '[\\p{Cyrillic}\\p{Greek}]')), mode(street ORDER BY street)) AS street, mode(street_alt ORDER BY street_alt) AS street_alt
   FROM kept GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
