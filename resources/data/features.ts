@@ -84,7 +84,7 @@ export function featuresFor(tr: Translator): Feature[] {
       family: 'maps',
       icon: 'i-hugeicons-paint-board',
       docs: '/themes',
-      request: 'GET https://api.mapshq.org/v1/styles/dark?key=mapshq_pk_…',
+      request: 'GET https://api.mapshq.org/v1/styles/dark.json?key=mapshq_pk_…',
       name: tr.t('feature_pages.items.map_styles.name'),
       tagline: tr.t('feature_pages.items.map_styles.tagline'),
       body: tr.t('feature_pages.items.map_styles.body'),

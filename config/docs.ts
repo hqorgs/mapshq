@@ -162,6 +162,16 @@ const config: BunPressOptions = {
     meta: {
       description: 'Maps, search and routing for North America and Europe: tiles, geocoding, directions and location data.',
       author: 'MapsHQ',
+      // What a shared docs link shows: the card the site's pages fall back to.
+      ...(siteUrl
+        ? {
+            'og:image': `${siteUrl}/images/og-default.png`,
+            'og:image:width': '1200',
+            'og:image:height': '630',
+            'og:image:alt': 'MapsHQ: maps, search and routing',
+            'twitter:card': 'summary_large_image',
+          }
+        : {}),
     },
     syntaxHighlightTheme: 'github-dark',
     toc: {
