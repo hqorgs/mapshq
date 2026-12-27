@@ -20,7 +20,8 @@
  * - Another name for a town becomes its usual one, and still finds it: `GOTHENBURG` is Göteborg. It
  *   is one when businesses all over the town use it; a suburb's name is used in one corner of it.
  *   So does a spelling with one mistake, `Solletuna`.
- * - A business far from its town, and a number whose businesses lie apart, are left out.
+ * - A business far from its town, one on a point where a geocoder gave up (#392), and a number
+ *   whose businesses lie apart, are left out.
  *
  * Every house is stored as approximate (`parcel`).
  */
@@ -34,7 +35,7 @@ import { foldText } from '../../Search/normalize'
 import { profileFor } from '../../Search/profiles'
 import { HELD_OUT } from '../bench/recall'
 import { duckdbExec, duckdbRows } from '../duckdb'
-import { boundsFilter, overturePlacesPath } from '../Pois'
+import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath } from '../Pois'
 import { freshWriter } from '../sink'
 import { quoteSql } from '../Staging'
 
@@ -411,11 +412,16 @@ export function namesWithType(counts: ReadonlyMap<string, number>, hasType: (key
 /** The statements that turn read lines and towns into one row per house. */
 function housesSql(input: { raw: string, lines: string, towns: string, out: string, version: string }): string {
   const metres = (a: string, b: string): string => `(111320 * sqrt(pow(${a}lat - ${b}lat, 2) + pow((${a}lon - ${b}lon) * cos(radians(${a}lat)), 2)))`
+  const point = 'round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x'
   return `
 CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR'});
 CREATE TEMP TABLE t AS SELECT * FROM read_json(${quoteSql(input.towns)}, format = 'newline_delimited', columns = {country: 'VARCHAR', town: 'VARCHAR', name: 'VARCHAR', latin: 'VARCHAR', town_key: 'VARCHAR'});
-CREATE TEMP TABLE b AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, t.name AS town, t.latin, t.town_key
+CREATE TEMP TABLE found AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, t.name AS town, t.latin, t.town_key
   FROM read_parquet(${quoteSql(input.raw)}) r JOIN t USING (country, town) LEFT JOIN l USING (country, line, town);
+-- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql).
+CREATE TEMP TABLE lost AS
+  SELECT y, x FROM (SELECT ${point}, street_key, count(*) AS n FROM found WHERE street_key IS NOT NULL GROUP BY ALL) GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n);
+CREATE TEMP TABLE b AS SELECT * EXCLUDE (y, x) FROM (SELECT *, ${point} FROM found) ANTI JOIN lost USING (y, x);
 -- The town most businesses of a postcode name, and the towns that are another name of it.
 CREATE TEMP TABLE sizes AS
   SELECT country, town_key, count(*) AS n, any_value(mid_lat) AS mid_lat, any_value(mid_lon) AS mid_lon, median(${metres('', 'mid_')}) AS spread

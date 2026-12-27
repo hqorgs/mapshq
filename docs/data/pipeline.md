@@ -155,8 +155,8 @@ The points-of-interest step scans the whole places theme, so it runs only while
 `--min-confidence` and `--max-documents`). It keeps open, named, categorized places at or above
 `poi.minConfidence`, scores them (`poiImportance`), and keeps the `poi.maxDocuments` most important.
 It leaves out places whose point is not their own (`misplacedPoisSql`, #392): ten or more at one point
-that name as many different streets, and every place of a postcode where at least a hundred, and half of
-its own, stand on such points. Overture 2026-12-16.0 has some 43,000 of the first kind, and gives 36,504
+that name as many different streets and mostly no single one, and every place of a postcode where at least a hundred, and half of
+its own, stand on such points. Overture 2026-12-16.0 has some 40,000 of the first kind, and gives 36,504
 places from all over Germany the postcode of Groß-Umstadt (64823; 737 in 2026-11-18.0). The report
 counts them per country as `misplaced`.
 The output is sorted by id, so two builds of one release are byte-identical.
@@ -479,8 +479,8 @@ People type these addresses, so they are cleaned first:
   `Gladstonos Street` and `Gladstonos` in one town are one street.
 - In Cyprus and Malta many write the town after the street without a comma (`187, High Street
   Hamrun`); it is dropped when it is the business's own town.
-- A business more than 40 km from the middle of its town, and a number whose businesses lie apart,
-  are left out.
+- A business more than 40 km from the middle of its town, one on a point that is where a geocoder
+  gave up (ten different streets at it, #392), and a number whose businesses lie apart, are left out.
 
 Only streets with a business are known this way, so the country's level stays `place`
 (`app/Coverage/level.ts`) and its page says what there is. Where one of them gets a register,
