@@ -112,7 +112,7 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 |---|---|---|---|---|
 | Stage (#21, #22) | `StageSourceJob` | a source release | `stage/country=CC/<mapping>.parquet` | [staging-schema.md](staging-schema.md) |
 | Street gaps (#270) | `StageStreetGapsJob` | the staged addresses, TIGER/Line ADDRFEAT and PLACE (US only) | `tiger/country=US/street-gaps.parquet`, `stage/country=US/tiger-streets.parquet` | `app/Data/StreetGaps.ts`; part of the stage step, see [Streets without addresses](#streets-without-addresses-270) |
-| Streets only businesses name (#389, #390) | `StageStreetGapsJob` | the staged addresses, and INEGI's business directory (MX) or the Overture places theme (CA, ES, HR, IT, PT, RS) | `unlisted-streets/country=CC/streets.parquet`, `stage/country=CC/unlisted-streets.parquet` | `app/Data/UnlistedStreets.ts`; part of the stage step |
+| Streets only businesses name (#389, #390) | `StageStreetGapsJob` | the staged addresses, and INEGI's business directory (MX) or the Overture places theme (CA, ES, IT, PT) | `unlisted-streets/country=CC/streets.parquet`, `stage/country=CC/unlisted-streets.parquet` | `app/Data/UnlistedStreets.ts`; part of the stage step |
 | Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
 | Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
 | Other names (#391) | `ClusterStreetsJob` | the conflated addresses, the Overture places theme | `other-names/country=CC/names.parquet` | `app/Data/OtherNames.ts`; see [Other names of a street](#other-names-of-a-street-391) |
@@ -341,7 +341,7 @@ name within about 160 m that differs by a letter or a missing word (`Yavaros` an
 `José María Morelos`). One among streets the register does have needs two houses. It gets the town of the
 nearest address; its houses are joined later, as on every other street (`app/Data/BusinessHouses.ts`).
 
-Canada, Spain, Croatia, Italy, Portugal and Serbia take such streets from Overture's places (#390, S48).
+Canada, Spain, Italy and Portugal take such streets from Overture's places (#390, S48).
 People type those addresses, so more is asked: two numbers in two places, a name that says what kind of
 street it is, no street of that name in the town, none within about 500 m that shares its telling word
 (`Primeiro de Maio` and `1 de Maio`), and at most 30% of its houses where the register has the same number

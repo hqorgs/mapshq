@@ -82,7 +82,9 @@ interface UnlistedSource {
 }
 
 /** Named places that are no street. */
-const NO_STREET = /\b(?:poligono|pol ind|centro comercial|centro commerciale|zona industriale?|parque (?:empresarial|industrial|comercial)|shopping|lok|lokal|km)\b/
+const NO_STREET = /\b(?:poligono|pol ind|centro (?:comercial|commerciale|empresarial)|edificio|apdo|apartado|zona industriale?|parque (?:empresarial|industrial|comercial)|shopping|km)\b/
+/** `Estrada Nacional` and `Strada Statale` without their number are any of them. */
+const ANY_ROAD = /^(?:(?:calle|via|rua) )?(?:estrada|strada|carretera|carr|ctra) (?:nacional|municipal|general|numero|statale|provinciale|comunale|regionale?)$/
 /** Words between and before names, and titles, in the languages of `COUNTRIES`. */
 const SMALL = new Set('de da do das dos del della delle dei degli dell di d la las los le les el lo l i e y et a au aux du of the san santa santo sao sant saint sainte st ste sta sto dr dott dottor doutor doctor docteur eng ing engenheiro ingeniero prof professor profesor professore professeur gen general generale general mons padre pe don dom dona'.split(' '))
 
@@ -97,16 +99,19 @@ export function typedStreet(country: string, street: string): ReadName {
   const written = kind && country !== 'CA' ? profile.expansions.get(kind) : undefined
   return {
     words,
-    own: !NO_STREET.test(foldText(street)) && all.some(word => kinds.has(word)) && words.some(word => word.length > 2),
+    own: !NO_STREET.test(foldText(street)) && !ANY_ROAD.test(foldText(street)) && all.some(word => kinds.has(word)) && words.some(word => word.length > 2),
     // `R. do Emigrante` is Rua do Emigrante; a word written in full keeps its accents.
     shown: written && foldText(first).length < foldText(written).length ? `${written.charAt(0).toUpperCase()}${written.slice(1)} ${rest}` : street.trim(),
   }
 }
 
-/** The countries whose registers lack streets that businesses name, by a sample of each (#390). */
+/**
+ * The countries whose registers lack streets that businesses name, by a sample
+ * of each (#390). Croatia's and Serbia's lack next to none: five streets each.
+ */
 const COUNTRIES: Readonly<Record<string, UnlistedSource>> = {
   MX: { typed: false, read: street => ({ words: mexicanStreetWords(street), own: namesMexicanStreet(street), shown: mexicanStreetShown(street) }) },
-  ...Object.fromEntries(['CA', 'ES', 'HR', 'IT', 'PT', 'RS'].map(country => [country, { typed: true, read: (street: string) => typedStreet(country, street) }])),
+  ...Object.fromEntries(['CA', 'ES', 'IT', 'PT'].map(country => [country, { typed: true, read: (street: string) => typedStreet(country, street) }])),
 }
 export const hasUnlistedStreets = (country: string): boolean => country.toUpperCase() in COUNTRIES
 

@@ -44,7 +44,7 @@ COPY (SELECT * FROM (VALUES ${businesses.map(([s, n, m], i) => `('${read(i)}', {
 
   it('is for the countries whose register lacks streets, each with its own source', () => {
     expect(['MX', 'PT', 'it'].map(hasUnlistedStreets)).toEqual([true, true, true])
-    expect(['FR', 'US', 'GB'].map(hasUnlistedStreets)).toEqual([false, false, false])
+    expect(['FR', 'US', 'HR'].map(hasUnlistedStreets)).toEqual([false, false, false])
     expect(unlistedSourceSlug('MX')).toBe('inegi-mx-denue')
     expect(unlistedSourceSlug('PT')).toBe('overture-places-pt')
     expect(UNLISTED_STREETS_MAPPING.sourceSlugs('PT')).toEqual([{ pattern: 'businesses', slug: 'overture-places-pt' }])
@@ -53,7 +53,9 @@ COPY (SELECT * FROM (VALUES ${businesses.map(([s, n, m], i) => `('${read(i)}', {
   it('writes a short kind of street out, and takes only names that say what kind they are', () => {
     expect(typedStreet('PT', 'R. Robalo Gouveia')).toMatchObject({ shown: 'Rua Robalo Gouveia', own: true, words: ['robalo', 'gouveia'] })
     expect(typedStreet('CA', 'Rockingham Rd')).toMatchObject({ shown: 'Rockingham Rd', own: true })
-    for (const none of ['Centro Comercial Colombo', 'Colombo', 'Rua', 'Rua do Polígono Industrial']) expect(typedStreet('PT', none).own).toBe(false)
+    for (const none of ['Centro Comercial Colombo', 'Colombo', 'Rua', 'Rua do Polígono Industrial', 'Estrada Nacional']) expect(typedStreet('PT', none).own).toBe(false)
+    for (const [road, own] of [['Strada Statale', false], ['Strada Statale 16', true], ['Via Nazionale', true]] as const) expect(typedStreet('IT', road).own).toBe(own)
+    for (const [road, own] of [['Calle Carr. General', false], ['Carretera General Los Granados', true], ['Calle APDO. DE CORREOS', false]] as const) expect(typedStreet('ES', road).own).toBe(own)
   })
 
   it('finds a street with two houses, and none that the register writes otherwise', async () => {
