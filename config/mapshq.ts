@@ -365,6 +365,14 @@ const mapshq = {
      */
     cacheTtlSeconds: 86_400,
     /**
+     * Answers that took Typesense at least this many milliseconds are kept in
+     * the API as well: its own cache forgets them after 1,000 others, however
+     * long they took (#343). At most so many of them, and so many bytes.
+     */
+    costlyMs: 50,
+    costlyEntries: 1000,
+    costlyBytes: 64 * 1024 * 1024,
+    /**
      * Calls to Typesense at once from this process; past it they wait their
      * turn within `queueTimeoutMs` (#6). About the engine's cores: more at once
      * answers fewer a second. 0 sends every call at once.
