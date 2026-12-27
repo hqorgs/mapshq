@@ -38,7 +38,8 @@ export function parsePressure(text: string): Pressure | null {
   return now === undefined ? null : { now: Number(now), fiveMinutes: Number(fiveMinutes) }
 }
 
-export function hostReport({ slice, typesense, pressure = HOST_PRESSURE }: HostReportOptions = {}): HostReport {
+export function hostReport(options: HostReportOptions = {}): HostReport {
+  const { slice, typesense, pressure = HOST_PRESSURE } = options
   const waiting = (name: string): Pressure | null => {
     const file = join(pressure, name)
     try { return existsSync(file) ? parsePressure(readFileSync(file, 'utf8')) : null }
