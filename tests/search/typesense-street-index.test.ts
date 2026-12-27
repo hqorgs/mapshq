@@ -89,7 +89,12 @@ if (reachable) {
     it('answers a word that every street has from the streets near the point alone (#343)', async () => {
       const asked: string[][] = []
       const counting = new Proxy(driver, { get: (target, key) => key === 'multiSearch'
-        ? (searches: Array<{ q: string }>, ...rest: unknown[]) => { asked.push(searches.map(s => s.q)); return (target.multiSearch as (...args: unknown[]) => unknown)(searches, ...rest) }
+        ? async (searches: Array<{ q: string }>, ...rest: unknown[]) => {
+            asked.push(searches.map(s => s.q))
+            const answer = await (target.multiSearch as (...args: unknown[]) => Promise<{ results: object[] }>)(searches, ...rest)
+            // Every answer is a quick one: a slow one is kept and not asked for again (`costlyMs`), however slow the machine.
+            return { ...answer, results: answer.results.map(result => ({ ...result, processingTimeMs: 0 })) }
+          }
         : typeof target[key as keyof typeof target] === 'function' ? (target[key as keyof typeof target] as (...args: unknown[]) => unknown).bind(target) : target[key as keyof typeof target] })
       const adapter = new TypesenseStreetIndex(counting)
       for (const index of (await driver.metrics()).indexes ?? []) {
