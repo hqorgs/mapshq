@@ -1,7 +1,7 @@
 /**
  * House numbers from business addresses (#322), for streets no register has houses on.
  *
- *   <build>/businesses/country=<CC>/staged.parquet  number, street and point of each open business
+ *   <build>/businesses/country=<CC>/staged.parquet  number, street and point of each business
  *   <build>/businesses/country=<CC>/houses.parquet  what the address store takes, one row per house
  *   <build>/businesses/country=<CC>/report.json     counts, and how far known houses lie from the register's
  *
@@ -73,7 +73,6 @@ export const businessReportFile = (buildDir: string, country: string): string =>
 export interface BusinessHousesReport {
   version: number
   overtureRelease: string
-  minConfidence: number
   /** The source the houses are credited to. */
   slug: string
   addressesSha256: string
@@ -127,11 +126,13 @@ const NUMBER_LAST = String.raw`(?i)^([^,;]*?[^\d,;\s])[\s,]+(?:n[.\x{b0}\x{ba}o]
 /** What follows the street in North America: `Main St Ste 400`, `5th Ave # 12`. */
 const UNIT_AFTER = String.raw`(?i)[ ](?:#|(?:ste|suite|unit|apt|fl|floor|rm|room|bldg|building|lot|spc|space|trlr)\b).*$`
 
-/** Writes the number, street and point of every open business of `country` with both. */
-export function stageBusinessesSql(input: { places: string, country: string, minConfidence: number, out: string }): string {
+/**
+ * Writes the number, street and point of every business of `country` with both.
+ * Closed ones too, whatever Overture's confidence in them: a house outlives its
+ * shop, and such addresses are as right as the others (#382).
+ */
+export function stageBusinessesSql(input: { places: string, country: string, out: string }): string {
   const country = assertCountry(input.country)
-  if (!(input.minConfidence >= 0 && input.minConfidence <= 1))
-    throw new Error(`minConfidence must be between 0 and 1: ${input.minConfidence}`)
   const first = profileFor(country)?.numberPosition !== 'last'
   const street = ['US', 'CA'].includes(country) ? `regexp_replace(part.street, ${quoteSql(UNIT_AFTER)}, '')` : 'part.street'
   return `COPY (
@@ -143,8 +144,6 @@ export function stageBusinessesSql(input: { places: string, country: string, min
       FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
       WHERE ${boundsFilter([country])}
         AND upper(addresses[1].country) = ${quoteSql(country)}
-        AND (operating_status IS NULL OR operating_status = 'open')
-        AND confidence >= ${input.minConfidence}
         AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0
         AND NOT ${HELD_OUT}
     )
@@ -227,12 +226,12 @@ function streetMatcher(country: string): (street: string) => string {
 }
 
 /** Builds a country's houses, or keeps those made from the same release, streets and settings. */
-export async function buildBusinessHouses(options: { buildDir: string, country: string, overtureRelease: string, minConfidence: number, places?: string, register?: HouseRegister }): Promise<{ skipped: boolean, report: BusinessHousesReport }> {
-  const { buildDir, overtureRelease, minConfidence, register } = options
+export async function buildBusinessHouses(options: { buildDir: string, country: string, overtureRelease: string, places?: string, register?: HouseRegister }): Promise<{ skipped: boolean, report: BusinessHousesReport }> {
+  const { buildDir, overtureRelease, register } = options
   const country = assertCountry(options.country)
   const addresses = tier2InputFile(buildDir, country)
   const streetOnly = streetOnlyFile(buildDir, country)
-  const inputs = { version: BUSINESS_HOUSES_VERSION, overtureRelease, minConfidence, slug: poiSourceSlug(country), addressesSha256: await sha256File(addresses), streetsSha256: await sha256File(streetOnly), ...register ? { registerSlug: register.slug, registerVersion: register.version, registerSha256: await sha256File(register.file) } : {} }
+  const inputs = { version: BUSINESS_HOUSES_VERSION, overtureRelease, slug: poiSourceSlug(country), addressesSha256: await sha256File(addresses), streetsSha256: await sha256File(streetOnly), ...register ? { registerSlug: register.slug, registerVersion: register.version, registerSha256: await sha256File(register.file) } : {} }
   const out = businessHousesFile(buildDir, country)
   const prior = readBusinessReport(buildDir, country)
   if (prior && existsSync(out) && prior.registerSlug === register?.slug && Object.entries(inputs).every(([key, value]) => prior[key as keyof typeof inputs] === value))
@@ -243,7 +242,7 @@ export async function buildBusinessHouses(options: { buildDir: string, country: 
   rmSync(businessReportFile(buildDir, country), { force: true })
   const staged = join(dir, 'staged.parquet')
   const places = options.places ?? overturePlacesPath(overtureRelease)
-  await duckdbExec(stageBusinessesSql({ places, country, minConfidence, out: staged }), { s3: places.startsWith('s3://') })
+  await duckdbExec(stageBusinessesSql({ places, country, out: staged }), { s3: places.startsWith('s3://') })
 
   // The fold is Bun's, never a SQL imitation: DuckDB lists the names, Bun gives each its key, DuckDB joins them back.
   const matches = join(dir, 'street-matches.ndjson')

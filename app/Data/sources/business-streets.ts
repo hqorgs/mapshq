@@ -3,12 +3,12 @@
  *
  * Sweden, Hungary, Romania, Bulgaria, Ireland, Cyprus and Malta publish no register a build may
  * use (#27), so their towns were found and nothing in them. Overture's places theme (licence row S48) gives the
- * street address and point of open businesses. Only streets with a business are known this way:
+ * street address and point of businesses. Only streets with a business are known this way:
  * most of a town's main streets, few of its side streets.
  *
  * Read are the address line, the town, the postcode and the point, never a name, phone, website or
  * category. Records Foursquare contributed to are left out, and so is the share `bench:recall`
- * asks for (#319), as in `app/Data/BusinessHouses.ts` (#322).
+ * asks for (#319), as in `app/Data/BusinessHouses.ts` (#322). Closed ones count too (#382).
  *
  * People type these addresses, so they are cleaned before staging:
  *
@@ -33,7 +33,6 @@ import { displayCase } from '../../Search/displayCase'
 import { foldText } from '../../Search/normalize'
 import { profileFor } from '../../Search/profiles'
 import { HELD_OUT } from '../bench/recall'
-import { buildConfig } from '../BuildProgress'
 import { duckdbExec, duckdbRows } from '../duckdb'
 import { boundsFilter, overturePlacesPath } from '../Pois'
 import { freshWriter } from '../sink'
@@ -460,7 +459,6 @@ export interface PrepareBusinessStreetsOptions {
   country: string
   /** Read these places instead of the release's. */
   places?: string
-  minConfidence?: number
   onProgress?: (message: string) => void | Promise<void>
 }
 
@@ -473,9 +471,6 @@ export async function prepareBusinessStreets(options: PrepareBusinessStreetsOpti
   const out = join(options.dir, file)
   if (existsSync(out))
     return out
-  const minConfidence = options.minConfidence ?? buildConfig().businessConfidence
-  if (!(minConfidence >= 0 && minConfidence <= 1))
-    throw new Error(`minConfidence must be between 0 and 1: ${minConfidence}`)
   const places = options.places ?? overturePlacesPath(options.version)
   const workDir = join(options.dir, `.work-${country}-${process.pid}`)
   mkdirSync(workDir, { recursive: true })
@@ -490,8 +485,6 @@ export async function prepareBusinessStreets(options: PrepareBusinessStreetsOpti
       (bbox.ymin + bbox.ymax)::DOUBLE / 2 AS lat, (bbox.xmin + bbox.xmax)::DOUBLE / 2 AS lon
     FROM read_parquet(${quoteSql(places)}, hive_partitioning = 0)
     WHERE ${boundsFilter([country])}
-      AND (operating_status IS NULL OR operating_status = 'open')
-      AND confidence >= ${minConfidence}
       AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0
       AND NOT ${HELD_OUT}
   ) WHERE country = ${quoteSql(country)} AND town <> ''
