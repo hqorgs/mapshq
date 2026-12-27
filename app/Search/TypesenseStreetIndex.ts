@@ -1270,7 +1270,23 @@ export class TypesenseStreetIndex implements StreetIndex {
       }
     }
 
-    const results = searches.length ? [...(await this.guarded('search', signal => this.askPages(searches, signal, options), options.signal)).results] : []
+    const results: SearchEngineMultiSearchResult[] = []
+    const ask = async (indices: number[]): Promise<void> => {
+      if (!indices.length) return
+      const answers = await this.guarded('search', signal => this.askPages(indices.map(i => searches[i]!), signal, options), options.signal)
+      indices.forEach((i, n) => { results[i] = answers.results[n]! })
+    }
+    // Three words or more are often all of an address, and then a page has every street with them, wherever the point
+    // is: `rue de téhéran paris 8e arro` takes the engine 6 ms, and another 110 to look for more near by (#343).
+    const byPoint = new Map(plan.filter(({ p, indices, hinted }) => indices.length > 1 && !hinted && p.engine.tokens.length > 2).map(entry => [entry.indices[0]!, entry]))
+    await ask(searches.map((_, i) => i).filter(i => !byPoint.has(i)))
+    for (const [i, { p, indices }] of byPoint) {
+      const all = results[indices[1]!]
+      if (!all || all.error || totalHits(all) > all.hits.length || !this.toHits(all.hits as Array<Record<string, any>>, p.h, p.tokens, 1, true).some(isWhole)) continue
+      byPoint.delete(i)
+      results[i] = { ...all, hits: [], estimatedTotalHits: 0 }
+    }
+    await ask([...byPoint.keys()])
 
     // Other kinds or countries took places on a full page (`starbucks`): ask
     // with the filter after all. With this many hits it costs little.

@@ -689,6 +689,19 @@ describe('Typesense adapter (#46)', () => {
     expect(hits[1]!.map(hit => hit.document.name)).toEqual(['Oster Farimagsgade'])
   })
 
+  it('looks near the point only where the country has more streets with all the words than a page (#343)', async () => {
+    const teheran = { id: '1', kind: 'street', name: 'Rue de Teheran', locality: ['Paris 8e Arrondissement'], country: 'FR', location: [48.9, 2.3], importance: 0.5, _meta: { textMatch: 100 } }
+    const nearby = async (text: string, found: number) => {
+      const { driver, calls } = fakeDriver({ hits: s => String(s.query_by).includes('locality') && String(s.q).endsWith('arro') ? [teheran] : [], found: s => String(s.query_by).includes('locality') ? found : 0 })
+      const [hits] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, countries: ['FR'], limit: 10, proximity: { lat: 43.8, lng: 1.4 } }])
+      return { names: hits!.map(hit => hit.document.name), near: calls.flat().filter(s => s.q === text && String(s.filter_by).includes('cell')).length }
+    }
+    expect(await nearby('rue de teheran paris 8e arro', 1)).toEqual({ names: ['Rue de Teheran'], near: 0 })
+    expect(await nearby('rue de teheran paris 8e arro', 80)).toEqual({ names: ['Rue de Teheran'], near: 1 })
+    // A misspelt word may be a street near by, spelled right.
+    expect((await nearby('rue de tehran paris 8e arro', 1)).near).toBe(1)
+  })
+
   it('reads fewer records for a lone letter than for two (#343)', async () => {
     const pagesFor = async (text: string): Promise<number> => {
       const { driver, calls } = fakeDriver({ hits: s => String(s.query_by).includes('locality') ? [{ id: `${s.offset ?? 0}`, kind: 'street', name: 'Via Villafranca', locality: ['Faenza'], country: 'IT', location: [44.1, 11.4], importance: 0.5, _meta: { textMatch: 100 } }] : [], found: 910 })
