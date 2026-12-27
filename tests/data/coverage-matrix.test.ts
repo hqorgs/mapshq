@@ -103,7 +103,7 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(83)
+    expect(statuses.size).toBe(84)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
   })
@@ -144,7 +144,8 @@ describe('coverage matrix', () => {
   it('states the United Kingdom level honestly', () => {
     const gb = matrix.countries.find(c => c.code === 'GB')!
     expect(gb.expectedLevel).toBe('street')
-    expect(gb.address.sources.every(s => bySlug.get(s)!.provider === 'osm')).toBe(true)
+    // No register of addresses: OSM waits for counsel, and the food register gives some houses (#380).
+    expect(gb.address.sources).toEqual(['osm-gb', 'fsa-gb-food-hygiene'])
     expect(gb.knownGaps.join(' ')).toContain('no open national address register')
   })
 

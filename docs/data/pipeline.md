@@ -399,6 +399,13 @@ category. Records Foursquare contributed to are left out. Then:
 - A country takes none when fewer than 85% of at least 500 known houses lie within 150 m of the
   register's. By the table above, that is Mexico.
 
+In the United Kingdom the step also reads the food hygiene register (#380, `app/Data/FoodRegister.ts`,
+S85): number, street and position of the premises the Food Standards Agency lists, snapshot from
+`MAPS_FOOD_REGISTER_VERSION`. Of 207,000 houses that businesses have too, 96% lie within 150 m. Where
+both have a house, the register's point is taken. Its lines often run the street and the town
+together (`Church Street Ladybank Cupar Fife`), so each has several readings, and the longest one
+that is a street near is the street.
+
 The address store keeps such a point as `parcel`, its approximate placement, so an answer says
 `interpolated` and never `rooftop`, and a number between two of them is estimated like any other.
 `report.json` has the counts. One place in 32, by the hash of its id, is never read here:
