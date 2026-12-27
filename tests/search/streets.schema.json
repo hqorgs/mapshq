@@ -197,6 +197,17 @@
       "locale": ""
     },
     {
+      "name": "d_district",
+      "type": "string",
+      "index": false,
+      "optional": true,
+      "facet": false,
+      "infix": false,
+      "stem": false,
+      "sort": false,
+      "locale": ""
+    },
+    {
       "name": "d_postcode",
       "type": "string",
       "index": false,
