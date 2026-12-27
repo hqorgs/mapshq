@@ -501,7 +501,7 @@ describe('Typesense adapter (#46)', () => {
     expect((await names(() => page('Rue de Paris', 50))).names).toEqual(new Set(['Rue de Paris']))
   })
 
-  it('gathers the streets near the point first only for words that every street has (#343)', async () => {
+  it('gathers the streets near the point or in the country first only for words that every street has (#343)', async () => {
     const near = { proximity: { lat: 48.86, lng: 2.35 } }
     const { driver, calls } = fakeDriver()
     const index = new TypesenseStreetIndex(driver, { release: 'r1' })
@@ -511,9 +511,29 @@ describe('Typesense adapter (#46)', () => {
       return calls.find(c => String(c[0]!.query_by).includes('locality'))!.map(s => [String(s.filter_by).split(':')[0], s.enable_lazy_filter])
     }
     expect(await lazy({ text: 'rue', ...near })).toEqual([['cell', false], ['undefined', undefined]])
-    // A word few streets have is found sooner as before, and so is one without a point.
+    expect(await lazy({ text: 'rue', countries: ['FR'] })).toEqual([['country', false]])
+    // A word few streets have is found sooner as before.
     expect(await lazy({ text: 'rue rivoli', ...near })).toEqual([['cell', undefined], ['undefined', undefined]])
-    expect(await lazy({ text: 'rue', countries: ['FR'] })).toEqual([['country', undefined]])
+    expect(await lazy({ text: 'rue rivoli', countries: ['FR'] })).toEqual([['country', undefined]])
+  })
+
+  it('reads the names left where they are few, and takes another spelling for its names alone (#343)', async () => {
+    const doc = (n: number, name: string) => ({ id: `${name}${n}`, kind: 'street', name, locality: ['Kelowna'], country: 'CA', location: [49.9, -119.5], importance: 0.5, _meta: { textMatch: 100 } })
+    const page = (name: string, count: number) => Array.from({ length: count }, (_, n) => doc(n, name))
+    // The first page has none of the ten wanted, and the ninth all.
+    const few = fakeDriver({ found: 452, hits: s => Number(s.offset ?? 0) === 400 ? page('White Court', 12) : page('White Road', 50) })
+    const [white] = await new TypesenseStreetIndex(few.driver, { release: 'r1' }).search([{ text: 'white co', countries: ['CA'], limit: 10 }])
+    expect(new Set(white!.map(hit => hit.document.name))).toEqual(new Set(['White Court']))
+    expect(few.calls.flat().map(s => s.q)).not.toContain('white co')
+
+    // The names of one spelling fill the answer, and the other has a single one.
+    const asked = async (harbours: number) => {
+      const { driver, calls } = fakeDriver({ hits: s => String(s.q).startsWith('harbour') ? page('Harbour Street', harbours) : page('Harbor Street', 1) })
+      const lists = await new TypesenseStreetIndex(driver, { release: 'r1' }).search(['harbour st', 'harbor st'].map(text => ({ text, countries: ['CA'], limit: 10 })))
+      return { found: lists.map(list => list.length), typed: calls.flat().map(s => s.q).filter(q => String(q).endsWith(' st')) }
+    }
+    expect(await asked(12)).toEqual({ found: [10, 1], typed: [] })
+    expect((await asked(3)).typed).toEqual(['harbour st', 'harbor st'])
   })
 
   it('answers two trailing letters from the names with the words before them, when a page has enough (#343)', async () => {

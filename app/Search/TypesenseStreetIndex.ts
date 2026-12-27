@@ -307,8 +307,8 @@ const MAX_NAMED_PAGES = 10
 const NEAR_PAGES = 2
 
 /**
- * For a search near a point whose words every street has. By default Typesense
- * checks the filter street by street as it walks through those with the words
+ * For a search near a point or in a country whose words every street has. By
+ * default Typesense checks the filter street by street as it walks through those with the words
  * (`enable-lazy-filter`, config/cloud.ts), which is quick for a rare word and
  * takes a second for `rue`: longer than without a filter. Gathering the cells'
  * streets first takes a quarter of that or less (#343).
@@ -664,7 +664,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       cache_ttl: s.cacheTtlSeconds,
       sort_by: sort.join(','),
       ...(filters.length ? { filter_by: filters.join(' && ') } : {}),
-      ...(cells?.length && filters.length === 1 && everyStreetHas(tokens, prefix) ? FILTER_FIRST : {}),
+      ...(filters.length === 1 && (cells?.length || filters[0]!.startsWith('country:')) && everyStreetHas(tokens, prefix) ? FILTER_FIRST : {}),
     }
   }
 
@@ -874,9 +874,13 @@ export class TypesenseStreetIndex implements StreetIndex {
         continue
       }
       const first = nearer ? near : country
-      if (!isAll(first) && !first.error && first.processingTimeMs <= this.settings.letterHintPageMs && wanted(entry, [first]) * most >= enough) {
+      if (isAll(first) || first.error || first.processingTimeMs > this.settings.letterHintPageMs) continue
+      // All of them where they are few and quick to read (`white co`, 452 in Canada), or else some, where that promises enough.
+      const all = Math.ceil(totalHits(first) / depth)
+      const count = all <= MAX_NAMED_PAGES && first.processingTimeMs * all <= this.settings.letterHintPageMs ? all : most
+      if (count === all || wanted(entry, [first]) * most >= enough) {
         const search = searches[entry.indices.at(nearer ? 0 : -1)!]!
-        further.push({ entry, counted: nearer ? [first] : own, rest: nearer ? [country] : [], searches: Array.from({ length: most - 1 }, (_, page) => ({ ...search, offset: (page + 1) * depth })) })
+        further.push({ entry, counted: nearer ? [first] : own, rest: nearer ? [country] : [], searches: Array.from({ length: count - 1 }, (_, page) => ({ ...search, offset: (page + 1) * depth })) })
       }
     }
     if (further.length) {
@@ -887,6 +891,14 @@ export class TypesenseStreetIndex implements StreetIndex {
           // The country's after all near the point: the list is cut before it is sorted by distance.
           answered.set(entry.h, [...counted, ...pages, ...rest])
       }
+    }
+    // Another spelling (`harbor st` for `harbour st`) adds only the names it has, once the first fills the answer.
+    const reading = ({ h, start }: Plan): string => JSON.stringify([start, h.countries, h.kinds, h.proximity, h.bbox])
+    const full = new Set(plan.filter(entry => answered.has(entry.h)).map(reading))
+    for (const entry of plan) {
+      const own = entry.indices.map(i => results[i])
+      if (!answered.has(entry.h) && full.has(reading(entry)) && own.every(result => result && !result.error && isAll(result)))
+        answered.set(entry.h, own as SearchEngineMultiSearchResult[])
     }
     return { answered, towns }
   }
@@ -1071,6 +1083,7 @@ export class TypesenseStreetIndex implements StreetIndex {
           const filtered = {
             ...search,
             filter_by: and(search.filter_by, letter),
+            ...(search.filter_by && everyStreetHas(entry.p.engine.tokens, false) ? FILTER_FIRST : {}),
             // As many words as the search tries itself: its default is 4, and 1,024 took 6 to 14 s at 6M documents.
             max_filter_by_candidates: this.settings.maxCandidates,
           }
