@@ -657,6 +657,16 @@ describe('Typesense adapter (#46)', () => {
     expect(ox!.map(hit => hit.document.name)).toEqual(['Oakfield Oxford Road'])
   })
 
+  it('reads fewer records for a lone letter than for two (#343)', async () => {
+    const pagesFor = async (text: string): Promise<number> => {
+      const { driver, calls } = fakeDriver({ hits: s => String(s.query_by).includes('locality') ? [{ id: `${s.offset ?? 0}`, kind: 'street', name: 'Via Villafranca', locality: ['Faenza'], country: 'IT', location: [44.1, 11.4], importance: 0.5, _meta: { textMatch: 100 } }] : [], found: 910 })
+      await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, countries: ['IT'], limit: 10 }])
+      return new Set(calls.flat().filter(s => s.q === 'via villafranca' && String(s.query_by).includes('locality')).map(s => s.offset ?? 0)).size
+    }
+    expect(await pagesFor('via villafranca s')).toBeLessThanOrEqual(4)
+    expect(await pagesFor('via villafranca sa')).toBe(19)
+  })
+
   it('searches a number of a digit or two as a whole word first (#343)', async () => {
     const doc = (n: number, name: string) => ({ id: String(n), kind: 'street', name, locality: ['New York'], country: 'US', location: [40.7, -74], importance: 0.5, _meta: { textMatch: 100 } })
     const many = fakeDriver({ hits: Array.from({ length: 10 }, (_, n) => doc(n, '83 Street')), found: 900 })

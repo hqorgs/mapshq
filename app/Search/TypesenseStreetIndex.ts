@@ -314,6 +314,9 @@ interface Named { pages: SearchEngineMultiSearchResult[], misspelt: boolean, non
 /** Most pages read to know every street with the words typed (`allNamed`). */
 const MAX_NAMED_PAGES = 20
 
+/** The same before a lone letter (`allWith`), which the search as typed looks for in 100 to 150 ms; a page past the first takes 20. */
+const MAX_LETTER_PAGES = 6
+
 /**
  * Countries of up to 30,000 streets (docs/benchmarks/b0.md). Gathering them all
  * takes no time, and walking through every word of the index that begins as
@@ -1110,7 +1113,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (!first || first.error) return []
       const pages = Math.ceil(totalHits(first) / depth)
       if (pages <= 1) settle(entry, [first])
-      return pages > 1 && pages <= MAX_NAMED_PAGES && first.processingTimeMs * pages <= letterHintPageMs ? [{ entry, first, pages }] : []
+      return pages > 1 && pages <= (entry.tokens.at(-1)!.length === 1 ? MAX_LETTER_PAGES : MAX_NAMED_PAGES) && first.processingTimeMs * pages <= letterHintPageMs ? [{ entry, first, pages }] : []
     })
     if (further.length) {
       const again = await this.guarded('search', signal => this.askPages(further.flatMap(({ entry, pages }) =>
