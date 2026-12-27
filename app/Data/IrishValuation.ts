@@ -22,6 +22,7 @@ import { displayCase } from '../Search/displayCase'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
 import { haversineMeters } from '../Search/StreetIndex'
+import { again, answered } from './again'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { downloadIrishPlaces, irishNames } from './IrishPlaces'
 import { keptSource } from './KeptSources'
@@ -242,10 +243,13 @@ export async function prepareIrishValuation(options: PrepareIrishValuationOption
       for (const council of options.councils ?? IRISH_COUNCILS) {
         await options.onProgress?.(`reading ${council}`)
         // The address and the point (`ITM`) are all that is asked for. It answers JSON whatever the format.
-        const response = await get(`${IRISH_VALUATION_URL}?${new URLSearchParams({ Fields: 'Address,ITM', LocalAuthority: council, Format: 'csv', Download: 'false' })}`)
-        const list = response.ok ? await response.json() as ValuationRow[] : undefined
-        if (!Array.isArray(list) || list.length === 0)
-          throw new Error(`Irish valuation list: ${council} answered ${response.status} and no properties`)
+        const list = await again(async () => {
+          const response = await get(`${IRISH_VALUATION_URL}?${new URLSearchParams({ Fields: 'Address,ITM', LocalAuthority: council, Format: 'csv', Download: 'false' })}`)
+          const properties = response.ok ? await response.json() as ValuationRow[] : undefined
+          if (!Array.isArray(properties) || properties.length === 0)
+            throw answered(response.status, `Irish valuation list: ${council} answered ${response.status} and no properties`)
+          return properties
+        })
         for (const row of list) {
           const address = row.Xitm && row.Yitm ? readValuationAddress(row) : null
           if (!address)

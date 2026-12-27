@@ -16,6 +16,7 @@
 import type { KeptSource } from './KeptSources'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { again, answered } from './again'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { keptSource } from './KeptSources'
 import { quoteSql } from './Staging'
@@ -79,11 +80,13 @@ export async function prepareMexicanBusinesses(options: PrepareMexicanBusinesses
     const states: string[] = []
     for (const name of options.files ?? DENUE_FILES) {
       const [zip, csv, houses] = ['zip', 'csv', 'parquet'].map(end => join(work, `${name}.${end}`)) as [string, string, string]
-      const response = await get(fileUrl(name))
-      // A file that is not there answers 200 with a web page.
-      if (!response.ok || !response.body || /html/.test(response.headers.get('content-type') ?? ''))
-        throw new Error(`DENUE: file ${name} answered ${response.status} and no archive`)
-      await Bun.write(zip, response)
+      await again(async () => {
+        const response = await get(fileUrl(name))
+        // A file that is not there answers 200 with a web page.
+        if (!response.ok || !response.body || /html/.test(response.headers.get('content-type') ?? ''))
+          throw answered(response.status, `DENUE: file ${name} answered ${response.status} and no archive`)
+        await Bun.write(zip, response)
+      })
       const entry = findZipEntry(zip, /(?:^|\/)conjunto_de_datos\/[^/]+\.csv$/i)
       if (!entry)
         throw new Error(`DENUE: file ${name} has no data file`)

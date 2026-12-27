@@ -20,6 +20,7 @@
 import type { KeptSource } from './KeptSources'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { again, answered } from './again'
 import { duckdbExec } from './duckdb'
 import { keptSource } from './KeptSources'
 import { freshWriter } from './sink'
@@ -122,10 +123,12 @@ export async function prepareFoodRegister(options: PrepareFoodRegisterOptions): 
     return out
   }
 
-  const listed = await get(FOOD_REGISTER_URL, { headers: { 'accept': 'application/json', 'x-api-version': '2' } })
-  if (!listed.ok)
-    throw new Error(`Food hygiene register: the list of authorities answered ${listed.status}`)
-  const { authorities } = await listed.json() as { authorities: Array<{ LocalAuthorityIdCode: string }> }
+  const { authorities } = await again(async () => {
+    const listed = await get(FOOD_REGISTER_URL, { headers: { 'accept': 'application/json', 'x-api-version': '2' } })
+    if (!listed.ok)
+      throw answered(listed.status, `Food hygiene register: the list of authorities answered ${listed.status}`)
+    return await listed.json() as { authorities: Array<{ LocalAuthorityIdCode: string }> }
+  })
   const codes = authorities.map(a => a.LocalAuthorityIdCode).sort()
   if (codes.length < least.authorities)
     throw new Error(`Food hygiene register: ${codes.length} authorities, at least ${least.authorities} expected`)
@@ -136,10 +139,12 @@ export async function prepareFoodRegister(options: PrepareFoodRegisterOptions): 
   const queue = codes.values()
   const work = async (): Promise<void> => {
     for (const code of queue) {
-      const response = await get(fileUrl(code))
-      if (!response.ok)
-        throw new Error(`Food hygiene register: authority ${code} answered ${response.status}`)
-      const file = await response.json() as { FHRSEstablishment?: { EstablishmentCollection?: Premises[] | null } }
+      const file = await again(async () => {
+        const response = await get(fileUrl(code))
+        if (!response.ok)
+          throw answered(response.status, `Food hygiene register: authority ${code} answered ${response.status}`)
+        return await response.json() as { FHRSEstablishment?: { EstablishmentCollection?: Premises[] | null } }
+      })
       for (const premises of file.FHRSEstablishment?.EstablishmentCollection ?? []) {
         const house = registerHouse(premises)
         if (!house)
