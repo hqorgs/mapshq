@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { loadAddresses } from '../../../app/Commands/MapsLoadtest'
 import { latencyBudgetExceeded } from '../../../app/Notifications/LatencyBudgetExceeded'
-import { budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
+import { askAgain, budgetFailures, errorsAllowed, parseCacheOutcome, parseServerTiming, prefixStreams, runLoad, slowest, summarize, withContexts, withNumberedStreets } from '../../../app/Search/loadtest'
 
 describe('load test (#61)', () => {
   it('sends every prefix from three characters, skipping ones ending in a space, with a share of typos', () => {
@@ -13,6 +13,19 @@ describe('load test (#61)', () => {
     expect(changed).toBeGreaterThan(0.05)
     expect(changed).toBeLessThan(0.15)
     expect(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 })).toEqual(prefixStreams([{ q: 'rue jadin' }], { typoRate: 0.5, seed: 3 }))
+  })
+
+  it('names the slowest searches, each text once, as they can be asked for again (#343)', () => {
+    const near = { lat: 48.86, lng: 2.35 }
+    const timed = [
+      { query: { q: 'rue' }, ms: 900 },
+      { query: { q: 'rue de', countries: ['FR'], proximity: near }, ms: 1200 },
+      { query: { q: 'rue', proximity: near }, ms: 1000 },
+      { query: { q: 'main st', countries: ['US'] }, ms: 40 },
+    ]
+    expect(slowest(timed, 3).map(({ query, ms }) => [askAgain(query), ms])).toEqual([['fr@48.86,2.35:rue de', 1200], ['@48.86,2.35:rue', 1000], ['us:main st', 40]])
+    expect(slowest(timed, 1)).toHaveLength(1)
+    expect(askAgain({ q: 'via', countries: ['IT', 'CH'] })).toBe(':via')
   })
 
   it('types numbered streets, whose one-letter prefix is the costliest search (#230)', async () => {

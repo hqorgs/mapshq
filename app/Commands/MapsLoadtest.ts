@@ -2,7 +2,7 @@
 // API and check the latency budget (#61). Queries are every prefix of the golden
 // addresses (tests/golden/<cc>.jsonl), or with --release of the B2 corpus (#6: 20,000
 // addresses sampled from it), with a share of typos; profiles set the rate.
-import type { LoadQuery } from '../Search/loadtest'
+import type { LoadQuery, TimedQuery } from '../Search/loadtest'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -10,9 +10,9 @@ import { defineCommand, log } from '@stacksjs/cli'
 import { config } from '@stacksjs/config'
 import { configuredChatDriver, notify } from '@stacksjs/notifications'
 import { ExitCode } from '@stacksjs/types'
-import { B2_ADDRESSES, sampleB2Addresses } from '../Data/bench/latency'
+import { B2_ADDRESSES, costByShape, sampleB2Addresses } from '../Data/bench/latency'
 import { latencyBudgetExceeded } from '../Notifications/LatencyBudgetExceeded'
-import { budgetFailures, errorsAllowed, prefixStreams, runLoad, withContexts, withNumberedStreets } from '../Search/loadtest'
+import { askAgain, budgetFailures, errorsAllowed, parseServerTiming, prefixStreams, runLoad, slowest, withContexts, withNumberedStreets } from '../Search/loadtest'
 import { GOLDEN_DIR, readGoldenFile } from '../Search/goldenSearch'
 import { streamStreetDocuments } from '../Search/release'
 import { REGION_EXTRACT_BBOXES } from '../Tiles/extracts'
@@ -23,6 +23,9 @@ export const LOAD_PROFILES: Readonly<Record<string, { rps: number, durationSec: 
   50: { rps: 50, durationSec: 120 },
   100: { rps: 100, durationSec: 120 },
 }
+
+/** The slowest searches a run lists. */
+const SLOWEST = 40
 
 /** The latency budget of ADR 0001: p50 under 20 ms, p95 under 60 ms. */
 export const LATENCY_BUDGET = { p50: 20, p95: 60 }
@@ -71,6 +74,7 @@ export default defineCommand((cli) => {
         if (!queries.length) throw new Error(`no addresses in ${options.release ?? GOLDEN_DIR}`)
 
         const headers: Record<string, string> = options.key ? { 'X-MapsHQ-Key': options.key } : {}
+        const timed: TimedQuery[] = []
         const report = await runLoad({
           queries,
           rps,
@@ -83,13 +87,16 @@ export default defineCommand((cli) => {
             if (query.countries) url.searchParams.set('countries', query.countries.join(','))
             const res = await fetch(url, { headers })
             await res.arrayBuffer()
-            return { status: res.status, serverTiming: res.headers.get('server-timing') }
+            const serverTiming = res.headers.get('server-timing')
+            if (res.ok && serverTiming)
+              timed.push({ query, ms: Object.values(parseServerTiming(serverTiming)).reduce((a, b) => a + b, 0) })
+            return { status: res.status, serverTiming }
           },
         })
         const failures = budgetFailures(report, LATENCY_BUDGET)
 
         if (options.json) {
-          console.log(JSON.stringify({ profile: options.profile, budget: LATENCY_BUDGET, report, failures }, null, 2))
+          console.log(JSON.stringify({ profile: options.profile, budget: LATENCY_BUDGET, report, failures, slowest: slowest(timed, SLOWEST) }, null, 2))
         }
         else {
           const ms = (v: number): string => `${v.toFixed(1)} ms`
@@ -99,6 +106,13 @@ export default defineCommand((cli) => {
           for (const [stage, p] of Object.entries(report.stages)) log.info(`  ${stage}: p50 ${ms(p.p50)}, p95 ${ms(p.p95)}`)
           if (report.cache.hits + report.cache.misses)
             log.info(`  result cache: ${(report.cache.hitRate * 100).toFixed(1)}% hits (${report.cache.hits} of ${report.cache.hits + report.cache.misses}); MAPS_RESULT_CACHE_ENTRIES=0 on the server measures the pipeline alone`)
+          if (failures.length && timed.length) {
+            log.info('  where the time in the API went:')
+            for (const s of costByShape(timed.map(({ query, ms }) => ({ q: query.q, ms }))))
+              log.info(`    ${(s.share * 100).toFixed(1)}% ${s.shape}: ${s.answered} searches, p50 ${ms(s.p50Ms)}, p95 ${ms(s.p95Ms)}`)
+            log.info('  the slowest searches:')
+            for (const { query, ms: took } of slowest(timed, SLOWEST)) log.info(`    ${ms(took)} ${askAgain(query)}`)
+          }
           for (const f of failures) log.error(f)
         }
         if (failures.length && options.notify) {

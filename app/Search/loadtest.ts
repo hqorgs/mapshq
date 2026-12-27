@@ -278,6 +278,25 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
   return samples.length < total ? { ...report, stoppedOf: total } : report
 }
 
+/** One answered search of a run, and the time it took in the API. */
+export interface TimedQuery { query: LoadQuery, ms: number }
+
+/** A query as the `queries` input of `load.yml` takes it, to ask for it again: `fr@48.86,2.35:rue de`. */
+export function askAgain({ q, proximity, countries }: LoadQuery): string {
+  return `${countries?.length === 1 ? countries[0]!.toLowerCase() : ''}${proximity ? `@${proximity.lat},${proximity.lng}` : ''}:${q}`
+}
+
+/**
+ * The searches that took longest, the slowest first: what to look at when a
+ * run misses its budget. Each text once, for a replay repeats them.
+ */
+export function slowest(timed: readonly TimedQuery[], count: number): TimedQuery[] {
+  const texts = new Set<string>()
+  return [...timed].sort((a, b) => b.ms - a.ms)
+    .filter(({ query }) => !texts.has(query.q) && !!texts.add(query.q))
+    .slice(0, count)
+}
+
 /** Reasons the run misses the budget; empty when it holds. */
 export function budgetFailures(report: LoadReport, budget: { p50: number, p95: number, errorRate?: number, refusedRate?: number }): string[] {
   const out: string[] = []
