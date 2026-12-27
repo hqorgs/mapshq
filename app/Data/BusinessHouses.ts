@@ -154,7 +154,7 @@ export function stageBusinessesSql(input: { places: string, country: string, out
     )
   )
   WHERE part.number <> '' AND NOT regexp_matches(part.number, '^0') AND length(trim(${street})) > 1),
-  -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (`misplacedPoisSql`, #392).
+  -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql, #392).
   lost AS (
     SELECT y, x FROM (SELECT y, x, left(regexp_replace(strip_accents(lower(street)), '[^\\p{L}\\d]+', '', 'g'), 6) AS begun, count(*) AS n FROM houses GROUP BY ALL)
     GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n))
