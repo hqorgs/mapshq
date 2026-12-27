@@ -677,13 +677,16 @@ describe('Typesense adapter (#46)', () => {
     expect(hits!.map(hit => hit.document.name)).toEqual(['Ave Franklin Roosevelt'])
   })
 
-  it('goes on where only a misspelt record has the letter, in a word typed already (#343)', async () => {
+  it('looks for the other spellings where one has the letter only in a word typed already (#343)', async () => {
     const doc = (name: string, town: string) => ({ id: `${name}${town}`, kind: 'street', name, locality: [town], country: 'DK', location: [55.7, 12.6], importance: 0.5, _meta: { textMatch: 100 } })
-    const { driver, calls } = fakeDriver({ hits: s => !String(s.query_by).includes('locality') ? [] : s.q === 'ostr farimagsgade kobenhavn' && Number(String(s.num_typos).split(',')[0]) > 0 ? [doc('Oster Farimagsgade', 'Kobenhavn O')] : [] })
-    await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'ostr farimagsgade kobenhavn k', limit: 10, dropTokens: true }])
-    const last = calls.at(-1)!
-    // The search with words left out follows: it asks for more than those the misspelt words found.
-    expect(last.some(s => Number(s.drop_tokens_threshold) > 0)).toBe(true)
+    const { driver } = fakeDriver({ hits: (s) => {
+      if (!String(s.query_by).includes('locality')) return []
+      if (s.q === 'o farimagsgade kobenhavn') return [doc('Lille Farimagsgade', 'Kobenhavn O')]
+      return s.q === 'osterr farimagsgade kobenhavn' && Number(String(s.num_typos).split(',')[0]) > 0 ? [doc('Oster Farimagsgade', 'Kobenhavn K')] : []
+    } })
+    const query = { countries: ['DK'], limit: 10, dropTokens: true }
+    const hits = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'o farimagsgade kobenhavn k', ...query }, { text: 'osterr farimagsgade kobenhavn k', ...query }])
+    expect(hits[1]!.map(hit => hit.document.name)).toEqual(['Oster Farimagsgade'])
   })
 
   it('reads fewer records for a lone letter than for two (#343)', async () => {

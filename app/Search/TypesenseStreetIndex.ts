@@ -1149,9 +1149,9 @@ export class TypesenseStreetIndex implements StreetIndex {
       read.set(h, pages)
       const hits = this.toHits(pages.flatMap(page => page.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true)
       const last = tokens.at(-1)!
-      // Of words misspelt the engine gives the first spelling that is somewhere, so these may not be all: the `k` of
-      // `østr farimagsgade københavn k` is in København already, and the street in København K is not among them.
-      const elsewhere = !misspelt || last.length > 2 || hits.some(hit => isNear(hit) && startsAWord(hit.document, PREFIX_FIELDS, last, tokens.slice(0, -1)))
+      // The letter has to begin another word. An answer here ends the search for other spellings, and `ø. farimagsgade
+      // københavn k` has its `ø` in København Ø and its `k` in København: `østr` was not looked for in København K.
+      const elsewhere = last.length > 2 || hits.some(hit => isNear(hit) && startsAWord(hit.document, PREFIX_FIELDS, last, tokens.slice(0, -1)))
       if (hits.some(misspelt ? isNear : isWhole)) {
         if (elsewhere) answered.set(h, { pages, misspelt })
       }
