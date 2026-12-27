@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { BUSINESS_STREET_SLUGS, businessStreetRules, BUSINESS_STREETS_INPUT_COLUMNS, BUSINESS_STREETS_VERSION_KEY, prepareBusinessStreets } from './business-streets'
 import { BAVARIA_STREETS_INPUT_COLUMNS, BAVARIA_STREETS_URL, BAVARIA_STREETS_VERSION_KEY, prepareBavariaStreets } from './de-by-streets'
 import { DE_BY_INPUT_COLUMNS, DE_BY_VERSION_KEY } from './de-coverage'
+import { NI_STREET_SOURCES, NI_STREETS_VERSION_KEY, niStreetRules, prepareNiStreets } from './ni-streets'
 import { OPENADDRESSES_INPUT_COLUMNS, OPENADDRESSES_SOURCES, OPENADDRESSES_VERSION_KEY, openAddressesRulesForCountry, prepareOpenAddresses } from './openaddresses'
 import { OS_DOWNLOADS_API, OS_OPEN_NAMES_POSTCODES_FILE, OS_OPEN_NAMES_PRODUCT, OS_OPEN_NAMES_VERSION_KEY, prepareOsOpenNames } from './os-open-names'
 import { OSM_GAP_INPUT_COLUMNS, OSM_GAP_SLUGS, OSM_GAP_VERSION_KEY, osmGapRulesForCountry } from './osm-gap'
@@ -254,6 +255,22 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       const version = metadata[CA_CITIES_VERSION_KEY]
       if (!version)
         throw new SourceMappingError('Canadian city input has no release in its metadata; stage the file prepareCaCities writes')
+      return version
+    },
+  },
+  'ni-streets': {
+    name: 'ni-streets',
+    providers: ['national'],
+    get slugs() { return NI_STREET_SOURCES.map(s => s.slug) },
+    input: () => { const { streets } = NI_STREET_SOURCES[0]!.files; return 'layer' in streets! ? streets.layer : streets!.url },
+    prepare: (version, dir, onProgress) => prepareNiStreets({ version, dir, onProgress }),
+    s3: false,
+    inputColumns: US_CITIES_INPUT_COLUMNS,
+    sourceSlugs: country => country.toUpperCase() === 'GB' ? niStreetRules() : [],
+    checkSchemaVersion: (metadata) => {
+      const version = metadata[NI_STREETS_VERSION_KEY]
+      if (!version)
+        throw new SourceMappingError('Northern Irish street input has no release in its metadata; stage the file prepareNiStreets writes')
       return version
     },
   },

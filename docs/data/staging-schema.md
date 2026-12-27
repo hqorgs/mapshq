@@ -100,6 +100,7 @@ After writing, the file's own schema is checked again before it is moved into pl
 | `us-nad` | `nad`, slug `nad-us` only | The USDOT NAD, compile from `MAPS_US_NAD_VERSION`; see docs/data/us-coverage.md |
 | `us-cities` | `national`, the slugs in `US_CITY_SOURCES` only | Address files US cities publish themselves, snapshot from `MAPS_US_CITIES_VERSION`; see docs/data/us-coverage.md |
 | `ca-cities` | `national`, the slugs in `CA_CITY_SOURCES` only | Address files Canadian municipalities publish themselves, snapshot from `MAPS_CA_CITIES_VERSION`; a village municipality's rows name no place and take the nearest registered house's |
+| `ni-streets` | `national`, slug `osni-gb-streetnames` only | Northern Ireland's street gazetteer with the settlement around each street, snapshot from `MAPS_NI_STREETS_VERSION`; see below |
 | `openaddresses` | `openaddresses` | One pinned file per source with its SHA-256, `app/Data/sources/openaddresses.ts`; see docs/data/openaddresses-europe.md |
 
 ### OS Open Names (#26)
@@ -123,6 +124,11 @@ The populated place is the locality (the district, then the county where there i
 the region, the postcode district (`SW1A`) the postcode, NAME1 the street and NAME2 `street_alt`.
 Welsh places come as both names in one value (`Barri / Barry`); clustering indexes each half as a
 locality as well. Northern Ireland is not in OS Open Names.
+
+Its 25,643 streets come from Ordnance Survey of Northern Ireland's gazetteer (#379, S84), a name and
+a point each. `prepare` (`app/Data/sources/ni-streets.ts`) gives each the settlement its point lies
+in, by the outlines of the statistics agency, or the nearest one, and the nearest town of 2,500
+people or more as `postal_city`. It has no postcodes.
 
 The same archive carries Great Britain's 1.74 million unit postcodes, which OS takes from
 Code-Point Open and places in a populated place, district and region (Code-Point Open itself names

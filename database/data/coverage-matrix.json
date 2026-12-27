@@ -2455,7 +2455,8 @@
       },
       "street": {
         "sources": [
-          "os-open-names-gb"
+          "os-open-names-gb",
+          "osni-gb-streetnames"
         ]
       },
       "postcode": {
@@ -2474,7 +2475,7 @@
       "knownGaps": [
         "There is no open national address register (the Royal Mail PAF and OS AddressBase are not open), so the UK is street and postcode level.",
         "House numbers are those of businesses (Overture places, #322), answered as approximate. The separate OSM gap layer would add more, after counsel review; it is never merged with OS data.",
-        "Northern Ireland: OS Open Names and Code-Point Open cover Great Britain only and NI postcodes (BT) are blocked, so NI is place level unless the OSM layer covers it.",
+        "Northern Ireland has streets (OSNI's gazetteer, each in its settlement) and no postcodes: OS Open Names and Code-Point Open cover Great Britain only, and NI postcodes (BT) are blocked.",
         "Unit postcodes are staged from OS Open Names, which carries Code-Point Open's units with the populated place, district and region each lies in; Code-Point Open and the ONS products are not read separately. A unit has no address count: neither OS Open Names nor Code-Point Open publishes one."
       ],
       "owners": [
@@ -2500,7 +2501,8 @@
         "S36",
         "S37",
         "S38",
-        "S48"
+        "S48",
+        "S84"
       ]
     }
   ],
@@ -3887,6 +3889,22 @@
       "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
       "attributionText": "Contains OS data © Crown copyright and database right {year}. Contains Royal Mail data © Royal Mail copyright and database right {year}.",
       "notes": "Streets, settlements and postcodes for Great Britain; no house-level addresses, no Northern Ireland."
+    },
+    {
+      "shareAlike": false,
+      "slug": "osni-gb-streetnames",
+      "name": "OSNI Gazetteer: street names (Northern Ireland), towns from NISRA's settlement outlines",
+      "country": "GB",
+      "provider": "national",
+      "tier": "street",
+      "licenceRow": "S84",
+      "status": "conditional",
+      "licenseSpdx": "OGL-UK-3.0",
+      "licenseName": "Open Government Licence v3.0",
+      "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "attributionText": "Northern Ireland: contains Land & Property Services and NISRA public sector information licensed under the Open Government Licence v3.0.",
+      "region": "GB-NIR",
+      "notes": "Streets of Northern Ireland with a point each; no town, no postcode, no houses. The town is the settlement (Settlement Development Limits 2015) around the point, or the nearest."
     },
     {
       "shareAlike": false,
