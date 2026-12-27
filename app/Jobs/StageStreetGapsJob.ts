@@ -1,8 +1,12 @@
 import { rmSync } from 'node:fs'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
-import { assertNotCancelled, buildDir, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
+import { assertNotCancelled, buildDir, failBuild, loadBuild, markStep, reportProgress, sourceCacheDir } from '../Data/BuildProgress'
+import { clearedRelease } from '../Data/BusinessHouses'
 import { conflateReportFile } from '../Data/Conflation'
+import { HOUSE_REGISTERS } from '../Data/HouseRegisters'
+import { currentMexicanStreets, findMexicanStreets, stageMexicanStreets } from '../Data/MexicanStreets'
+import { attachSourceReleases } from '../Data/Orchestration'
 import { currentStreetGaps, findStreetGaps, stageStreetGaps } from '../Data/StreetGaps'
 import { ensureStagedRanges, fetchTigerLayer } from '../Data/TigerStaging'
 import DataSource from '../Models/DataSource'
@@ -15,9 +19,10 @@ export interface StageStreetGapsPayload {
 
 /**
  * The streets no address point names (#270, app/Data/StreetGaps.ts), after a
- * country's address sources are staged and before they are conflated. Only the
- * United States have a source for them; every other country passes at once.
- * Kept when the staged addresses and the ranges are the ones they came from.
+ * country's address sources are staged and before they are conflated. The
+ * United States take them from the Census, Mexico from its directory of
+ * businesses (#389, app/Data/MexicanStreets.ts); every other country passes at once.
+ * Kept when the staged addresses and the source are the ones they came from.
  */
 export default new Job({
   name: 'StageStreetGapsJob',
@@ -29,7 +34,7 @@ export default new Job({
 
   async handle(payload: StageStreetGapsPayload) {
     const country = payload.country.toUpperCase()
-    if (country !== 'US')
+    if (country !== 'US' && country !== 'MX')
       return
     const build = loadBuild(payload.indexBuildId)
     const id = build.id as number
@@ -37,6 +42,33 @@ export default new Job({
 
     await markStep(build, country, 'staging', 'running')
     try {
+      const sources = DataSource.all()
+      const cleared = {
+        blockedSlugs: sources.filter(s => !(INGESTED_STATUSES as readonly string[]).includes(s.status as string)).map(s => s.slug as string),
+        knownSlugs: new Set(sources.map(s => s.slug as string)),
+      }
+      if (country === 'MX') {
+        const directory = HOUSE_REGISTERS.MX!
+        const version = directory.version()
+        const release = await clearedRelease(directory.slug, version, directory.url)
+        if (release === null) {
+          log.info(`[job] StageStreetGapsJob ${country}: ${directory.slug} is not cleared for ingest`)
+        }
+        else {
+          await attachSourceReleases(id, [release])
+          await reportProgress(id, 28, `staging ${country}: finding streets without addresses`)
+          const options = { buildDir: dir, version, directory: await directory.prepare({ version, dir: sourceCacheDir(directory.name, version) }) }
+          assertNotCancelled(id)
+          const kept = await currentMexicanStreets(options)
+          const found = kept ?? await findMexicanStreets(options)
+          if (!kept)
+            rmSync(conflateReportFile(dir, country), { force: true })
+          const staged = await stageMexicanStreets({ buildDir: dir, version, changed: !kept, ...cleared })
+          log.info(`[job] StageStreetGapsJob ${country}${kept ? ' (current, kept)' : ''}: ${found.streets.toLocaleString()} streets with ${found.gained.toLocaleString()} houses of ${directory.slug} have no address; ${found.unknown.toLocaleString()} of ${found.houses.toLocaleString()} houses are on no street of that name nearby, ${found.writtenOtherwise.toLocaleString()} of them on one written otherwise; ${staged.rowsStaged.toLocaleString()} rows staged`)
+        }
+        await markStep(build, country, 'staging', 'done')
+        return
+      }
       const vintage = await ensureStagedRanges(build, country, 20)
       assertNotCancelled(id)
       const kept = await currentStreetGaps(dir, vintage)
@@ -46,13 +78,11 @@ export default new Job({
       // Conflation keeps what it made while its report is there: these rows are new to it.
       if (!kept)
         rmSync(conflateReportFile(dir, country), { force: true })
-      const sources = DataSource.all()
       const staged = await stageStreetGaps({
         buildDir: dir,
         vintage,
         changed: !kept,
-        blockedSlugs: sources.filter(s => !(INGESTED_STATUSES as readonly string[]).includes(s.status as string)).map(s => s.slug as string),
-        knownSlugs: new Set(sources.map(s => s.slug as string)),
+        ...cleared,
       })
       await markStep(build, country, 'staging', 'done')
       log.info(`[job] StageStreetGapsJob ${country}${kept ? ' (current, kept)' : ''}: ${gaps.gaps.toLocaleString()} of ${gaps.edges.toLocaleString()} named Census edges are on streets no address names, ${gaps.placed.toLocaleString()} of them in a municipality; ${staged.rowsStaged.toLocaleString()} staged in ${gaps.seconds} s`)
