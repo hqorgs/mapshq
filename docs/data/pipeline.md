@@ -296,8 +296,8 @@ on another, the street is found by both, and shown by its own.
   two do when both names share their telling word (`Bušićeva`, `Ulica Brune Bušića`), and they must be 60%
   of that name's houses in the town.
 - **Left alone.** A name the town has a street of, and the town's own name.
-- **Doubtful streets.** One that collects five or more unrelated names has a wrong name in the register, as
-  all of Groß-Umstadt has (#392). It gets none, and `report.json` and the log list it.
+- **Doubtful streets.** One that collects five or more unrelated names, on more houses than businesses give
+  its own, has a wrong name in the register. It gets none, and `report.json` and the log list it.
 
 ## Streets without addresses (#270)
 

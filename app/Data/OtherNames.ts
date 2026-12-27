@@ -18,9 +18,10 @@
  *   their telling word (`Bušićeva` and `Ulica Brune Bušića`). They must be most
  *   of what that name's houses in the town lie on.
  * - **No street of its own.** A name the town has a street of is left alone.
- * - **One street, one place.** A street that collects many unrelated names is a
- *   fault in the register: all of Groß-Umstadt lies on `Groß-Umstädter Straße`
- *   (#392). It gets none, and the report lists it.
+ * - **One street, one place.** A street that collects many unrelated names, on
+ *   more houses than businesses give its own, has a wrong name in the register.
+ *   It gets none, and the report lists it. A highway has many names as well, but
+ *   most of its businesses write its own.
  */
 
 import type { CountryProfile } from '../Search/CountryProfile'
@@ -85,12 +86,15 @@ export function tellingWords(key: string, profile: CountryProfile): string[] {
 
 /** Whether two names can be one street's by their words alone: one's longest word opens as the other's does. */
 export function sharesTellingWord(a: readonly string[], b: readonly string[]): boolean {
-  const longest = (words: readonly string[]): string => words.reduce((most, word) => word.length > most.length ? word : most, '')
+  const longest = (words: readonly string[]): string => words.filter(word => !/\d/.test(word)).reduce((most, word) => word.length > most.length ? word : most, '')
   const [one, other] = [longest(a), longest(b)]
-  const letters = Math.min(4, one.length, other.length)
   // `4 Novembre` is not `27 Novembre`.
   const numbers = (words: readonly string[]): string => words.filter(word => /\d/.test(word)).join(' ')
-  return letters >= 3 && one.slice(0, letters) === other.slice(0, letters) && numbers(a) === numbers(b)
+  if (numbers(a) !== numbers(b))
+    return false
+  const letters = Math.min(4, one.length, other.length)
+  // `IH 10 West` is Interstate 10: beside its number a highway has no word of its own.
+  return letters >= 3 ? one.slice(0, letters) === other.slice(0, letters) : numbers(a) !== ''
 }
 
 /** The register's houses with the number of a business beside them: `b` the business, `street_id` and `street` of the house, `d` metres. */
@@ -106,9 +110,9 @@ COPY (
   WHERE d <= ${HOUSE_M} GROUP BY ALL
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd)`
 
-interface Candidate { id: string, street: string, locality: string | null, written: string, key: string, of: string, numbers: number, of_numbers: number }
+interface Candidate { id: string, street: string, locality: string | null, written: string, key: string, of: string, numbers: number, of_numbers: number, own: number }
 
-/** Every name with the street its houses lie on, how many numbers do, and how many of that name lie on any street of the town. */
+/** Every name with the street its houses lie on, how many numbers do, how many of that name lie on any street of the town, and how many have the street's own. */
 const candidatesSql = (input: { atHouse: string, conflated: string, names: string }): string => `
 WITH k AS (SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR'})),
 h AS (SELECT a.*, w.key, r.key AS of FROM read_parquet(${quoteSql(input.atHouse)}) a JOIN k w ON w.street = a.written JOIN k r ON r.street = a.street),
@@ -118,17 +122,19 @@ nearest AS (
   FROM h GROUP BY id HAVING NOT bool_or(key = of)
 ),
 own AS (SELECT DISTINCT k.key, c.locality_fold AS fold FROM read_parquet(${quoteSql(input.conflated)}) c JOIN k USING (street) WHERE NOT c.duplicate),
+itself AS (SELECT street_id, count(DISTINCT number) AS own FROM h WHERE key = of GROUP BY street_id),
 town AS (SELECT key, n.fold AS fold, count(DISTINCT number) AS of_numbers FROM nearest GROUP BY ALL)
 SELECT CAST(n.street_id AS VARCHAR) AS id, mode(n.street ORDER BY n.street) AS street, any_value(n.locality) AS locality, mode(written ORDER BY written) AS written, g.key, any_value(n.of) AS of,
-  count(DISTINCT number)::INTEGER AS numbers, any_value(town.of_numbers)::INTEGER AS of_numbers
-FROM nearest g JOIN town ON town.key = g.key AND town.fold IS NOT DISTINCT FROM g.n.fold
+  count(DISTINCT number)::INTEGER AS numbers, any_value(town.of_numbers)::INTEGER AS of_numbers, coalesce(any_value(itself.own), 0)::INTEGER AS own
+FROM nearest g JOIN town ON town.key = g.key AND town.fold IS NOT DISTINCT FROM g.n.fold LEFT JOIN itself ON itself.street_id = n.street_id
 WHERE NOT EXISTS (SELECT 1 FROM own WHERE own.key = g.key AND own.fold IS NOT DISTINCT FROM g.n.fold)
 GROUP BY n.street_id, g.key HAVING count(DISTINCT number) >= ${LIKELY}
 ORDER BY n.street_id, numbers DESC, g.key`
 
-/** The names to keep of one street's candidates, and how many unrelated ones it has. */
-export function otherNamesOf(candidates: readonly Pick<Candidate, 'written' | 'key' | 'of' | 'numbers' | 'of_numbers' | 'locality'>[], profile: CountryProfile): { names: string[], unrelated: number } {
+/** The names to keep of one street's candidates, and how many unrelated ones make its own doubtful. */
+export function otherNamesOf(candidates: readonly Pick<Candidate, 'written' | 'key' | 'of' | 'numbers' | 'of_numbers' | 'own' | 'locality'>[], profile: CountryProfile): { names: string[], unrelated: number } {
   let unrelated = 0
+  let elsewhere = 0
   const names: string[] = []
   for (const name of candidates) {
     const words = tellingWords(name.key, profile)
@@ -138,12 +144,14 @@ export function otherNamesOf(candidates: readonly Pick<Candidate, 'written' | 'k
     if (name.numbers < SHARE * name.of_numbers)
       continue
     const alike = sharesTellingWord(words, tellingWords(name.of, profile))
-    if (!alike)
+    if (!alike) {
       unrelated++
+      elsewhere += name.numbers
+    }
     if (alike || name.numbers >= PROVEN)
       names.push(name.written)
   }
-  return unrelated >= UNRELATED ? { names: [], unrelated } : { names: names.slice(0, MOST), unrelated }
+  return unrelated >= UNRELATED && elsewhere > (candidates[0]?.own ?? 0) ? { names: [], unrelated } : { names: names.slice(0, MOST), unrelated: 0 }
 }
 
 export interface OtherNamesOptions {
@@ -202,7 +210,7 @@ export async function findOtherNames(options: OtherNamesOptions): Promise<{ repo
       if (!first)
         return
       const { names: kept, unrelated } = otherNamesOf(of, profile)
-      if (unrelated >= UNRELATED)
+      if (unrelated)
         doubtful.push({ street: first.street, locality: first.locality, names: unrelated, houses: of.reduce((sum, name) => sum + name.numbers, 0) })
       if (kept.length) {
         streets++

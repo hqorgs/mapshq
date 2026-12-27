@@ -67,14 +67,18 @@ describe('the other names of a street (#391)', () => {
     expect(sharesTellingWord(['busiceva'], ['brune', 'busica'])).toBe(true)
     expect(sharesTellingWord(['barreiros'], ['moinhos'])).toBe(false)
     expect(sharesTellingWord(['4', 'novembre'], ['27', 'novembre'])).toBe(false)
+    expect(sharesTellingWord(['ih', '10', 'w'], ['10'])).toBe(true)
+    expect(sharesTellingWord(['95'], ['old', 'dixie'])).toBe(false)
   })
 
   it('takes two houses only from names alike, and none from a street that collects names', () => {
     const profile = profileFor('DE')!
-    const name = (written: string, of: string, numbers: number, of_numbers = numbers): Parameters<typeof otherNamesOf>[0][number] => ({ written, key: written.toLowerCase(), of, numbers, of_numbers, locality: 'Ort' })
+    const name = (written: string, of: string, numbers: number, of_numbers = numbers, own = 0): Parameters<typeof otherNamesOf>[0][number] => ({ written, key: written.toLowerCase(), of, numbers, of_numbers, own, locality: 'Ort' })
     expect(otherNamesOf([name('Kirchgasse', 'untere gasse', 3), name('Mainzer Weg', 'untere gasse', 2), name('Untergasse', 'untere gasse', 2), name('Marktgasse', 'untere gasse', 3, 9)], profile).names).toEqual(['Kirchgasse', 'Untergasse'])
     const many = ['Kirchgasse', 'Mainzer', 'Eichenweg', 'Harzweg', 'Deichweg'].map(street => name(street, 'gross umstadter', 4))
     expect(otherNamesOf(many, profile)).toEqual({ names: [], unrelated: 5 })
+    // Most of its businesses write its own name: a long street, not a wrong one.
+    expect(otherNamesOf(many.map(street => ({ ...street, own: 40 })), profile).names).toHaveLength(5)
     expect(otherNamesOf([name('Ort', 'untere gasse', 9)], profile).names).toEqual([])
   })
 
