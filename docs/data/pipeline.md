@@ -152,6 +152,11 @@ The points-of-interest step scans the whole places theme, so it runs only while
 `config.mapshq.poi.enabled` is set, or when named (`--only pois`, or `buddy maps:pois` with its own
 `--min-confidence` and `--max-documents`). It keeps open, named, categorized places at or above
 `poi.minConfidence`, scores them (`poiImportance`), and keeps the `poi.maxDocuments` most important.
+It leaves out places whose point is not their own (`misplacedPoisSql`, #392): ten or more at one point
+that name as many different streets, and every place of a postcode where at least a hundred, and half of
+its own, stand on such points. Overture 2026-12-16.0 has some 43,000 of the first kind, and gives 36,504
+places from all over Germany the postcode of Groß-Umstadt (64823; 737 in 2026-11-18.0). The report
+counts them per country as `misplaced`.
 The output is sorted by id, so two builds of one release are byte-identical.
 
 `tier1-<release>.sqlite` is the whole Tier 1 index as `MAPS_ENGINE=sqlite` serves it. A host on

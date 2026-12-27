@@ -7,7 +7,7 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { writeZstdLines } from '../Data/Clustering'
 import { duckdbRows } from '../Data/duckdb'
-import { overturePlacesPath, placeCountry, poiRowsSql, poiSourceSlug, toPoiDocument } from '../Data/Pois'
+import { misplacedPoisSql, overturePlacesPath, placeCountry, poiRowsSql, poiSourceSlug, toPoiDocument } from '../Data/Pois'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import DataSource from '../Models/DataSource'
 
@@ -58,6 +58,8 @@ export interface PoisReport {
   categories: Record<string, number>
   /** Places read that no approved country source covers, or whose name folded to nothing. */
   skipped: number
+  /** Places left out per country because their point is not their own (`misplacedPoisSql`, #392). */
+  misplaced: Record<string, number>
   sha256: string
   builtAt: string
 }
@@ -109,10 +111,15 @@ export async function buildPois(payload: BuildPoisPayload): Promise<PoisReport> 
     const histogram = new Map<number, number>()
     let candidates = 0
     let skipped = 0
+    const misplaced: Record<string, number> = {}
     const input = payload.input ?? overturePlacesPath(payload.overtureRelease)
-    const source = duckdbRows<PoiRow>(poiRowsSql(input, [...wanted], payload.minConfidence, payload.bounds), { s3: input.startsWith('s3://') })
+    const source = duckdbRows<PoiRow & { misplaced: boolean }>(misplacedPoisSql(poiRowsSql(input, [...wanted], payload.minConfidence, payload.bounds)), { s3: input.startsWith('s3://') })
     for await (const row of source) {
       const country = placeCountry(row, wanted)
+      if (country && row.misplaced) {
+        misplaced[country] = (misplaced[country] ?? 0) + 1
+        continue
+      }
       const doc = country ? toPoiDocument(row, country) : null
       if (!doc) {
         skipped++
@@ -171,6 +178,7 @@ export async function buildPois(payload: BuildPoisPayload): Promise<PoisReport> 
       counts: Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b))),
       categories: Object.fromEntries(Object.entries(categories).sort(([a, x], [b, y]) => y - x || a.localeCompare(b))),
       skipped,
+      misplaced: Object.fromEntries(Object.entries(misplaced).sort(([a], [b]) => a.localeCompare(b))),
       sha256,
       builtAt: new Date().toISOString(),
     }

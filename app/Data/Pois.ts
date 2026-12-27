@@ -14,6 +14,7 @@
  *   category, and at least `minConfidence` from Overture's conflation, in
  *   a launch country. The country is the place's own address country, or
  *   the country its point falls in when the address has none.
+ * - Left out: places whose point is where a geocoder gave up (`misplacedPoisSql`).
  * - Ids are 63-bit hashes of `poi|overture|<GERS id>`, in the same space as
  *   street and place ids. GERS ids are Overture's stable identifiers, so a
  *   place keeps its MapsHQ id across releases while it keeps its GERS id.
@@ -291,6 +292,46 @@ WHERE ${bounds ? boxesFilter(bounds) : boundsFilter(countries)}
   AND names."primary" IS NOT NULL AND trim(names."primary") <> ''
   AND basic_category IS NOT NULL
   AND confidence >= ${minConfidence}`
+}
+
+/** A point with this many places at it, on as many different streets, is where a geocoder gave up. */
+export const LOST_POINT_STREETS = 10
+/** A postcode with this many places on such points, half of its own at least, says nothing about any of them. */
+export const LOST_POSTCODE_PLACES = 100
+
+/**
+ * The rows of `poiRowsSql` with `misplaced`: whether the place's point is not its own (#392).
+ *
+ * A geocoder that does not find an address answers the middle of the country
+ * or the city, or one address for all. Businesses of 254 ZIP codes stand at
+ * one point in Kansas (release 2026-12-16.0). So a point where places name
+ * `LOST_POINT_STREETS` different streets is none of theirs. Streets are told
+ * apart by their first letters, as one mall is written in many ways.
+ *
+ * In that release 36,504 places from all over Germany also carry the town and
+ * postcode of Groß-Umstadt, which had 737 a month before. Two thirds share
+ * such points. The rest stand alone on a house with their number, and cannot
+ * be told from the town's own, so the whole postcode is left out.
+ */
+export function misplacedPoisSql(rows: string): string {
+  const at = (table: string): string => `round(${table}.lat * 100000)::BIGINT AS y, round(${table}.lng * 100000)::BIGINT AS x`
+  return `WITH taken AS MATERIALIZED (${rows}),
+crowded AS (SELECT ${at('taken')} FROM taken GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS}),
+lines AS (
+  SELECT y, x, regexp_replace(strip_accents(lower(street_line)), '[^\p{L}]+', '', 'g') AS letters
+  FROM (SELECT street_line, ${at('taken')} FROM taken) JOIN crowded USING (y, x)
+),
+lost AS (SELECT y, x FROM lines WHERE length(letters) >= 4 GROUP BY ALL HAVING count(DISTINCT left(letters, 6)) >= ${LOST_POINT_STREETS}),
+marked AS (
+  SELECT t.*, lost.y IS NOT NULL AS on_lost_point
+  FROM taken t LEFT JOIN lost ON lost.y = round(t.lat * 100000)::BIGINT AND lost.x = round(t.lng * 100000)::BIGINT
+),
+lost_postcodes AS (
+  SELECT country AS cc, postcode AS code FROM marked WHERE postcode <> '' GROUP BY ALL
+  HAVING count(*) FILTER (WHERE on_lost_point) >= greatest(${LOST_POSTCODE_PLACES}, count(*) / 2)
+)
+SELECT marked.* EXCLUDE (on_lost_point), on_lost_point OR code IS NOT NULL AS misplaced
+FROM marked LEFT JOIN lost_postcodes ON cc = country AND code = postcode`
 }
 
 /** The launch country a place belongs to: its address country, else the country its point is in; null outside `wanted`. */
