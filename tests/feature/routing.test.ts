@@ -9,7 +9,7 @@ import { resetIsochroneCache } from '../../app/Actions/Routing/IsochroneAction'
 import { dailyCounter, flushUsage } from '../../app/Billing/meter'
 import UsageDaily from '../../app/Models/UsageDaily'
 import { encodeTerrariumRgb, latLngToFractionalTile, setDemTileProvider } from '../../app/Support/Routing/elevation'
-import { encodePolyline, mapValhallaTrip, setRoutingEngine, splitTraceByGaps } from '../../app/Support/Routing/engine'
+import { encodePolyline, mapTrip, setRoutingEngine, splitTraceByGaps } from '../../app/Support/Routing/engine'
 import { freshBillingState } from '../fixtures/billing'
 import { testProject } from '../fixtures/keys'
 
@@ -59,7 +59,7 @@ const mockEngine: RoutingEngine = {
         ],
       }],
     }
-    const primary = mapValhallaTrip(trip)
+    const primary = mapTrip(trip)
     if (params.alternatives) {
       const alt: Route = { ...primary, distance: primary.distance + 500, duration: primary.duration + 45 }
       return [primary, alt]

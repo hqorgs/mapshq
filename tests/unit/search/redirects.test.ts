@@ -104,7 +104,7 @@ describe('id redirects (#58)', () => {
         ['CA', '16 hwy w', 'highway 16 w'], ['CA', '95a hwy', 'highway 95a'], ['CA', 'monks pssge', 'monks passage'], ['CA', '104 a frrte', '104 a fire route'], ['US', 'buchanan rd 228', 'buchanan road'], ['US', 'gulf breeze pkwy lot 7', 'gulf breeze parkway'], ['US', 'sw egret cir cir sw', 'sw egret cir'], ['US', 'east e riverview av avenue', 'east riverview avenue'],
         ['US', 'presley dr drive', 'presley drive'], ['US', 'hickory st street', 'hickory street'], ['US', 'woodruff 411 rd road', 'woodruff 411 road'],
         ['BE', 'rue de la paix mt', 'rue de la paix'], ['DE', 'germaniastr po', 'germaniastr'], ['US', 'foothills bl ste 111', 'foothills boulevard'],
-        ['MX', 'calle c 37', 'calle 37'], ['MX', 'cerrada cda del pozo', 'cerrada del pozo'], ['MX', 'calle amap0la', 'calle amapola'], ['MX', 'calle c 10a sur', 'calle 10a sur'],
+        ['MX', 'calle c 37', 'calle 37'], ['MX', 'cerrada cda del pozo', 'cerrada del pozo'], ['MX', 'calle amap0la', 'calle amapola'], ['MX', 'calle c 10a sur', 'calle 10a sur'], ['MX', 'otro ctra a chicoasen', 'ctra a chicoasen'], ['MX', 'calle po de las palmas', 'po de las palmas'],
       ] as const) expect(successorOf(at('1', was, country), at('10', now, country)).redirects.get('1')!.successor).toBe('10')
       for (const [country, was, now] of [
         ['MX', 'calle c 37', 'calle 38'], ['MX', 'calle c', 'calle d'], ['MX', 'calle 20', 'calle 2'], ['ES', 'calle c 37', 'calle 37'],
@@ -119,6 +119,9 @@ describe('id redirects (#58)', () => {
       // The part of one district, in the whole street of now.
       const whole: [number, number, number, number] = [2.6, 39.55, 2.7, 39.6]
       expect(successorOf(at('1', 'chaussee de chatelet gy', 'BE'), at('10', 'chaussee de chatelet', 'BE', whole)).redirects.get('1')!.successor).toBe('10')
+      for (const [was, now] of [['calle c 37', 'calle 37'], ['otro ctra a chicoasen', 'ctra a chicoasen'], ['calle po de las palmas', 'po de las palmas']] as const)
+        expect(successorOf(at('1', was, 'MX'), at('10', now, 'MX', whole)).redirects.get('1')!.successor).toBe('10')
+      expect(successorOf(at('1', 'calle privanza', 'MX'), at('10', 'privanza', 'MX', whole)).redirects.get('1')!.successor).toBeNull()
       expect(successorOf(at('1', 'queenston hts se', 'CA'), at('10', 'queenston heights se', 'CA', whole)).redirects.get('1')!.successor).toBe('10')
       expect(successorOf(at('1', 'drayton pvt', 'CA'), at('10', 'drayton private', 'CA', [2.65, 39.57, 2.665, 39.576]), at('11', 'drayton private', 'CA')).redirects.get('1')!.successor).toBe('11')
     })

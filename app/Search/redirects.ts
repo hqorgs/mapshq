@@ -257,6 +257,8 @@ const FLAT_AFTER = /^(?:street|st|avenue|ave|av|road|rd|drive|dr|lane|ln|way|wy|
 const NUMBERED_ROAD = /^(?:county|co|cr|state|us|forest|fs|farm|ranch|private|township|twp|old|reservation|indian|bia)$/
 
 const MEXICAN_KIND_TWICE = /^(?:(calle) c|(cerrada) cda|(prolongacion) prol|(circuito) cto)(?= .)/
+/** `otro ctra a chicoasen`, `calle po de las palmas`: a kind before the street's own, in the short forms names are kept in. */
+const MEXICAN_KIND_BEFORE = /^(?:otro (?=\S+ .)|calle (?=(?:ctra|ave|po|cno|priv|cjon|cerrada|prolongacion|circuito|retorno|libramiento|autopista) .))/
 /** A word of letters with a zero among them; not `10a` or `20`. */
 const ZERO_IN_WORD = /(?<![a-z\d])(?=[a-z0]*[a-z]{2})[a-z0]+(?![a-z\d])/g
 
@@ -278,8 +280,8 @@ function shortens(short: string, long: string): boolean {
  * word but for a direction, may be a short form.
  */
 export function saysTheSame(old: string, now: string, country: string): 'same' | 'part' | null {
-  // Mexico's register said a kind twice (`calle c 37`, `cerrada cda del pozo`) and typed zeros for the letter (`amap0la`, #418).
-  const read = country === 'MX' ? old.replace(MEXICAN_KIND_TWICE, '$1$2$3$4').replace(ZERO_IN_WORD, word => word.replaceAll('0', 'o')) : old
+  // Mexico's register said a kind twice (`calle c 37`, `calle po de las palmas`) and typed zeros for the letter (`amap0la`, #418).
+  const read = country === 'MX' ? old.replace(MEXICAN_KIND_BEFORE, '').replace(MEXICAN_KIND_TWICE, '$1$2$3$4').replace(ZERO_IN_WORD, word => word.replaceAll('0', 'o')) : old
   // Canada's `16 hwy w` is `highway 16 w` now.
   const was = read.replace(/^(\d+[a-z]?) (hwy|highway|rte|route)(?= |$)/, '$2 $1').replace(/ frrte$/, ' fire route').split(' ')
   const is = now.split(' ')

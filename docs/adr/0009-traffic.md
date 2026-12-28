@@ -1,7 +1,7 @@
 # ADR 0009: Traffic data for routing and tiles
 
 - Status: **proposed**. Decision owner: Chris. Nothing below is decided until Chris accepts it in #179.
-- Issue: #179. Depends on ADR 0006 (Valhalla, #172).
+- Issue: #179. Depends on ADR 0006 (zig-routing, #172).
 - Researched: 2026-12-01. Every source in [Sources](#sources) was read on that date. Figures not read
   at a source are marked **estimate** with their basis.
 
@@ -12,18 +12,18 @@ whether MapsHQ has it. There is no open dataset of live or typical road speeds c
 America and Europe at the level the commercial feeds reach; what exists openly is motorway
 detector data from some road authorities.
 
-### What Valhalla can consume
+### What the routing engine can consume
 
-- **Historical (predicted) speeds.** Per edge: a free-flow speed, a constrained speed and an
-  optional weekly profile of 2,016 five-minute speeds, compressed to DCT coefficients and added to
-  the graph with `valhalla_add_predicted_traffic` after mapping OSM ways to graph edges with
-  `valhalla_ways_to_edges`. "Valhalla supports both types of traffic for all APIs, excluding
-  multimodal costing", and requests use them through `date_time`.
-- **Live speeds.** Valhalla's docs name live traffic as supported but the page read here does not
-  document the mechanism; how live speeds are loaded into a running server must be confirmed
-  before any live feed is costed.
-- Either way the input is speeds keyed to OSM ways or graph edges. A commercial feed keyed to its
-  own segment ids (TMC, OpenLR) needs map matching to OSM first.
+zig-routing takes both kinds of speeds that Valhalla does, in files beside the graph:
+
+- **Historical (predicted) speeds**, `traffic-pred.bin`: per edge a free-flow speed, a constrained
+  speed and an optional weekly profile of 2,016 five-minute speeds, compressed to DCT coefficients.
+  Requests use them through `date_time`. `zr traffic learn-predicted` can also learn them from
+  timestamped traces, which is what option E below would supply.
+- **Live speeds**, `traffic-live.bin`: one record per drivable edge, written in place by a feeder and
+  read by the running server.
+- Either way the input is speeds keyed to graph edges. A commercial feed keyed to its own segment
+  ids (TMC, OpenLR) needs map matching to OSM first.
 
 ### What ts-maps already supports on the client
 
@@ -57,7 +57,7 @@ contract with that vendor, without MapsHQ reselling anything.
 
 **Option A at launch and through milestone 10: no traffic, stated plainly.**
 
-- MapsHQ routing (ADR 0006) uses Valhalla's speeds from OSM road class and speed limits. The API
+- MapsHQ routing (ADR 0006) uses speeds from OSM road class and speed limits. The API
   returns no `typicalDuration` and `traffic: false`, and docs say ETAs are free-flow estimates.
 - The comparison pages list live and typical traffic as a Mapbox and Google strength.
 - Docs show how to add a vendor traffic layer with the customer's own Mapbox or TomTom key
@@ -66,8 +66,8 @@ contract with that vendor, without MapsHQ reselling anything.
 **Revisit (a separate decision) when either trigger is met:**
 
 1. Routing revenue or a named customer justifies a licensed feed: ask TomTom and HERE for written
-   redistribution terms and price for typical speeds first (cheaper and static; fits Valhalla's
-   predicted-speed model), live second, as a paid add-on with its own `config/saas.ts`
+   redistribution terms and price for typical speeds first (cheaper and static; fits the
+   engine's predicted-speed model), live second, as a paid add-on with its own `config/saas.ts`
    entitlement.
 2. A customer offers fleet probe data under a data processing agreement, making option E a
    pilot.
@@ -79,11 +79,11 @@ ETAs inconsistent across borders, and each feed is its own licence and integrati
 
 - No `DataSource` row, no add-on entitlement and no implementation issues now.
 - #117's comparison pages and the routing docs state "no traffic" (this ADR is the citation).
-- If a feed is later chosen: a map-matching job from vendor segments to Valhalla edges, a monthly
-  `valhalla_add_predicted_traffic` rebuild on the build machine, a `traffic` add-on in
+- If a feed is later chosen: a map-matching job from vendor segments to graph edges, a monthly
+  rebuild of the predicted speeds on the build machine, a `traffic` add-on in
   `config/saas.ts`, and the vendor's attribution in responses.
-- Before costing live traffic, confirm in Valhalla's source how live speeds are loaded into a
-  running server.
+- Live speeds go into `traffic-live.bin` beside the graph, which a feeder writes in place while the
+  server runs. Only the feeder and the feed itself would have to be costed.
 
 ## Open questions for Chris
 
@@ -94,6 +94,8 @@ ETAs inconsistent across borders, and each feed is its own licence and integrati
 
 All read 2026-12-01.
 
+- zig-routing (read 2026-12-28): https://github.com/zig-utils/zig-routing, `docs/design/engine-and-format.md`
+  and `docs/experiments/historical-speeds.md`
 - Valhalla historical traffic: https://valhalla.github.io/valhalla/concepts/historical-traffic/
 - ts-maps `TrafficLayer`, `Route` types and providers: stacksjs/ts-maps
   `packages/ts-maps/src/core-map/traffic/TrafficLayer.ts`,
