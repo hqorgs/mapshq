@@ -158,6 +158,22 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('10 main st springfield 99999')).toEqual(['mhq:street:3', 1])
   })
 
+  it('answers a town typed with a short word for an address there, not a house in another state (#411)', async () => {
+    const towns = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'US')!
+    const street = (id: string, name: string, locality: string, region: string) => ({ ...base, id, name, name_alt: [], locality: [locality.toLowerCase()], region: [region], postcodes: [], display: { street: name, locality } })
+    await towns.createRelease('sainte')
+    await towns.import('sainte', [
+      street('1', 'state hwy 32', 'Ashland', 'ky'),
+      { ...street('2', 'sainte genevieve', 'Sainte Genevieve', 'mo'), kind: 'place' as const, locality: [], addresses: 0 },
+    ])
+    await towns.activate('sainte')
+    const first = async (q: string) => (await suggest({ q, params: params() }, { index: towns, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await first('22006 State Hwy 32, Ste Genevieve')).toBe('mhq:place:2')
+    expect(await first('22006 State Hwy 32, Sainte Genevieve')).toBe('mhq:place:2')
+    expect(await first('22006 State Hwy 32, Ashland')).toBe('mhq:street:1')
+  })
+
   it('keeps the street in the town that was typed when a typo made the engine leave the town out (#269)', async () => {
     const index = new MemoryStreetIndex()
     const base = sampleDocuments().find(d => d.kind === 'street')!
