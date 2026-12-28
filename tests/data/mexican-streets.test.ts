@@ -46,7 +46,8 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
     expect(mexicanStreetWords('CALLE GENERAL PEDRO MA ANAYA')).toEqual(['pedro', 'maria', 'anaya'])
     expect(namesMexicanStreet('CALLE SENDERO DEL FRESNO')).toBe(true)
     expect(namesMexicanStreet('CALLE 5B')).toBe(true)
-    for (const none of ['AREA VERDE', 'CALLE', 'CALLE NORTE', 'CALLE MANZANA 5', 'KM 12', 'CALLE PASILLO DEL MERCADO', 'PROLONGACION UNIDAD HABITACIONAL']) expect(namesMexicanStreet(none)).toBe(false)
+    expect(namesMexicanStreet('CIRCUITO INTERIOR')).toBe(true)
+    for (const none of ['AREA VERDE', 'CALLE', 'CALLE NORTE', 'CALLE MANZANA 5', 'KM 12', 'CALLE PASILLO DEL MERCADO', 'PROLONGACION UNIDAD HABITACIONAL', 'CERRADA MANZANA O EDIFICACION CONTIGUA', 'TERRENO BALDIO']) expect(namesMexicanStreet(none)).toBe(false)
   })
 
   it('shows one kind of street, the name\'s own', () => {
