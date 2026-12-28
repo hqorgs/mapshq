@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { parseManeuver } from 'ts-maps/services'
 import { ApiError } from '../../../app/Support/ApiError'
 import {
   decodePolyline,
@@ -37,6 +38,22 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
     expect(mapValhallaManeuver(15)).toBe('turn-left')
     expect(mapValhallaManeuver(26)).toBe('roundabout')
     expect(mapValhallaManeuver(999)).toBe('continue')
+    expect(mapValhallaManeuver()).toBe('continue')
+  })
+
+  it('forks, ramps, merges and roundabout exits keep their side for ts-maps', () => {
+    const parsed = (type: number) => {
+      const { kind, direction } = parseManeuver(mapValhallaManeuver(type))
+      return `${kind} ${direction}`
+    }
+    expect(parsed(5)).toBe('arrive right')
+    expect(parsed(13)).toBe('uturn left')
+    expect(parsed(18)).toBe('ramp right')
+    expect(parsed(21)).toBe('exit left')
+    expect(parsed(22)).toBe('continue straight')
+    expect(parsed(24)).toBe('fork left')
+    expect(parsed(27)).toBe('roundabout-exit straight')
+    expect(parsed(37)).toBe('merge right')
   })
 
   it('calls /route and maps primary + alternate trips with lanes and voice/banner instructions', async () => {
