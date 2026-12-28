@@ -50,7 +50,7 @@ export default new Job({
         const extents = await roadExtentsOf(country)
         const { skipped, report } = await buildBusinessHouses({ buildDir: buildDir(build.release as string), country, overtureRelease, ...register ? { register } : {}, ...extents ? { extents } : {} })
         const share = (compared: number, agreeing: number): string => compared ? `${(100 * agreeing / compared).toFixed(1)}% of ${compared.toLocaleString()} known houses within ${AGREEING_M} m of the register${businessesAgree({ compared, agreeing }) ? '' : ', too few, so none are used'}` : 'no register to compare with'
-        const listed = register ? `; ${report.registerHouses.toLocaleString()} from ${register.slug}, ${share(report.registerCompared, report.registerAgreeing)}` : ''
+        const listed = register ? `; ${report.registerHouses.toLocaleString()} from ${register.slug}, ${share(report.registerCompared, report.registerAgreeing)}${report.givenByBoth ? `; ${(100 * (report.bothAgreeing ?? 0) / report.givenByBoth).toFixed(1)}% of ${report.givenByBoth.toLocaleString()} houses businesses give too within ${AGREEING_M} m` : ''}` : ''
         log.info(`[job] BuildBusinessHousesJob ${country}${skipped ? ' (current, kept)' : ''}: ${report.houses.toLocaleString()} houses from ${report.read.toLocaleString()} businesses, ${report.onStreet.toLocaleString()} of them on a known street; ${share(report.compared, report.agreeing)}${listed}${report.gapHouses ? `; ${report.gapHouses.toLocaleString()} on streets of the register, in ${report.gapAreas.toLocaleString()} areas where it has gaps` : ''}; ${((performance.now() - started) / 1000).toFixed(1)} s`)
       }
       await markStep(build, country, 'businesses', 'done')
