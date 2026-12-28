@@ -1,11 +1,13 @@
 /**
  * One street that its register writes in two ways, with and without the small
  * words (#418): `Rua das Amoreiras` and `Rua Amoreiras`, `Calle la Parra` and
- * `Calle Parra`. The registers of Portugal, Spain and Mexico have many of them
- * in one town, each with a part of the houses.
+ * `Calle Parra`. The registers of Portugal and Spain have many of them in one
+ * town, each with a part of the houses. Mexico's has them too, but its house
+ * numbers go on from one to the other no more than between any two streets.
  *
- * Two such names in one town and one postcode area are one street. It goes by
- * the spelling with the most addresses, so its id stays, and is found by both.
+ * Two such names in one town are one street where most of the lesser one's
+ * houses stand beside the other's, in the same postcode area. It goes by the
+ * spelling with the most addresses, so its id stays, and is found by both.
  */
 
 import { foldText } from '../Search/normalize'
@@ -15,19 +17,31 @@ const words = (list: string): ReadonlySet<string> => new Set(list.split(' '))
 /** The small words a register leaves out, folded, per country. */
 const SMALL: Readonly<Record<string, ReadonlySet<string>>> = {
   ES: words('de del dels da do das dos la las el los les els as os'),
-  MX: words('de del la las el los'),
   PT: words('de da do das dos as os'),
 }
 
 /** Whether the registers of `country` write one street in two ways. */
 export const writesTwoWays = (country: string): boolean => country in SMALL
 
-/** The part of a postcode that a whole neighbourhood shares, as DuckDB computes it from the column `postcode`; undefined where names are left as they are. */
-export function postcodeAreaSql(country: string, postcode: string): string | undefined {
+/** Cells to a degree: 220 m from south to north, and some 170 m from west to east. */
+const CELLS = 500
+
+/**
+ * Where a staged row `row` stands, as DuckDB computes it: `postcode area|cell|cell`,
+ * null without a postcode; undefined where names are left as they are.
+ */
+export function spotSql(country: string, row: string): string | undefined {
   if (!SMALL[country])
     return undefined
   // Portugal gives every side of a block its own last three digits.
-  return country === 'PT' ? `regexp_replace(trim(${postcode}), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${postcode})`
+  const area = country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
+  return `${area} || '|' || floor(${row}.lat * ${CELLS})::INTEGER || '|' || floor(${row}.lon * ${CELLS})::INTEGER`
+}
+
+/** Whether a house on `spot` has one of `spots` in its own cell or the next. */
+function beside(spot: string, spots: ReadonlySet<string>): boolean {
+  const [area, y, x] = spot.split('|')
+  return [-1, 0, 1].some(dy => [-1, 0, 1].some(dx => spots.has(`${area}|${Number(y) + dy}|${Number(x) + dx}`)))
 }
 
 /**
@@ -53,8 +67,8 @@ export interface RegisteredName {
   /** Folded, as it would key the street. */
   name: string
   addresses: number
-  /** The postcode areas it has addresses in. */
-  areas: readonly string[]
+  /** Where they stand (`spotSql`). */
+  spots: readonly string[]
 }
 
 /** The name each of a town's `names` goes by, for those that go by another's. */
@@ -62,11 +76,11 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
   const joined = new Map<string, string>()
   if (!SMALL[country])
     return joined
-  const known = new Map<string, { addresses: number, areas: Set<string> }>()
-  for (const { name, addresses, areas } of names) {
-    const entry = known.get(name) ?? { addresses: 0, areas: new Set() }
+  const known = new Map<string, { addresses: number, spots: Set<string> }>()
+  for (const { name, addresses, spots } of names) {
+    const entry = known.get(name) ?? { addresses: 0, spots: new Set() }
     entry.addresses += addresses
-    for (const area of areas) entry.areas.add(area)
+    for (const spot of spots) entry.spots.add(spot)
     known.set(name, entry)
   }
   for (const group of Map.groupBy(known, ([name]) => withoutSmallWords(name, country)).values()) {
@@ -74,7 +88,8 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
       continue
     const leaders: typeof group = []
     for (const entry of group.sort(([a, x], [b, y]) => y.addresses - x.addresses || (a < b ? -1 : 1))) {
-      const leader = leaders.find(([, { areas }]) => !areas.isDisjointFrom(entry[1].areas))
+      const { spots } = entry[1]
+      const leader = leaders.find(([, other]) => spots.size > 0 && [...spots].filter(spot => beside(spot, other.spots)).length * 2 >= spots.size)
       if (leader)
         joined.set(entry[0], leader[0])
       else

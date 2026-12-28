@@ -20,27 +20,31 @@ describe('one street with and without its small words (#418)', () => {
 
   it('leaves out the words between the kind of street and the end of its name', () => {
     expect(withoutSmallWords('rua das amoreiras', 'PT')).toBe('rua amoreiras')
-    expect(withoutSmallWords('calle puente de la morena', 'MX')).toBe('calle puente morena')
+    expect(withoutSmallWords('calle puente de la morena', 'ES')).toBe('calle puente morena')
     expect(withoutSmallWords('calle l esquirol', 'ES')).toBe('calle esquirol')
     expect(withoutSmallWords('carretera d esclanya', 'ES')).toBe('carretera esclanya')
   })
 
   it('keeps a letter that is the name, a cut-off end and the names of other countries', () => {
     for (const name of ['andador d', 'andador e', 'andador l', 'calle d 14'])
-      expect(withoutSmallWords(name, 'MX')).toBe(name)
+      expect(withoutSmallWords(name, 'ES')).toBe(name)
     expect(withoutSmallWords('rua d marcos cruz', 'PT')).toBe('rua d marcos cruz')
     expect(withoutSmallWords('camino pobla de montornes de la', 'ES')).toBe('camino pobla montornes la')
     expect(withoutSmallWords('rue de la paix', 'FR')).toBe('rue de la paix')
+    expect(withoutSmallWords('calle de reforma', 'MX')).toBe('calle de reforma')
   })
 
-  it('goes by the spelling with most addresses, within one postcode area', () => {
+  it('goes by the spelling with most addresses, where the houses stand together', () => {
     const joined = joinSmallWords([
-      { name: 'calle flores', addresses: 1, areas: ['75710'] },
-      { name: 'calle las flores', addresses: 70, areas: ['75720'] },
-      { name: 'calle de las flores', addresses: 3, areas: ['75720', '75730'] },
-    ], 'MX')
+      // Beside it, in another postcode area.
+      { name: 'calle flores', addresses: 1, spots: ['75710|9600|-49001'] },
+      { name: 'calle las flores', addresses: 70, spots: ['75720|9600|-49000', '75720|9601|-49000'] },
+      { name: 'calle de las flores', addresses: 3, spots: ['75720|9602|-49001', '75730|9650|-49000'] },
+      // In the same postcode area, on the other side of the town.
+      { name: 'calle de flores', addresses: 2, spots: ['75720|9610|-49000'] },
+    ], 'ES')
     expect([...joined]).toEqual([['calle de las flores', 'calle las flores']])
-    expect(joinSmallWords([{ name: 'rue paix', addresses: 1, areas: ['75002'] }, { name: 'rue de la paix', addresses: 2, areas: ['75002'] }], 'FR').size).toBe(0)
+    expect(joinSmallWords([{ name: 'rue paix', addresses: 1, spots: ['75002|1|1'] }, { name: 'rue de la paix', addresses: 2, spots: ['75002|1|1'] }], 'FR').size).toBe(0)
   })
 
   it('shows a Portuguese street by its whole name', () => {

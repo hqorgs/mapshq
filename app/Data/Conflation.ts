@@ -20,8 +20,8 @@
  * two (`joinSpellings`), or the street would be there twice (#331); so does a
  * street whose other name (`street_alt`) is the one the largest has. Names that
  * one source itself tells apart (`Royal Oak PL`, `Royal Oak PLAZA`) stay apart.
- * In Portugal, Spain and Mexico two names that differ in small words only are
- * one street too (app/Data/SmallWords.ts, #418).
+ * In Portugal and Spain two names that differ in small words only are one
+ * street too, where their houses stand together (app/Data/SmallWords.ts, #418).
  *
  * Duplicates. Two rows are the same address when they share
  * `(cut, country, postcode or folded locality, folded street, number, unit)`
@@ -51,7 +51,7 @@ import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type Postcod
 import { codeTownsSql, keyTownSql, namesCounties, postTownRowsSql, showsPostTown, townOfFilledCodeSql } from './PostTowns'
 import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
 import { type Settlement, writeSettlementTowns } from './Settlements'
-import { joinSmallWords, postcodeAreaSql } from './SmallWords'
+import { joinSmallWords, spotSql } from './SmallWords'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -129,17 +129,17 @@ const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${pos
  * tuple, `first` and `last` which others do: a list of them would be state
  * that DuckDB cannot spill. `other` is the street's other name there. For a
  * `country` whose registers write streets in two ways also how many addresses
- * have the name, and in which postcode areas (#418).
+ * have the name, and where they stand (#418).
  */
 export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}, country = ''): string {
-  const area = postcodeAreaSql(country, 's.postcode')
+  const spot = spotSql(country, 's')
   return `COPY (
   SELECT row_number() OVER (ORDER BY region, lower(strip_accents(regexp_replace(locality, '[^\\p{L}\\p{N}]+', ' ', 'g'))), locality, street) - 1 AS k, *
   FROM (
     SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
       bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last,
-      min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other${area ? `,
-      count(*) AS addresses, list(DISTINCT ${area}) FILTER (WHERE s.postcode IS NOT NULL) AS areas` : ''}
+      min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other${spot ? `,
+      count(*) AS addresses, list(DISTINCT ${spot}) FILTER (WHERE s.postcode IS NOT NULL) AS spots` : ''}
     FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
   )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
@@ -428,12 +428,12 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     const registry = options.registry
     const idWriter = freshWriter(ids)
     const keyWriter = freshWriter(keyText)
-    let town: Array<Spelling & { k: number, region: string, locality: string, addresses?: number, areas?: string[] | null }> = []
+    let town: Array<Spelling & { k: number, region: string, locality: string, addresses?: number, spots?: string[] | null }> = []
     let townKey = ''
     let respelled = 0
     const writeTown = (): void => {
       const spelled = joinSpellings(town, order, profile)
-      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), areas: town[i]!.areas ?? [] })), country)
+      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), spots: town[i]!.spots ?? [] })), country)
       const streets = spelled.map(name => whole.get(name) ?? name)
       for (const [i, row] of town.entries()) {
         const street = streets[i]!
@@ -457,13 +457,13 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
       }
       town = []
     }
-    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null, other: string | null, addresses?: number, areas?: string[] | null }>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
+    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null, other: string | null, addresses?: number, spots?: string[] | null }>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
       const at = `${foldText(row.region)}|${foldText(row.locality)}`
       if (at !== townKey) {
         writeTown()
         townKey = at
       }
-      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, addresses: row.addresses, areas: row.areas, sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
+      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, addresses: row.addresses, spots: row.spots, sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
     }
     writeTown()
     respelledStreets = respelled
