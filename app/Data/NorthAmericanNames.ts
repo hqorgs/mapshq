@@ -8,6 +8,9 @@
  *     keeps it: 200 Street NW, 500 West Street, 100 Mile House Road.
  *     A star behind the name (`CR 1515*`) is a note to someone else, and so is
  *     the village in `North St(GREENWICH)`. `State Highway Highway 86` is one.
+ *   - The kind of unit before the street, on 28,852 rows of Boone County,
+ *     Missouri: `APT ROLLINS Road` (#428). Elsewhere streets are called so:
+ *     Virginia's Suite Life Circle.
  *   - `520 -1/2` and `13759 -A` for 520 1/2 and 13759 A (17,000 rows).
  *   - A town with its state, its ZIP code, a remark or a stray mark:
  *     `SILVER CITY, NM`, `MIDKIFF 79755`, `DRAPER CITY (SL CO)`, `HOLLISTER,`.
@@ -33,11 +36,17 @@
 const NUMBERED = 'AVE?|AVENUE|ST|STREET|RD|ROAD|CT|COURT|PL|PLACE|LN|LANE|DR|DRIVE|TER|TERRACE|CIR|CIRCLE|CRES|CRESCENT|WAY|LOOP|BLVD|BOULEVARD|TRAIL|TRL|MILE|MILES|SIDEROAD|LINE|CONCESSION|OAKS|ACRES|ACRE'
 const SIDE = 'N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST'
 
+const UNIT_KIND = '^(?:apt|ste|suite|rm|trlr|lot|unit|bldg) +(\\S+ +\\S.*)$'
+/** Missouri's saint. */
+const SAINTE = '^ste +(genevieve|marie|anne)\\b'
+
 const rest = 'trim(substr(street, length(number) + 2))'
 const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || ' ')
       AND regexp_matches(${rest}, '^\\p{L}\\S* +\\S')
       AND NOT regexp_matches(${rest}, '^(${NUMBERED})\\b|^(${SIDE}) \\S+$', 'i')
-    THEN ${rest} WHEN ends_with(street, '*') THEN rtrim(street, '* ')
+    THEN ${rest}
+    WHEN region = 'MO' AND regexp_matches(street, '${UNIT_KIND}', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i') THEN regexp_extract(street, '${UNIT_KIND}', 1, 'i')
+    WHEN ends_with(street, '*') THEN rtrim(street, '* ')
     WHEN regexp_matches(street, '\\S\\([A-Z .]+\\)$') THEN regexp_replace(street, '\\([A-Z .]+\\)$', '')
     WHEN regexp_matches(street, '\\b(highway|hwy) (highway|hwy) \\d', 'i') THEN regexp_replace(street, '\\b(highway|hwy) (highway|hwy) ', 'Highway ', 'i') ELSE street END AS street`
 

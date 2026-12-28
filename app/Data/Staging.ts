@@ -51,7 +51,8 @@ import { readBackSql } from './WrongLetters'
  * 20: more ways to write that an American road has no name, #302;
  * 21: `COMEND`, `CONG` and `PRESID` in Portugal, and American towns called a building, an area or a number, #321, #374; 22: Mexico's
  * numbered nameless streets, `Privada Sin Nombre 736`, #302, no Italian house far from its region, #420, and
- * no Romanian town in Cyrillic, #421; 23: no American town that is only its state's letters, #374).
+ * no Romanian town in Cyrillic, #421; 23: no American town that is only its state's letters, #374,
+ * and no kind of unit before Missouri's streets, #428).
  */
 export const STAGING_VERSION = 23
 
