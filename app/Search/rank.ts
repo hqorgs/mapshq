@@ -35,7 +35,7 @@ import { regionsOf } from './longerTowns'
 import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
-import { spelledAsNamed } from './shortWords'
+import { joinedAsNamed, spelledAsNamed } from './shortWords'
 import { numberWords } from './Query/numberParts'
 import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies, tellingTownName } from './profiles/languages'
 
@@ -425,6 +425,23 @@ function namedWithoutSite(words: readonly string[], town: string, names: readonl
   })
 }
 
+/**
+ * What a misspelled town counts for, as a part of what it would count for
+ * spelled right. A little more than a misspelled street (`MISSPELLED`): of
+ * `calle allende caauhtemoc` the street is typed right, so it is Calle Allende
+ * in Cuauhtémoc before Calle Cuauhtémoc in Allende.
+ */
+const MISSPELLED_TOWN = 0.85
+
+/** Whether the query ends in the town's name with a letter wrong: `via pontida milaon`. */
+function endsInMisspelt(words: readonly string[], town: string): boolean {
+  const count = town.split(' ').length
+  if (words.length <= count || town.length < MIN_MISSPELLED)
+    return false
+  const typed = words.slice(-count).join(' ')
+  return typed.length >= MIN_MISSPELLED && !/\d/.test(typed) && editDistance(typed, town, 1) === 1
+}
+
 /** What a street agrees with the query at least when the query names both it and its own town (`agreementOf`). */
 const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
 
@@ -439,6 +456,7 @@ const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
  * names only another locality it lists (a postal city, the municipality).
  * The word being typed is not the start of a town when it already ends the
  * street's name: the `st` of "10 downing st" is not Stockton (#266).
+ * A town misspelled at the end of the query counts for less (`MISSPELLED_TOWN`).
  * What only says where the town lies may be left out (`namedWithoutSite`):
  * `berliner str frankfurt` is in Frankfurt am Main as much as in Frankfurt (Oder).
  * A region that is one city counts as the town of every street in it: Oxford
@@ -468,12 +486,13 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
       }
     }
     // `gl kongevej` names Gammel Kongevej as much as the word written out does (#333),
-    // and `corso g garibaldi` Corso Giuseppe Garibaldi (#346).
+    // `corso g garibaldi` Corso Giuseppe Garibaldi (#346), and `rue la fayette` Rue Lafayette.
     if (score < 0.5 && doc.country) {
       for (const name of names) {
-        const spelled = spelledAsNamed(indexed, name, doc.country)
-        if (spelled)
-          score = Math.max(score, nameAgreement(spelled, [name], doc))
+        for (const spelled of [spelledAsNamed(indexed, name, doc.country), joinedAsNamed(indexed, name, doc.country)]) {
+          if (spelled)
+            score = Math.max(score, nameAgreement(spelled, [name], doc))
+        }
         for (const other of firstNamesAsNamed(indexed, name, doc.country))
           score = Math.max(score, nameAgreement(other, [name], doc))
       }
@@ -489,6 +508,8 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
     score += 0.5
   else if (localities.some(l => l !== own && named(l)))
     score += 0.25
+  else if (own && doc.kind !== 'place' && !nameEndsQuery && endsInMisspelt(words, own))
+    score += MISSPELLED_TOWN * 0.5
   return isWholeName(words, names, doc) ? Math.max(score, WHOLE_NAME) : score
 }
 
@@ -801,20 +822,28 @@ function afterOwnName(ranked: RankedCandidate[], words: readonly string[]): Rank
   type Street = StreetHit['document']
   const town = (doc: Street): string => `${doc.country}|${foldText(doc.display?.locality ?? '')}`
   const number = (entry: RankedCandidate): number => NUMBER_FOUND[entry.resolution?.numberHit ?? 'none']
-  const isOwn = (doc: Street): boolean =>
-    [doc.name, foldText(doc.display?.street ?? '')].some(name => !!name && (phraseInQuery(words, name) || phraseInQuery(indexSpelling(words, doc.country), name)))
-  const byOther = (doc: Street): boolean => !isOwn(doc) && !!doc.name_alt?.some(name => phraseInQuery(words, name))
+  /** How well the best of the names is typed: 2 as it is written, 1 with a letter wrong (`slkjmerjeva`), 0 not at all. */
+  const typed = (names: readonly string[], country: string): number => {
+    const indexed = indexSpelling(words, country)
+    if (names.some(name => phraseInQuery(words, name) || phraseInQuery(indexed, name)))
+      return 2
+    return names.some(name => phraseInQuery(spelledAs(indexed, name) ?? [], name)) ? 1 : 0
+  }
+  const own = (doc: Street): number => typed([doc.name, foldText(doc.display?.street ?? '')].filter(Boolean), doc.country)
   let order = ranked
   for (const entry of ranked) {
     const { document: doc } = entry.hit
-    if (doc.kind !== 'street' || !doc.display?.locality || !byOther(doc))
+    if (doc.kind !== 'street' || !doc.display?.locality)
+      continue
+    const byOther = typed(doc.name_alt ?? [], doc.country)
+    if (byOther === 0 || own(doc) >= byOther)
       continue
     const at = order.indexOf(entry)
-    const own = order.findIndex((other, i) => i > at && other.hit.document.kind === 'street' && town(other.hit.document) === town(doc) && number(other) >= number(entry) && isOwn(other.hit.document))
-    if (own < 0)
+    const called = order.findIndex((other, i) => i > at && other.hit.document.kind === 'street' && town(other.hit.document) === town(doc) && number(other) >= number(entry) && own(other.hit.document) >= byOther)
+    if (called < 0)
       continue
-    entry.relevance = order[own]!.relevance
-    order = [...order.slice(0, at), ...order.slice(at + 1, own + 1), entry, ...order.slice(own + 1)]
+    entry.relevance = order[called]!.relevance
+    order = [...order.slice(0, at), ...order.slice(at + 1, called + 1), entry, ...order.slice(called + 1)]
   }
   return order
 }
@@ -854,6 +883,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   // The town begun or misspelt, where none is called what was typed.
   const meant = isPlaceName || hasNumber ? undefined : townMeant(queryText, words, candidates, unfinished)
   const isTop = (doc: StreetHit['document']): boolean => isBeforeRegion(doc) || !!meant?.fits(doc)
+  /** Whether a place is all the query says, with its region begun or not: `mertola be` is Mértola in Beja, not Rua Mértola in a village there (#413). */
+  const isAllOfPlace = (doc: StreetHit['document']): boolean => !!meant?.fits(doc) || isTownTyped(doc) || (!isPlaceName && isBeforeRegion(doc))
   const towns = isPlaceName || meant ? candidates.map(({ hit }) => hit.document).filter(isTop) : []
   const townNames = meant ? [...new Set(towns.flatMap(allNames))] : [queryText]
   /**
@@ -907,7 +938,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
-    if (isPlace ? meant?.fits(doc) || isTownTyped(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+    if (isPlace ? isAllOfPlace(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(c.hit) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
@@ -960,7 +991,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isTop(doc)
       const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
-      if (isPlace ? meant?.fits(doc) || isTownTyped(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+      if (isPlace ? isAllOfPlace(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(entry.hit) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)

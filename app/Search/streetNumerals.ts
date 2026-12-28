@@ -145,6 +145,20 @@ export function isDateNumber(words: readonly string[], at: number, profile: Coun
 }
 
 /**
+ * The ways a register may write the day that a word names before its month, in
+ * a language whose registers use more than two (`Via XXIV Maggio`, `Via
+ * Ventiquattro Maggio`, `Via 24 Maggio`), without the one it has. Empty for
+ * every other word.
+ */
+export function otherDays(words: readonly string[], at: number, language: Language): string[] {
+  const { dates } = STYLES[language] ?? {}
+  if (at < 1 || dates?.otherwise !== romanOf || !monthsOf(language).has(words[at + 1] ?? ''))
+    return []
+  const n = dayOf(words[at]) ?? dates.days.indexOf(words[at]!) + 1
+  return n ? [romanOf(n), String(n), dates.days[n - 1]!].filter(form => form !== words[at]) : []
+}
+
+/**
  * A folded street text with the number in its name written the other way
  * (`via iv novembre` and `via 4 novembre` as `via quattro novembre`, and that
  * as `via iv novembre`), or undefined when it has none.

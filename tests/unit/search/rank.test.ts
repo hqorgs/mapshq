@@ -20,6 +20,20 @@ describe('ranking (#51)', () => {
     expect(agreementOf(words, garibaldi('Legnano', ['legnano', 'milano']))).toBe(0.75)
   })
 
+  it('knows a misspelled town at the end, for a little less than one spelled right (#411)', () => {
+    const street = (q: string, name: string, own: string, locality: string[], country = 'IT') => agreementOf(q.split(' '), { name, locality, display: { locality: own }, country, kind: 'street' })
+    // Legnano is in the province of Milano.
+    for (const town of ['milaon', 'milino', 'miano']) {
+      expect(street(`via pontida ${town}`, 'via pontida', 'Milano', ['milano'])).toBe(0.925)
+      expect(street(`via pontida ${town}`, 'via pontida', 'Legnano', ['legnano', 'milano'])).toBe(0.5)
+    }
+    expect(street('via pontida miano', 'via pontida', 'Miano', ['miano'])).toBe(1)
+    // The street typed right comes before the town typed right.
+    expect(street('calle allende caauhtemoc', 'calle allende', 'Cuauhtémoc', ['cuauhtemoc'], 'MX')).toBeGreaterThan(street('calle allende caauhtemoc', 'calle cuauhtemoc', 'Allende', ['allende'], 'MX'))
+    // Neither a street's own last word nor a short word is a town misspelled.
+    expect([street('via milani', 'via milani', 'Milano', ['milano']), street('via roma ro', 'via roma', 'Rho', ['rho'])]).toEqual([0.95, 0.5])
+  })
+
   it('counts London for a street filed under one of its boroughs (#268)', () => {
     const london = (id: string, name: string, town: string, importance: number): RankCandidate =>
       ({ hit: hit(id, 0.9, { name, country: 'GB', locality: [town.toLowerCase()], region: ['london'], display: { locality: town }, importance }) })
@@ -107,6 +121,20 @@ describe('ranking (#51)', () => {
     expect(order('none', 'none')).toBe('dam')
     // Only Damstraat has the number: that is still the better answer.
     expect(order('none', 'exact')).toBe('damstraat')
+  })
+
+  it('puts a street of that name before one that has it as another name, with a letter wrong too (#411)', () => {
+    const street = (id: string, name: string, shown: string, alt: string[], importance: number, numberHit: Resolution['numberHit'] = 'exact'): RankCandidate =>
+      ({ hit: hit(id, 1, { name, name_alt: alt, country: 'SI', locality: ['ljubljana'], display: { street: shown, locality: 'Ljubljana' }, importance }), resolution: res(numberHit, '4') })
+    const marka = street('marka', 'ulica marka slajmerja', 'Ulica Marka Šlajmerja', ['slajmerjeva ul', 'slajmerjeva ulica'], 523_382)
+    const own = (numberHit?: Resolution['numberHit']) => street('own', 'slajmerjeva ul', 'Šlajmerjeva ulica', ['slajmerjeva ulica'], 470_000, numberHit)
+    const first = (queryText: string, candidates: RankCandidate[]): string => rank(candidates, { hasNumber: true, hasProximity: false, queryText, limit: 5 })[0]!.hit.document.id
+    for (const q of ['4 slajmerjeva ulica ljubljana', '4 slkjmerjeva ulica ljubljana', '4 slajmerjeva ulica ljuwbljana'])
+      expect([q, first(q, [marka, own()])]).toEqual([q, 'own'])
+    // Unless only the other has the number.
+    expect(first('4 slkjmerjeva ulica ljubljana', [marka, own('none')])).toBe('marka')
+    // A name typed right is not put after one that is a letter away.
+    expect(first('4 slajmerjeva ulica ljubljana', [marka, street('near', 'slajmarjeva ul', 'Šlajmarjeva ulica', [], 400_000)])).toBe('marka')
   })
 
   it('puts the typed one of a Place and a Plaza first, unless only the other has the number (#300)', () => {
@@ -447,6 +475,13 @@ describe('a big city typed by its name (#248)', () => {
   const hamlet = hit('main', 1, { kind: 'place', name: 'main', name_alt: [], region: ['bavaria'], country: 'DE', locality: ['main'], display: { street: 'Main', locality: 'Main' }, importance: 320_000 })
   const street = (id: string, name: string, locality: string) => hit(id, 1, { name, name_alt: [], locality: [locality], display: { street: name, locality }, importance: 560_000 })
   const order = (queryText: string, hits: StreetHit[]) => rank(hits.map(h => ({ hit: h })), { hasNumber: false, hasProximity: false, queryText, limit: 5 }).map(r => r.hit.document.id)
+
+  it('offers a village with its region begun before a street of its name in a town of that region (#413)', () => {
+    const mertola = hit('mertola', 0.8, { kind: 'place', name: 'mertola', name_alt: [], region: ['beja', 'mertola'], country: 'PT', locality: ['mertola'], display: { street: 'Mértola', locality: 'Mértola' }, importance: 380_000 })
+    const rua = hit('rua', 1, { name: 'rua mertola', name_alt: [], region: [], country: 'PT', locality: ['santa clara de louredo', 'beja'], display: { street: 'Rua Mértola', locality: 'Santa Clara de Louredo' }, importance: 400_000 })
+    expect(order('mertola be', [rua, mertola])).toEqual(['mertola', 'rua'])
+    expect(order('rua mertola be', [mertola, rua])[0]).toBe('rua')
+  })
 
   it('offers the city before the streets named after it', () => {
     const streets = [street('parker', 'london', 'parker'), street('road', 'london rd', 'salem')]

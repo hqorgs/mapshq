@@ -951,6 +951,9 @@ describe('suggest pipeline (#53)', () => {
     await index.activate('people')
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['SI'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect((await find('šlajmerjeva ulica ljubljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
+    // With a letter wrong in the street or in the town, too (#411).
+    expect((await find('šlkjmerjeva ulica ljubljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
+    expect((await find('šlajmerjeva ulica ljuwbljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
     // Where no street is called so, the other name finds it.
     expect((await find('šlajmerjeva ulica celje'))[0]).toBe('mhq:street:7703')
     expect((await find('ulica marka šlajmerja ljubljana'))[0]).toBe('mhq:street:7701')
@@ -1062,6 +1065,26 @@ describe('suggest pipeline (#53)', () => {
     // A register's own short form is found at once.
     expect(await first('gl. landevej herning', 'DK')).toBe('mhq:street:8403')
     expect(searches).toBe(1)
+  })
+
+  it('rue la fayette toulouse: the street whose name is written in one word (#411)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, importance = 500_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes: [], importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('joined')
+    await index.import('joined', [
+      doc('8451', 'street', 'FR', 'Rue Lafayette', 'Toulouse'), doc('8452', 'street', 'FR', 'Rue la Fayette', 'Paris', 700_000), doc('8453', 'place', 'FR', 'Rue', 'Rue', 600_000),
+      doc('8454', 'street', 'FR', 'Place Duguesclin', 'Nîmes'), doc('8455', 'street', 'FR', 'Place du Guesclin', 'Dinan'), doc('8456', 'place', 'FR', 'Nîmes', 'Nîmes', 900_000),
+      doc('8457', 'street', 'US', 'McKinney Avenue', 'Dallas'), doc('8458', 'place', 'US', 'Dallas', 'Dallas', 900_000),
+    ])
+    await index.activate('joined')
+    const first = async (q: string, country: string) =>
+      (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    for (const [q, country, id] of [['rue la fayette toulouse', 'FR', '8451'], ['rue la fayette paris', 'FR', '8452'], ['place du guesclin nimes', 'FR', '8454'], ['place du guesclin dinan', 'FR', '8455'], ['mc kinney ave dallas', 'US', '8457']] as const)
+      expect([q, await first(q, country)]).toEqual([q, `mhq:street:${id}`])
   })
 
   it('78148 šiauliai: the street at the postcode typed, whatever its town is called (#339)', async () => {
