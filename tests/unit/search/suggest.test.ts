@@ -942,6 +942,36 @@ describe('suggest pipeline (#53)', () => {
       }
     })
 
+    it('keeps the street at the postcode typed before those of other readings, however the engine scores it', async () => {
+      const cases = [['Rua 1 de Maio', 'Rua 1 de Maio', ['rua primeiro de maio'], 'Rua 1 de Maio, 7150-321'], ['Lugar das Travessas', 'Travessa do Lugar', [], 'Lugar das Travessas, 5050-343']] as const
+      for (const [own, elsewhere, other, typed] of cases) {
+        const code = typed.slice(-8).replace('-', '')
+        const index = new MemoryStreetIndex()
+        await index.createRelease('named')
+        await index.import('named', [
+          { ...doc('1', 'street', 'PT', own, 'Rio de Moinhos', [], [code]), importance: 100 },
+          ...['Lisboa', 'Porto', 'Braga', 'Faro', 'Sintra', 'Loures'].map((town, i) => {
+            const there = doc(`2${i}`, 'street', 'PT', elsewhere, town, [], [`${code.slice(0, 2)}${10 + i}100`])
+            return { ...there, name_alt: [...there.name_alt, ...other] }
+          }),
+        ])
+        await index.activate('named')
+        const search = index.search.bind(index)
+        index.search = async (...args) => (await search(...args)).map(list => list.map(hit => hit.droppedTokens ? hit : { ...hit, textScore: hit.textScore * 0.65 }))
+        for (const countries of [['PT'], undefined])
+          expect((await suggest({ q: typed, params: params(countries ? { countries } : {}) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id).toBe('mhq:street:1')
+      }
+    })
+
+    it('puts the street called so before one that has it as another name in a part of the town', async () => {
+      const documents = [
+        { ...doc('1', 'street', 'SI', 'Ulica Mirka Tomšiča', 'Ljubljana - Šmartno', ['ljubljana']), name_alt: ['tomsiceva ulica'], locality: ['ljubljana smartno', 'ljubljana'], importance: 900_000 },
+        doc('2', 'street', 'SI', 'Tomšičeva ulica', 'Ljubljana', ['ljubljana']),
+      ]
+      expect(await first(documents, 'tomšičeva ulica ljubl', 'SI')).toBe('mhq:street:2')
+      expect(await first(documents, 'tomšičeva ulica ljubljana šmartno', 'SI')).toBe('mhq:street:1')
+    })
+
     it('puts a street without a type before the hamlet of the same name in its town', async () => {
       const documents = [doc('1', 'place', 'LI', 'Runkels', 'Runkels', ['triesen']), doc('2', 'street', 'LI', 'Runkels', 'Triesen', ['oberland'], ['9495']), doc('3', 'street', 'LI', 'Landstrasse', 'Triesen', ['oberland'], ['9495'])]
       expect(await first(documents, 'Runkels, Triesen', 'LI')).toBe('mhq:street:2')
