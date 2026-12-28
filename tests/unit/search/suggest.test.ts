@@ -1487,6 +1487,21 @@ describe('suggest pipeline (#53)', () => {
     expect(fits('wladyslawa andersa', 'generala jana andersa koszalin', both)).toBe(0)
   })
 
+  it('finds a street by its shortened name at the postcode, with a neighbour\'s town (#443)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, shown: string, town: string, postcode: string, importance = 500_000) => {
+      const { name, alt } = canonicalStreet(shown, profileFor('CH')!)
+      return { ...base, id, name, name_alt: alt, country: 'CH', locality: [foldText(town)], region: [], postcodes: [postcode], importance, display: { street: shown, locality: town, postcode } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('neighbours')
+    await index.import('neighbours', [street('9931', 'Untere Zulgstrasse', 'Steffisburg', '3613'), street('9932', 'Obere Zulgstrasse', 'Steffisburg', '3613', 900_000), street('9933', 'Untere Zulgstrasse', 'Schwarzenegg', '3616', 900_000)])
+    await index.activate('neighbours')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['CH'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const q of ['untere Zulgstrasse 1, 3613 Heimberg', 'u. Zulgstrasse 1, 3613 Heimberg', 'u. Zulgstrasse 1, 3613 Steffisburg'])
+      expect([q, (await find(q))[0]]).toEqual([q, 'mhq:street:9931'])
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })

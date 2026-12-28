@@ -330,7 +330,22 @@ function asksForRest({ reason }: Hypothesis): boolean {
 }
 
 /** A search asked once more in other words, for the reading `i`, and what those words leave out or change. */
-interface AskedAgain { i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName, spare?: SpareWord, there?: OtherType, around?: WithoutNeighbourhood }
+interface AskedAgain { i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName, spare?: SpareWord, there?: OtherType, around?: WithoutNeighbourhood, spelled?: SpelledAtPostcode }
+
+/** A query with its street in another spelling, up to the postcode in `text`, and the words after it. */
+interface SpelledAtPostcode { text: string, whole: string, after: number }
+
+/**
+ * The street in its other spellings at the postcode alone: `u. Zulgstrasse 1,
+ * 3613 Heimberg` is Untere Zulgstrasse in Steffisburg, which shares that
+ * postcode (#443). None where nothing follows the postcode.
+ */
+function spelledAtPostcode({ country, postcodeWord }: Hypothesis, { text, prefix }: StreetHypothesis): SpelledAtPostcode[] {
+  const after = postcodeWord ? text.split(' ').length - 1 - text.split(' ').indexOf(postcodeWord) : 0
+  if (!postcodeWord || !after || text.startsWith(`${postcodeWord} `))
+    return []
+  return otherSpellings(text, country, prefix !== false).map(whole => ({ whole, after, text: whole.split(' ').slice(0, -after).join(' ') }))
+}
 
 /**
  * The other spellings of a street that was found, but only at other postcodes
@@ -1027,21 +1042,26 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const spellings = [...new Set([country, ...(alsoIn ? [alsoIn] : [])].flatMap(code => otherSpellings(noPostcode ?? typed.text, code, typed.prefix !== false)))]
         // `main st buffalo new york`: streets have the state's code (#442).
         const inState = withRegionCode(typed.text, country)
+        const spelled = spelledAtPostcode(hypotheses[i]!, typed)
         const names = otherNames(typed.text, hypotheses[i]!.country)
         const spare = spareWords(typed.text, hypotheses[i]!.country)
         // `2800 broadway st mt vernon 62864`: Broadway at that postcode or in that town, which has no type or another (#371).
         const named = otherTypes(typed.text.split(' '), hypotheses[i]!.postcodeWord, country)
         // `durango 200 roma norte 06700 cuauhtemoc cdmx`: no street has its colonia (#434).
         const around = asksForRest(hypotheses[i]!) ? hypotheses[i]!.withoutNeighbourhood ?? [] : []
-        return [...around.map(around => ({ i, around, search: { ...search, text: around.text, dropTokens: false } })), ...named.map(there => ({ i, there, search: { ...search, text: there.text, prefix: false, typos: false, dropTokens: false } })), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...(inState ? [{ i, search: { ...search, text: inState, dropTokens: false } }] : []), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
+        return [...spelled.map(spelled => ({ i, spelled, search: { ...search, text: spelled.text, prefix: false, typos: false, dropTokens: false } })), ...around.map(around => ({ i, around, search: { ...search, text: around.text, dropTokens: false } })), ...named.map(there => ({ i, there, search: { ...search, text: there.text, prefix: false, typos: false, dropTokens: false } })), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...(inState ? [{ i, search: { ...search, text: inState, dropTokens: false } }] : []), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : tier1Result.degraded || settled ? [] : atPostcodeSpelled(hypotheses, searches, hitLists).map(({ i, text }): AskedAgain => ({ i, search: { ...searches[i]!, text, typos: false, dropTokens: false } }))
   if (again.length) {
     try {
       const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...explain })
       const known = there.hitLists.map((hits, n) => {
-        const { i, search, shorter, noPostcode, named, spare, there, around } = again[n]!
+        const { i, search, shorter, noPostcode, named, spare, there, around, spelled } = again[n]!
         const list = search.text === searches[i]!.text ? hits : asTyped(hits)
+        if (spelled) {
+          const reading = { ...hypotheses[i]!, search: { ...hypotheses[i]!.search, text: spelled.whole } }
+          return list.filter(hit => isAtPostcode(hit, reading, searches[i]!.prefix !== false, deps.towns)).map(hit => lackingWords(hit, searches[i]!, spelled.after))
+        }
         if (around)
           return list.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens && fitsNeighbourhood(hit.document, around, search.prefix !== false)).map(hit => lackingWords(hit, searches[i]!, around.left))
         if (there) {
@@ -1068,7 +1088,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const list = lists[i]!
         const words = addressWords(hypotheses[i]!, searches[i]!)
         // Sienkiewicza in the town typed before Henryka Sienkiewicza in another.
-        const inTown = spokenIn || again.some(({ i: of, named, spare, there, around }, n) => of === i && (named || spare || there || around) && known[n]!.length)
+        const inTown = spokenIn || again.some(({ i: of, named, spare, there, around, spelled }, n) => of === i && (named || spare || there || around || spelled) && known[n]!.length)
         return distinctHits([...list, ...before.filter(hit => !inTown || !list.length || isWhereTyped(hit, words, searches[i]!.prefix !== false))])
       })
       townsDegraded = there.degraded
