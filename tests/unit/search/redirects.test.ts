@@ -104,8 +104,10 @@ describe('id redirects (#58)', () => {
         ['CA', '16 hwy w', 'highway 16 w'], ['CA', '95a hwy', 'highway 95a'], ['CA', 'monks pssge', 'monks passage'], ['CA', '104 a frrte', '104 a fire route'], ['US', 'buchanan rd 228', 'buchanan road'], ['US', 'gulf breeze pkwy lot 7', 'gulf breeze parkway'], ['US', 'sw egret cir cir sw', 'sw egret cir'], ['US', 'east e riverview av avenue', 'east riverview avenue'],
         ['US', 'presley dr drive', 'presley drive'], ['US', 'hickory st street', 'hickory street'], ['US', 'woodruff 411 rd road', 'woodruff 411 road'],
         ['BE', 'rue de la paix mt', 'rue de la paix'], ['DE', 'germaniastr po', 'germaniastr'], ['US', 'foothills bl ste 111', 'foothills boulevard'],
+        ['MX', 'calle c 37', 'calle 37'], ['MX', 'cerrada cda del pozo', 'cerrada del pozo'], ['MX', 'calle amap0la', 'calle amapola'], ['MX', 'calle c 10a sur', 'calle 10a sur'],
       ] as const) expect(successorOf(at('1', was, country), at('10', now, country)).redirects.get('1')!.successor).toBe('10')
       for (const [country, was, now] of [
+        ['MX', 'calle c 37', 'calle 38'], ['MX', 'calle c', 'calle d'], ['MX', 'calle 20', 'calle 2'], ['ES', 'calle c 37', 'calle 37'],
         ['US', '1st street', '2nd street'], ['US', 'main street n', 'main street s'], ['US', 'elm st ct', 'elm st'], ['US', 'main street n', 'main street'], ['US', 'road 41', 'road 411'],
         ['US', 'pine ct', 'pinecrest ct'], ['CA', '16 hwy w', 'highway 17 w'], ['CA', '16 hwy w', 'highway 16 e'], ['US', 'east e street', 'east f street'], ['US', 'egret cir sw', 'egret cir'], ['US', 'county road 228', 'county road'], ['US', 'old state rd 228', 'old state rd'], ['US', 'avenue 12', 'avenue'], ['CA', 'range road 12', 'range road'], ['US', 'magnolia ct', 'magnolia dr'], ['CA', 'lake se', 'lake street'], ['DE', 'germaniastr po', 'germaniaplatz'], ['US', 'main street', 'main street north'], ['MX', 'privada ninguno', 'privada'],
       ] as const) expect(successorOf(at('1', was, country), at('10', now, country)).redirects.get('1')!.successor).toBeNull()

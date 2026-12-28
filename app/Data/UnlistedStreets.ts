@@ -55,7 +55,7 @@ import { SourceMappingError } from './sources'
 import { assertCountry, quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
 
 /** Bump when the streets change for the same input. */
-export const UNLISTED_STREETS_VERSION = 3
+export const UNLISTED_STREETS_VERSION = 4
 
 /** The same name within about this distance is the same street. */
 export const NAME_CELL_KM = 2

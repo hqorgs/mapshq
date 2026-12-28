@@ -19,7 +19,7 @@ const CARDINALS = 'uno dos tres cuatro cinco seis siete ocho nueve diez once doc
 /** `Primera` and `1`; `Décima Primera` and `11`. */
 const ORDINALS: Readonly<Record<string, number>> = { primera: 1, primer: 1, primero: 1, segunda: 2, segundo: 2, tercera: 3, tercer: 3, tercero: 3, cuarta: 4, cuarto: 4, quinta: 5, quinto: 5, sexta: 6, sexto: 6, septima: 7, septimo: 7, octava: 8, octavo: 8, novena: 9, noveno: 9, decima: 10, decimo: 10 }
 /** What an establishment gives when it lies on no street with a name. */
-const NO_STREET = /^(?:area|local|manzana|mza?|lote|lt|zona|interior|acceso|conocid[oa]|domicilio|kilometro|km|plaza comercial|centro comercial|mercado|estacionamiento|pasillo|unidad habitacional|sin|ningun[oa]?|rasgo)\b/
+const NO_STREET = /^(?:area|local|manzana|mza?|lote|lt|zona|interior|acceso|conocid[oa]|domicilio|kilometro|km|plaza comercial|centro comercial|mercado|estacionamiento|pasillo|unidad habitacional|sin|ningun[oa]?|rasgo)\b|(?:^| )(?:manzana o edificacion contigua|terreno baldio)$/
 
 /** The words that tell a street from another, without kind, side and title: `Av. Lic. Benito Juárez Sur` is `benito juarez`. */
 export function mexicanStreetWords(street: string): string[] {
