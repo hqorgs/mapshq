@@ -43,7 +43,7 @@ export const DEFAULT_MAX_INTERPOLATION_GAP_METERS = 300
  * A number the street does not have is shown at the nearest one of its side up to this many numbers away, and in
  * the middle of the street beyond (#417, measured in docs/benchmarks/interpolation.md).
  */
-export const MAX_NUMBERS_TO_NEAREST = 0
+export const MAX_NUMBERS_TO_NEAREST = 12
 /** `properties.accuracy` (ADR 0004). */
 export type Accuracy = ResultAccuracy
 /** What the reranker (#51) reads: did the street have the number? */

@@ -7,7 +7,8 @@ import { refreshDatabase } from '@stacksjs/testing/database'
 import { tigerSourceRelease } from '../../app/Data/TigerRelease'
 import { tier2InputFile } from '../../app/Data/Clustering'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { codesInListing, codesOfStates, downloadTigerLayer, tigerCacheDir, tigerFileName, tigerLayerDir } from '../../app/Data/sources/tiger'
+import { codesInListing, codesOfStates, tigerCacheDir, tigerFileName, tigerLayerDir } from '../../app/Data/sources/tiger'
+import { downloadTigerLayer } from '../../app/Data/TigerDownload'
 import { CONFLICT_RADIUS_M, currentTigerRanges, joinRangesSql, joinTigerRanges, rangeParity, rangesFile, stagedRangesFile, stageRangeSide, stageTigerRanges, streetParts, tigerReportFile, usStreetMatcher } from '../../app/Data/TigerRanges'
 import { resolveHouseNumber } from '../../app/Search/resolveHouseNumber'
 import { buildAddressStore, groupStagedRows, stagedRowsSql } from '../../app/Search/tier2/build'
@@ -132,6 +133,69 @@ describe('downloading a vintage (#28)', () => {
       expect(existsSync(join(dir, 'tl_2026_24033_addrfeat.zip.part'))).toBe(false)
     }
     finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('asks the server once for a file, and reads our own copy after that', async () => {
+    const copies = new Map<string, string>()
+    const kept = (vintage: string, file: string) => ({
+      fetch: async (local: string) => {
+        if (!copies.has(`${vintage}/${file}`)) return false
+        writeFileSync(local, copies.get(`${vintage}/${file}`)!)
+        return true
+      },
+      keep: async (local: string) => { copies.set(`${vintage}/${file}`, readFileSync(local, 'utf8')) },
+    })
+    const asked: string[] = []
+    let up = true
+    const fetchStub = (async (url: string) => {
+      asked.push(url.split('/').pop()!)
+      if (!up) return new Response('', { status: 500 })
+      return new Response(url.endsWith('/ADDRFEAT/') ? listing : url.includes('tl_2026_24033') ? '<html>refused</html>' : `PK\x03\x04 zip of ${url.split('/').pop()}`)
+    }) as unknown as typeof fetch
+    const dirs = [1, 2].map(() => mkdtempSync(join(tmpdir(), 'mapshq-tiger-dl-')))
+    try {
+      const first = await downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: ['DC', 'MD'], dir: dirs[0]!, fetch: fetchStub, retryMs: 0, kept })
+      expect(first.fetched).toBe(3)
+      expect([...copies.keys()].sort()).toEqual(['2025/tl_2025_24033_addrfeat.zip', '2026/addrfeat.html', '2026/tl_2026_11001_addrfeat.zip', '2026/tl_2026_24031_addrfeat.zip'])
+      // Another machine, while the server is down.
+      up = false
+      asked.length = 0
+      const second = await downloadTigerLayer({ vintage: '2026', layer: 'ADDRFEAT', states: ['DC'], dir: dirs[1]!, fetch: fetchStub, kept })
+      expect(second).toMatchObject({ fetched: 0, files: [{ code: '11001' }] })
+      expect(readFileSync(second.files[0]!.path, 'utf8')).toBe('PK\x03\x04 zip of tl_2026_11001_addrfeat.zip')
+      expect(asked).toEqual([''])
+    }
+    finally {
+      for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('leaves the server alone for as long as it asks when there were too many requests', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-tiger-dl-'))
+    const now = Date.now
+    let clock = now()
+    const waits: number[] = []
+    let refusals = 2
+    const fetchStub = (async (url: string) => {
+      if (url.endsWith('/ADDRFEAT/')) return new Response(listing)
+      if (refusals-- > 0) return new Response('', { status: 429, headers: refusals ? { 'retry-after': '7' } : {} })
+      return new Response('PK\x03\x04 zip')
+    }) as unknown as typeof fetch
+    const sleep = async (ms: number): Promise<void> => { waits.push(ms); clock += ms }
+    Date.now = () => clock
+    try {
+      const options = { vintage: '2026', layer: 'ADDRFEAT' as const, states: ['DC'], dir, fetch: fetchStub, sleep, kept: () => null }
+      expect((await downloadTigerLayer(options)).fetched).toBe(1)
+      expect(waits).toEqual([7_000, 120_000])
+      rmSync(join(dir, 'tl_2026_11001_addrfeat.zip'))
+      refusals = Number.POSITIVE_INFINITY
+      await expect(downloadTigerLayer({ ...options, fetch: (async (url: string) => url.endsWith('/ADDRFEAT/') ? new Response(listing) : new Response('', { status: 429, headers: { 'retry-after': '86400' } })) as unknown as typeof fetch })).rejects.toThrow('429')
+      expect(waits).toHaveLength(2)
+    }
+    finally {
+      Date.now = now
       rmSync(dir, { recursive: true, force: true })
     }
   })

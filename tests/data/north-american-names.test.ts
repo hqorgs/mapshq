@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { duckdbRows } from '../../app/Data/duckdb'
+import { SOURCE_MAPPINGS } from '../../app/Data/sources'
 import { classifiedSql } from '../../app/Data/Staging'
 
 const lit = (v: string | null): string => v === null ? 'NULL::VARCHAR' : `'${v.replaceAll('\'', '\'\'')}'`
 
 async function cleaned(country: string, rows: Array<[number: string | null, street: string, locality: string | null]>): Promise<Array<Array<string | null>>> {
-  const values = rows.map(([number, street, locality], i) => `(${i}, ${lit(number)}, ${lit(street)}, NULL::VARCHAR, ${lit(locality)}, NULL::VARCHAR, NULL::VARCHAR, -98.0, 40.0, false)`).join(', ')
-  const sql = `SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`
+  const values = rows.map(([number, street, locality], i) => `(${i}, ${lit(number)}, ${lit(street)}, NULL::VARCHAR, ${lit(locality)}, NULL::VARCHAR, NULL::VARCHAR, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+  const sql = `SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`
   const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT * FROM (${classifiedSql(sql, country)}) ORDER BY seq`))
   return out.map(row => [row.number!, row.street!, row.locality!])
 }
@@ -29,9 +30,39 @@ describe('what American registers write into the wrong column (#307)', () => {
       ['APT ROLLINS Road', 'MO', 'ROLLINS Road'], ['STE South MAIN Street', 'MO', 'South MAIN Street'], ['Trlr East BROADWAY', 'MO', 'East BROADWAY'], ['BLDG I-70 DRIVE NORTHWEST', 'MO', 'I-70 DRIVE NORTHWEST'],
       ['Ste Genevieve Avenue', 'MO', 'Ste Genevieve Avenue'], ['Unit Road', 'MO', 'Unit Road'], ['Aptos Hill Road', 'MO', 'Aptos Hill Road'], ['Suite Life Circle', 'VA', 'Suite Life Circle'], ['RM SERVICE ROAD', 'TX', 'RM SERVICE ROAD'],
     ]
-    const rows = streets.map(([street, region], i) => `(${i}, '5', ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false)`).join(', ')
-    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US')}) ORDER BY seq`))
+    const rows = streets.map(([street, region], i) => `(${i}, '5', ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US')}) ORDER BY seq`))
     expect(out.map(row => row.street)).toEqual(streets.map(([, , street]) => street))
+  })
+
+  it('takes a label from behind the street, and keeps the unit it names (#436)', async () => {
+    const read = async (rows: Array<[street: string, region: string, town: string, unit?: string]>): Promise<Array<[string, string | null]>> => {
+      const values = rows.map(([street, region, town, unit], i) => `(${i}, '5', ${lit(street)}, NULL::VARCHAR, ${lit(town)}, NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false, ${lit(unit ?? null)})`).join(', ')
+      const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street, unit FROM (${classifiedSql(`SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US')}) ORDER BY seq`))
+      return out.map(row => [row.street!, row.unit!])
+    }
+    expect(await read([
+      ['Camping Loop Road Site B14', 'NY', 'Carlton'], ['SWANNER RD RM 9', 'FL', 'MILTON', 'RM 9'], ['N AIRPORT RD HANGAR DD-5', 'FL', 'MILTON'], ['HIGHWAY 90 LAUNDRY ROOM', 'FL', 'PACE'],
+      ['ALEX REED TR ACC 1', 'FL', 'JAY'], ['CALCUTTA DR SP 25', 'CA', 'BAKERSFIELD'], ['11th Avenue Rear', 'IL', 'Rock Island'], ['State Hwy 64 Lot 1', 'MO', 'X'], ['BELL LN OFFICE 1', 'FL', 'PACE'],
+      ['ALBANY ROAD WC 3248', 'AR', 'X'], ['Jackson Road Cell Tower', 'TN', 'X'], ['Anton Drive PM', 'IL', 'Aurora'], ['AQUA DRIVE IUKA', 'MS', 'Iuka'], ['2ND AVE MORTON', 'MS', 'MORTON CITY'],
+    ])).toEqual([
+      ['Camping Loop Road', 'SITE B14'], ['SWANNER RD', 'RM 9'], ['N AIRPORT RD', 'HANGAR DD-5'], ['HIGHWAY 90', 'LAUNDRY ROOM'],
+      ['ALEX REED TR', 'ACC 1'], ['CALCUTTA DR', 'SP 25'], ['11th Avenue', 'REAR'], ['State Hwy 64', 'LOT 1'], ['BELL LN', 'OFFICE 1'],
+      ['ALBANY ROAD', null], ['Jackson Road', null], ['Anton Drive', null], ['AQUA DRIVE', null], ['2ND AVE', null],
+    ])
+    const names: Array<[string, string, string]> = [
+      ['Lower Landing Road', 'NJ', 'X'], ['Trailer Court', 'WY', 'X'], ['Twin Barns Road', 'IL', 'X'], ['La Vela Circle Lower', 'WI', 'Brookfield'], ['County Road 12 North', 'TX', 'X'], ['Parking Lot A', 'TX', 'X'],
+      ['Zoe Post Office', 'KY', 'X'], ['Mill Site 4', 'CO', 'X'], ['Road to Iuka', 'MS', 'Iuka'], ['Old Iuka', 'MS', 'Iuka'], ['Main Street Iuka', 'AL', 'Iuka'], ['Hangar Road', 'FL', 'X'], ['State Street SP 5', 'NY', 'X'],
+    ]
+    expect(await read(names)).toEqual(names.map(([street]) => [street, null]))
+  })
+
+  it('leaves out the blocks Carrollton in Texas lists among its houses (#430)', async () => {
+    const rows = [['Block Luna Road', 'TX', 'Carrollton'], ['Luna Road', 'TX', 'Carrollton'], ['Block Road', 'TX', 'Carrollton'], ['Block Island Road', 'CT', 'Branford']]
+      .map(([street, region, town], i) => `(${i}, '1200', ${lit(street!)}, NULL::VARCHAR, ${lit(town!)}, NULL::VARCHAR, ${lit(region!)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+    const sql = classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US', SOURCE_MAPPINGS['us-nad']!.namelessStreets!.US)
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street, drop_reason FROM (${sql}) ORDER BY seq`))
+    expect(out.map(row => [row.street, row.drop_reason])).toEqual([['Unnamed Road', 'nameless_street'], ['Luna Road', null], ['Block Road', null], ['Block Island Road', null]])
   })
 
   it('joins a fraction or a letter to its number', async () => {
@@ -48,8 +79,8 @@ describe('what American registers write into the wrong column (#307)', () => {
 
   it('takes no county for the town of the mail (#366)', async () => {
     const offices = ['DENTON COUNTY', 'Brazos Co', 'Northern Piscataquis CNT', 'Caddo Parish', 'Unincorporated Community', 'Denton', 'Parish', 'Monroe Township', 'County Line', 'Waco']
-    const rows = offices.map((office, i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'Orange County', ${lit(office)}, 'TX', -98.0, 40.0, false)`).join(', ')
-    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT locality, postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US')}) ORDER BY seq`))
+    const rows = offices.map((office, i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'Orange County', ${lit(office)}, 'TX', -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT locality, postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US')}) ORDER BY seq`))
     expect(out.map(row => row.postal_city)).toEqual([null, null, null, null, null, 'Denton', 'Parish', 'Monroe Township', 'County Line', 'Waco'])
     // The county stays what it is: the municipality, by which the street is still found.
     expect(new Set(out.map(row => row.locality))).toEqual(new Set(['Orange County']))
@@ -65,8 +96,8 @@ describe('what American registers write into the wrong column (#307)', () => {
       // Towns of their own, and a county.
       ['COLLEGE STATION', 'TX', 'COLLEGE STATION'], ['Annex', 'OR', 'Annex'], ['Atlanta', 'GA', 'Atlanta'], ['McLean', 'VA', 'McLean'], ['Mc Lean', 'VA', 'Mc Lean'], ['LAKE CO', 'CO', null], ['Mexico', 'MO', 'Mexico'], ['Bangor', null, 'Bangor'],
     ]
-    const rows = offices.map(([office, region], i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'X', ${lit(office)}, ${lit(region)}, -98.0, 40.0, false)`).join(', ')
-    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US')}) ORDER BY seq`))
+    const rows = offices.map(([office, region], i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'X', ${lit(office)}, ${lit(region)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT postal_city FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US')}) ORDER BY seq`))
     expect(out.map(row => row.postal_city)).toEqual(offices.map(([, , town]) => town))
   })
 

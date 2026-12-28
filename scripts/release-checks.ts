@@ -123,7 +123,7 @@ const checks: Check[] = [
   [298, 'calle 60 mérida', 'mx', /^Calle 60, .*Mérida/],
   [294, 'calle andador 105-a mz 5 lt 9 iztacalco', 'mx', /MZ 5 LOTE 9/],
   [294, 'Blumenweg 2 - 8, 8073 Feldkirchen', 'at', /^Blumenweg 2 ?- ?8, 8073/],
-  [294, 'r nogueiras 11 braga', 'pt', /^R(ua)? Nogueiras 11, 4715-064 Braga/],
+  [294, 'r nogueiras 11 braga', 'pt', /^R(ua)? (das )?Nogueiras 11, 4715-064 Braga/],
   [285, 'marszałkowska war', 'pl', /Warszawa/, 5],
   [285, 'rue de la république mar', 'fr', /Marseille/, 5],
   [285, 'mar', 'fr', /^Marseille/, 5, 'place'],
@@ -176,7 +176,7 @@ const checks: Check[] = [
   [312, 'alphen', 'nl', /^Alphen aan den Rijn[ ,]/, 2],
   [307, 'carrer de manacor palma', 'es', /Manacor, .*Palma/],
   [307, 'calle miguel de unamuno zaragoza', 'es', /^Calle Miguel de Unamuno, .*Zaragoza/],
-  [307, 'highway 6 nakusp', 'ca', /^Highway 6, .*Nakusp/i],
+  [307, 'highway 6 nakusp', 'ca', /^Highway 6( E)?, .*Nakusp/i],
   [313, '75008 avenue des champs élysées 50', '', /^50 Avenue des Champs[- ][ÉE]lys[ée]es, 75008/i],
   [315, 'sherbrooke street west montreal', 'ca', /^rue Sherbrooke O, Montréal/],
   [315, 'saint catherine street west montreal', 'ca', /^rue Sainte-Catherine O, Montréal/],
@@ -341,7 +341,7 @@ const checks: Check[] = [
   [358, 'fgura', 'mt', /^Fgura, /],
   [358, 'xagħra', 'mt', /^Xagħra(,|$)/],
   [358, 'san lawrenz', 'mt', /^San Lawrenz(,|$)/],
-  [327, 'calle bailén s/n madrid', 'es', /^Calle Bailen\b.*Madrid/i],
+  [327, 'calle bailén s/n madrid', 'es', /^Calle Bail[eé]n,.*Madrid/i],
   [326, 'mian street boston ma', 'us', /^Main Street, .*(Boston|Charlestown).*MA/i],
   [326, '350 pakr avenue new york', 'us', /^350 Park Ave.*New York/i],
   [326, 'kign street london', 'gb', /^King Street, .*London/i],
@@ -472,6 +472,13 @@ const checks: Check[] = [
   [406, 'quezon avenue quezon city', 'ph', /Quezon Ave.*Quezon City/i],
   [406, 'osmeña boulevard cebu city', 'ph', /Osme[nñ]a Blvd.*Cebu/i],
   [406, 'j.p. laurel avenue davao city', 'ph', /Laurel Ave.*Davao/i],
+  // Written out, however the register shortens it.
+  [432, 'mommsenstr 5 50935 köln', 'de', /^Mommsenstraße 5, 50935 Köln/],
+  [432, 'velper str 12 tecklenburg', 'de', /^Velper Straße 12, .*Tecklenburg/],
+  [432, 'binziker-str grüningen', 'ch', /^Binziker-Strasse, .*Grüningen/],
+  // A villa's name behind the street: the plain street answers.
+  [435, 'rua josé régio casa da courela 2890-314', 'pt', /^Rua José R[eé]gio, 2890-314/],
+  [436, '4600 beechwood st bakersfield ca', 'us', /^4600 Beechwood St(reet)?, Bakersfield/],
   // The street, not the area of its postcode: their letters were left out of the reading as a postcode.
   [288, 'Μενελάου, 185 43 Πειραιάς', 'gr', /^Μενελάου, 185 43/],
   [288, 'Улица Мелник, 2820 Сандански', 'bg', /Мелник, 2820/],
@@ -511,7 +518,7 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
 }
 
 const rows: Array<{ issue: number, q: string, ok: boolean | null, got: string[] }> = []
-const record = async (issue: number, q: string, n: number, expect: RegExp, run: () => Promise<string[]>): Promise<void> => {
+const record = async (issue: number, q: string, n: number, expect: RegExp, run: () => Promise<string[]>): Promise<boolean | null> => {
   let got: string[] = []
   let ok: boolean | null = null
   try {
@@ -521,6 +528,7 @@ const record = async (issue: number, q: string, n: number, expect: RegExp, run: 
   catch (error) { got = [String(error)] }
   rows.push({ issue, q, ok, got: got.slice(0, 3) })
   console.log(`${ok === null ? 'ERROR' : ok ? 'ok   ' : 'MISS '} #${issue} ${q.padEnd(36)} ${got.slice(0, 2).join(' || ').slice(0, 130)}`)
+  return ok
 }
 for (const query of QUERIES) {
   const at = query.indexOf(':')
@@ -531,8 +539,12 @@ for (const query of QUERIES) {
   console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
-for (const [issue, q, countries, expect, n = 1, types = ''] of checks)
-  await record(issue, q, n, expect, () => ask('/v1/suggest', { q, countries, types, limit: String(Math.max(5, n)) }))
+for (const [issue, q, countries, expect, n = 1, types = ''] of checks) {
+  const query = { q, countries, types, limit: String(Math.max(5, n)) }
+  if (await record(issue, q, n, expect, () => ask('/v1/suggest', query)) !== false) continue
+  // What the engine was asked says whether it is the data or the search that misses.
+  await ask('/v1/suggest', { ...query, debug: '1' }).then(() => console.log(engine.map(line => `      | ${line.slice(0, 220)}`).join('\n')), () => {})
+}
 for (const [issue, lat, lng, types, expect] of reverse)
   await record(issue, `reverse ${lat},${lng}`, 1, expect, () => ask('/v1/reverse', { lat: String(lat), lng: String(lng), types }))
 

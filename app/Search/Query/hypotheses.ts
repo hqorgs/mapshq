@@ -13,11 +13,14 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Language } from '../profiles/languages'
+import type { WithoutNeighbourhood, WordBehindNumber } from '../neighbourhood'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
 import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
+import { withoutNeighbourhood } from '../neighbourhood'
+import { foldText } from '../normalize'
 import { PROFILES, profileFor } from '../profiles'
 import { isOrdinal } from '../numberedStreets'
 import { hasShortenedWord } from '../shortWords'
@@ -100,6 +103,8 @@ export interface Hypothesis {
   spokenIn?: string[]
   /** Another country whose reading asks for the same words: its short forms may be meant (#333). */
   alsoIn?: string
+  /** The searches without what may be the name of a neighbourhood, where the country writes one (`neighbourhood.ts`, #434). */
+  withoutNeighbourhood?: WithoutNeighbourhood[]
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
   classified: ClassifiedQuery
@@ -647,6 +652,8 @@ function hypothesisFrom(
   const words: string[] = []
   /** Positions in `words` the search does not ask for. */
   const optional = new Set<number>()
+  /** For each of `words`, the token it is of. */
+  const tokenOf: number[] = []
   let lastInText: ClassifiedToken | undefined
   let unit: Hypothesis['unit']
   const unitWords: string[] = []
@@ -656,6 +663,8 @@ function hypothesisFrom(
 
   const tokens = classified.tokens
   for (let i = 0; i < tokens.length; i++) {
+    while (tokenOf.length < words.length)
+      tokenOf.push(i - 1)
     if (i === reading.houseNumber?.token)
       continue
     const token = tokens[i]!
@@ -672,7 +681,7 @@ function hypothesisFrom(
     if (best.class === 'number' && best.role === 'marker')
       continue
     // Four letters of a word still being typed are the short form; fewer may begin another word (`jal`, Jalapa).
-    const regionName = i > 0 && (!token.partial || token.text.length >= 4) ? profile.regionShortForms.get(token.text) : undefined
+    const regionName = i > 0 && (!token.partial || token.text.length >= 4 || OPENS_NO_WORD.test(token.text)) ? profile.regionShortForms.get(token.text) : undefined
     if (i !== reading.postcode && regionName) {
       if (best.class === 'regionCode')
         regionCode = best.value
@@ -756,6 +765,17 @@ function hypothesisFrom(
   }
   if (regionCode)
     hypothesis.regionCode = regionCode
+  if (profile.neighbourhoods && reading.houseNumber) {
+    const at = (i: number): number => tokenOf[i] ?? tokens.length - 1
+    const kept = words.flatMap((word, i) => optional.has(i) ? [] : [{ word, i: at(i) }])
+    const kindOf = (word: string, i: number): WordBehindNumber['kind'] => i === reading.postcode ? 'postcode' : profile.regionShortForms.get(tokens[i]!.text) === word ? 'region' : 'word'
+    const without = withoutNeighbourhood(
+      kept.filter(({ i }) => i < reading.houseNumber!.token).map(({ word }) => word),
+      kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) })),
+    )
+    if (without.length)
+      hypothesis.withoutNeighbourhood = without
+  }
   return hypothesis
 }
 
@@ -821,6 +841,37 @@ export function joinBlock(query: TokenizedQuery, profile: CountryProfile): Token
     rest[0] = { ...rest[0], segment: first.segment }
   return { ...query, tokens: [block, ...rest].map((token, index) => ({ ...token, index })) }
 }
+
+/**
+ * The query with the region that closes it as one word, where it was typed as
+ * several (`CountryProfile.regionPhrases`): `tamaulipas 150 distrito federal`
+ * ends in `df`. Only the postcode or the country may follow. A street has to
+ * come before it, as `calle distrito federal` and `ejido distrito federal`
+ * are a street and a village.
+ */
+export function joinRegion(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  const { tokens } = query
+  for (const { words, form } of profile.regionPhrases) {
+    const at = tokens.findLastIndex((_, i) => words.every((word, k) => tokens[i + k]?.text === word))
+    if (at < 1)
+      continue
+    const before = tokens.slice(0, at)
+    const after = tokens.slice(at + words.length)
+    if (!after.every(token => token.text === foldText(profile.name) || (profile.postcode.full.test(token.text) && token.shape === 'number')))
+      return query
+    const named = before.filter(token => token.shape === 'word' && !profile.streetTypes.has(token.text)).length
+    const separate = tokens[at]!.segment !== tokens[at - 1]!.segment || before.some((token, i) => i > 0 && token.shape !== 'word')
+    if (!named || (named < 2 && !separate))
+      return query
+    const last = tokens[at + words.length - 1]!
+    const region = { ...tokens[at]!, text: form, raw: tokens.slice(at, at + words.length).map(token => token.raw).join(' '), partial: last.partial }
+    return { ...query, tokens: [...before, region, ...after].map((token, index) => ({ ...token, index })) }
+  }
+  return query
+}
+
+/** Two consonants that open no word, so that a short form is complete as soon as it is typed: `df`, `qro`, `gto`. */
+const OPENS_NO_WORD = /^(?:df|dg|gt|hg|qr)/
 
 /** Shortest word whose last `s` is read as a possessive: `kings`, not `gas`. */
 const MIN_POSSESSIVE = 5
@@ -930,7 +981,9 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
   if (!named)
     return readings(query, context)
   const inCountry = readings(named.rest, { ...context, countries: [named.country] })
-  return named.sure ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile', countryAsWord: true }]
+  // Its town by a name of another language (`via cavour 10 florence italy`) says as much as a comma, and needs its own reading (#431).
+  const profile = profileFor(named.country)
+  return named.sure || (profile && withRegisterTown(inCountry[0]!.search.text, profile)) ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile', countryAsWord: true }]
 }
 
 /** Precomputed non-US speaking country lists per language (#320). */
@@ -1005,7 +1058,8 @@ function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile:
 }
 
 /** The query without the unit typed after its house number, or its floor (#281, #338). */
-function withoutUnit(query: TokenizedQuery, profile: CountryProfile): UnitTail {
+function withoutUnit(typed: TokenizedQuery, profile: CountryProfile): UnitTail {
+  const query = joinRegion(typed, profile)
   const ahead = splitUnitAhead(query, profile)
   if (ahead.unit)
     return { ...ahead, query: joinNumberParts(joinBlock(dropNumberSign(ahead.query, profile), profile), profile) }
