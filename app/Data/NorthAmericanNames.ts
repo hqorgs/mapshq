@@ -13,6 +13,10 @@
  *     Virginia's Suite Life Circle.
  *   - A block of Carrollton, Texas, for a house: `Block Luna Road` (#430). It
  *     becomes the unnamed road staging leaves out.
+ *   - A label behind the street (#436): the unit in `Swanner Rd Rm 9` and
+ *     `Camping Loop Road Site B14`, which goes to its own column, the county's
+ *     number of an Arkansas road (`Albany Road WC 3248`), `Jackson Road Cell
+ *     Tower`, and in Mississippi the town: `Aqua Drive Iuka`.
  *   - `520 -1/2` and `13759 -A` for 520 1/2 and 13759 A (17,000 rows).
  *   - A town with its state, its ZIP code, a remark or a stray mark:
  *     `SILVER CITY, NM`, `MIDKIFF 79755`, `DRAPER CITY (SL CO)`, `HOLLISTER,`.
@@ -44,6 +48,25 @@ const BLOCK = `region = 'TX' AND regexp_matches(locality, '(^| )carrollton$', 'i
 /** Missouri's saint. */
 const SAINTE = '^ste +(genevieve|marie|anne)\\b'
 
+/** What the name of a street ends with: its type, a side or a number. A label stands behind one of them. */
+const STREET_END = `(?:${NUMBERED}|PKWY|PARKWAY|PIKE|HWY|HIGHWAY|SQ|SQUARE|PLZ|PLAZA|AV|BL|CV|COVE|PW|WY|TR|CI|AL|ALY|ALLEY|${SIDE}|\\d+)\\.?`
+const VALUE = '#?(?:[A-Z]{0,3}-?\\d+[A-Z]?|[A-Z])'
+/** A unit's label by itself. */
+const BARE_UNIT = 'REAR|GARAG|LAUNDRY(?: ROOM)?|HANGAR|OFFICE|LIFT STATION'
+const UNIT = `(?:APT|UNIT|STE|SUITE|BLDG|LOT|SITE|RM|CAMPER|LIFT STATION|POOLHOUSE|OFFICE|TRLR) ${VALUE}|HANGAR (?:${VALUE}|[A-Z]{1,3}(?:-\\d+)?)|${BARE_UNIT}`
+/** Labels one register uses, by its state: elsewhere they may be the street's name. */
+const UNIT_IN: Readonly<Record<string, string>> = { CA: `(?:SP|CND) ${VALUE}`, FL: 'ACC \\d+', WY: 'SHOP|TRLR|TRAILER|HOUSE \\d+' }
+/** Labels that are no unit. */
+const REMARK_IN: Readonly<Record<string, string>> = { AR: 'WC \\d+', IL: 'PM|BARN|METER', TN: 'CELL TOWER' }
+
+const behind = (label: string): string => `^(.*\\S ${STREET_END}) (${label})$`
+const labelled = (label: string, state?: string): string => `${state ? `region = '${state}' AND ` : ''}number IS NOT NULL AND regexp_matches(street, '${behind(label)}', 'i')`
+const UNITS: ReadonlyArray<[label: string, state?: string]> = [[UNIT], ...Object.entries(UNIT_IN).map(([state, label]): [string, string] => [label, state])]
+const LABELS = [...UNITS, ...Object.entries(REMARK_IN).map(([state, label]): [string, string] => [label, state])]
+/** The town again behind a Mississippi street. */
+const TOWN_AGAIN = `region = 'MS' AND length(locality) >= 4 AND ends_with(upper(street), ' ' || regexp_replace(upper(locality), ' (CITY|TOWN)$', ''))
+      AND regexp_matches(left(street, length(street) - length(regexp_replace(locality, ' (CITY|TOWN)$', '', 'i')) - 1), '\\S (?:${NUMBERED})\\.?$', 'i')`
+
 const rest = 'trim(substr(street, length(number) + 2))'
 const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || ' ')
       AND regexp_matches(${rest}, '^\\p{L}\\S* +\\S')
@@ -51,9 +74,14 @@ const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || 
     THEN ${rest}
     WHEN region = 'MO' AND regexp_matches(street, '${UNIT_KIND}', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i') THEN regexp_extract(street, '${UNIT_KIND}', 1, 'i')
     WHEN ${BLOCK} THEN 'Unnamed Road'
+    ${LABELS.map(([label, state]) => `WHEN ${labelled(label, state)} THEN regexp_extract(street, '${behind(label)}', 1, 'i')`).join('\n    ')}
+    WHEN ${TOWN_AGAIN} THEN left(street, length(street) - length(regexp_replace(locality, ' (CITY|TOWN)$', '', 'i')) - 1)
     WHEN ends_with(street, '*') THEN rtrim(street, '* ')
     WHEN regexp_matches(street, '\\S\\([A-Z .]+\\)$') THEN regexp_replace(street, '\\([A-Z .]+\\)$', '')
     WHEN regexp_matches(street, '\\b(highway|hwy) (highway|hwy) \\d', 'i') THEN regexp_replace(street, '\\b(highway|hwy) (highway|hwy) ', 'Highway ', 'i') ELSE street END AS street`
+
+/** The unit behind the street, where the row has none of its own. */
+const UNIT_COLUMN = `CASE ${UNITS.map(([label, state]) => `WHEN unit IS NULL AND ${labelled(label, state)} THEN upper(regexp_extract(street, '${behind(label)}', 2, 'i'))`).join(' ')} ELSE unit END AS unit`
 
 const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
 
@@ -96,6 +124,6 @@ function town(col: 'locality' | 'postal_city'): string {
 /** The columns of a staged row to replace, for `SELECT * REPLACE (…)`; empty for every other country. */
 export function northAmericanColumns(country: string): string[] {
   if (country === 'US')
-    return [STREET, NUMBER, town('locality'), town('postal_city')]
+    return [STREET, NUMBER, UNIT_COLUMN, town('locality'), town('postal_city')]
   return country === 'CA' ? [STREET] : []
 }
