@@ -104,6 +104,6 @@ subdivision addresses, and PSGC barangays) with no network download or DuckDB bu
 ./buddy maps:sample --preset ph --release ph-sample --load
 ```
 
-Full-country Philippines downloads, DuckDB staging, and index builds (`PH` via Overture, Geofabrik
-OSM `philippines-latest.osm.pbf`, and PSGC) should run on the 16 GB builder host rather than a local
-laptop.
+Full-country Philippines downloads, DuckDB staging, and index builds (`PH` via Overture business
+streets and GeoNames places/postcodes/barangays) run on the AWS builder (`docs/runbooks/builder.md`)
+rather than a local laptop.

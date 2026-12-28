@@ -250,7 +250,7 @@ const RULES: Readonly<Record<string, StreetRules>> = {
   },
   PH: {
     numberFirst: true,
-    street: /(?:^(?:kalye|kalsada|daan|daang|eskinita|calle|avenida|paseo|plaza|camino)\s|\b(?:street|road|avenue|boulevard|drive|lane|place|court|circle|terrace|parkway|highway|expressway|extension|subdivision|village|compound|circumferential|edsa)(?:\s(?:extension|north|south|east|west|n|s|e|w))?$)/u,
+    street: /(?:^(?:kalye|kalsada|daan|daang|eskinita|calle|avenida|paseo|plaza|camino)\s|^(?:road|street|avenue)\s+\d+\b|\b(?:street|road|avenue|boulevard|drive|lane|place|court|circle|terrace|parkway|highway|expressway|extension|subdivision|village|compound|circumferential|edsa)(?:\s(?:extension|north|south|east|west|n|s|e|w))?$)/u,
     never: /\b(?:unit|floor|flr|bldg|building|room|rm|suite|ste|stall|kiosk|tower|level|mall|po\s?box|p\.o\.)\b/u,
     writtenOut: [
       [/^(?:kly|kalye)\.?\s+/iu, 'Kalye '],
@@ -347,6 +347,21 @@ function readLine(country: string, text: string): BusinessLine | null {
   let street: string | undefined
   if (rules.numberFirst) {
     [, number, street] = NUMBER_FIRST.exec(text) ?? []
+    // Philippine business lines also put the house number at the end (`Bilibid Viejo St 1054`, `Road 5 3`, #406).
+    if (!street && country === 'PH') {
+      [, street, number] = NUMBER_LAST.exec(text) ?? []
+      if (!street)
+        [, street, number] = /^((?:road|street|avenue|kalye)\s+\d{1,3})\s+(\d{1,4}[a-z]?)$/iu.exec(text) ?? []
+      if (street && !namesStreet(country, street.replace(/\s+(?:st|ave|blvd|rd|dr|ext)\.?\s*$/iu, m => m))) {
+        // Keep trailing-number parses only when the street itself names a street type (avoids `Makati 1226`).
+        let expanded = street.trim()
+        for (const [short, long] of rules.writtenOut) expanded = typeof long === 'string' ? expanded.replace(short, long) : expanded.replace(short, long)
+        if (!namesStreet(country, expanded)) {
+          street = undefined
+          number = undefined
+        }
+      }
+    }
   }
   else {
     [, street, number] = NUMBER_LAST.exec(text) ?? []

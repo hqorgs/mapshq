@@ -2664,13 +2664,13 @@
     },
     {
       "blockedSources": [
+        "psgc-ph",
+        "philgis-ph",
         "openaddresses-ph"
       ],
       "place": {
         "sources": [
-          "geonames-ph",
-          "psgc-ph",
-          "philgis-ph"
+          "geonames-ph"
         ]
       },
       "code": "PH",
@@ -2691,8 +2691,7 @@
       },
       "postcode": {
         "sources": [
-          "overture-business-ph",
-          "psgc-ph"
+          "overture-business-ph"
         ]
       },
       "poi": {
@@ -2702,12 +2701,12 @@
       },
       "expectedLevel": "place",
       "knownGaps": [
-        "No open national rooftop address register; administrative hierarchy (Region, Province/HUC, City/Municipality, Barangay) comes from PSA PSGC, PhilGIS and GeoNames.",
-        "The separate OSM gap layer (Geofabrik philippines-latest.osm.pbf) and OpenAddresses PH layers stay isolated behind licence review before ingestion."
+        "No open national rooftop address register; towns, postcodes, and barangays come from GeoNames (S30) while PSA PSGC (S90) and PhilGIS/NAMRIA (S91) remain blocked pending licence review.",
+        "The separate OSM gap layer (Geofabrik philippines-latest.osm.pbf) stays isolated behind the S31 counsel review before ingestion."
       ],
       "sourceGaps": [
         {
-          "text": "Streets and house numbers are built from Overture places business addresses (overture-business-ph) at approximate positions; full-country ingestion runs on the 16 GB builder.",
+          "text": "Streets and house numbers are built from Overture places business addresses (overture-business-ph) where multiple businesses agree; full-country ingestion runs on the AWS builder.",
           "sources": [
             "overture-business-ph"
           ]
@@ -2721,15 +2720,12 @@
       "licences": [
         "CC-BY-4.0",
         "CDLA-Permissive-2.0",
-        "LicenseRef-PHGov-PD",
         "ODbL-1.0"
       ],
       "licenceRows": [
         "S30",
         "S31",
-        "S48",
-        "S90",
-        "S91"
+        "S48"
       ]
     }
   ],
@@ -5719,7 +5715,7 @@
       "provider": "national",
       "tier": "place",
       "licenceRow": "S90",
-      "status": "conditional",
+      "status": "blocked",
       "licenseSpdx": "LicenseRef-PHGov-PD",
       "licenseName": "Philippine Government Public Domain (RA 8293 § 176.1)",
       "licenseUrl": "https://psa.gov.ph/classification/psgc",
@@ -5734,7 +5730,7 @@
       "provider": "national",
       "tier": "place",
       "licenceRow": "S91",
-      "status": "conditional",
+      "status": "blocked",
       "licenseSpdx": "CC-BY-4.0",
       "licenseName": "Creative Commons Attribution 4.0 International",
       "licenseUrl": "https://philgis.org/",

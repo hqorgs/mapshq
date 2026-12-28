@@ -88,6 +88,9 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(readBusinessLine('PH', '88 Kly. Mabini')).toEqual({ street: 'Kalye Mabini', number: '88' })
     expect(readBusinessLine('PH', '100 Osmeña Blvd.')).toEqual({ street: 'Osmeña Boulevard', number: '100' })
     expect(readBusinessLine('PH', 'Unit 5, 299 Katipunan Ave')).toEqual({ street: 'Katipunan Avenue', number: '299' })
+    expect(readBusinessLine('PH', 'Bilibid Viejo St 1054')).toEqual({ street: 'Bilibid Viejo Street', number: '1054' })
+    expect(readBusinessLine('PH', 'Road 5 3')).toEqual({ street: 'Road 5', number: '3' })
+    expect(readBusinessLine('PH', 'Makati 1226')).toBeNull()
 
     expect(readBusinessTown('PH', 'QC')).toBe('Quezon City')
     expect(readBusinessTown('PH', 'BGC')).toBe('Taguig')
