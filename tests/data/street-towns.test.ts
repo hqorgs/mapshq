@@ -77,6 +77,7 @@ describe('a town no place is called (#419)', () => {
     const isDivision = divisionsNamed(['Pembrokeshire', 'Sir Powys', 'Vale of Glamorgan', 'The Scottish Borders', 'Torfaen County Borough', 'District of Rutland', 'Suffolk'].map(name => ({ country: 'GB', name })))
     const counties = ['Sir Benfro - Pembrokeshire', 'Powys', 'Bro Morgannwg - the Vale of Glamorgan', 'Scottish Borders', 'Torfaen', 'Rutland', 'East Suffolk', 'Folkestone and Hythe']
     expect(counties.filter(name => !isDivision('GB', '', name))).toEqual([])
+    expect(placesOfTowns(counties.map(name => town(name, 'GB', 52, -3)), [], isDivision).added).toEqual([])
     expect(['Perton', 'Cogry / Kilbride', 'West Ardsley'].filter(name => isDivision('GB', '', name))).toEqual([])
   })
 

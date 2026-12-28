@@ -16,9 +16,12 @@ interface InheritedContext {
   navActive?: string
   /** The page's content is in English only: on another locale it says so and marks the content `lang="en"`. */
   englishOnly?: boolean
+  /** Enables the full-bleed Rex cinema-bento homepage canvas and floating header hook. */
+  homeBento?: boolean
 }
 
 const tr = await translator()
+const isHomeBento = typeof homeBento !== 'undefined' && Boolean(homeBento)
 </script>
 <!DOCTYPE html>
 <html lang="en" class="scroll-pt-20">
@@ -27,7 +30,7 @@ const tr = await translator()
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('head')
   </head>
-  <body class="flex flex-col min-h-screen antialiased text-fg bg-page">
+  <body class="flex flex-col min-h-screen antialiased text-fg bg-page"@if(isHomeBento) data-home-bento="true"@endif>
     <a href="#main" class="focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:text-fg focus:bg-panel focus:rounded-control focus:shadow-lg sr-only focus:not-sr-only">{{ tr.t('common.skip_to_content') }}</a>
     <SiteHeader :active="typeof navActive !== 'undefined' ? navActive : ''" />
     <main id="main" tabindex="-1" class="flex-1 w-full">

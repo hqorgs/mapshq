@@ -361,15 +361,16 @@ describe('performance budgets (#130)', () => {
     /**
      * What the page's setup was handed for `name`, as the server-data bridge
      * writes it: inline, or (stx 0.2.1030) read by key from the page's own
-     * client payload, in which case it is the JSON in that payload.
+     * client payload, in which case it is the JSON in that payload. The script
+     * may be minified (stx 0.2.1096): no spaces, and the next variable on the
+     * same line.
      */
     function bridged(html: string, scripts: string, name: string): string {
-      const written = scripts.match(new RegExp(`var ${name} = ([^\\n]{0,400})`))?.[1]
-      if (!written)
-        return '(not bridged)'
-      const key = written.match(/^JSON\.parse\(.*\bdata-stx-client-payload\b.*\)\[("[0-9a-f]+")\]\);$/)?.[1]
+      const written = [...scripts.matchAll(new RegExp(`\\bvar ${name}\\s*=\\s*([^\\n]{0,400})`, 'g'))].map(match => match[1]!)
+      const keys = written.map(value => value.match(/^JSON\.parse\([^;]*?\bdata-stx-client-payload\b[^;]*?\)\[("[0-9a-f]+")\]\)/)?.[1])
+      const key = keys.find(Boolean)
       if (!key)
-        return written.slice(0, 160)
+        return written[0]?.slice(0, 160) ?? '(not bridged)'
       const payload = html.match(/<script\b[^>]*\bdata-stx-client-payload\b[^>]*>([\s\S]*?)<\/script>/)?.[1]
       const value = payload ? (JSON.parse(payload) as Record<string, string>)[JSON.parse(key) as string] : undefined
       return value === undefined ? '(not in the client payload)' : value.slice(0, 160)
