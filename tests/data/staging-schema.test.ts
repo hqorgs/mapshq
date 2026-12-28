@@ -9,6 +9,7 @@ import { checkOvertureSchemaVersion, readMappingSql, resolveSourceSlug, SOURCE_M
 import { overtureAddressesPath } from '../../app/Data/sources/overture'
 import { MixedReleaseError, renderMappingSql, stageCountry, stagedFile } from '../../app/Data/Staging'
 import { columnProblems, STAGING_COLUMN_NAMES, StagingSchemaError } from '../../app/Data/StagingSchema'
+import { UNLISTED_STREETS_MAPPING } from '../../app/Data/UnlistedStreets'
 import { foldText } from '../../app/Search/normalize'
 
 // Each case runs several DuckDB processes.
@@ -790,6 +791,15 @@ describe('staging schema (#21)', () => {
     const dir = join(root, 'build-d')
     await stageCountry({ ...base, buildDir: dir, input })
     expect(stageCountry({ ...base, country: 'DE', version: '2026-12-17.0', buildDir: dir, input })).rejects.toBeInstanceOf(MixedReleaseError)
+  })
+
+  it('takes a version of each publisher where a mapping has several (#390)', async () => {
+    const dir = join(root, 'build-origins')
+    const mapping = { ...base.mapping, origin: (country: string) => country === 'DE' ? 'inegi' : 'overture' }
+    await stageCountry({ ...base, mapping, buildDir: dir, input })
+    expect(await stageCountry({ ...base, mapping, country: 'DE', version: '2026-12-17.0', buildDir: dir, input }).catch(error => error)).not.toBeInstanceOf(MixedReleaseError)
+    expect(stageCountry({ ...base, mapping, country: 'AT', version: '2026-12-17.0', buildDir: dir, input })).rejects.toBeInstanceOf(MixedReleaseError)
+    expect(['MX', 'ES', 'CA'].map(country => UNLISTED_STREETS_MAPPING.origin!(country))).toEqual(['inegi', 'overture', 'overture'])
   })
 
   it('fails naming a required column missing from the source file', async () => {

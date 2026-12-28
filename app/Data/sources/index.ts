@@ -59,6 +59,12 @@ export interface SourceMapping {
    */
   sourceSlugs: (country: string) => readonly SourceRule[]
   /**
+   * Whose releases a country's rows are staged from, where that differs by
+   * country: only countries of one origin have to be of one version. Default:
+   * the same for all.
+   */
+  origin?: (country: string) => string
+  /**
    * Checks the input's schema version; throws when the mapping does not
    * support it. Receives the Parquet key-value metadata of one input file.
    */

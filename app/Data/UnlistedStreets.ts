@@ -130,6 +130,8 @@ export const UNLISTED_STREETS_MAPPING: SourceMapping = {
   s3: false,
   inputColumns: { record: 'VARCHAR', street: 'VARCHAR', region: 'VARCHAR', district: 'VARCHAR', locality: 'VARCHAR', postal_city: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
   sourceSlugs: country => hasUnlistedStreets(country) ? [{ pattern: 'businesses', slug: unlistedSourceSlug(country) }] : [],
+  // INEGI's directory is dated by its download, Overture's places by their release.
+  origin: country => unlistedSourceSlug(country) === MEXICAN_BUSINESSES_SOURCE ? 'inegi' : 'overture',
   checkSchemaVersion: (metadata) => {
     const version = metadata[VERSION_KEY]
     if (!version)
