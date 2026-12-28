@@ -363,8 +363,16 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
   if (words.length <= least || words[words.length - 1]!.length < MIN_TOWN_WORD || !/^[a-z]/.test(words[words.length - 1]!))
     return { towns: [], degraded: false }
   const typedTowns = [...wholeTowns(words, reading.country), ...[2, 1].filter(n => n <= words.length - least).map(n => words.slice(-n).join(' '))]
-  // A town has one form of a shortened word in the index: `ste genevieve` is Sainte Genevieve (#411).
-  const tails = [...new Set(typedTowns.flatMap(tail => [tail, ...(tail.includes(' ') ? otherSpellings(tail, reading.country, search.prefix !== false) : [])]))]
+  const typing = search.prefix !== false
+  // A town has one form of a shortened word in the index: `ste genevieve` is Sainte Genevieve, `sault ste marie` Sault Sainte Marie (#411).
+  const three = words.length - least >= 3 ? words.slice(-3).join(' ') : ''
+  const threeAlt = three && !/^\d/.test(three) ? otherSpellings(three, reading.country, typing) : []
+  const tails = [...new Set([
+    ...(threeAlt.length ? [three, ...threeAlt] : []),
+    ...typedTowns.flatMap(tail => /^\d/.test(tail) ? [] : [tail, ...(tail.includes(' ') ? otherSpellings(tail, reading.country, typing) : [])]),
+  ])]
+  if (!tails.length)
+    return { towns: [], degraded: false }
   const { proximity, countries, bbox, prefix, limit } = search
   const { hitLists, degraded } = await searchTier1(deps, tails.map(text => ({
     text,
@@ -380,7 +388,7 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
   if (exact || state)
     hitLists.forEach((list, i) => { hitLists[i] = list.filter(({ document }) => (document.name === tails[i] || !!document.name_alt?.includes(tails[i]!)) && (!state || isInState(document, state.code))) })
   const at = hitLists.findIndex(list => list.length > 0)
-  const missing = words.length + (reading.postcode ? 1 : 0) - (at < 0 ? 0 : tails[at]!.split(' ').length)
+  const missing = Math.max(0, words.length + (reading.postcode ? 1 : 0) - (at < 0 ? 0 : tails[at]!.split(' ').length))
   return { towns: (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing })), degraded }
 }
 
@@ -460,10 +468,14 @@ function otherTypeTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
   for (let n = 1; n <= MAX_TAIL_WORDS && n < words.length; n++) {
     const street = withoutType(words.slice(0, -n), reading.country)
     const town = words.slice(-n).join(' ')
-    if (street && town.length >= MIN_TOWN_PREFIX)
+    if (street && town.length >= MIN_TOWN_PREFIX && !/^\d/.test(town))
       splits.push({ street, town })
   }
-  const found = splits.filter(({ town }) => hits.some(({ document }) => document.kind === 'place' && (document.name === town || !!document.name_alt?.includes(town))))
+  const found = splits.flatMap(({ street, town }) => {
+    const forms = [town, ...otherSpellings(town, reading.country, false)]
+    const matched = forms.find(form => hits.some(({ document }) => document.kind === 'place' && (document.name === form || !!document.name_alt?.includes(form))))
+    return matched ? [{ street, town: matched }] : []
+  })
   return found.length ? found : splits
 }
 
@@ -997,11 +1009,27 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const look = async (asked: ReadonlyArray<InTown & { i: number }>): Promise<number[]> => {
       if (!asked.length)
         return []
+      const unique: Array<InTown & { i: number, indices: number[] }> = []
+      const byKey = new Map<string, number>()
+      for (const one of asked) {
+        const key = `${searches[one.i]!.countries?.join(',') ?? ''}\u0000${one.street}\u0000${one.town}`
+        const at = byKey.get(key)
+        if (at !== undefined) {
+          unique[at]!.indices.push(one.i)
+        }
+        else {
+          byKey.set(key, unique.length)
+          unique.push({ ...one, indices: [one.i] })
+        }
+      }
       try {
-        const more = await searchTier1(deps, asked.map(({ i, street, town }) => ({ ...searches[i]!, text: street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false })), { signal, cutoffMs: remaining(), ...explain })
+        const more = await searchTier1(deps, unique.map(({ i, street, town }) => ({ ...searches[i]!, text: street, town, fields: ['name' as const, 'name_alt' as const], prefix: false, typos: false, dropTokens: false })), { signal, cutoffMs: remaining(), ...explain })
         townsDegraded ||= more.degraded
-        const without = [...new Set(asked.map(({ i }) => i))].filter(i => asked.every((one, n) => one.i !== i || !more.hitLists[n]!.length))
-        asked.forEach(({ i }, n) => { hitLists[i] = [...hitLists[i]!, ...more.hitLists[n]!] })
+        const without = [...new Set(asked.map(({ i }) => i))].filter(i => unique.every((one, n) => !one.indices.includes(i) || !more.hitLists[n]!.length))
+        unique.forEach(({ indices }, n) => {
+          for (const i of indices)
+            hitLists[i] = [...hitLists[i]!, ...more.hitLists[n]!]
+        })
         return without
       }
       catch (error) {

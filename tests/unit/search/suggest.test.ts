@@ -1103,6 +1103,44 @@ describe('suggest pipeline (#53)', () => {
       expect([q, await first(q, country)]).toEqual([q, `mhq:street:${id}`])
   })
 
+  it('22006 state hwy 32, ste genevieve: Ste counts as Sainte in town lookups without noisy route splits (#411)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'US')!
+    const inner = new MemoryStreetIndex()
+    await inner.createRelease('ste-towns')
+    await inner.import('ste-towns', [
+      { ...base, id: '8471', kind: 'place', country: 'US', name: 'sainte genevieve', name_alt: [], locality: ['sainte genevieve'], region: ['missouri'], postcodes: [], importance: 500_000, location: { lat: 37.98, lng: -90.04 }, display: { locality: 'Sainte Genevieve', region: 'Missouri' } },
+      { ...base, id: '8472', kind: 'place', country: 'US', name: 'sault sainte marie', name_alt: [], locality: ['sault sainte marie'], region: ['michigan'], postcodes: [], importance: 550_000, location: { lat: 46.50, lng: -84.35 }, display: { locality: 'Sault Sainte Marie', region: 'Michigan' } },
+      { ...base, id: '8473', kind: 'street', country: 'US', name: 'state hwy 32', name_alt: [], locality: ['morehead'], region: ['ky'], postcodes: ['40351'], importance: 400_000, location: { lat: 38.18, lng: -83.43 }, display: { street: 'State Highway 32', locality: 'Morehead', region: 'KY', postcode: '40351' } },
+      { ...base, id: '8474', kind: 'street', country: 'US', name: 'main st', name_alt: [], locality: ['chicago'], region: ['il'], postcodes: ['60601'], importance: 700_000, location: { lat: 41.88, lng: -87.63 }, display: { street: 'Main Street', locality: 'Chicago', region: 'IL', postcode: '60601' } },
+    ])
+    await inner.activate('ste-towns')
+    const asked: StreetHypothesis[] = []
+    const index = new Proxy(inner, { get(target, key) {
+      const value = Reflect.get(target, key, target) as unknown
+      if (typeof value !== 'function') return value
+      return (...args: unknown[]) => {
+        if (key === 'search') asked.push(...(args[0] as StreetHypothesis[]))
+        return (value as (...args: unknown[]) => unknown).apply(target, args)
+      }
+    } })
+    const ask = async (q: string) => {
+      asked.length = 0
+      return (await suggest({ q, params: params({ countries: ['US'] }) }, { index, store: null, attribution }, CONFIG)).body.results
+    }
+    const ste = await ask('22006 State Hwy 32, Ste Genevieve')
+    expect(ste[0]?.id).toBe('mhq:place:8471')
+    expect(ste[0]?.text).toBe('Sainte Genevieve, Missouri')
+    // Neither `state 22006` nor bare `state` nor digit-leading towns (`32 ste genevieve`) are searched.
+    expect(asked.some(s => s.text === 'state' || s.text === 'state 22006' || /^\d/.test(s.town ?? ''))).toBeFalse()
+    // Duplicate `(street, town)` lookups across hypotheses are sent once.
+    const townKeys = asked.filter(s => s.town).map(s => `${s.text}|${s.town}`)
+    expect(townKeys.length).toBe(new Set(townKeys).size)
+    // Three-word towns with `Ste` (`Sault Ste Marie`) are found the same way.
+    const sault = await ask('100 Main St, Sault Ste Marie')
+    expect(sault[0]?.id).toBe('mhq:place:8472')
+    expect(sault[0]?.text).toBe('Sault Sainte Marie, Michigan')
+  })
+
   it('78148 šiauliai: the street at the postcode typed, whatever its town is called (#339)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, postcodes: string[], lat: number, importance = 500_000) => {

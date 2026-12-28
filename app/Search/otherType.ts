@@ -99,6 +99,9 @@ function afterName(words: readonly string[], postcode: string | undefined, { cod
     return []
   const typed = words.slice(0, end + 1)
   const town = words.slice(end + 1)
+  // A route number after `hwy` / `rd` / `rte` (`state hwy 32 ste genevieve`) is part of the road, never a town (#411).
+  if (town[0] && /^\d/.test(town[0]))
+    return []
   const name = nameOf(typed)
   // Also behind the type: `Pennsylvania St SE`.
   const direction = directionsOf(DIRECTIONS.has(town[0]!) ? [...typed, town[0]!] : typed).join(' ')
