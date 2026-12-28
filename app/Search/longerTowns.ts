@@ -64,6 +64,18 @@ export function wholeTowns(words: readonly string[], country: string): string[] 
   return [...names.map(name => [...name, ...site]), ...names.map(name => [...name, ...telling]), ...names].map(name => name.join(' '))
 }
 
+/**
+ * Whether `town` has the end of `words` that says where a town lies, and not
+ * the town's name before it: Neumarkt in der Oberpfalz is not the town of
+ * `marktplatz 1 weiden in der oberpfalz` (#446).
+ */
+export function isOtherTownThere(town: string, words: readonly string[], country: string): boolean {
+  const languages = profileFor(country)?.languages ?? []
+  const at = words.findLastIndex((word, i) => i > 0 && i < words.length - 1 && saysWhereTownLies(word, languages))
+  // La Rochelle begins with such a word, and has no other name before it.
+  return at > 0 && town.includes(` ${words.slice(at).join(' ')}`) && !town.split(' ').includes(words[at - 1]!)
+}
+
 /** Whether `short` stands for `word`: its first letter, and the others in their order (`opf` for `oberpfalz`). */
 function abbreviates(short: string, word: string): boolean {
   if (short[0] !== word[0])

@@ -10,6 +10,7 @@ import { foldText } from '../../../app/Search/normalize'
 import { possessiveForms } from '../../../app/Search/possessiveStreets'
 import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
+import { isOtherTownThere } from '../../../app/Search/longerTowns'
 import { DEFAULT_SUGGEST_CONFIG, serverTiming, suggest } from '../../../app/Search/suggest'
 import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
 import { ApiError } from '../../../app/Support/ApiError'
@@ -867,12 +868,16 @@ describe('suggest pipeline (#53)', () => {
       // A region of its own, and a street named after the town in another.
       doc('9104', 'place', 'PT', 'Murça', 'Murça', murca, ['vila real']), doc('9105', 'place', 'PT', 'Vila Real', 'Vila Real', vilaReal, ['vila real'], 700_000),
       doc('9106', 'street', 'PT', 'Rua Concelho Murça', 'Vila Real', vilaReal), doc('9107', 'place', 'PT', 'Porto', 'Porto', porto, ['porto'], 900_000),
-      // Named after a town far from it: the street comes first, as before.
-      doc('9108', 'place', 'PT', 'Falcão', 'Falcão', [38.7, -9.1]), doc('9109', 'street', 'PT', 'Rua Falcão', 'Porto', porto),
+      // Named after a hamlet far from it: the street comes first, as before.
+      doc('9108', 'place', 'PT', 'Falcão', 'Falcão', [38.7, -9.1], [], 300_000), doc('9109', 'street', 'PT', 'Rua Falcão', 'Porto', porto),
       // A street of the town's name on the other island, or called as the town is, and one of a small street far from a larger town.
       doc('9121', 'place', 'MT', 'Fgura', 'Fgura', [35.87, 14.52]), doc('9122', 'street', 'MT', 'Sqaq il-Fgura', 'Kerċem', [36.04, 14.22], [], 260_000),
       doc('9123', 'place', 'MT', 'Żabbar', 'Żabbar', [35.87, 14.53]), doc('9124', 'street', 'MT', 'Zabbar', 'Fgura', [35.87, 14.52], [], 260_000),
       doc('9125', 'place', 'FR', 'Clichy', 'Clichy', [48.9, 2.31]), doc('9126', 'street', 'FR', 'Allée Clichy', 'Domont', [49.03, 2.33], [], 300_000),
+      // Towns people mean, though a street in a large city weighs more, and one whose street is called just that (#447).
+      doc('9131', 'place', 'IT', 'Lodi', 'Lodi', [45.31, 9.5], [], 540_000), doc('9132', 'street', 'IT', 'Corso Lodi', 'Milano', [45.44, 9.2], [], 690_000),
+      doc('9133', 'place', 'IT', 'Cavour', 'Cavour', [44.78, 7.37], [], 460_000), doc('9134', 'street', 'IT', 'Via Cavour', 'Roma', [41.89, 12.49], [], 690_000),
+      doc('9135', 'place', 'CZ', 'Vinohrady', 'Vinohrady', [48.9, 16.6], [], 480_000), doc('9136', 'street', 'CZ', 'Vinohrady', 'Brno', [49.18, 16.58], [], 600_000),
       // A part of a town with the name of its street.
       doc('9110', 'place', 'GB', 'Piccadilly', 'Piccadilly', [51.51, -0.14]), doc('9111', 'street', 'GB', 'Piccadilly', 'London', [51.51, -0.14]),
     ]
@@ -885,6 +890,7 @@ describe('suggest pipeline (#53)', () => {
     const find = async (q: string, country: string, proximity?: { lat: number, lng: number }) => (await suggest({ q, params: params({ countries: [country], ...(proximity ? { proximity } : {}) }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const [q, country, id] of [
       ['fgura', 'MT', '9121'], ['żabbar', 'MT', '9123'], ['clichy', 'FR', '9125'],
+      ['lodi', 'IT', '9131'],
       ['gudja', 'MT', '9101'], ['gudjq', 'MT', '9101'], ['san ġil', 'MT', '9103'], ['san ġiljn', 'MT', '9103'],
       ['murça vila re', 'PT', '9104'], ['murça vila real', 'PT', '9104'], ['murçm vila real', 'PT', '9104'], ['murça vila rela', 'PT', '9104'],
     ] as const)
@@ -893,6 +899,9 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('clichy', 'FR', { lat: 49.03, lng: 2.33 }))[0]).toBe('mhq:street:9126')
     expect((await find('falcão', 'PT')).slice(0, 2)).toEqual(['mhq:street:9109', 'mhq:place:9108'])
     expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
+    expect((await find('cavour', 'IT'))[0]).toBe('mhq:street:9134')
+    expect((await find('vinohrady', 'CZ'))[0]).toBe('mhq:street:9136')
+    expect((await find('lodi', 'IT', { lat: 45.44, lng: 9.2 }))[0]).toBe('mhq:street:9132')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
   })
 
@@ -1500,6 +1509,33 @@ describe('suggest pipeline (#53)', () => {
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['CH'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const q of ['untere Zulgstrasse 1, 3613 Heimberg', 'u. Zulgstrasse 1, 3613 Heimberg', 'u. Zulgstrasse 1, 3613 Steffisburg'])
       expect([q, (await find(q))[0]]).toEqual([q, 'mhq:street:9931'])
+  })
+
+  it('answers the town typed, not another in the same region, when it has no such street (#446)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('DE')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country: 'DE', locality: [foldText(town)], region: ['bayern'], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('regions')
+    await index.import('regions', [
+      doc('9941', 'place', 'Weiden', 'Weiden', 500_000),
+      doc('9942', 'place', 'Neumarkt in der Oberpfalz', 'Neumarkt in der Oberpfalz', 700_000),
+      doc('9943', 'street', 'Marktstraße', 'Neumarkt in der Oberpfalz', 600_000),
+      doc('9944', 'street', 'Klostergasse', 'Neumarkt in der Oberpfalz', 400_000),
+    ])
+    await index.activate('regions')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const q of ['Marktplatz 1 Weiden in der Oberpfalz', 'Sedanstraße Weiden in der Oberpfalz', 'Marktplatz Weiden'])
+      expect([q, (await find(q))[0]]).toEqual([q, 'mhq:place:9941'])
+    expect((await find('Klostergasse Neumarkt in der Oberpfalz'))[0]).toBe('mhq:street:9944')
+    expect((await find('Sedanstraße Neumarkt in der Oberpfalz'))[0]).toBe('mhq:place:9942')
+    const other = (town: string, query: string, country: string) => isOtherTownThere(town, query.split(' '), country)
+    expect(other('neumarkt in der oberpfalz', 'markt pl weiden in der oberpfalz', 'DE')).toBe(true)
+    expect(other('neumarkt in der oberpfalz', 'markt pl neumarkt in der oberpfalz', 'DE')).toBe(false)
+    expect(other('las rozas de madrid', 'calle mayor alcala de madrid', 'ES')).toBe(true)
+    expect(other('la rochelle', 'rue du port la rochelle', 'FR')).toBe(false)
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {

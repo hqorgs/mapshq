@@ -678,6 +678,13 @@ function isCityBeingTyped(queryText: string, doc: Pick<StreetHit['document'], 'k
 /** A street this near to a town whose name it has is named after it: Triq il-Gudja leads to Gudja (#358). */
 const NAMED_AFTER_TOWN_M = 10_000
 
+/**
+ * From here on a place is a town of some 7,000 people or more, or a village of
+ * more: one that people mean by its name alone, whatever city has a street
+ * named after it. Corso Lodi in Milan weighs more than Lodi (#447).
+ */
+const KNOWN_TOWN_IMPORTANCE = 470_000
+
 /** Least letters of a town's name, or of a town and its region, that may have one wrong. */
 const MIN_MISSPELT = 5
 
@@ -916,9 +923,11 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
    * Whether the town says more than a street of its name somewhere else:
    * Clichy comes before Allée Clichy in Domont and Fgura before Sqaq il-Fgura
    * on the other island, while Rua Falcão in Porto comes before a hamlet. A
-   * street nearer to the user than the town may be the one meant.
+   * street nearer to the user than the town may be the one meant, and one
+   * called just what the town is has to weigh less than it.
    */
-  const isLessThanTown = ({ document: doc, distanceMeters }: StreetHit): boolean => doc.importance < (townImportance.get(doc.country) ?? 0)
+  const isLessThanTown = ({ document: doc, distanceMeters }: StreetHit): boolean => (doc.importance < (townImportance.get(doc.country) ?? 0)
+    || (isPlaceName && (townImportance.get(doc.country) ?? 0) >= KNOWN_TOWN_IMPORTANCE && !allNames(doc).some(name => townNames.includes(name))))
     && !(hasProximity && distanceMeters !== undefined && distanceMeters < townDistance)
   /** A street that only lies in the town typed, or has a part of its name, comes after the town. */
   const isNamedSo = (hit: StreetHit): boolean => allNames(hit.document).some(own => townNames.some(name => ` ${own} `.includes(` ${name} `)) || (!!meant && ` ${own}`.includes(` ${queryText}`))) && !leadsToTown(hit.document) && !isLessThanTown(hit)

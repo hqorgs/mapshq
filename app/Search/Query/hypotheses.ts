@@ -842,8 +842,8 @@ export function joinBlock(query: TokenizedQuery, profile: CountryProfile): Token
   return { ...query, tokens: [block, ...rest].map((token, index) => ({ ...token, index })) }
 }
 
-/** States with a town of their name that more people mean: New York, Washington, Kansas City and Québec. */
-const REGIONS_TOWNS_TOO: ReadonlySet<string> = new Set(['ny', 'wa', 'ks', 'qc'])
+/** States with a town of their name that more people mean: New York, Washington and Québec. `Kansas City` does not end in its state. */
+const REGIONS_TOWNS_TOO: ReadonlySet<string> = new Set(['ny', 'wa', 'qc'])
 
 /**
  * The query with the region that closes it as one word, where it was typed as

@@ -19,11 +19,12 @@ describe('a state by its name', () => {
     expect(read('100 main salem oregon')).toBe('main salem or')
     expect(read('oak street wheeling west virginia')).toBe('oak st wheeling wv')
     expect(read('main street california maryland')).toBe('main st california md')
+    expect(read('elm street topeka kansas')).toBe('elm st topeka ks')
     expect(read('granville street british columbia', 'CA')).toBe('granville st bc')
   })
 
   it('stays as it is for a town, a street called by it, and where it is a town as well', () => {
-    for (const q of ['cedar falls iowa', 'ohio st chicago', '100 e virginia', 'main st buffalo new york', 'elm st topeka kansas', 'philadelphia st indiana pa'])
+    for (const q of ['cedar falls iowa', 'ohio st chicago', '100 e virginia', 'main st buffalo new york', 'main st kansas city', 'philadelphia st indiana pa'])
       expect(read(q)).toBe(q.replace(/^100 /, ''))
     expect(read('rizal street cebu city central visayas', 'PH')).toBe('rizal st cebu city central visayas')
   })
