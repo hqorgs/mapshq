@@ -518,7 +518,7 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
 }
 
 const rows: Array<{ issue: number, q: string, ok: boolean | null, got: string[] }> = []
-const record = async (issue: number, q: string, n: number, expect: RegExp, run: () => Promise<string[]>): Promise<void> => {
+const record = async (issue: number, q: string, n: number, expect: RegExp, run: () => Promise<string[]>): Promise<boolean | null> => {
   let got: string[] = []
   let ok: boolean | null = null
   try {
@@ -528,6 +528,7 @@ const record = async (issue: number, q: string, n: number, expect: RegExp, run: 
   catch (error) { got = [String(error)] }
   rows.push({ issue, q, ok, got: got.slice(0, 3) })
   console.log(`${ok === null ? 'ERROR' : ok ? 'ok   ' : 'MISS '} #${issue} ${q.padEnd(36)} ${got.slice(0, 2).join(' || ').slice(0, 130)}`)
+  return ok
 }
 for (const query of QUERIES) {
   const at = query.indexOf(':')
@@ -538,8 +539,12 @@ for (const query of QUERIES) {
   console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
-for (const [issue, q, countries, expect, n = 1, types = ''] of checks)
-  await record(issue, q, n, expect, () => ask('/v1/suggest', { q, countries, types, limit: String(Math.max(5, n)) }))
+for (const [issue, q, countries, expect, n = 1, types = ''] of checks) {
+  const query = { q, countries, types, limit: String(Math.max(5, n)) }
+  if (await record(issue, q, n, expect, () => ask('/v1/suggest', query)) !== false) continue
+  // What the engine was asked says whether it is the data or the search that misses.
+  await ask('/v1/suggest', { ...query, debug: '1' }).then(() => console.log(engine.map(line => `      | ${line.slice(0, 220)}`).join('\n')), () => {})
+}
 for (const [issue, lat, lng, types, expect] of reverse)
   await record(issue, `reverse ${lat},${lng}`, 1, expect, () => ask('/v1/reverse', { lat: String(lat), lng: String(lng), types }))
 
