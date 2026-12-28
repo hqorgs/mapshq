@@ -422,6 +422,8 @@ const checks: Check[] = [
   [357, 'Ante Starčevića 153 Petrinja', 'hr', /^Ante Starčevića 153\b/i],
   [357, 'Put Ćuskijaša 25 Novigrad', 'hr', /^Put Ćuskijaša 25\b/i],
   [357, 'Silba 119 Zadar', 'hr', /^Silba 119\b/i],
+  [357, 'rua do corvo vila nova de gaia', 'pt', /Corvo, 4410-\d{3}/i, 3],
+  [357, 'rua antonio nunes sequeira sintra', 'pt', /Nunes Sequeira, 2735-\d{3}/i],
   [374, 'Main Street, 05819', 'us', /^Main Street, (?!VT|Vt,).*05819/],
   [378, 'Saarstraße 16 Bitterfeld-Wolfen', 'de', /^Saarstraße 16, 06749 Bitterfeld-Wolfen/],
   [379, 'Donegall Place, Belfast', 'gb', /^Donegall Place\b.*Belfast/i],
@@ -450,6 +452,8 @@ const checks: Check[] = [
   [412, 'oxford street', 'gb', /^Oxford Street, London W1C\b/i],
   [412, 'king street hammersmith', 'gb', /^King Street, London W6\b/i],
   [412, 'king street acton', 'gb', /^King Street, London W3\b/i],
+  [413, 'avenida da liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
+  [413, 'avenida liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

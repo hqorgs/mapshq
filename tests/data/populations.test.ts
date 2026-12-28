@@ -86,4 +86,21 @@ describe('locality populations (#36)', () => {
     const alone = toDocument(row(null, null), populations)
     expect(berlin.importance).toBeGreaterThan(alone.importance)
   })
+
+  it('shows an American town by the name a place near it is known by, and finds it by both (#374)', () => {
+    const utah = new LocalityPopulations('US', [
+      place(8, 'Herriman', 40.514, -112.033, 55_144, { country: 'US' }),
+      place(9, 'Salt Lake City', 40.761, -111.891, 199_723, { country: 'US' }),
+      place(10, 'Saint George', 37.104, -113.584, 95_342, { country: 'US' }),
+    ])
+    const street = (locality: string, postTown: string, lat: number, lon: number): ReturnType<typeof toDocument> => toDocument({
+      id: '7', country: 'US', region: 'UT', locality, street: 'Main Street', district: null, postcode: '84096', regions: ['UT'], localities: [locality], postcodes: ['84096'], post_town: postTown, capitals: false,
+      lat, lon, min_lat: lat, min_lon: lon, max_lat: lat, max_lon: lon, n_addr: 5n, locality_addresses: 900n, source: 'overture-addresses',
+    } as unknown as Parameters<typeof toDocument>[0], utah)
+    const herriman = street('Herriman Town', 'Riverton', 40.51, -112.03)
+    expect(herriman.d_locality).toBe('Herriman')
+    expect(herriman.locality).toEqual(expect.arrayContaining(['herriman', 'herriman town']))
+    expect(street('St George City', 'Saint George', 37.1, -113.58).d_locality).toBe('St George')
+    expect(street('Salt Lake City', 'Salt Lake City', 40.76, -111.89).d_locality).toBe('Salt Lake City')
+  })
 })

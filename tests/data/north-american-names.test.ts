@@ -47,7 +47,7 @@ describe('what American registers write into the wrong column (#307)', () => {
 
   it('names no post office building, code, state or census area for a town (#374)', async () => {
     const offices: Array<[string, region: string | null, string | null]> = [
-      ['Maricopa Carrier Annex', 'AZ', null], ['Scottsdale Airpark', 'AZ', null], ['Laveen Annex', 'AZ', null], ['ATL', 'GA', null], ['WILM', 'NC', null], ['RGC', 'TX', null],
+      ['Maricopa Carrier Annex', 'AZ', null], ['Scottsdale Airpark', 'AZ', null], ['Laveen Annex', 'AZ', null], ['ATL', 'GA', null], ['WILM', 'NC', null], ['RGC', 'TX', null], ['Incorporated', 'IN', null], ['<Null>', 'AL', null],
       ['ALEXANDRIA KY', 'KY', 'ALEXANDRIA'], ['FT MITCHELL KY', 'KY', 'FT MITCHELL'], ['Allenton, WI', 'WI', 'Allenton'], ['WHEATLAND. MO', 'MO', 'WHEATLAND'], ['Clifton Me', 'ME', 'Clifton'],
       ['Manchester CDP', 'CT', 'Manchester'], ['VAIL AREA', 'CO', 'VAIL'], ['SANTA BARBARA UNINCORPORATED', 'CA', 'SANTA BARBARA'], ['Point Pleasant Boro', 'NJ', 'Point Pleasant'],
       ['Mclean', 'VA', 'MCLEAN'], ['Mckees Rocks', 'PA', 'MCKEES ROCKS'], ['Mcbh Kaneohe Bay', 'HI', 'Mcbh Kaneohe Bay'], ['OFALLON', 'MO', 'O\'FALLON'], ['Ofallon', 'IL', 'O\'FALLON'],
@@ -62,6 +62,7 @@ describe('what American registers write into the wrong column (#307)', () => {
   it('names no such building, area or number for the municipality either (#366, #374)', async () => {
     const towns: Array<[string, string | null]> = [
       ['Laveen Annex', null], ['Cave Creek Carrier Annex', null], ['County SE', null], ['COUNTY N', null], ['Out Of Area', null], ['535', null], ['1040134256028', null],
+      ['Incorporated', null], ['INCORPORATED', null], ['UINCORPORATED', null], ['UNIINCORPORATED', null], ['<Null>', null], ['null', null], ['Nulltown', 'Nulltown'],
       ['Vail Area', 'Vail'], ['Mammoth Lakes Area', 'Mammoth Lakes'], ['Chugach Census Area', 'Chugach Census Area'], ['Annex', 'Annex'], ['County Line', 'County Line'], ['Garza-Salinas II', 'Garza-Salinas II'],
     ]
     expect((await cleaned('US', towns.map(([town]) => ['5', 'Main St', town]))).map(row => row[2])).toEqual(towns.map(([, town]) => town))

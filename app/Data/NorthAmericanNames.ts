@@ -44,7 +44,7 @@ const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || 
 const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
 
 /** What stands in a town's column for an address outside of any, or for a town the register knows by a code. */
-const NO_TOWN = '^(unknown|none|n/?a|usa?|county( [ns]?[ew]?)?|rural|no town|out of area|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,4}|\\d{6,}|pl|ok|pg|tx|altu|atl|avl|pra|rgc|wilm|wmat)$'
+const NO_TOWN = '^(unknown|none|n/?a|usa?|county( [ns]?[ew]?)?|rural|no town|out of area|<?null>?|(un?i*)?incorporated|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,4}|\\d{6,}|pl|ok|pg|tx|altu|atl|avl|pra|rgc|wilm|wmat)$'
 
 const COUNTY = '\\S (county|co|cnty|cnt|parish)\\.?$'
 
