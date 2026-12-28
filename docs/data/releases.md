@@ -59,6 +59,7 @@ A failing release fails the build with the first reasons in `index_builds.error`
 
 `app/Coverage/roundTrip.ts` and `app/Coverage/qa.ts` (#43) check that what the release contains can be found, country by country, at the level the country claims.
 
+- **Claimed level.** The level a country's counts give, and never more than its `expectedLevel` in the coverage matrix (`app/Coverage/level.ts`): the houses of one city, or those of businesses, do not make a country `rooftop`.
 - **Sampling.** `MAPS_COVERAGE_SAMPLE` records per country (2,000 by default), chosen by a seeded hash of their id, so the same release gives the same sample and the sample is not the id order. What is sampled follows the country's coverage level: address points from the Tier 2 store for `rooftop` and `interpolated`, streets for `street`, postcode areas for `postcode`, places for `place`.
 - **Variants.** Each record is formatted the way the country writes addresses (its country profile) and searched as people type it: `full`, `no_postcode`, `no_locality`, and `abbreviated` (the street type shortened from the profile's dictionary, `ave` for `avenue`, `str` for `straße`). A variant that would repeat another is skipped.
 - **Scores.** Per variant, the share of records whose id came first (`top1`) and among the first five (`top5`). The `full` variant is judged by `config.mapshq.coverage.roundTrip.thresholds` for the level: rooftop 90% / 97%, interpolated and street 85% / 95%, postcode 90% / 98%, place 80% / 95%.

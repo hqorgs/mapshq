@@ -33,8 +33,17 @@ describe('coverageLevel (#128)', () => {
     }
   })
 
-  it('keeps a country with only the houses of businesses at its places (#323)', () => {
+  it('never claims more than the coverage matrix gives the country (#323, #385)', () => {
+    // Only the houses of businesses.
     expect(coverageLevel('HU', { addressPoints: 114_000, interpolated: 114_000, streets: 39_000, postcodes: 2_000, places: 9 })).toBe('place')
-    expect(coverageLevel('gr', { addressPoints: 100, streets: 10 })).toBe('rooftop')
+    // Sofia's register says nothing about the rest of Bulgaria, nor eight cities' about Greece.
+    expect(coverageLevel('bg', { addressPoints: 162_000, streets: 22_000 })).toBe('place')
+    expect(coverageLevel('GR', { addressPoints: 1_335_000, streets: 115_000 })).toBe('street')
+    expect(coverageLevel('IE', { addressPoints: 47_000, interpolated: 47_000, streets: 14_000 })).toBe('place')
+  })
+
+  it('says so when a build falls short of the matrix, and takes the counts of a country not in it', () => {
+    expect(coverageLevel('FR', { addressPoints: 0, streets: 3 })).toBe('street')
+    expect(coverageLevel('ZZ', { addressPoints: 100, streets: 10 })).toBe('rooftop')
   })
 })
