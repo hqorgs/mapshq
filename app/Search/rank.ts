@@ -613,7 +613,7 @@ function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'],
     const rest = queryText.startsWith(`${name} `) ? queryText.slice(name.length + 1) : ''
     const coded = rest && regionOfCode(rest, doc.country)
     return (!!coded && !!doc.region?.includes(coded))
-      || (rest.length >= MIN_REGION_PREFIX && !!doc.region?.some(region => region.startsWith(rest)))
+      || (/^[a-z]{2}/.test(rest) && !!doc.region?.some(region => region.startsWith(rest)))
   })
 }
 
@@ -845,7 +845,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const unfinished = !hasNumber && lastWordUnfinished(queryText, words, candidates)
   // `baden baden` is Baden-Baden where there is one, not Baden in Baden-Württemberg.
   const isPlaceName = !hasNumber && candidates.some(({ hit }) => isCalled(queryText, hit.document))
-  const isBeforeRegion = (doc: StreetHit['document']): boolean => isPlaceName ? isCalled(queryText, doc) : isPlaceBeforeRegion(queryText, doc)
+  // Two letters begin a region, or the next word of a street's name: `regent st` is Regent Street, not a Regent in Staffordshire.
+  const goesOn = !isPlaceName && words.at(-1)?.length === 2 && candidates.some(({ hit: { document: doc } }) => doc.kind === 'street' && allNames(doc).some(name => ` ${name}`.includes(` ${queryText}`)))
+  const isBeforeRegion = (doc: StreetHit['document']): boolean => isPlaceName ? isCalled(queryText, doc) : !goesOn && isPlaceBeforeRegion(queryText, doc)
   // The town begun or misspelt, where none is called what was typed.
   const meant = isPlaceName || hasNumber ? undefined : townMeant(queryText, words, candidates, unfinished)
   const isTop = (doc: StreetHit['document']): boolean => isBeforeRegion(doc) || !!meant?.fits(doc)

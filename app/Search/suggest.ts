@@ -545,11 +545,14 @@ function townsTyped(queryText: string, reading: Hypothesis, search: StreetHypoth
 /** Longest name of a region in words, as far as one being typed is looked for. */
 const MAX_REGION_WORDS = 3
 
+/** With no more streets than this found, a place and its region are looked for whatever region it is. */
+const FEW_STREETS = 5
+
 /**
  * The town a query names in full before the word being typed, which may begin
  * its region (#291): the engine never completes a region, so once a street of
  * Rafína began with `att`, `rafina att` offered that street and never Rafína,
- * Attica. Undefined when no street of a town called that was found, for then
+ * Attica. None when no street of a town called that was found, for then
  * the engine left words out and has the town, and when the word is whole in a
  * street's name: `springfield main` is Main Street, not Springfield in Maine.
  * A region's code (`chicago il`) is whole as it stands, and the streets found
@@ -558,32 +561,60 @@ const MAX_REGION_WORDS = 3
  * madrid`): the streets found are Avenida Madrid in every town but Madrid.
  * Nor where the word begins a region of the country that is known: `devnya var`
  * finds streets called Devnya in Varna, and none in Devnya. There a town that
- * nothing found has as typed may be `misspelt`: `murcm vila real`.
+ * nothing found has as typed may be `misspelt`: `murcm vila real`. Nor where
+ * few streets were found, wherever the word leads: `portimão fa` finds one, in
+ * Famões, and never Portimão in Faro (#411). Then it is every way to part the
+ * words, `vila real de santo antónio fa` too.
  */
-function townBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns?: BigTowns): { town: string, region: string, misspelt?: boolean } | undefined {
+function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns?: BigTowns): Array<{ town: string, region: string, misspelt?: boolean }> {
   if (reading.houseNumber || reading.postcode)
-    return undefined
+    return []
   const words = search.text.split(' ')
   const coded = words.length > 1 ? regionOfCode(words.at(-1)!, reading.country) : undefined
   if (coded)
-    return { town: words.slice(0, -1).join(' '), region: coded }
+    return [{ town: words.slice(0, -1).join(' '), region: coded }]
   const half = words.slice(0, words.length / 2).join(' ')
   // Not where the double name is the name: Baden-Baden, Walla Walla.
   if (half.length >= MIN_REGION_PREFIX && search.text === `${half} ${half}` && !hits.some(({ document }) => document.name === search.text || !!document.name_alt?.includes(search.text)))
-    return { town: half, region: half }
+    return [{ town: half, region: half }]
   if (search.prefix === false)
-    return undefined
+    return []
   const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
+  const types = profileFor(reading.country)?.streetTypes
+  // As typed: `särna dala` is no Sannå Dalavägen. The type a name opens with is not what it is called: the `ave` of `gafanha ave` begins Aveiro, whatever avenues Gafanha has.
+  const called = streets.filter(hit => !hit.typos).flatMap(({ document }) => [document.name, ...(document.name_alt ?? [])]).map((name) => {
+    const own = name.split(' ')
+    return own.length > 1 && types?.has(own[0]!) ? own.slice(1).join(' ') : name
+  })
+  // Looking for a place by its name costs little, and it has to lie in that region: any will do where few streets were
+  // found and none of them is named in full, as in `masti tee laeva küla`.
+  const few = streets.length > 0 && streets.length <= FEW_STREETS && !streets.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some(name => ` ${search.text} `.includes(` ${name} `)))
+  const found: Array<{ town: string, region: string, misspelt?: boolean }> = []
   for (let n = Math.min(MAX_REGION_WORDS, words.length - 1); n > 0; n--) {
     const town = words.slice(0, -n).join(' ')
     const region = words.slice(-n).join(' ')
-    if (region.length < MIN_REGION_PREFIX || !(streets.some(hit => hit.document.locality.includes(town)) || towns?.hasRegionLike(region, reading.country)))
+    const inRegion = streets.some(hit => !!hit.document.region?.some(name => name.startsWith(region)))
+    if (region.length < MIN_REGION_PREFIX) {
+      // Two letters begin many words: not a street's type, nor the next word of a name (`regent st`).
+      if (n > 1 || !/^[a-z]{2}$/.test(region) || town.length < MIN_REGION_PREFIX || types?.has(region) || !(few || inRegion) || called.some(name => ` ${name}`.includes(` ${search.text}`)))
+        continue
+    }
+    const known = inRegion || streets.some(hit => hit.document.locality.includes(town)) || !!towns?.hasRegionLike(region, reading.country)
+    // `grafton st` of `grafton street dublin` is a street.
+    if (!known && (!few || town.split(' ').some(word => types?.has(word))))
       continue
-    const whole = streets.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some(name => ` ${name} `.includes(` ${region} `)))
-    const known = town.split(' ').every(word => hits.some(({ document }) => [document.name, ...(document.name_alt ?? []), ...document.locality].some(text => ` ${text} `.includes(` ${word} `))))
-    return whole ? undefined : { town, region, misspelt: !known }
+    if (called.some(name => ` ${name} `.includes(` ${region} `))) {
+      if (known)
+        break
+      continue
+    }
+    const typed = town.split(' ').every(word => hits.some(({ document }) => [document.name, ...(document.name_alt ?? []), ...document.locality].some(text => ` ${text} `.includes(` ${word} `))))
+    // By its name as typed too, where a letter may be wrong: the engine tries that only when nothing has it.
+    found.push({ town, region, misspelt: !typed && known })
+    if (known)
+      break
   }
-  return undefined
+  return found
 }
 
 /** Most towns that are asked for because the streets found lie in them. */
@@ -997,7 +1028,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const asked = searches.flatMap((search, i) => {
       const hits = hitLists[i] ?? []
       const typed: Array<{ town: string, region?: string, text?: string, misspelt?: boolean, ofStreets?: true } | undefined> = [
-        townBeforeRegion(hypotheses[i]!, search, hits, deps.towns), townNamed(foldText(q), hypotheses[i]!, hits),
+        ...townsBeforeRegion(hypotheses[i]!, search, hits, deps.towns), townNamed(foldText(q), hypotheses[i]!, hits),
         ...townsOfStreets(foldText(q), hypotheses[i]!, search, hits, deps.towns).map(town => ({ town, ofStreets: true as const })),
       ]
       return typed.flatMap(name => name ? [{ i, ...name, search: { ...search, text: name.text ?? name.town, fields: ['name' as const, 'name_alt' as const], kinds: ['place' as const], prefix: false, ...(name.misspelt ? {} : { typos: false }), dropTokens: false } }] : [])
