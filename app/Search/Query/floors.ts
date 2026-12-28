@@ -64,8 +64,8 @@ const knows = (words: Partial<Record<Language, readonly string[]>>, word: string
   profile.languages.some(language => words[language]?.includes(word))
 const hasDigit = (token: Token | undefined): boolean => !!token && /\d/.test(token.text)
 
-/** Floors that are written in capitals: `3. OG`, `EG`, `GF`, `UGF`, `LGF`, `5F`. */
-const CAPITALS = /^(?:og|ug|eg|dg|rdc|gf|ugf|lgf|mf|\d{1,2}f)$/
+/** Floors that are written in capitals: `3. OG`, `EG`, `GF`, `UGF`, `LGF`, `5F`, `5/F`, `G/F`. */
+const CAPITALS = /^(?:og|ug|eg|dg|rdc|(?:g|ug|lg|m|\d{1,2})\/?f)$/
 /** Philippine slash-floor prefixes tokenized from `5/F`, `G/F`, `UG/F`, `LG/F`, `M/F`. */
 const PH_SLASH_FLOOR = /^(?:\d{1,2}|g|ug|lg|m)$/
 const PH_COMPACT_FLOOR = /^(\d{1,2})f$/
@@ -79,16 +79,25 @@ export function floorAsWritten(typed: string): string {
 }
 
 /** How many tokens from `i` are a floor, 0 when none. */
-function floorAt(tokens: readonly Token[], i: number, profile: CountryProfile): number {
+function floorAt(tokens: readonly Token[], i: number, profile: CountryProfile, raw: string): number {
   const token = tokens[i]!
   const [before, after, following] = [tokens[i - 1], tokens[i + 1], tokens[i + 2]]
   const opens = before?.segment !== token.segment
   // Philippine floor notation: `5/F`, `12/F`, `G/F`, `UG/F`, `LG/F`, `M/F`, or compact `2F`, `5F`.
   if (profile.code === 'PH' && !token.partial) {
-    if (PH_COMPACT_FLOOR.test(token.text))
-      return 1
+    if (PH_COMPACT_FLOOR.test(token.text)) {
+      // `Unit 5F` is a unit value, and `12F Ayala Ave` is a house number with suffix F.
+      const afterUnit = before?.segment === token.segment && profile.units.has(before.text)
+      const leadsStreet = i === 0 && after?.segment === token.segment && !hasDigit(after)
+        && tokens.some(t => t.segment === token.segment && profile.streetTypes.has(t.text))
+      if (!afterUnit && !leadsStreet)
+        return 1
+    }
     if (after && after.segment === token.segment && after.text === 'f' && !after.partial && PH_SLASH_FLOOR.test(token.text)) {
-      if (!(following?.segment === after.segment && profile.streetTypes.has(following.text)))
+      // Require an actual slash (`G/F`, `5/F`, `M/F`) so street initials like `M. F. Jhocson St` stay intact.
+      const hasSlash = !token.raw.endsWith('.') && !after.raw.endsWith('.')
+        && new RegExp(`(?:^|[\\s,])${token.text}/f(?:$|[\\s,])`, 'i').test(raw)
+      if (hasSlash && !(following?.segment === after.segment && profile.streetTypes.has(following.text)))
         return 2
     }
   }
@@ -120,7 +129,7 @@ export function splitFloor(query: TokenizedQuery, profile: CountryProfile): Unit
     return { query }
   const { tokens } = query
   for (let i = 0; i < tokens.length; i++) {
-    const length = floorAt(tokens, i, profile)
+    const length = floorAt(tokens, i, profile, query.raw)
     if (!length)
       continue
     const rest = tokens.toSpliced(i, length)

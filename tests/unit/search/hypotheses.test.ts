@@ -577,6 +577,20 @@ describe('ambiguity rules', () => {
     ])
   })
 
+  it('keeps Philippine street initials, Unit 5F, and house number suffixes intact (#406)', () => {
+    const [mf] = buildHypotheses('123 M. F. Jhocson St, Manila', { countries: ['PH'] })
+    expect(mf).toMatchObject({ houseNumber: { number: '123', suffix: '' }, search: { text: 'm f jhocson st manila' } })
+    expect(mf!.unit).toBeUndefined()
+
+    const [houseF] = buildHypotheses('12F Ayala Ave, Makati 1226', { countries: ['PH'] })
+    expect(houseF).toMatchObject({ houseNumber: { number: '12', suffix: 'f' }, postcode: '1226', search: { text: 'ayala ave makati 1226' } })
+    expect(houseF!.unit).toBeUndefined()
+
+    const [unitF] = buildHypotheses('Unit 5F, 6766 Ayala Ave, Makati 1226', { countries: ['PH'] })
+    expect(unitF).toMatchObject({ houseNumber: { number: '6766', suffix: '' }, unit: { designator: 'unit', value: '5f' }, unitText: 'Unit 5F' })
+    expect(unitF!.floor).toBeUndefined()
+  })
+
   it('adds a reading with a mistyped street type corrected, keeping the words as typed first (#59)', () => {
     const readings = (q: string, country: string) => buildHypotheses(q, { countries: [country] }).map(h => [h.reason, h.search.text])
     expect(readings('woodfield cloe marshfield', 'GB')).toEqual([['primary', 'woodfield cloe marshfield'], ['street-type-typo', 'woodfield cl marshfield']])
