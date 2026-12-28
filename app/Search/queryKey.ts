@@ -13,10 +13,10 @@
 
 const WHITESPACE = /\s+/gu
 
-/** `q` as the caches and the pipeline see it: trimmed, single-spaced and lower case. */
 /** A line's end with the comma that may be typed there as well. */
 const LINE_END = /[\s,]*[\r\n][\s,]*/g
 
+/** `q` as the caches and the pipeline see it: trimmed, single-spaced and lower case. */
 export function normalizeQuery(typed: string): string {
   const q = typed.includes('\n') || typed.includes('\r') ? typed.trim().replace(LINE_END, ', ') : typed
   const len = q.length
