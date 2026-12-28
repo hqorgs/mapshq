@@ -842,12 +842,16 @@ export function joinBlock(query: TokenizedQuery, profile: CountryProfile): Token
   return { ...query, tokens: [block, ...rest].map((token, index) => ({ ...token, index })) }
 }
 
+/** States with a town of their name that more people mean: New York, Washington, Kansas City and Québec. */
+const REGIONS_TOWNS_TOO: ReadonlySet<string> = new Set(['ny', 'wa', 'ks', 'qc'])
+
 /**
  * The query with the region that closes it as one word, where it was typed as
  * several (`CountryProfile.regionPhrases`): `tamaulipas 150 distrito federal`
  * ends in `df`. Only the postcode or the country may follow. A street has to
  * come before it, as `calle distrito federal` and `ejido distrito federal`
- * are a street and a village.
+ * are a street and a village. So does an American state: Columbus, Ohio, finds
+ * its places by that name, and only its streets by `oh` (#442).
  */
 export function joinRegion(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
   const { tokens } = query
@@ -858,16 +862,43 @@ export function joinRegion(query: TokenizedQuery, profile: CountryProfile): Toke
     const before = tokens.slice(0, at)
     const after = tokens.slice(at + words.length)
     if (!after.every(token => token.text === foldText(profile.name) || (profile.postcode.full.test(token.text) && token.shape === 'number')))
-      return query
+      // `california` in `main street california maryland` is the town.
+      continue
     const named = before.filter(token => token.shape === 'word' && !profile.streetTypes.has(token.text)).length
+    if (profile.streetsByRegionCode && (REGIONS_TOWNS_TOO.has(form) || !(before.some((token, i) => i > 0 && (token.shape !== 'word' || profile.streetTypes.has(token.text))) || (before[0]!.shape !== 'word' && named > 1))))
+      return query
     const separate = tokens[at]!.segment !== tokens[at - 1]!.segment || before.some((token, i) => i > 0 && token.shape !== 'word')
-    if (!named || (named < 2 && !separate))
+    if (!named || (named < 2 && !separate && !profile.streetsByRegionCode))
       return query
     const last = tokens[at + words.length - 1]!
     const region = { ...tokens[at]!, text: form, raw: tokens.slice(at, at + words.length).map(token => token.raw).join(' '), partial: last.partial }
     return { ...query, tokens: [...before, region, ...after].map((token, index) => ({ ...token, index })) }
   }
   return query
+}
+
+/** Fewest letters of a state's name that say which one it is: `calif`, `mass`. */
+const MIN_REGION = 4
+
+/**
+ * A query's text with the American or Canadian state it ends in by its code,
+ * for one that `joinRegion` left as it was: `main st buffalo new york`, whose
+ * state is a town as well, `broadway portland oregon`, and `elm st boston
+ * mass`. Undefined where no state, or more than one, has that name (#442).
+ */
+export function withRegionCode(text: string, country: string): string | undefined {
+  const profile = profileFor(country)
+  if (!profile?.streetsByRegionCode)
+    return undefined
+  const words = text.split(' ')
+  // The index has the points of the compass by their letter: `w virginia`.
+  const ends = profile.regionPhrases.map(({ words: name, form }) => ({ form, name: name.map(word => profile.words.get(word) ?? word) }))
+    .filter(({ name }) => words.length > name.length + 1 && name.every((word, i) => {
+      const typed = words[words.length - name.length + i]!
+      return typed === word || (i === name.length - 1 && typed.length >= MIN_REGION && word.startsWith(typed))
+    }))
+  const longest = ends.filter(({ name }) => name.length === ends[0]!.name.length)
+  return longest.length === 1 ? [...words.slice(0, -longest[0]!.name.length), longest[0]!.form].join(' ') : undefined
 }
 
 /** Two consonants that open no word, so that a short form is complete as soon as it is typed: `df`, `qro`, `gto`. */

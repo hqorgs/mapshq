@@ -91,6 +91,7 @@ export default defineProfile({
       ],
     },
   ],
+  streetsByRegionCode: true,
   regions: {
     AB: 'Alberta',
     BC: 'British Columbia',
