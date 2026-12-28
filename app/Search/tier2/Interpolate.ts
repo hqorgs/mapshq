@@ -10,12 +10,12 @@
  *    base limit, #416), along the centreline (with optional left/right side
  *    offset) or linearly between the range's endpoints.
  * 3. Same-parity neighbours farther apart up to `maxNeighbourGapMeters`, where
- *    a country's measured profile allows it (#416).
+ *    a country's measured profile allows it (#416) and both have the same postcode.
  * 4. `null` (caller falls back to the street centroid).
  *
  * Guardrails:
  * - Never mixes parities.
- * - Never interpolates across gaps wider than `maxGapMeters`.
+ * - Never interpolates across gaps wider than `maxGapMeters`, or `maxNeighbourGapMeters` between two houses.
  * - Never interpolates across a postcode/locality boundary when both endpoints
  *   carry different postcodes and no geometry connects them inside the gap.
  * - Never emits `rooftop` confidence.
@@ -359,7 +359,8 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
     }
     if (gap <= maxGapMeters)
       return placeBetween(a, b, paAlong, pbAlong)
-    if (gap <= wideNeighbourGap)
+    // The wider limit was measured between houses of one postcode: across two it holds far less often.
+    if (gap <= wideNeighbourGap && below.postcode === above.postcode)
       wideNeighbours = { a, b, paAlong, pbAlong }
   }
 

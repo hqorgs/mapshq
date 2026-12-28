@@ -182,6 +182,22 @@ describe('house-number interpolation (#146)', () => {
       expect(interpolateHouseNumber({ number: 14, below: a, above: b, geometry: switchback, maxGapMeters: 300 })).toBeNull()
     })
 
+    it('goes between houses farther apart only up to their own limit, in one postcode, and after a covering range (#416)', () => {
+      const below = entry(10, 40.0, -74.0)
+      const above = entry(20, 40.004, -74.0) // ~445 m
+      const limits = { maxGapMeters: 300, maxNeighbourGapMeters: 600 }
+      expect(interpolateHouseNumber({ number: 14, below, above, ...limits })).toMatchObject({ method: 'neighbours', accuracy: 'interpolated', confidence: 'interpolated' })
+      expect(interpolateHouseNumber({ number: 14, below, above: entry(20, 40.006, -74.0), ...limits })).toBeNull() // ~667 m
+      expect(interpolateHouseNumber({ number: 14, below: { ...below, postcode: '10001' }, above: { ...above, postcode: '10002' }, ...limits })).toBeNull()
+      // A limit below the general one takes nothing away.
+      expect(interpolateHouseNumber({ number: 14, below, above: entry(20, 40.002, -74.0), maxGapMeters: 300, maxNeighbourGapMeters: 100 })).not.toBeNull()
+      const range = entry(12, 40.0010, -74.0, { placement: 'range', source: 'us-tiger', range: { end: 18, parity: 'even', endLatE6: fromDegrees(40.0020), endLngE6: fromDegrees(-74.0) } })
+      expect(interpolateHouseNumber({ number: 14, below, above, range, ...limits })!.method).toBe('range')
+      // The range keeps the general limit.
+      const long = entry(12, 40.0, -74.0, { placement: 'range', source: 'us-tiger', range: { end: 18, parity: 'even', endLatE6: fromDegrees(40.004), endLngE6: fromDegrees(-74.0) } })
+      expect(interpolateHouseNumber({ number: 14, range: long, ...limits })).toBeNull()
+    })
+
     it('refuses to interpolate across a locality boundary', () => {
       const below = entry(10, 40.0, -74.0)
       const above = entry(20, 40.001, -74.0)
