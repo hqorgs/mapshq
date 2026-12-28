@@ -11,6 +11,8 @@
  *   - The kind of unit before the street, on 28,852 rows of Boone County,
  *     Missouri: `APT ROLLINS Road` (#428). Elsewhere streets are called so:
  *     Virginia's Suite Life Circle.
+ *   - A block of Carrollton, Texas, for a house: `Block Luna Road` (#430). It
+ *     becomes the unnamed road staging leaves out.
  *   - `520 -1/2` and `13759 -A` for 520 1/2 and 13759 A (17,000 rows).
  *   - A town with its state, its ZIP code, a remark or a stray mark:
  *     `SILVER CITY, NM`, `MIDKIFF 79755`, `DRAPER CITY (SL CO)`, `HOLLISTER,`.
@@ -37,6 +39,8 @@ const NUMBERED = 'AVE?|AVENUE|ST|STREET|RD|ROAD|CT|COURT|PL|PLACE|LN|LANE|DR|DRI
 const SIDE = 'N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST'
 
 const UNIT_KIND = '^(?:apt|ste|suite|rm|trlr|lot|unit|bldg) +(\\S+ +\\S.*)$'
+/** Carrollton in Texas lists its blocks among its houses: `Block Luna Road` (#430). Elsewhere it is a name: Block Island Road. */
+const BLOCK = `region = 'TX' AND regexp_matches(locality, '(^| )carrollton$', 'i') AND regexp_matches(street, '^block +\\S+ +\\S', 'i')`
 /** Missouri's saint. */
 const SAINTE = '^ste +(genevieve|marie|anne)\\b'
 
@@ -46,6 +50,7 @@ const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || 
       AND NOT regexp_matches(${rest}, '^(${NUMBERED})\\b|^(${SIDE}) \\S+$', 'i')
     THEN ${rest}
     WHEN region = 'MO' AND regexp_matches(street, '${UNIT_KIND}', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i') THEN regexp_extract(street, '${UNIT_KIND}', 1, 'i')
+    WHEN ${BLOCK} THEN 'Unnamed Road'
     WHEN ends_with(street, '*') THEN rtrim(street, '* ')
     WHEN regexp_matches(street, '\\S\\([A-Z .]+\\)$') THEN regexp_replace(street, '\\([A-Z .]+\\)$', '')
     WHEN regexp_matches(street, '\\b(highway|hwy) (highway|hwy) \\d', 'i') THEN regexp_replace(street, '\\b(highway|hwy) (highway|hwy) ', 'Highway ', 'i') ELSE street END AS street`

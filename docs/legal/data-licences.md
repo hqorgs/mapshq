@@ -623,7 +623,7 @@ Read on 2026-12-25 for S54 to S59 and S10:
   data.europa.eu, each with the licence CC BY 4.0
 - Mexico's directory of economic units (S87), read 2026-12-27: the licence in the metadata of each
   state's file, and https://www.inegi.org.mx/app/descarga/?ti=6
-- Ireland's valuation list (S86), read 2026-12-27: https://data.gov.ie/dataset/valuation-office-api and
+- Ireland's valuation list (S86), read 2026-12-28: https://data.gov.ie/dataset/valuation-office-api and
   https://tailte.ie/home/api/
 - Food hygiene register (S85), read 2026-12-27: https://ratings.food.gov.uk/terms-and-conditions and
   https://ratings.food.gov.uk/open-data

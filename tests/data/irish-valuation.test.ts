@@ -43,6 +43,21 @@ describe('Ireland\'s valuation list (#381)', () => {
     expect(read('NA - Address Not Available')).toBeNull()
   })
 
+  it('takes a note on the property from before the street, whole or cut in two (#430)', () => {
+    expect(read('12 (Gr Flr, Rear) Leeson Street Upper', 'Dublin 4')).toBe('12 | Leeson Street Upper | Dublin')
+    expect(read('Flr) Leeson Street Upper', 'Dublin 4')).toBe('- | Leeson Street Upper | Dublin')
+    expect(read('Clontarf Place) Henry Street', 'Limerick')).toBe('- | Henry Street | Limerick')
+    expect(read('(Inc. Pt. Main Street', 'Ballybunion')).toBe('- | Main Street | Ballybunion')
+    expect(read('(KNOWN LOCALLY AS MALAHIDE ROAD', 'DUBLIN 17')).toBe('- | Malahide Road | DUBLIN')
+    expect(read('7 Fl Main Street', 'Kinnegad')).toBe('7 | Main Street | Kinnegad')
+    expect(read('Gr.fl. New Antrim Street', 'Castlebar')).toBe('- | New Antrim Street | Castlebar')
+    expect(read('FLR FRONT SHOP OLIVER PLUNKETT STREET', 'MULLINGAR')).toBe('- | Oliver Plunkett Street | MULLINGAR')
+    expect(read('Local Main Street', 'Tipperary')).toBe('- | Main Street | Tipperary')
+    expect(read('!A St Lawrence Road', 'Clontarf')).toBe('1A | St Lawrence Road | Clontarf')
+    expect(read('4 Shop Street', 'Tuam')).toBe('4 | Shop Street | Tuam')
+    expect(read('9 Front Street', 'Tuam')).toBe('9 | Front Street | Tuam')
+  })
+
   it('takes no lot number of the valuer for a house', () => {
     expect(read('43.44/1    (LOCAL NO 26) TRIMGATE STREET', 'NAVAN', 'CO. MEATH')).toBe('26 | Trimgate Street | NAVAN')
     expect(read('1AD MAIN STREET', 'VIRGINIA', 'CO. CAVAN')).toBe('- | Main Street | VIRGINIA')
