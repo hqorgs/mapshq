@@ -64,8 +64,8 @@ export function parseSizeSpec(raw: string, maxWidth: number, maxHeight: number):
 export function parsePositionSpec(raw: string): { auto: true } | { auto: false, lng: number, lat: number, zoom: number } | null {
   const s = raw.trim().toLowerCase()
   if (s === 'auto') return { auto: true }
-  const parts = s.split(',')
-  if (parts.length !== 3) return null
+  const parts = s.split(',').map(p => p.trim())
+  if (parts.length !== 3 || parts.some(p => p === '')) return null
   const lng = Number(parts[0])
   const lat = Number(parts[1])
   const zoom = Number(parts[2])
@@ -111,6 +111,8 @@ export function decodeEncodedPolyline(encoded: string, precision = 5): Array<{ l
       shift += 5
     } while (b >= 0x20 && index < encoded.length)
     lat += (result & 1) !== 0 ? ~(result >> 1) : (result >> 1)
+    if (index >= encoded.length)
+      break
 
     shift = 0
     result = 0
@@ -173,10 +175,13 @@ export function parsePaths(rawValues: readonly string[]): StaticPath[] {
     }
     else {
       for (const pair of body.split(';')) {
-        const [lngS, latS] = pair.split(',')
-        const lng = Number(lngS)
-        const lat = Number(latS)
-        if (Number.isFinite(lng) && Number.isFinite(lat))
+        const trimmedPair = pair.trim()
+        if (!trimmedPair) continue
+        const parts = trimmedPair.split(',').map(s => s.trim())
+        if (parts.length !== 2 || !parts[0] || !parts[1]) continue
+        const lng = Number(parts[0])
+        const lat = Number(parts[1])
+        if (Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 85.0511)
           points.push({ lng, lat })
       }
     }

@@ -127,6 +127,8 @@ function buildMapboxContext(c: Record<string, string | null | undefined> = {}) {
     ctx.postcode = { name: c.postcode }
   if (c.city)
     ctx.place = { name: c.city }
+  if (c.district)
+    ctx.neighborhood = { name: c.district }
   if (c.street)
     ctx.street = { name: c.street }
   if (houseNumber)
@@ -209,10 +211,13 @@ export function parseMapboxDirectionsCoordinates(raw: string): Array<{ lat: numb
     return null
   const out: Array<{ lat: number, lng: number }> = []
   for (const part of parts) {
-    const pair = part.split(',').map(s => Number(s.trim()))
-    if (pair.length !== 2 || !Number.isFinite(pair[0]) || !Number.isFinite(pair[1]))
+    const rawPair = part.split(',').map(s => s.trim())
+    if (rawPair.length !== 2 || !rawPair[0] || !rawPair[1])
       return null
-    const [lng, lat] = pair as [number, number]
+    const lng = Number(rawPair[0])
+    const lat = Number(rawPair[1])
+    if (!Number.isFinite(lng) || !Number.isFinite(lat))
+      return null
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180)
       return null
     out.push({ lat, lng })

@@ -5,7 +5,7 @@ import { http } from '@stacksjs/testing'
 import { dailyCounter, flushUsage } from '../../app/Billing/meter'
 import UsageDaily from '../../app/Models/UsageDaily'
 import { GOOGLE_COMPAT_TABLE, mapGoogleAutocompleteParams, toGooglePlaceDetailsResponse } from '../../app/Support/Compat/google'
-import { MAPBOX_COMPAT_TABLE, mapMapboxParams, toMapboxFeatureCollection, toMapboxSuggestResponse } from '../../app/Support/Compat/mapbox'
+import { MAPBOX_COMPAT_TABLE, mapMapboxParams, parseMapboxDirectionsCoordinates, toMapboxFeatureCollection, toMapboxSuggestResponse } from '../../app/Support/Compat/mapbox'
 import { mapToShopifyAddress } from '../../integrations/shopify/src/field-mapper'
 import { mapToWooCommerceAddress } from '../../integrations/woocommerce/assets/woocommerce-checkout.js'
 import { freshBillingState } from '../fixtures/billing'
@@ -56,8 +56,17 @@ describe('Compatibility layers (#190 Mapbox, #191 Google) & E-Commerce Integrati
     expect(suggested!.feature_type).toBe('street')
     const [feature] = toMapboxFeatureCollection([{ ...street, properties: { ...street.properties, type: 'house' } }]).features as Array<{ properties: { feature_type: string } }>
     expect(feature!.properties.feature_type).toBe('address')
-    const place = toGooglePlaceDetailsResponse(street) as { result: { address_components: unknown[] } }
+    const place = toGooglePlaceDetailsResponse(street) as { result: { address_components: unknown[], types: string[] } }
     expect(place.result.address_components).toContainEqual({ long_name: 'United Kingdom', short_name: 'GB', types: ['country', 'political'] })
+    expect(place.result.types).toEqual(['route', 'geocode'])
+
+    // District / barangay maps into Mapbox context.neighborhood and Google sublocality_level_1, and empty directions coordinates are refused.
+    const phAddress = { id: 'mhq:address:9001:6766', text: '6766 Ayala Avenue, Brgy. San Lorenzo, Makati, Metro Manila 1226', placeType: 'address', center: { lat: 14.5547, lng: 121.0244 }, properties: { type: 'house', house_number: '6766', street: 'Ayala Avenue', district: 'Brgy. San Lorenzo', city: 'Makati', state: 'Metro Manila', postcode: '1226', country_code: 'ph' } }
+    const [phMb] = toMapboxSuggestResponse({ results: [phAddress] }).suggestions as Array<{ context: Record<string, unknown> }>
+    expect(phMb!.context.neighborhood).toEqual({ name: 'Brgy. San Lorenzo' })
+    const phGoogle = toGooglePlaceDetailsResponse(phAddress) as { result: { address_components: unknown[] } }
+    expect(phGoogle.result.address_components).toContainEqual({ long_name: 'Brgy. San Lorenzo', short_name: 'Brgy. San Lorenzo', types: ['sublocality_level_1', 'sublocality', 'political'] })
+    expect(parseMapboxDirectionsCoordinates(',;,')).toBeNull()
 
     const token = crypto.randomUUID()
     const sugRes = await http.get(`/compat/mapbox/search/searchbox/v1/suggest?q=Friedrich&country=DE&session_token=${token}&access_token=${compatKey}`)
