@@ -51,6 +51,7 @@ describe('what American registers write into the wrong column (#307)', () => {
       ['ALEXANDRIA KY', 'KY', 'ALEXANDRIA'], ['FT MITCHELL KY', 'KY', 'FT MITCHELL'], ['Allenton, WI', 'WI', 'Allenton'], ['WHEATLAND. MO', 'MO', 'WHEATLAND'], ['Clifton Me', 'ME', 'Clifton'],
       ['Manchester CDP', 'CT', 'Manchester'], ['VAIL AREA', 'CO', 'VAIL'], ['SANTA BARBARA UNINCORPORATED', 'CA', 'SANTA BARBARA'], ['Point Pleasant Boro', 'NJ', 'Point Pleasant'],
       ['Mclean', 'VA', 'MCLEAN'], ['Mckees Rocks', 'PA', 'MCKEES ROCKS'], ['Mcbh Kaneohe Bay', 'HI', 'Mcbh Kaneohe Bay'], ['OFALLON', 'MO', 'O\'FALLON'], ['Ofallon', 'IL', 'O\'FALLON'],
+      ['In', 'IN', null], ['KY', 'KY', null], ['Mo', 'MO', null],
       // Towns of their own, and a county.
       ['COLLEGE STATION', 'TX', 'COLLEGE STATION'], ['Annex', 'OR', 'Annex'], ['Atlanta', 'GA', 'Atlanta'], ['McLean', 'VA', 'McLean'], ['Mc Lean', 'VA', 'Mc Lean'], ['LAKE CO', 'CO', null], ['Mexico', 'MO', 'Mexico'], ['Bangor', null, 'Bangor'],
     ]
