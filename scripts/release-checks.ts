@@ -452,6 +452,10 @@ const checks: Check[] = [
   [412, 'oxford street', 'gb', /^Oxford Street, London W1C\b/i],
   [412, 'king street hammersmith', 'gb', /^King Street, London W6\b/i],
   [412, 'king street acton', 'gb', /^King Street, London W3\b/i],
+  [414, 'calle garcia de paredes madrid', 'es', /^Calle (de )?García de Paredes\b.*Madrid/],
+  [414, 'rue de l eglise neuilly sur seine', 'fr', /^Rue de l['’]Église\b.*Neuilly/],
+  [414, 'rue de la marche', 'fr', /^Rue de la Marche\b/],
+  [374, 'maple avenue vienna va', 'us', /^Maple Ave[^,]*, Vienna\b(?! Town)/],
   [413, 'avenida da liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
   [413, 'avenida liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
 ]

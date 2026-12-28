@@ -551,6 +551,27 @@ Only the name shown changes: search leaves these words out in Portugal, and the 
 Foursquare's records) and prints how well it does on areas it was not made from. Raise
 `CLUSTERING_VERSION` with a new list.
 
+## Accents in Spain, France, Portugal and Mexico (#414)
+
+Much of these four registers was kept in capitals without accents on its way: `Calle Jose Garcia`,
+`Rue de l'Eglise`. `app/Data/StreetAccents.ts` puts them back from lists of words that at least three
+businesses write with the same accents, and 60% of all that write them
+(`database/data/street-accents.json`). Spanish, Catalan and Galician have lists of their own, and so
+has a Spanish type where Catalan or Galician is spoken: a `Calle` of Barcelona may name a Maria or a
+María. An accent is only added. Only the name shown changes, as with Greek.
+
+A few words stay as they are, because they mean something else without the accent: `Rue de la Marche`
+is not a market (`TWO_WORDS`).
+
+The other registers are complete. Where one of them has a plain word, it is a name of its own:
+Hofackerstraße is not Hofäckerstraße.
+
+`bun scripts/street-accents.ts` makes the lists from Overture's places (licence row S48, without
+Foursquare's records) and prints how well they do on postcodes they were not made from. Of the words given an accent there, most
+businesses write 95.6% the same way in Spain, 96.9% in France, 97.5% in Portugal and 84.7% in Mexico;
+the rest are mostly names people write without theirs, such as `Jose`. Raise
+`CLUSTERING_VERSION` with new lists.
+
 ## Place names (#29, #149)
 
 GeoNames' main table names a place in English and lists its other names without saying which
