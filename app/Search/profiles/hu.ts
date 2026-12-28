@@ -7,4 +7,6 @@ export default defineProfile({
   languages: ['hu'],
   numberPosition: 'last',
   template: '{city}, {street} {number} {unit}, {postcode}',
+  // #416: 90.6-94.9% within 300 m at 300-600 m (businesses).
+  maxInterpolationGapMeters: 600,
 })

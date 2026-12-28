@@ -15,4 +15,6 @@ export default defineProfile({
   // instead of London, while outer London post towns (`Croydon`, `Harrow`) use their own areas (#412).
   cityRegions: { LONDON: 'London' },
   townName: (name, within) => within?.postcode && LONDON_POSTCODE_AREA.test(within.postcode.trim()) ? 'London' : name,
+  // #416: 90.6-94.9% within 300 m at 300-600 m (businesses).
+  maxInterpolationGapMeters: 600,
 })
