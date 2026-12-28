@@ -1,6 +1,6 @@
 /**
  * US Census TIGER/Line files: where a vintage's layers are, and how to name
- * and fetch them. Three layers are read:
+ * them. `TigerDownload.ts` fetches them. Three layers are read:
  *
  * - ADDRFEAT, address ranges (#28): one shapefile per county,
  *   `tl_<vintage>_<county FIPS>_addrfeat.zip`. Each record is one street edge
@@ -16,15 +16,12 @@
  *   mostly have one ZIP code, as a polygon. Where nobody lives there is none.
  */
 
-import { closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const TIGER_BASE_URL = 'https://www2.census.gov/geo/tiger'
 
 /** The `DataSource` TIGER/Line data is recorded under (database/data/coverage-matrix.json, ADR 0003 S34). */
 export const TIGER_SOURCE_SLUG = 'tiger-us'
-
-const ZIP_MAGIC = Buffer.from([0x50, 0x4B, 0x03, 0x04])
 
 export type TigerLayer = 'ADDRFEAT' | 'PLACE' | 'ZCTA520'
 
@@ -50,6 +47,9 @@ export function tigerFileName(vintage: string, layer: TigerLayer, code: string):
     throw new Error(`Not a ${unit} FIPS code: ${code}`)
   return `tl_${assertVintage(vintage)}_${code}_${suffix}.zip`
 }
+
+/** The name our copy of a layer's directory listing is kept under. */
+export const tigerListingName = (layer: TigerLayer): string => `${LAYERS[layer].suffix}.html`
 
 /** The FIPS codes a vintage's directory listing of one layer links to, sorted. */
 export function codesInListing(html: string, vintage: string, layer: TigerLayer): string[] {
@@ -78,109 +78,6 @@ export function codesOfStates(codes: readonly string[], states: readonly string[
   if (unknown.length)
     throw new Error(`Not US state or territory codes: ${unknown.join(', ')}`)
   return codes.filter(code => wanted.has(STATE_BY_FIPS[code.slice(0, 2)] ?? ''))
-}
-
-export interface TigerDownloadOptions {
-  vintage: string
-  layer: TigerLayer
-  /** USPS codes; every state and territory when empty. */
-  states: readonly string[]
-  /** Where the zips are kept between runs. */
-  dir: string
-  /** Downloads in flight at once. */
-  concurrency?: number
-  fetch?: typeof fetch
-  /** Pause before a file that came back as something else is asked for once more. */
-  retryMs?: number
-  onProgress?: (done: number, total: number) => void
-}
-
-export interface TigerDownloads {
-  /** One file per county (ADDRFEAT) or state (PLACE), by FIPS code, or the country's one. */
-  files: { code: string, path: string, vintage: string }[]
-  /** The files the server would not hand over in the vintage asked for, taken from the year before. */
-  older: { code: string, vintage: string }[]
-  /** How many were fetched this run, the rest being kept from an earlier one. */
-  fetched: number
-}
-
-/**
- * Downloads a layer's files of `states` for a vintage into `dir`. A file
- * already there is kept; each new one is written beside it and renamed into
- * place once complete, so an interrupted run leaves no partial zip behind.
- *
- * The Census server's firewall answers some file names it lists with a
- * "Request Rejected" page and status 200 (tl_2026_30005_addrfeat.zip on
- * 2026-12-25). So what arrives has to be a zip. One that is refused twice is
- * taken from the vintage before, under that vintage's own name, and named in
- * `older`: a county a year behind serves better than a county without ranges.
- */
-export async function downloadTigerLayer(options: TigerDownloadOptions): Promise<TigerDownloads> {
-  const get = options.fetch ?? fetch
-  const listingUrl = tigerLayerDir(options.vintage, options.layer)
-  const listing = await get(listingUrl)
-  if (!listing.ok)
-    throw new Error(`TIGER ${options.vintage}: ${listingUrl} answered ${listing.status}`)
-  const codes = codesOfStates(codesInListing(await listing.text(), options.vintage, options.layer), options.states)
-  if (!codes.length)
-    throw new Error(`TIGER ${options.vintage}: ${listingUrl} lists no ${options.layer} files${options.states.length ? ` for ${options.states.join(', ')}` : ''}`)
-  mkdirSync(options.dir, { recursive: true })
-
-  const files = codes.map(code => ({ code, path: join(options.dir, tigerFileName(options.vintage, options.layer, code)), vintage: options.vintage }))
-  const queue = files.filter(file => !isZip(file.path))
-  let done = files.length - queue.length
-  options.onProgress?.(done, files.length)
-  /** Whether the server handed over a zip, now at `path`. */
-  const download = async (vintage: string, code: string, path: string): Promise<boolean> => {
-    const url = `${tigerLayerDir(vintage, options.layer)}${tigerFileName(vintage, options.layer, code)}`
-    const response = await get(url)
-    if (!response.ok)
-      throw new Error(`TIGER ${vintage}: ${url} answered ${response.status}`)
-    const partial = `${path}.part`
-    rmSync(partial, { force: true })
-    await Bun.write(partial, response)
-    if (!isZip(partial)) {
-      rmSync(partial, { force: true })
-      return false
-    }
-    renameSync(partial, path)
-    return true
-  }
-  const before = String(Number(options.vintage) - 1)
-  const worker = async (): Promise<void> => {
-    for (let file = queue.shift(); file; file = queue.shift()) {
-      let arrived = await download(file.vintage, file.code, file.path)
-      if (!arrived) {
-        await Bun.sleep(options.retryMs ?? 5_000)
-        arrived = await download(file.vintage, file.code, file.path)
-      }
-      if (!arrived) {
-        rmSync(file.path, { force: true })
-        file.path = join(options.dir, tigerFileName(before, options.layer, file.code))
-        file.vintage = before
-        if (!isZip(file.path) && !(await download(before, file.code, file.path)))
-          throw new Error(`TIGER ${options.vintage}: the server hands over no ${options.layer} zip for ${file.code}, nor one of ${before}`)
-      }
-      options.onProgress?.(++done, files.length)
-    }
-  }
-  const fetched = queue.length
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(options.concurrency ?? 4, queue.length)) }, worker))
-  return { files, fetched, older: files.filter(file => file.vintage !== options.vintage).map(({ code, vintage }) => ({ code, vintage })) }
-}
-
-/** Whether `path` holds a zip, by its first bytes. */
-function isZip(path: string): boolean {
-  if (!existsSync(path))
-    return false
-  const head = Buffer.alloc(4)
-  const file = openSync(path, 'r')
-  try {
-    return readSync(file, head, 0, 4, 0) === 4 && head.equals(ZIP_MAGIC)
-  }
-  finally {
-    closeSync(file)
-  }
 }
 
 /** Where a vintage's files of one layer are kept between builds: `<build root>/sources/tiger/<vintage>/<layer>`. */

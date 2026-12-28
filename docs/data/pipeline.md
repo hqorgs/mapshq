@@ -242,7 +242,8 @@ is written).
   (S42, S28). The United States use the Census Bureau's TIGER/Line PLACE layer, every incorporated
   place and census-designated place, a US federal work under licence row S34, of the same vintage
   as the address ranges (`MAPS_TIGER_VINTAGE`). One zip per state is kept under
-  `<build dir>/sources/tiger/<vintage>/place/`. A country without a source passes the step
+  `<build dir>/sources/tiger/<vintage>/place/`, and for the next machine under `sources/tiger/<vintage>/`
+  beside the releases, so the Census Bureau's server is asked once for each file (#437). A country without a source passes the step
   unchanged.
 - **Names.** The PLACE name, except for consolidated governments, whose city is the part before
   the first `-`, `/` or `,` ("Nashville-Davidson metropolitan government (balance)" is Nashville,
