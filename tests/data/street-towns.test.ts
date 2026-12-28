@@ -2,13 +2,13 @@ import type { StreetTown, TownCell } from '../../app/Data/StreetTowns'
 import type { StreetImportDocument } from '../../app/Data/StreetDocument'
 import { describe, expect, it } from 'bun:test'
 import { toPlaceDocument } from '../../app/Data/Places'
-import { LEAST_STREETS, placesOfTowns, townsOfCells } from '../../app/Data/StreetTowns'
+import { divisionsNamed, LEAST_STREETS, placesOfTowns, townsOfCells } from '../../app/Data/StreetTowns'
 
 let id = 0
-const place = (name: string, country: string, lat: number, lng: number, region?: string): StreetImportDocument =>
-  toPlaceDocument({ id: ++id, name, ascii: name, alternates: [], lat, lng, feature: 'PPL', country, admin1: '', population: 5_000, timezone: '' }, region, `geonames-${country.toLowerCase()}`)
+const place = (name: string, country: string, lat: number, lng: number, region?: string, population = 5_000): StreetImportDocument =>
+  toPlaceDocument({ id: ++id, name, ascii: name, alternates: [], lat, lng, feature: 'PPL', country, admin1: '', population, timezone: '' }, region, `geonames-${country.toLowerCase()}`)
 const town = (name: string, country: string, lat: number, lng: number, over: Partial<StreetTown> = {}): StreetTown =>
-  ({ country, region: '', town: name, source: 'overture', lat, lng, streets: 100, houses: 2_000, ...over })
+  ({ country, region: '', town: name, source: 'overture', lat, lng, streets: 100, houses: 2_000, parts: [{ lat, lng }], ...over })
 const cell = (over: Partial<TownCell>): TownCell =>
   ({ country: 'FR', region: '', town: 'Saint-Martin', source: 'ban', row: 900, col: 40, lat: 45.01, lng: 2.01, streets: 10, houses: 100, ...over })
 
@@ -54,6 +54,38 @@ describe('a town no place is called (#419)', () => {
     const places = [place('Clifton', 'US', 31.78, -97.58, 'Texas'), place('Kerrville', 'US', 30.05, -99.14, 'Texas')]
     const none = ['Clifton', 'Chifton', 'Bosque County', 'Unincorporated', 'County of Bosque', '76634'].map(name => town(name, 'US', 31.78, -97.58))
     expect(placesOfTowns(none, places)).toEqual({ added: [], named: [] })
+  })
+
+  it('is the city it is named after, however far its suburbs reach', () => {
+    const [houston, cork] = [place('Houston', 'US', 29.763, -95.363, 'Texas', 2_300_000), place('Cork', 'IE', 51.898, -8.471, 'Munster', 120_000)]
+    const suburbs = town('Houston', 'US', 29.93, -95.6, { houses: 880_000, parts: [{ lat: 29.93, lng: -95.6 }, { lat: 29.76, lng: -95.36 }] })
+    // No street of these is within 20 km, but the city is larger than they are, and in the same province.
+    const far = town('Cork', 'IE', 51.7, -8.9, { streets: 9, houses: 10 })
+    expect(placesOfTowns([suburbs, far], [houston, cork, place('Clonakilty', 'IE', 51.62, -8.88, 'Munster')])).toEqual({ added: [], named: [] })
+  })
+
+  it('is no county or district, which answers for itself', () => {
+    const isDivision = divisionsNamed([{ country: 'US', code: 'US.NE.153', name: 'Sarpy County' }, { country: 'GB', name: 'East Devon District' }, { country: 'GB', code: 'GB.ENG.C3', name: 'Derby' }])
+    const { added } = placesOfTowns([town('Sarpy', 'US', 41.1, -96.1, { region: 'NE' }), town('Sarpy', 'US', 45.9, -107.1, { region: 'MT' }), town('East Devon', 'GB', 50.75, -3.2), town('City of Derby', 'GB', 52.92, -1.47)], [], isDivision)
+    expect(added.map(d => d.location[0])).toEqual([45.9])
+  })
+
+  it('is a known town by a register’s word behind it, or in the genitive', () => {
+    const [george, truseliai] = [place('St. George', 'US', 37.104, -113.584, 'Utah'), place('Trušeliai', 'LT', 55.73, 21.21)]
+    const { added, named } = placesOfTowns([town('St George', 'US', 37.104, -113.584), town('St George City', 'US', 37.06, -113.55), town('Trušelių k.', 'LT', 55.73, 21.22), town('Vilkiškių k.', 'LT', 54.6, 25.5)], [george, truseliai])
+    expect(added).toEqual([])
+    expect(named.map(n => [n.town.town, n.place.d_street]).sort()).toEqual([['St George City', 'St. George'], ['Trušelių k.', 'Trušeliai']])
+  })
+
+  it('is the large place at its middle that no street names, by whatever name', () => {
+    const { added, named } = placesOfTowns([town('\'s-Gravenhage', 'NL', 52.075, 4.3, { streets: 3_115, houses: 317_714 })], [place('Den Haag', 'NL', 52.0767, 4.2986, 'South Holland', 474_000), place('Zorgvliet', 'NL', 52.09, 4.29)])
+    expect(added).toEqual([])
+    expect(named.map(n => n.place.d_street)).toEqual(['Den Haag'])
+  })
+
+  it('is not the old village next to the new one', () => {
+    const { added } = placesOfTowns([town('Great Bradley', 'GB', 52.15, 0.44)], [place('Bradley', 'GB', 52.12, 0.48)])
+    expect(added.map(d => d.d_street)).toEqual(['Great Bradley'])
   })
 
   it('is one place however often it is written', () => {

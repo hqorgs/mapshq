@@ -166,7 +166,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     },
     sourceSlugs: country => OVERTURE_DATASETS[country.toUpperCase()] ?? [],
     checkSchemaVersion: checkOvertureSchemaVersion,
-    // Mexico: `CALLE NINGUNO`, `PRIVADA SIN NOMBRE`, `CALLE SN`; `RASGO ARROYO` is a feature (here a stream), not a street.
+    // Mexico: `CALLE NINGUNO`, `PRIVADA SIN NOMBRE` and `PRIVADA SIN NOMBRE 736`, `CALLE SN`; `RASGO ARROYO` is a feature (here a stream), not a street.
     // Not France's `Rue Sans Nom` or Italy's `Via None`: those are names.
     // Germany's `fiktiver Straßenschlüssel` is a made-up street number.
     namelessStreets: {
@@ -177,7 +177,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
       PT: '^(\\S+ )?SEM (NOME|DESIGNA[CÇ][AÃ]O)( CCI)?$',
       RS: '^NAZIV ULICE NIJE UPISAN$',
       US: US_NAMELESS_STREET,
-      MX: '^(\\S+ ){0,2}(NINGUN[OA]|SIN NOMBRE|SIN REFERENCIA|NO DISPONIBLE|NO APLICA)$|^(CALLE|AVENIDA|PRIVADA|CERRADA|ANDADOR|CALLEJÓN|CIRCUITO|CAMINO|RETORNO|PEATONAL) S/?N$|^RASGO ',
+      MX: '^(\\S+ ){0,2}(NINGUN[OA]|SIN NOMBRE|SIN REFERENCIA|NO DISPONIBLE|NO APLICA)( \\d+[A-Z]?)?$|^(CALLE|AVENIDA|PRIVADA|CERRADA|ANDADOR|CALLEJÓN|CIRCUITO|CAMINO|RETORNO|PEATONAL) S/?N$|^RASGO ',
     },
     // Of Mexico's 20,705 postcodes, 1,458 are only on addresses without a street name (2026-11-18.0).
     postcodes: {

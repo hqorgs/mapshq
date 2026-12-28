@@ -30,7 +30,7 @@ const CELL_DEG = 0.05
 /** Squares of one town lie at most this many apart: a town of the same name further off is another. */
 const REACH = 2
 
-/** A place called what the town is called, this near, is the town. */
+/** A place called what the town is called, this near to some of its streets, is the town. */
 const KNOWN_M = 20_000
 
 /** A place at a town's middle is the town, by a shorter or longer name. */
@@ -38,6 +38,15 @@ const SAME_SPOT_M = 2_000
 
 /** And one a little further off, where no street gives that place's own name. */
 const NEAR_M = 8_000
+
+/** A place at a town's middle whose own name no street gives is the town, if its importance is at most this much lower: Den Haag is 's-Gravenhage. */
+const AS_LARGE = 20_000
+
+/** Two villages, not one by two names: `Great Bradley` and `Bradley`, `Stary Dybów` and `Dybów`. */
+const APART = /^(?:great|little|new|old|north|south|east|west|upper|lower|gross|klein|neu|alt|ober|unter|nieder|nord|sud|sor|ost|vest|ovre|nedre|norra|sodra|ostra|vastra|now[aey]|star[aeiy]|wielk[aei]|mal[aeiy]|gorn[aey]|doln[aey]|donj[aei]|gornj[aei]|velik[aei]) | (?:now[aey]|star[aey]|gorn[aey]|doln[aey]|donj[aei]|gornj[aei])$/
+
+/** What a register adds to a town's own name. */
+const KIND_AFTER = / (?:city|town|borough|boro|village|plt|plantation|cdp)$/
 
 /** The streets that give one town, in one square. */
 export interface TownCell {
@@ -63,10 +72,12 @@ export interface StreetTown extends LatLng {
   source: string
   streets: number
   houses: number
+  /** The middle of each of its squares. */
+  parts: readonly LatLng[]
 }
 
 /** What a register writes in place of a town, folded. */
-const NO_TOWN = /^(?:county|co|md|rm|municipal district|regional municipality|district) |(?: |^)(?:county|counties|parish|regional district|unorgani[sz]ed|unincorporated|incorporated|unknown)$|^(?:un)?incorporated |^unorgani[sz]ed |^[\d ]+$/
+const NO_TOWN = /^(?:county|co|md|rm|municipal district|regional municipality|district) |(?: |^)(?:county|counties|parish|regional district|unorgani[sz]ed|unincorporated|incorporated|unknown|kommun)$|^(?:un)?incorporated |^unorgani[sz]ed |^centro$|^[\d ]+$/
 
 /** Opens what a place's full name adds to the one people write: `Tecámac de Felipe Villanueva`. */
 const ADDS = /^(?:a|am|an|auf|bei|d|da|de|del|der|di|do|dos|en|i|im|in|la|nad|ob|of|on|pod|pri|sous|sur|upon|v|vor) /
@@ -114,7 +125,7 @@ export function townsOfCells(cells: readonly TownCell[]): StreetTown[] {
       const { country, region, town, source, lat, lng } = fullest
       const streets = group.reduce((n, cell) => n + cell.streets, 0)
       if (streets >= LEAST_STREETS)
-        towns.push({ country, region, town, source, lat, lng, streets, houses: group.reduce((n, cell) => n + cell.houses, 0) })
+        towns.push({ country, region, town, source, lat, lng, streets, houses: group.reduce((n, cell) => n + cell.houses, 0), parts: group.map(cell => ({ lat: cell.lat, lng: cell.lng })) })
     }
   }
   return towns
@@ -165,6 +176,21 @@ class PlacesNear {
   }
 }
 
+const OF_A_DIVISION = /^(?:the )?(?:(?:royal|metropolitan|london) )?(?:city|borough|county)(?: and (?:county|city|borough))? of (?:the )?| (?:county|parish|(?:city and )?borough|district|census area|municipality)$/g
+
+/**
+ * Whether a town's name is a county's or district's: Britain's street register gives
+ * North Yorkshire for streets in no town, and Nebraska's Sarpy for its county. `divisions`
+ * are the names with their GeoNames code (`US.NE.153`), whose state has to be the town's.
+ */
+export function divisionsNamed(divisions: Iterable<{ country: string, code?: string, name: string }>): (country: string, region: string, name: string) => boolean {
+  const bare = (name: string): string => foldText(name).replace(OF_A_DIVISION, '').trim()
+  const keyOf = (country: string, region: string, name: string): string => `${country}|${country === 'US' ? region : ''}|${bare(name)}`
+  const known = new Set<string>()
+  for (const { country, code, name } of divisions) known.add(keyOf(country, code?.split('.')[1] ?? '', name))
+  return (country, region, name) => known.has(keyOf(country, region, name))
+}
+
 export interface StreetTownsResult {
   /** The towns that are places of their own. */
   added: StreetImportDocument[]
@@ -172,50 +198,108 @@ export interface StreetTownsResult {
   named: Array<{ town: StreetTown, place: StreetImportDocument }>
 }
 
-/** Gives places the names their addresses have for them, and returns the towns that no place is. */
-export function placesOfTowns(towns: readonly StreetTown[], places: readonly StreetImportDocument[]): StreetTownsResult {
-  const index = new PlacesNear(places.filter(doc => doc.kind === 'place'))
+/**
+ * Lithuania's register gives a village in the genitive, `Trušelių k.` for Trušeliai. The
+ * forms its own name can have.
+ */
+function lithuanianNames(folded: string): string[] {
+  const [, stem = '', ending = ''] = /^(.+?)(iu|io|ies|aus|es|os|u|o)(?: (?:i|ii|iii|iv|v))? (?:k|km|mstl|m|vs|glzst)$/.exec(folded) ?? []
+  const endings: Readonly<Record<string, readonly string[]>> = { iu: ['iai', 'es', 'ys', 'ios'], io: ['is', 'ys', 'ias'], ies: ['is'], aus: ['us'], es: ['e'], os: ['a'], u: ['ai', 'os', 'us'], o: ['as', 'a'] }
+  return (endings[ending] ?? []).map(end => stem + end)
+}
+
+/** People of a town by its streets. Britain's street register has no houses. */
+const peopleIn = (town: StreetTown): number => Math.max(town.houses, town.streets * 8) * PEOPLE_PER_ADDRESS
+
+const importanceOf = (town: StreetTown): number => placeImportance({ population: peopleIn(town), level: placeLevel('PPL', peopleIn(town)) })
+
+/**
+ * Gives places the names their addresses have for them, and returns the towns that no place is.
+ * `isDivision` says whether a county or district has a town's name: that answers for it.
+ */
+export function placesOfTowns(
+  towns: readonly StreetTown[],
+  places: readonly StreetImportDocument[],
+  isDivision: (country: string, region: string, name: string) => boolean = () => false,
+): StreetTownsResult {
+  const index = new PlacesNear([])
+  const byName = new Map<string, StreetImportDocument[]>()
+  const namesOf = (doc: StreetImportDocument): string[] => [...new Set([doc.name, ...doc.locality, ...doc.name_alt])]
+  const learn = (doc: StreetImportDocument): void => {
+    index.add(doc)
+    for (const name of namesOf(doc)) {
+      const key = `${doc.country}|${name}`
+      const list = byName.get(key)
+      if (list) list.push(doc)
+      else byName.set(key, [doc])
+    }
+  }
+  for (const doc of places) if (doc.kind === 'place') learn(doc)
+
   const result: StreetTownsResult = { added: [], named: [] }
-  const namesOf = (doc: StreetImportDocument): string[] => [doc.name, ...doc.locality, ...doc.name_alt]
-  // The largest first, so that of two spellings of a new town the one most streets have is the place.
-  const wanted = [...towns].sort((a, b) => b.streets - a.streets || (a.town < b.town ? -1 : 1))
   const ownStreets = new Set<StreetImportDocument>()
+  /** The places called one of `names` that some street of the town is near. */
+  const called = (town: StreetTown, names: readonly string[]): StreetImportDocument[] =>
+    [...new Set(names.flatMap(name => byName.get(`${town.country}|${name}`) ?? []))]
+      .filter(doc => town.parts.some(part => haversineMeters(part, { lat: doc.location[0], lng: doc.location[1] }) <= KNOWN_M))
+
+  // The largest first, so that of two spellings of a new town the one most streets have is the place.
   const unknown: Array<{ town: StreetTown, forms: string[] }> = []
-  for (const town of wanted) {
+  for (const town of [...towns].sort((a, b) => b.streets - a.streets || (a.town < b.town ? -1 : 1))) {
     const forms = placeNameForms(town.town, profileFor(town.country))
     if (!forms.length || forms.some(form => NO_TOWN.test(form)))
       continue
-    const known = index.near(town.country, town).filter(({ doc }) => namesOf(doc).some(name => forms.includes(name)))
-    for (const { doc } of known) ownStreets.add(doc)
+    const known = called(town, forms)
+    for (const doc of known) ownStreets.add(doc)
     if (!known.length)
       unknown.push({ town, forms })
   }
+  const alsoCalled = (town: StreetTown, forms: readonly string[], doc: StreetImportDocument): void => {
+    doc.name_alt = [...new Set([...doc.name_alt, ...forms])].filter(form => form !== doc.name)
+    doc.locality = [...new Set([...doc.locality, ...forms])]
+    result.named.push({ town, place: doc })
+  }
   for (const { town, forms } of unknown) {
+    // One of the towns just added, in another region's spelling.
+    if (called(town, forms).length || isDivision(town.country, town.region, forms[0]!))
+      continue
     const near = index.near(town.country, town)
-    // One of the towns just added, in another region's spelling, or a slip of a known one's name.
-    if (near.some(({ doc }) => namesOf(doc).some(name => forms.includes(name) || (name.length > 4 && oneLetterOff(name, forms[0]!)))))
+    // `St George City` is St. George, and `Trušelių k.` Trušeliai.
+    const own = called(town, [...forms.filter(form => KIND_AFTER.test(form)).map(form => form.replace(KIND_AFTER, '')), ...town.country === 'LT' ? forms.flatMap(lithuanianNames) : []])[0]
+    if (own) {
+      alsoCalled(town, forms, own)
+      continue
+    }
+    // A name in the genitive is no name to show.
+    if (town.country === 'LT' && forms.some(form => lithuanianNames(form).length))
+      continue
+    // The far side of a city, or of a Mexican municipality, whose name the city has too.
+    const region = near[0]?.doc.d_region
+    const importance = importanceOf(town)
+    if (forms.some(form => (byName.get(`${town.country}|${form}`) ?? []).some(doc => doc.d_region === region && doc.importance >= importance)))
+      continue
+    // A slip of a known one's name.
+    if (near.some(({ doc }) => namesOf(doc).some(other => other.length > 4 && oneLetterOff(other, forms[0]!))))
       continue
     let best: { doc: StreetImportDocument, length: number } | undefined
     for (const { doc, meters } of near) {
-      if (meters > NEAR_M || (meters > SAME_SPOT_M && ownStreets.has(doc)))
+      if (meters > NEAR_M || (meters > SAME_SPOT_M && (ownStreets.has(doc) || forms.some(form => APART.test(form)))))
         continue
-      for (const name of namesOf(doc)) {
-        const partOf = name.length > 2 && forms.some(form => holds(form, name))
-        const fuller = forms.some(form => name.startsWith(`${form} `) && ADDS.test(name.slice(form.length + 1)))
-        const length = partOf ? name.length : fuller ? forms[0]!.length : 0
+      for (const other of namesOf(doc)) {
+        const partOf = other.length > 2 && forms.some(form => holds(form, other))
+        const fuller = forms.some(form => other.startsWith(`${form} `) && ADDS.test(other.slice(form.length + 1)))
+        const length = partOf ? other.length : fuller ? forms[0]!.length : 0
         if (length > (best?.length ?? 0))
           best = { doc, length }
       }
     }
-    if (best) {
-      const { doc } = best
-      doc.name_alt = [...new Set([...doc.name_alt, ...forms])].filter(name => name !== doc.name)
-      doc.locality = [...new Set([...doc.locality, ...forms])]
-      result.named.push({ town, place: doc })
+    const same = best?.doc ?? near.find(({ doc, meters }) => meters <= SAME_SPOT_M * 1.5 && !ownStreets.has(doc) && doc.importance >= importance - AS_LARGE)?.doc
+    if (same) {
+      alsoCalled(town, forms, same)
       continue
     }
     const place = townPlace(town, forms, near[0]?.doc)
-    index.add(place)
+    learn(place)
     ownStreets.add(place)
     result.added.push(place)
   }
@@ -224,7 +308,6 @@ export function placesOfTowns(towns: readonly StreetTown[], places: readonly Str
 
 /** The town as a place document, in the region its nearest neighbour is in. */
 function townPlace(town: StreetTown, forms: string[], neighbour: StreetImportDocument | undefined): StreetImportDocument {
-  const population = town.houses * PEOPLE_PER_ADDRESS
   const region = neighbour?.d_region ?? town.region
   return {
     id: streetIdOfKey(`place|streets|${town.country}|${foldText(town.region)}|${foldText(town.town)}|${Math.round(town.lat)}|${Math.round(town.lng)}`).toString(),
@@ -237,7 +320,7 @@ function townPlace(town: StreetTown, forms: string[], neighbour: StreetImportDoc
     country: town.country,
     location: [town.lat, town.lng],
     bbox: [town.lng, town.lat, town.lng, town.lat],
-    importance: placeImportance({ population, level: placeLevel('PPL', population) }),
+    importance: importanceOf(town),
     n_addr: 0,
     d_street: town.town,
     d_locality: town.town,

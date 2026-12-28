@@ -77,9 +77,10 @@ import { freshWriter } from './sink'
  * 14: a Canadian county gives way to the town of the postcode, #316;
  * 15: a US address takes the ZIP code of the Census area it lies in, and a row without a region its neighbour's, #407;
  * 16: `post_town` writes McDonough, not `Mcdonough`, #374, and a town has the postcodes its businesses give, #378;
- * 17: a street written with and without its small words is one, #418).
+ * 17: a street written with and without its small words is one, #418;
+ * 18: and one with its kind in Spanish and in Catalan or Galician, #418).
  */
-export const CONFLATION_VERSION = 17
+export const CONFLATION_VERSION = 18
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75

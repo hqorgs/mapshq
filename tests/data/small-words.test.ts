@@ -26,6 +26,9 @@ describe('one street with and without its small words (#418)', () => {
     expect(withoutSmallWords('calle puente de la morena', 'ES')).toBe('calle puente morena')
     expect(withoutSmallWords('calle l esquirol', 'ES')).toBe('calle esquirol')
     expect(withoutSmallWords('carretera d esclanya', 'ES')).toBe('carretera esclanya')
+    expect(withoutSmallWords('avinguda de la diagonal', 'ES')).toBe('avenida diagonal')
+    expect(withoutSmallWords('rua', 'ES')).toBe('rua')
+    expect(withoutSmallWords('rua amoreiras', 'PT')).toBe('rua amoreiras')
   })
 
   it('keeps a letter that is the name, a cut-off end and the names of other countries', () => {
@@ -47,6 +50,7 @@ describe('one street with and without its small words (#418)', () => {
       { name: 'calle de flores', addresses: 2, spots: ['75720|9610|-49000'] },
     ], 'ES')
     expect([...joined]).toEqual([['calle de las flores', 'calle las flores']])
+    expect([...joinSmallWords([{ name: 'avinguda diagonal', addresses: 2, spots: ['08019|1|1'] }, { name: 'avenida diagonal', addresses: 9, spots: ['08019|1|1'] }], 'ES')]).toEqual([['avinguda diagonal', 'avenida diagonal']])
     expect(joinSmallWords([{ name: 'rue paix', addresses: 1, spots: ['75002|1|1'] }, { name: 'rue de la paix', addresses: 2, spots: ['75002|1|1'] }], 'FR').size).toBe(0)
   })
 
