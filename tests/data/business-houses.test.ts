@@ -72,6 +72,14 @@ describe('business addresses as house numbers (#322)', () => {
     expect(await parsed('FR', ['12 bis rue du Lot', '3, rue Pasteur'], { lat: 48.8, lon: 2.3 })).toEqual(['12BIS | rue du Lot', '3 | rue Pasteur'])
   })
 
+  it('tells a unit, a range and a numbered street behind a dash in Canada (#426)', async () => {
+    expect(await parsed('CA', ['618 - 10 Street', '17115 - 100th Avenue NW', '1202-17 Ave SW', '910-103a St SW', '5047 – 11 ST SE', '11100 - 51 Ave 601', '400 - Bayfield St'], { lat: 51, lon: -114 }))
+      .toEqual(['618 | 10 Street', '17115 | 100th Avenue NW', '1202 | 17 Ave SW', '910 | 103a St SW', '5047 | 11 ST SE', '11100 | 51 Ave 601', '400 | Bayfield St'])
+    expect(await parsed('CA', ['201-391 av Brochu', '300-330 St. Mary Avenue', '2005-928 Richards St', '101A - 2000 Credit Valley Road', '208-8128 128 St', '10-12B King St', '5-7 rue Principale', '12 Main St'], { lat: 49, lon: -97 }))
+      .toEqual(['391 | av Brochu', '330 | St. Mary Avenue', '928 | Richards St', '2000 | Credit Valley Road', '8128 | 128 St', '10 | King St', '5 | rue Principale', '12 | Main St'])
+    expect(await parsed('US', ['300-330 Main St'], { lat: 40.7, lon: -74 })).toEqual(['300 | Main St'])
+  })
+
   it('reads no name, and leaves out what is held out or Foursquare\'s, not what is closed or unsure (#382)', async () => {
     const places = join(dir, 'kept.parquet')
     const out = join(dir, 'kept-staged.parquet')
