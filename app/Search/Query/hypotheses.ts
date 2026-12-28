@@ -169,6 +169,9 @@ function stateCodeAt(tokens: TokenizedQuery['tokens']): number {
   return at > 1 && (zip || /^\d/.test(tokens[0]!.text)) && profileFor(DEFAULT_COUNTRY)!.regionCodes.has(tokens[at]!.text) ? at : -1
 }
 
+/** Unmistakably Filipino/Tagalog address tokens that identify PH even without `countries=PH` (#406). */
+const FILIPINO_MARKERS: ReadonlySet<string> = new Set(['brgy', 'bgy', 'barangay', 'purok', 'sitio'])
+
 /**
  * Which language the street words of the query are in, if any: each
  * street-type form counts for the languages that use it, weighted by how
@@ -199,6 +202,15 @@ export function queryLanguage(query: TokenizedQuery, among?: ReadonlySet<Languag
     if (token.shape !== 'word' || ti === state)
       continue
     const weight = token.partial ? 0.5 : 1
+    if (!token.partial && FILIPINO_MARKERS.has(token.text)) {
+      add(['tl'], weight)
+      continue
+    }
+    // Philippine `Blk <N> Lot <M>` / `Block <N> Lot <M>` opening or inside an address (#406).
+    if (!token.partial && (token.text === 'blk' || token.text === 'block') && tokens.slice(ti + 1, ti + 4).some(other => other.text === 'lot' || other.text === 'lt')) {
+      add(['tl'], weight)
+      continue
+    }
     const next = tokens[ti + 1]
     const joined = next && !next.partial && next.segment === token.segment ? FORM_LANGUAGES.get(`${token.text} ${next.text}`) : undefined
     if (joined) {
@@ -896,7 +908,9 @@ function isNumbered(part: readonly ClassifiedToken[], profile: CountryProfile): 
   const number = profile.numberPosition === 'first' ? part[0] : part.at(-1)
   // `28-30` are two houses: no country writes a postcode of four digits with a hyphen.
   const isRange = !!number && /^\d{1,2}-\d{1,3}$/.test(number.text) && number.text.length <= 5
-  return part.length > 1 && !!number && !!numberOf(number) && (isRange || !isFullPostcode(number, profile))
+  // In number-first countries with 4-digit postcodes (PH: `6766 Ayala Ave`), a leading number followed by a street type is the house number.
+  const streetLead = profile.numberPosition === 'first' && part.some(token => endsInType(token, profile))
+  return part.length > 1 && !!number && !!numberOf(number) && (isRange || streetLead || !isFullPostcode(number, profile))
     && part.some(token => token !== number && token.shape === 'word' && token.text.length > 1)
 }
 

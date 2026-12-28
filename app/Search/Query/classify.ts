@@ -294,7 +294,9 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
       else if (c.class === 'number' && c.role === 'marker' && !marker) marker = c
     }
     const startsSegment = current.segment > 0 && out[i - 1]?.segment !== current.segment
-    if (postcode && profile.postcode.full.test(postcode.value ?? '') && (seenNumber || startsSegment)) {
+    // In the Philippines, 4-digit postcodes follow the city/province at the end of a later segment (`Ayala Ave, Makati 1226`).
+    const phTrailingPostcode = profile.code === 'PH' && current.segment > 0 && i > 0 && out[i - 1]!.segment === current.segment && out[i - 1]!.shape === 'word' && (!next || next.segment !== current.segment)
+    if (postcode && profile.postcode.full.test(postcode.value ?? '') && (seenNumber || startsSegment || phTrailingPostcode)) {
       postcode.confidence = Math.max(postcode.confidence, 0.92)
       sortCandidates(cands)
     }
