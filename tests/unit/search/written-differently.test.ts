@@ -91,13 +91,20 @@ beforeAll(async () => {
     const { name, alt } = canonicalStreet(shown, profileFor(country)!)
     return { ...base, id, kind: 'street' as const, country, name, name_alt: alt, locality: [foldText(town)], region: [], postcodes: [foldText(postcode).replaceAll(' ', '')], importance, location: { lat, lng: 5 }, display: { street: shown, locality: town, postcode } }
   }
-  await index.import('written', ROWS.flatMap(([typed, country, shown, town, postcode], i) => {
-    // The same name as typed in another town, which is more important.
-    const name = typed.split(',')[0]!.replace(/^\d+( bis)? /, '').replace(/ \d.*$/, '')
-    return [street(String(i + 1), country, shown, town, postcode, 300_000, 40 + i / 10), street(String(i + 1001), country, name, 'Elsewhere', '99999', 600_000, 50 + i / 10)]
-  }))
+  await index.import('written', [
+    ...ROWS.flatMap(([typed, country, shown, town, postcode], i) => {
+      // The same name as typed in another town, which is more important.
+      const name = typed.split(',')[0]!.replace(/^\d+( bis)? /, '').replace(/ \d.*$/, '')
+      return [street(String(i + 1), country, shown, town, postcode, 300_000, 40 + i / 10), street(String(i + 1001), country, name, 'Elsewhere', '99999', 600_000, 50 + i / 10)]
+    }),
+    // A longer street in Canicattì that matches every typed word of `Via Carlo Alberto 133 Canicattì`, without house 133 (#363).
+    street('2001', 'IT', 'Via Generale Carlo Alberto Dalla Chiesa', 'Canicattì', '92024', 500_000, 40.5),
+  ])
   await index.activate('written')
-  const blobs = new Map(ROWS.flatMap(([, , , , , numbers], i) => [String(i + 1), String(i + 1001)].map(id => [id, encodeStreet(numbers.map((houseNumber, n) => ({ houseNumber, unit: null, postcode: null, placement: 'rooftop' as const, sourceId: 0, latE6: fromDegrees(40) + n * 100, lngE6: fromDegrees(5) })))] as const)))
+  const blobs = new Map([
+    ...ROWS.flatMap(([, , , , , numbers], i) => [String(i + 1), String(i + 1001)].map(id => [id, encodeStreet(numbers.map((houseNumber, n) => ({ houseNumber, unit: null, postcode: null, placement: 'rooftop' as const, sourceId: 0, latE6: fromDegrees(40) + n * 100, lngE6: fromDegrees(5) })))] as const)),
+    ['2001', encodeStreet([{ houseNumber: '5', unit: null, postcode: null, placement: 'rooftop' as const, sourceId: 0, latE6: fromDegrees(40.5), lngE6: fromDegrees(5) }])],
+  ])
   deps = {
     index,
     store: {
@@ -126,5 +133,20 @@ describe('an address written in another way than the register (#363)', () => {
       // The house itself, not a point estimated from others.
       expect(results[0]!.properties.accuracy).toBe('rooftop')
     })
+  })
+
+  it('finds Viale Carlo Alberto 133 in Canicattì even without a postcode when Via Generale Carlo Alberto Dalla Chiesa exists there (#363)', async () => {
+    const canicattiId = ROWS.findIndex(([typed]) => typed.includes('Via Carlo Alberto')) + 1
+    for (const q of ['Via Carlo Alberto 133 Canicattì', 'Via Carlo Alberto 133, Canicattì', 'Via Carlo Alberto 133, 92024 Canicattì']) {
+      const { results } = (await suggest({ q, params: { countries: ['IT'], limit: 5 } as never }, deps, CONFIG)).body
+      expect(results[0]?.id).toBe(`mhq:address:${canicattiId}:133`)
+      expect(results[0]!.properties.accuracy).toBe('rooftop')
+    }
+    // A house that actually lives on Via Generale Carlo Alberto Dalla Chiesa still answers it.
+    const onLonger = (await suggest({ q: 'Via Carlo Alberto 5 Canicattì', params: { countries: ['IT'], limit: 5 } as never }, deps, CONFIG)).body.results
+    expect(onLonger[0]?.id).toBe('mhq:address:2001:5')
+    // A missing house on both streets does not fabricate an address.
+    const missing = (await suggest({ q: 'Via Carlo Alberto 999 Canicattì', params: { countries: ['IT'], limit: 5 } as never }, deps, CONFIG)).body.results
+    expect(missing[0]?.id).toBe('mhq:street:2001')
   })
 })
