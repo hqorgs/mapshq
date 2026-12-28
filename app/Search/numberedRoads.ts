@@ -7,6 +7,7 @@
  * indexed under the forms people type, so no query has to be rewritten.
  */
 
+import { foldText } from './normalize'
 import { NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
 import us from './profiles/us'
 
@@ -114,4 +115,21 @@ export function numberedRoadForms(name: string, state?: string | null): string[]
     return []
   const byState = /^(?:state hwy|hwy|rte)$/.test(kind) && STATE_CODES.has(code) ? [code, `${code} hwy`] : []
   return [...WRITTEN[kind]!, ...byState].map(form => `${before}${form} ${number}${after}`).filter(form => form !== name)
+}
+
+/** What is written before a road's number, for `isRoadKind`. */
+const KINDS_WRITTEN: ReadonlySet<string> = new Set([
+  ...Object.values(WRITTEN).flat(),
+  ...[...STATE_CODES].flatMap(code => [code, `${code} hwy`, `${code} rte`, `${code} rd`]),
+  ...Object.values(us.regions).map(name => foldText(name)).flatMap(name => [`${name} hwy`, `${name} rte`, `${name} state hwy`, `${name} state rte`]),
+])
+
+/**
+ * Whether these words of a query are a kind of road, so that the number after
+ * them is the road's: `county rd`, `old us hwy`, `rm`. A house number comes
+ * before the street in the United States.
+ */
+export function isRoadKind(words: readonly string[]): boolean {
+  const text = words.join(' ')
+  return KINDS_WRITTEN.has(text.slice(BEFORE.exec(`${text} `)![0].length))
 }

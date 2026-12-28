@@ -258,6 +258,20 @@ function joinStreetType(a: Token, b: Token | undefined, opens: boolean, profile:
   ])
 }
 
+/**
+ * `rm 620 austin` and `1200 rm 620`: Texas' Ranch to Market roads, not a room
+ * (#411). A room has a house number or a street's type after it, or a street
+ * before it.
+ */
+function readRanchRoads(tokens: ClassifiedToken[], profile: CountryProfile): void {
+  const at = tokens[0]?.candidates[0]?.class === 'number' ? 1 : 0
+  const [road, number, ...after] = tokens.slice(at)
+  if (road?.text !== 'rm' || number?.segment !== road.segment || !/^\d{1,4}$/.test(number.text)
+    || after.some(token => /^\d{1,4}[a-z]?$/.test(token.text) || (profile.streetTypes.has(token.text) && token.text !== 'rd' && token.text !== 'road')))
+    return
+  road.candidates.splice(0, road.candidates.length, { class: 'word', confidence: 0.9, value: road.text })
+}
+
 export function classify(query: TokenizedQuery, profile: CountryProfile): ClassifiedQuery {
   const { tokens } = query
   const out: ClassifiedToken[] = []
@@ -273,6 +287,9 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
     }
     out.push(singleClassified(token, single(token, profile)))
   }
+
+  if (profile.code === 'US')
+    readRanchRoads(out, profile)
 
   // Context: a postcode after the house number or at the start of a later segment
   // (`Rue de la Loi 16, 1000 Bruxelles`), the value after a unit designator, and the
