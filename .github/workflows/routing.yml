@@ -15,18 +15,39 @@ jobs:
       REGION: ${{ matrix.region }}
     steps:
       - uses: actions/checkout@v4
+      # Valhalla's dependencies through Pantry, as its recipe lists them.
       - uses: pantry-pm/pantry/packages/action@main
         with:
-          packages: github.com/valhalla/valhalla gaia-gis.it/spatialite-tools
-      - name: What pantry installed
+          install: 'false'
+          packages: protobuf.dev@34.1.0 abseil.io@20250127.2 zlib.net lz4.org curl.se sqlite.org gaia-gis.it/libspatialite libgeos.org luajit.org github.com/kevinkreiser/prime_server zeromq.org zeromq.org/czmq python.org gaia-gis.it/spatialite-tools info-zip.org/unzip
+      # The archive Pantry published, until a client that accepts it is released (pantry fix/valhalla-install).
+      - name: Pantry's Valhalla
         run: |
-          pantry --version; for b in valhalla_service valhalla_build_tiles valhalla_build_config valhalla_build_admins valhalla_build_timezones valhalla_build_extract spatialite spatialite_tool; do echo "$b: $(command -v $b || echo MISSING)"; done
-          f=$(command -v valhalla_service || true); [ -n "$f" ] && { head -c 300 "$f" | strings | head -12; ldd "$(readlink -f "$f")" | grep -E "not found|/usr/lib|/lib/x86" | head -20; }
-          valhalla_service --version || true
+          set -euo pipefail
+          mkdir -p $HOME/valhalla; F=binaries/github.com/valhalla/valhalla/3.9.0/linux-x86-64/github.com-valhalla-valhalla-3.9.0.tar.gz
+          curl -fsSL --retry 3 -o v.tgz https://registry.pantry.dev/$F
+          curl -fsSL https://registry.pantry.dev/binaries/github.com/valhalla/valhalla/metadata.json | python3 -I -c "import json,sys;print(json.load(sys.stdin)['versions']['3.9.0']['platforms']['linux-x86-64']['sha256']+'  v.tgz')" | sha256sum -c
+          tar xzf v.tgz -C $HOME/valhalla
+          echo "PATH: $PATH" | tr ':' '\n' | head -20; command -v python3 unzip spatialite spatialite_tool; P=$(dirname $(dirname $(command -v spatialite))); echo "root $P"; ls $P | head -40; ls $GITHUB_WORKSPACE | head
+          L=$(find $GITHUB_WORKSPACE/pantry $HOME/.pantry $HOME/.local/share/pantry -maxdepth 6 -type d -name lib 2>/dev/null | grep -v node_modules | sort -u | paste -sd: -); echo "$L" | tr ':' '\n' | head -70
+          echo "$HOME/valhalla/bin" >> $GITHUB_PATH; echo "VLIB=$HOME/valhalla/lib:$L" >> $GITHUB_ENV
+          readelf -d $HOME/valhalla/bin/valhalla_service | grep -E "RPATH|RUNPATH|NEEDED"
+          echo "--- without a library path"; ldd $HOME/valhalla/bin/valhalla_service | grep -E "not found|/usr/lib|/lib/x86" || true
+          echo "--- with it"; LD_LIBRARY_PATH="$HOME/valhalla/lib:$L" ldd $HOME/valhalla/bin/valhalla_service | grep -E "not found|/usr/lib|/lib/x86" || true
+      - name: The recipe's new health check
+        run: |
+          set -eo pipefail; export LD_LIBRARY_PATH="$VLIB"; mkdir h; cd h
+          command -v unzip spatialite spatialite_tool
+          valhalla_build_config --mjolnir-tile-dir "$PWD/tiles" --mjolnir-tile-extract "$PWD/tiles.tar" > valhalla.json
+          curl -fsSL --retry 3 -o liechtenstein.osm.pbf "https://raw.githubusercontent.com/valhalla/valhalla/3.9.0/test/data/liechtenstein-latest.osm.pbf"
+          time valhalla_build_tiles -c valhalla.json -j 2 liechtenstein.osm.pbf 2>&1 | tail -5
+          valhalla_build_extract -c valhalla.json
+          valhalla_service valhalla.json route '{"locations":[{"lat":47.1410,"lon":9.5215},{"lat":47.1650,"lon":9.5100}],"costing":"auto"}' > route.json
+          grep -q '"trip"' route.json; head -c 400 route.json
       - run: |
           set -euo pipefail
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h / | tail -1; nproc; free -g | head -2
-          mkdir -p d && cd d; N=${REGION##*/}
+          export LD_LIBRARY_PATH="$VLIB"; mkdir -p d && cd d; N=${REGION##*/}
           curl -sfL --retry 8 --retry-all-errors --retry-delay 20 --connect-timeout 20 -o r.pbf "https://download.geofabrik.de/$REGION-latest.osm.pbf"
           valhalla_build_config --mjolnir-tile-dir $PWD/tiles --mjolnir-tile-extract $PWD/tiles.tar --mjolnir-timezone $PWD/tz.sqlite --mjolnir-admin $PWD/admin.sqlite > c.json
           t() { local s=$SECONDS; "${@:2}" > log.txt 2>&1 || { tail -30 log.txt; exit 1; }; echo "| $N | $1 | $((SECONDS-s)) s |"; }
