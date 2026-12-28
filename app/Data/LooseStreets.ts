@@ -122,6 +122,11 @@ export function looseAmericanKey(key: string): string {
 /** Canada's highways by province, `NS-6` and `BC-95`, and French and English kinds of one street: `Knowlton Rd`, Chemin de Knowlton. */
 const readsCanadian = (street: string): string => street.replace(/^\s*(?:AB|BC|MB|NB|NL|NS|ON|PE|PEI|QC|SK|YT)[- ](?=\d+\b)/i, 'Highway ').replace(/\b([NS])[. ]+([EWO])\b\.?/gi, '$1$2').replace(/\bside ?road\b/i, 'Side Road')
 
+/** `Štúrova` is Ľ. Štúra's street, and `Starčevićeva` Ante Starčević's. */
+const possessor = (word: string): string => word.length > 6 ? word.replace(/(?:ov|(?<=ic)ev)a$/, 'a') : word
+/** The number a line has before the house's: `Bezděčín ev. č. 10`. */
+const OTHER_NUMBER = /\s+(?:ev\.?\s*)?č\.?\s*(?:p|e|ev)?\.?$/iu
+
 const RULES: Readonly<Record<string, Rules>> = {
   GB: { dropped: new Set(), forms: forms(BRITISH_WORDS), reads: readsBritish },
   // `Leeson Street Upper` is Upper Leeson Street.
@@ -156,11 +161,12 @@ const RULES: Readonly<Record<string, Rules>> = {
   },
   // `Hlavná` is Hlavná ulica, and `Námestie SNP` that of the Slovak national uprising.
   SK: {
-    dropped: words('ul gen generala dr doktora prof profesora akademika armadneho arm'),
-    forms: forms(['svateho: sv svatej', 'hrdinov: hrd', 'armady: arm', 'sidlisko: sidl', 'sovietskych: sov', 'ceskoslovenskej: csl cs']),
+    dropped: words('ul gen generala dr doktora prof profesora akademika armadneho arm kpt kapitana mjr majora plk plukovnika'),
+    forms: forms(['svateho: sv svatej', 'hrdinov: hrd', 'sidlisko: sidl', 'sovietskych: sov', 'ceskoslovenskej: csl cs']),
     anyOrder: 'all',
-    reads: street => street.replace(/\bslov(?:enského|\.)?\s*n[aá]r(?:odného|\.)?\s*povstania\b/iu, 'SNP'),
-    firstNames: words('milana rastislava stefana ferka frana fr vl vladimira ignaca ludo luda svetozara janka ferdisa pavla petra jonasa samuela imre juliusa alexandra viliama ivana eleny'),
+    spells: possessor,
+    reads: street => street.replace(OTHER_NUMBER, '').replace(/\bslov(?:enského|\.)?\s*n[aá]r(?:odného|\.)?\s*povstania\b/iu, 'SNP'),
+    firstNames: words('milana rastislava stefana ferka frana fr vl vladimira ignaca ludo luda svetozara janka ferdisa pavla petra jonasa samuela imre juliusa alexandra viliama ivana eleny ludvika hurbana orszagha marothy tomasa'),
   },
   // `Pikk 70` is Pikk tänav, whose kind people leave out; Pikk tee stays apart.
   EE: {
@@ -184,10 +190,11 @@ const RULES: Readonly<Record<string, Rules>> = {
   },
   // `Kralja Petra I` is the register's `Kralja Petra Prvog`; `i` is also the word for and.
   // `Osječka ul.` is the register's Osječka.
-  RS: { dropped: words('ul ulica dr doktora prof profesora generala gen i prvog'), forms: forms(['svetog: sv', 'kralja: kr', 'kneza: kn', 'vojvode: vojv']), silent: words('ul ulica'), firstNames: new Set() },
+  RS: { dropped: words('ul ulica dr doktora prof profesora generala gen i prvog'), forms: forms(['svetog: sv', 'kralja: kr', 'kneza: kn', 'vojvode: vojv']), silent: words('ul ulica'), firstNames: new Set(), spells: possessor },
   HR: {
     dropped: words('ul ulica dr doktora prof profesora generala gen bana kap kapetana'),
-    forms: forms(['svetog: sv svetoga', 'kralja: kr', 'kneza: kn', 'setaliste: set', 'obala: ob', 'hrvatske: hrv']),
+    forms: forms(['svetog: sv svetoga', 'kralja: kr', 'kneza: kn', 'setaliste: set', 'obala: ob', 'hrvatske: hrv', 'ave: av']),
+    spells: possessor,
     silent: words('ul ulica'),
     firstNames: words('rudera augusta eugena ignjata janka frane marka matije silvija'),
   },
@@ -196,14 +203,15 @@ const RULES: Readonly<Record<string, Rules>> = {
     silent: words('ul tr'),
     dropped: words('ul tr gen generala dr doktora prof profesora kpt kapitana mjr majora plk plukovnika'),
     forms: forms(['ceskoslovenske: cs csl', 'dukelskych: dukel', 'predmesti: predm', 'svateho: sv svate']),
-    reads: street => street.replace(/\s+(?:ev\.?\s*)?č\.?\s*(?:p|e|ev)?\.?$/iu, ''),
+    reads: street => street.replace(OTHER_NUMBER, ''),
+    spells: possessor,
     firstNames: words('bohuslava antonina milady aloise bedricha karoliny vitezslava jar jiriho bozeny jaroslava'),
   },
   // `Principala` is Strada Principală, and `Str. Calea Călărașilor` Calea Călărașilor.
   RO: {
-    dropped: words('str sat'),
+    dropped: words('str sat gen general generalul'),
     silent: words('str'),
-    forms: new Map(),
+    forms: forms(['gheorghe: gh ghe', 'sfantul: sf']),
     reads: street => street.replace(/\bb-?dul\b\.?|\bbld\b\.?/i, 'Bulevardul').replace(/\s+(?:bl|num[aă]rul)\.?$/iu, ''),
   },
   // Maltese and English side by side: `Carmel Str` is Triq Carmel, and `St. Lucija` Santa Luċija.
