@@ -4,8 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AddressStore } from '../../../app/Search/AddressStore'
+import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { encodeFeatureId } from '../../../app/Search/FeatureId'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { profileFor } from '../../../app/Search/profiles'
 import { readStreetDocuments } from '../../../app/Search/release'
 import { retrieve } from '../../../app/Search/retrieve'
 import { suggest } from '../../../app/Search/suggest'
@@ -22,6 +24,12 @@ const STREETS = [
   { id: '2', country: 'AT', shard: 'at', town: 'Beispieldorf', postcode: '3970', lat: 48 },
 ]
 
+/** As a build writes the name: `linden weg`. */
+const spelling = (country: string) => {
+  const { name, alt } = canonicalStreet('Lindenweg', profileFor(country)!)
+  return { name, name_alt: alt }
+}
+
 describe('a house between neighbours 445 m apart (#416)', () => {
   let dir: string
   let store: AddressStore
@@ -34,7 +42,7 @@ describe('a house between neighbours 445 m apart (#416)', () => {
       await buildAddressStore([{ id: BigInt(s.id), addresses }], { outDir: dir, shard: s.shard, verify: true })
     }
     const documents = STREETS.map(s => ({
-      id: s.id, name: 'lindenweg', name_alt: [], locality: [s.town.toLowerCase()], region: [], country: s.country, postcodes: [s.postcode],
+      id: s.id, ...spelling(s.country), locality: [s.town.toLowerCase()], region: [], country: s.country, postcodes: [s.postcode],
       location: [s.lat + 0.002, 14], bbox: [14, s.lat, 14, s.lat + 0.004], importance: 1, n_addr: 2,
       d_street: 'Lindenweg', d_locality: s.town, d_region: '', d_postcode: s.postcode, source: `overture-${s.shard}`,
     }))
