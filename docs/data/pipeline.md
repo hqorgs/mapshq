@@ -436,12 +436,15 @@ businesses count, and so do those Overture is unsure of (#382): in six countries
 register, 95 to 99% of the numbers of closed ones exist and 94% or more lie within 150 m, and those of
 low confidence do as well as the rest. Then:
 
-- The match key is the search's fold of the name. In Spain, Portugal, Italy, Mexico, Serbia and Croatia it
-  also leaves out articles and titles and reads short forms (`app/Data/LooseStreets.ts`, #408): `C. Real`
-  is Calle Real, `Rua de Timor` Rua Timor, `Ul. Kneza Miloša` Kneza Miloša. The kind of street stays.
+- The match key is the search's fold of the name. Where `app/Data/LooseStreets.ts` (#408) has rules for the
+  country it also leaves out articles and titles and reads short forms: `C. Real` is Calle Real, `Rua de
+  Timor` Rua Timor, `Ul. Kneza Miloša` Kneza Miloša, `NS-6` Highway 6. The kind of street stays.
 - A business belongs to the nearest street of its match key: within 300 m of a house of that street,
   or within 1 km of the point of a street without houses. It never makes a street, a town or a
   postcode.
+- A road of Great Britain reaches as far as OS Open Names says (`app/Data/RoadExtents.ts`, #409): a
+  business belongs to the road whose extent it lies in or is nearest to, up to 300 m away. Of two extents
+  around one business, the road with the nearer middle. The street document's `bbox` is that extent too.
 - Where the street has a register's house within 300 m, the register speaks. The business is only
   compared with it, for the report.
 - Unless the register has gaps there (#408): where it knows fewer than 80% of at least 20 numbers that

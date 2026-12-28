@@ -29,7 +29,7 @@ const WESTMINSTER = { POSTCODE_DISTRICT: 'SW1A', POPULATED_PLACE: 'City of Westm
 
 /** Two grid squares: named roads and unit postcodes, plus a place and a numbered road that are left behind. */
 const SQUARE_TQ27 = [
-  road('osgb4000000030000001', 'Downing Street', 530047, 179951, WESTMINSTER),
+  road('osgb4000000030000001', 'Downing Street', 530047, 179951, { ...WESTMINSTER, MBR_XMIN: '529950', MBR_YMIN: '179900', MBR_XMAX: '530150', MBR_YMAX: '180000' }),
   road('osgb4000000030000002', 'Horse Guards Road', 529850, 179900, WESTMINSTER),
   osRow({ ID: 'osgb4000000030000003', NAME1: 'City of Westminster', TYPE: 'populatedPlace', LOCAL_TYPE: 'Suburban Area', GEOMETRY_X: '529500', GEOMETRY_Y: '179500' }),
   osRow({ ID: 'SW1A2AA', NAME1: 'SW1A 2AA', TYPE: 'other', LOCAL_TYPE: 'Postcode', GEOMETRY_X: '530047', GEOMETRY_Y: '179951', POPULATED_PLACE: 'City of Westminster', DISTRICT_BOROUGH: 'City of Westminster', REGION: 'London', COUNTRY: 'England' }),
@@ -114,6 +114,14 @@ describe('OS Open Names (#26)', () => {
     expect(queen.lat).toBeLessThan(51.49)
     expect(queen.lon).toBeGreaterThan(-3.19)
     expect(queen.lon).toBeLessThan(-3.16)
+
+    // How far a road reaches (#409): 200 by 100 metres around Downing Street, and nothing where OS gives none.
+    const [box, none] = await Array.fromAsync(duckdbRows<Record<'south' | 'west' | 'north' | 'east', number | null>>(`SELECT south, west, north, east FROM read_parquet(${quoteSql(out)}) ORDER BY id LIMIT 2`))
+    expect((box!.north! - box!.south!) * 111_320).toBeGreaterThan(99)
+    expect((box!.north! - box!.south!) * 111_320).toBeLessThan(110)
+    expect((box!.east! - box!.west!) * 111_320 * Math.cos(51.5 * Math.PI / 180)).toBeCloseTo(200, -1)
+    expect(box!.south! < downing.lat && downing.lat < box!.north! && box!.west! < downing.lon && downing.lon < box!.east!).toBe(true)
+    expect(none).toEqual({ south: null, west: null, north: null, east: null })
 
     const postcodes = await Array.fromAsync(duckdbRows<{ name1: string, populated_place: string | null, county_unitary: string | null, lat: number, lon: number }>(
       `SELECT name1, nullif(populated_place, '') AS populated_place, nullif(county_unitary, '') AS county_unitary, lat, lon FROM read_parquet(${quoteSql(join(dir, OS_OPEN_NAMES_POSTCODES_FILE))}) ORDER BY id`,

@@ -58,6 +58,7 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import type { KnownStreets } from './KnownStreets'
 import type { LocalityPopulations } from './Populations'
 import type { Extent, PreviousStreetIds } from './PreviousStreets'
+import type { RoadExtents } from './sources/os-open-names'
 import type { StreetNames } from './StreetNames'
 import { greekStreet } from './GreekNames'
 import { IMPORTANCE_VERSION, streetImportance } from './Importance'
@@ -68,9 +69,10 @@ import { shownTown } from './PostTowns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
+import { EXTENTS_SOURCE } from './sources/os-open-names'
 
 /** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, St Charles is not also Street Charles, #266, and a street's importance counts the people of its town, not of the city its district is called after, #274; 20: a street registered as `ulica Marszałkowska` is named without its `ulica`, as other cities register theirs, #287; 21: a US street is not in a town called after its county, #290; 22: a street in Cancún and other Mexican cities is not shown under its municipality, #299, and `Plz` is Plaza in the United States; 23: a US street registered as `Xing` is also under Crossing, #301; 24: a US town is shown without its legal title, #304; 25: a US street in a county, township or borough is shown with its post town, #314, and German, Austrian and four other countries' towns without the register's additions, #316, and `CHURCH Street` and `Rue Simone VEIL` in normal case, #318; 26: a street in a former town of Toronto, Ottawa, Hamilton, Halifax, Sudbury, Chatham-Kent or Kawartha Lakes names that city, #324; 27: `P.le`, `C.da`, `Rbla.` and other short forms are stored as the full word, #329; 28: a Norwegian or Slovenian street is shown with its post office, #344; 29: `Mission Bl` is found as Mission Blvd too, #349, a US highway or county, township, private or forest road under each way its number is written, #362, #368, and streets in all of Finland's bilingual towns have both names, #364; 30: a word behind a dot is one of its own and a name without capitals gets them, #375, and a town is found without its apostrophe, #374; 31: a street with a part of town in brackets is found by its name alone, #378; 32: farm roads, and state roads under the state's full name, have their short forms, #384, and Greek names their accents, #386; 33: a street is found by the other names its businesses write, #391; 34: a Canadian highway, range road or concession under each way it is written, #399; 35: a street after a person by the short and the full name, #402; 36: a Spanish, French, Italian, Portuguese or Romanian road, and an American one named by its number alone, under each way it is written, a street with a village behind a comma by its name alone, and Vilvoorde's with the first name in front, #405). */
-export const CLUSTERING_VERSION = 36
+export const CLUSTERING_VERSION = 37
 
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
@@ -278,9 +280,10 @@ export function capitalsSql(conflated: string, types: readonly string[], out: st
  * document ids, `municipalities` (the locality table, #29) each street's
  * municipalities when the country has one, `capitals` (`capitalsSql`) the
  * places that write street names in capitals, `otherNames` what else people
- * call a street (#391).
+ * call a street (#391), `extents` how far a road known by one point reaches
+ * (#409).
  */
-export function documentsSql(conflated: string, cellmap: string, municipalities: string | undefined, capitals: string, range: DocumentRange = { from: 0n, to: null }, otherNames?: string): string {
+export function documentsSql(conflated: string, cellmap: string, municipalities: string | undefined, capitals: string, range: DocumentRange = { from: 0n, to: null }, otherNames?: string, extents?: string): string {
   const docId = 'coalesce(m.doc_id, c.street_id)'
   const inRange = `${range.from > 0n ? ` AND ${docId} >= ${range.from}` : ''}${range.to !== null ? ` AND ${docId} < ${range.to}` : ''}`
   const mu = municipalities
@@ -320,22 +323,22 @@ SELECT
   ${otherNames ? 'any_value(other.names)' : 'CAST(NULL AS VARCHAR[])'} AS other_names,
   count(a.number) AS n_addr,
   round(avg(a.lat), 7) AS lat, round(avg(a.lon), 7) AS lon,
-  min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
+  ${extents ? 'min(least(a.lon, x.west)) AS min_lon, min(least(a.lat, x.south)) AS min_lat, max(greatest(a.lon, x.east)) AS max_lon, max(greatest(a.lat, x.north)) AS max_lat' : 'min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat'},
   max(loc.n) AS locality_addresses,
   coalesce(bool_or(caps.capitals), false) AS capitals,
   -- The source behind most of the street's addresses: its credit when no house number is resolved (#44).
   mode(a.source_slug ORDER BY a.source_slug) AS source
 FROM a
 JOIN loc ON loc.country = a.country AND loc.locality_fold = a.locality_fold
-LEFT JOIN read_parquet(${quoteSql(capitals)}) caps ON caps.region IS NOT DISTINCT FROM a.region AND caps.locality_fold = a.locality_fold${municipalities ? '\nLEFT JOIN mu ON mu.street_id = a.street_id' : ''}${otherNames ? '\nLEFT JOIN other ON other.street_id = a.street_id' : ''}
+LEFT JOIN read_parquet(${quoteSql(capitals)}) caps ON caps.region IS NOT DISTINCT FROM a.region AND caps.locality_fold = a.locality_fold${municipalities ? '\nLEFT JOIN mu ON mu.street_id = a.street_id' : ''}${otherNames ? '\nLEFT JOIN other ON other.street_id = a.street_id' : ''}${extents ? `\nLEFT JOIN (SELECT id, south, west, north, east FROM read_parquet(${quoteSql(extents)})) x ON a.source_slug = ${quoteSql(EXTENTS_SOURCE)} AND x.id = a.source_id` : ''}
 GROUP BY a.doc_id
 ORDER BY a.doc_id`
 }
 
 /** Every document row of a country, sorted by id, aggregated in `documentPasses(documents, rows)`. */
-export async function* documentRows(conflated: string, cellmap: string, municipalities: string | undefined, capitals: string, documents: number, rows: number, otherNames?: string): AsyncGenerator<DocumentRow> {
+export async function* documentRows(conflated: string, cellmap: string, municipalities: string | undefined, capitals: string, documents: number, rows: number, otherNames?: string, extents?: string): AsyncGenerator<DocumentRow> {
   for (const range of documentPasses(documents, rows))
-    yield * duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities, capitals, range, otherNames))
+    yield * duckdbRows<DocumentRow>(documentsSql(conflated, cellmap, municipalities, capitals, range, otherNames, extents))
 }
 
 /**
@@ -674,6 +677,7 @@ export interface ClusterReport {
   knownStreetsSha256?: string | null
   /** Of the streets' other names (#391). Absent in reports before clustering version 33. */
   otherNamesSha256?: string | null
+  extentsSha256?: string | null
   /** Where street names in a second language came from (#257), credited by the release; null without them. */
   streetNames?: { slug: string, sha256: string, downloaded: string } | null
   /** The release whose street ids were kept (#263); null for a first release. */
@@ -709,6 +713,8 @@ export interface ClusterOptions {
   knownStreets?: KnownStreets
   /** What else people call the country's streets (#391, app/Data/OtherNames.ts). */
   otherNames?: { file: string, sha256: string, names: number }
+  /** How far the country's roads reach, where the register gives it (#409). */
+  extents?: RoadExtents
   /** The ids the previous release gave this country's streets (#263). */
   previous?: PreviousStreetIds
   onProgress?: (percent: number, message: string) => void | Promise<void>
@@ -732,6 +738,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     && (existing.populationsSha256 ?? null) === (options.populations?.sha256 ?? null)
     && (existing.knownStreetsSha256 ?? null) === (options.knownStreets?.sha256 ?? null)
     && (existing.otherNamesSha256 ?? null) === (options.otherNames?.sha256 ?? null)
+    && (existing.extentsSha256 ?? null) === (options.extents?.sha256 ?? null)
     && (existing.streetNames?.sha256 ?? null) === (options.streetNames?.sha256 ?? null)
     && (existing.previousRelease ?? null) === (options.previous?.release ?? null)
   if (existing && current && existsSync(existing.docsFile) && existsSync(existing.tier2File) && existsSync(streetOnlyFile(buildDir, country)))
@@ -827,7 +834,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     let written: { sha256: string, lines: number, bytes: number }
     if (isBilingual) {
       const collected: StreetImportDocument[] = []
-      for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn, options.otherNames?.file)) {
+      for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn, options.otherNames?.file, options.extents?.file)) {
         const doc = checkedDocument(row, options.populations, options.streetNames, options.knownStreets)
         if (!(row.street ?? '').trim()) villages++
         collected.push(doc)
@@ -852,7 +859,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
     }
     else {
       async function* lines(): AsyncGenerator<string> {
-        for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn, options.otherNames?.file)) {
+        for await (const row of documentRows(conflated, cellmap, municipalities, capitals, streetKeys + splitDocuments, rowsIn, options.otherNames?.file, options.extents?.file)) {
           const doc = checkedDocument(row, options.populations, options.streetNames, options.knownStreets)
           documents++
           addresses += doc.n_addr
@@ -882,6 +889,7 @@ export async function clusterCountry(options: ClusterOptions): Promise<{ report:
       populationsSha256: options.populations?.sha256 ?? null,
       knownStreetsSha256: options.knownStreets?.sha256 ?? null,
       otherNamesSha256: options.otherNames?.sha256 ?? null,
+      extentsSha256: options.extents?.sha256 ?? null,
       streetNames: options.streetNames ? { slug: options.streetNames.slug, sha256: options.streetNames.sha256, downloaded: options.streetNames.downloaded } : null,
       previousRelease: options.previous?.release ?? null,
       ...(options.previous ? { keptIds } : {}),

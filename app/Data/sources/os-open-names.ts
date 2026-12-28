@@ -51,7 +51,17 @@ export const OS_OPEN_NAMES_COLUMNS = [
 ] as const
 
 /** The prepared files' names, and the Parquet metadata key that records the release. */
-export const OS_OPEN_NAMES_FILE = 'named-roads.parquet'
+/** The slug of the source whose rows have an extent (#409); their `source_id` is the file's `id`. */
+export const EXTENTS_SOURCE = 'os-open-names-gb'
+
+/** How far a country's roads reach: Parquet with `id`, `south`, `west`, `north`, `east` in degrees. */
+export interface RoadExtents {
+  file: string
+  sha256: string
+}
+
+/** Named for its columns: a file prepared before the extents (#409) is not taken for this one. */
+export const OS_OPEN_NAMES_FILE = 'named-roads-extents.parquet'
 export const OS_OPEN_NAMES_POSTCODES_FILE = 'postcodes.parquet'
 export const OS_OPEN_NAMES_VERSION_KEY = 'os_open_names_version'
 
@@ -155,6 +165,7 @@ async function splitToGzip(lines: AsyncGenerator<OsLine>, files: Record<'road' |
  * The DuckDB statement that turns a CSV of named roads or of unit postcodes
  * into a staged input. Both have the same columns: a postcode's NAME1 is the
  * code as written (`SW1A 2AA`), and it has no NAME2 or postcode district.
+ * A road's extent is `south`, `west`, `north` and `east` (#409).
  */
 export function osParquetSql(csv: string, out: string, version: string): string {
   const columns = `{${OS_OPEN_NAMES_COLUMNS.map(c => `'${c}': 'VARCHAR'`).join(', ')}}`
@@ -165,9 +176,11 @@ COPY (
     POSTCODE_DISTRICT AS postcode_district, POPULATED_PLACE AS populated_place,
     DISTRICT_BOROUGH AS district_borough, COUNTY_UNITARY AS county_unitary,
     REGION AS region, COUNTRY AS country_name,
-    ST_Y(p) AS lat, ST_X(p) AS lon
+    ST_Y(p) AS lat, ST_X(p) AS lon,
+    ST_YMin(e) AS south, ST_XMin(e) AS west, ST_YMax(e) AS north, ST_XMax(e) AS east
   FROM (
-    SELECT *, ST_Transform(ST_Point(CAST(GEOMETRY_X AS DOUBLE), CAST(GEOMETRY_Y AS DOUBLE)), 'EPSG:27700', 'EPSG:4326', true) AS p
+    SELECT *, ST_Transform(ST_Point(CAST(GEOMETRY_X AS DOUBLE), CAST(GEOMETRY_Y AS DOUBLE)), 'EPSG:27700', 'EPSG:4326', true) AS p,
+      ST_Transform(ST_MakeEnvelope(TRY_CAST(MBR_XMIN AS DOUBLE), TRY_CAST(MBR_YMIN AS DOUBLE), TRY_CAST(MBR_XMAX AS DOUBLE), TRY_CAST(MBR_YMAX AS DOUBLE)), 'EPSG:27700', 'EPSG:4326', true) AS e
     FROM read_csv(${quoteSql(csv)}, header = true, columns = ${columns}, quote = '"', escape = '"')
   )
   ORDER BY id
