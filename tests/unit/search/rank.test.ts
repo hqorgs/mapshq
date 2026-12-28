@@ -108,6 +108,10 @@ describe('ranking (#51)', () => {
     for (const [words, name] of [[['35th', 'ave'], '36th ave'], [['hanover', 'st'], 'canover st'], [['oxfrd', 'strret'], 'oxford street'], [['via', 'po'], 'vie po']] as const)
       expect(agreementOf(words, { name, locality: ['x'] })).toBe(0)
     expect(agreementOf(['york'], { name: 'york', locality: ['york'], country: 'US' })).toBe(1)
+    // Shortened words in town names (`Ste Genevieve` for Sainte Genevieve, #411).
+    expect(agreementOf(['22006', 'state', 'hwy', '32', 'ste', 'genevieve'], { kind: 'place', name: 'sainte genevieve', locality: ['sainte genevieve'], country: 'US' })).toBe(1)
+    expect(agreementOf(['22006', 'state', 'hwy', '32', 'ste', 'genevieve'], { kind: 'street', name: 'state hwy 32', locality: ['sainte genevieve'], display: { locality: 'Sainte Genevieve' }, country: 'US' })).toBe(1)
+    expect(agreementOf(['sault', 'ste', 'marie'], { kind: 'place', name: 'sault sainte marie', locality: ['sault sainte marie'], country: 'US' })).toBe(1)
   })
 
   it('puts a street named exactly as typed before a busier one whose type was left out (#267)', () => {
