@@ -16,13 +16,21 @@
  *   mostly have one ZIP code, as a polygon. Where nobody lives there is none.
  */
 
+import type { KeptSource } from '../KeptSources'
 import { closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { log } from '@stacksjs/logging'
+import { keptSource } from '../KeptSources'
 
 export const TIGER_BASE_URL = 'https://www2.census.gov/geo/tiger'
 
 /** The `DataSource` TIGER/Line data is recorded under (database/data/coverage-matrix.json, ADR 0003 S34). */
 export const TIGER_SOURCE_SLUG = 'tiger-us'
+
+/** Seconds to leave the server alone after each 429 in a row that does not say how long. */
+const BUSY_WAITS_S = [60, 120, 300, 600, 900]
+/** Longer than this no build waits. */
+const LONGEST_WAIT_S = 3_600
 
 const ZIP_MAGIC = Buffer.from([0x50, 0x4B, 0x03, 0x04])
 
@@ -92,6 +100,9 @@ export interface TigerDownloadOptions {
   fetch?: typeof fetch
   /** Pause before a file that came back as something else is asked for once more. */
   retryMs?: number
+  /** Our own copy of a file (app/Data/KeptSources.ts); null for none. */
+  kept?: (vintage: string, file: string) => KeptSource | null
+  sleep?: (ms: number) => Promise<unknown>
   onProgress?: (done: number, total: number) => void
 }
 
@@ -100,7 +111,7 @@ export interface TigerDownloads {
   files: { code: string, path: string, vintage: string }[]
   /** The files the server would not hand over in the vintage asked for, taken from the year before. */
   older: { code: string, vintage: string }[]
-  /** How many were fetched this run, the rest being kept from an earlier one. */
+  /** How many the server was asked for this run. The rest were here, or among our own copies. */
   fetched: number
 }
 
@@ -114,21 +125,53 @@ export interface TigerDownloads {
  * 2026-12-25). So what arrives has to be a zip. One that is refused twice is
  * taken from the vintage before, under that vintage's own name, and named in
  * `older`: a county a year behind serves better than a county without ranges.
+ *
+ * Each file is asked of the server once and then read from our own copy
+ * (#437): a build machine starts empty, and one of the thousands of county
+ * files it asked for again was answered 429 on 2026-12-28, which cost the
+ * build its United States. A 429 stops every download for as long as the
+ * server says.
  */
 export async function downloadTigerLayer(options: TigerDownloadOptions): Promise<TigerDownloads> {
-  const get = options.fetch ?? fetch
+  const kept = options.kept ?? ((vintage: string, file: string) => keptSource('tiger', vintage, file))
+  const sleep = options.sleep ?? Bun.sleep
+  /** When the server may be asked again. */
+  let quietUntil = 0
+  const get = async (url: string): Promise<Response> => {
+    for (let wait = 0; ; wait++) {
+      while (quietUntil > Date.now())
+        await sleep(quietUntil - Date.now())
+      const response = await (options.fetch ?? fetch)(url)
+      if (response.status !== 429 || wait === BUSY_WAITS_S.length)
+        return response
+      const asked = Number(response.headers.get('retry-after'))
+      const seconds = asked > 0 ? asked : BUSY_WAITS_S[wait]!
+      if (seconds > LONGEST_WAIT_S)
+        return response
+      log.warn(`TIGER ${options.vintage}: too many requests at ${url}, waiting ${seconds} s`)
+      quietUntil = Math.max(quietUntil, Date.now() + seconds * 1000)
+    }
+  }
   const listingUrl = tigerLayerDir(options.vintage, options.layer)
-  const listing = await get(listingUrl)
-  if (!listing.ok)
-    throw new Error(`TIGER ${options.vintage}: ${listingUrl} answered ${listing.status}`)
-  const codes = codesOfStates(codesInListing(await listing.text(), options.vintage, options.layer), options.states)
+  mkdirSync(options.dir, { recursive: true })
+  const listed = join(options.dir, 'listing.html')
+  const listingCopy = kept(options.vintage, `${LAYERS[options.layer].suffix}.html`)
+  const answer = await get(listingUrl)
+  let listing = answer.ok ? await answer.text() : ''
+  const listsFiles = codesInListing(listing, options.vintage, options.layer).length > 0
+  if (listsFiles)
+    await Bun.write(listed, listing)
+  else if (await listingCopy?.fetch(listed))
+    listing = await Bun.file(listed).text()
+  else if (!answer.ok)
+    throw new Error(`TIGER ${options.vintage}: ${listingUrl} answered ${answer.status}`)
+  const codes = codesOfStates(codesInListing(listing, options.vintage, options.layer), options.states)
   if (!codes.length)
     throw new Error(`TIGER ${options.vintage}: ${listingUrl} lists no ${options.layer} files${options.states.length ? ` for ${options.states.join(', ')}` : ''}`)
-  mkdirSync(options.dir, { recursive: true })
 
   const files = codes.map(code => ({ code, path: join(options.dir, tigerFileName(options.vintage, options.layer, code)), vintage: options.vintage }))
-  const queue = files.filter(file => !isZip(file.path))
-  let done = files.length - queue.length
+  const missing = files.filter(file => !isZip(file.path))
+  let done = files.length - missing.length
   options.onProgress?.(done, files.length)
   /** Whether the server handed over a zip, now at `path`. */
   const download = async (vintage: string, code: string, path: string): Promise<boolean> => {
@@ -146,27 +189,55 @@ export async function downloadTigerLayer(options: TigerDownloadOptions): Promise
     renameSync(partial, path)
     return true
   }
-  const before = String(Number(options.vintage) - 1)
-  const worker = async (): Promise<void> => {
-    for (let file = queue.shift(); file; file = queue.shift()) {
-      let arrived = await download(file.vintage, file.code, file.path)
-      if (!arrived) {
-        await Bun.sleep(options.retryMs ?? 5_000)
-        arrived = await download(file.vintage, file.code, file.path)
-      }
-      if (!arrived) {
-        rmSync(file.path, { force: true })
-        file.path = join(options.dir, tigerFileName(before, options.layer, file.code))
-        file.vintage = before
-        if (!isZip(file.path) && !(await download(before, file.code, file.path)))
-          throw new Error(`TIGER ${options.vintage}: the server hands over no ${options.layer} zip for ${file.code}, nor one of ${before}`)
-      }
-      options.onProgress?.(++done, files.length)
-    }
+  /** Whether we have our own copy, now at `path`. */
+  const fetchKept = async (vintage: string, code: string, path: string): Promise<boolean> => {
+    const partial = `${path}.part`
+    if (!await kept(vintage, tigerFileName(vintage, options.layer, code))?.fetch(partial) || !isZip(partial))
+      return false
+    renameSync(partial, path)
+    return true
   }
+  const keep = async (vintage: string, code: string, path: string): Promise<void> => {
+    await kept(vintage, tigerFileName(vintage, options.layer, code))?.keep(path)
+  }
+  const queue: typeof files = []
+  await inParallel(missing, 16, async (file) => {
+    if (await fetchKept(file.vintage, file.code, file.path))
+      options.onProgress?.(++done, files.length)
+    else
+      queue.push(file)
+  })
+  queue.sort((a, b) => a.code < b.code ? -1 : 1)
+  const before = String(Number(options.vintage) - 1)
   const fetched = queue.length
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(options.concurrency ?? 4, queue.length)) }, worker))
+  await inParallel(queue, options.concurrency ?? 4, async (file) => {
+    let arrived = await download(file.vintage, file.code, file.path)
+    if (!arrived) {
+      await sleep(options.retryMs ?? 5_000)
+      arrived = await download(file.vintage, file.code, file.path)
+    }
+    if (!arrived) {
+      rmSync(file.path, { force: true })
+      file.path = join(options.dir, tigerFileName(before, options.layer, file.code))
+      file.vintage = before
+      if (!isZip(file.path) && !await fetchKept(before, file.code, file.path) && !await download(before, file.code, file.path))
+        throw new Error(`TIGER ${options.vintage}: the server hands over no ${options.layer} zip for ${file.code}, nor one of ${before}`)
+    }
+    await keep(file.vintage, file.code, file.path)
+    options.onProgress?.(++done, files.length)
+  })
+  if (listsFiles)
+    await listingCopy?.keep(listed)
   return { files, fetched, older: files.filter(file => file.vintage !== options.vintage).map(({ code, vintage }) => ({ code, vintage })) }
+}
+
+/** Runs `work` on every item, up to `workers` at once. */
+async function inParallel<T>(items: readonly T[], workers: number, work: (item: T) => Promise<void>): Promise<void> {
+  const rest = [...items]
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, rest.length)) }, async () => {
+    for (let item = rest.shift(); item !== undefined; item = rest.shift())
+      await work(item)
+  }))
 }
 
 /** Whether `path` holds a zip, by its first bytes. */

@@ -35,26 +35,48 @@ function wordsLeft(words: readonly string[], { document }: StreetHit, postcode: 
  * town far away says that the postcode is the mistake.
  */
 export function isAtPostcode(hit: StreetHit, reading: Hypothesis, prefix: boolean, towns?: BigTowns): boolean {
+  return atPostcode(hit, reading, prefix, towns) !== undefined
+}
+
+/**
+ * Whether the town typed beside a street that is at the postcode typed may
+ * have the street too: a small one, called by its name. Castello d'Argile
+ * has a Via Guglielmo Marconi whose postcode the register lacks, and
+ * Valsamoggia has another at that postcode. A large town is written for those
+ * around it, and there the postcode tells more (`2500 københavn` is Valby).
+ */
+export function isBesideSmallTown(hit: StreetHit, reading: Hypothesis, prefix: boolean, towns?: BigTowns): boolean {
+  const found = atPostcode(hit, reading, prefix, towns)
+  return !!found && found.town !== '' && !found.isLarge
+}
+
+/** Whether a hit found without the postcode is near one at the postcode: the same town, and not one of its name elsewhere. */
+export function isAround(hit: StreetHit, others: readonly StreetHit[]): boolean {
+  return others.some(other => other.document.country === hit.document.country && haversineMeters(other.document.location, hit.document.location) <= MAX_TOWN_METERS)
+}
+
+/** The town typed that a street at the postcode typed is not in, empty where it is, and whether that is a large one. Undefined for any other hit. */
+function atPostcode(hit: StreetHit, reading: Hypothesis, prefix: boolean, towns?: BigTowns): { town: string, isLarge: boolean } | undefined {
   const { document } = hit
   const postcode = reading.postcodeWord
   if (!postcode || document.kind !== 'street' || !document.postcodes?.includes(postcode))
-    return false
+    return undefined
   const words = reading.search.text.split(' ')
   const found = wordsLeft(words, hit, postcode, prefix)
   if (!found)
-    return false
+    return undefined
   const { left, name } = found
   if (!left.length)
-    return true
+    return { town: '', isLarge: false }
   const at = words.indexOf(postcode)
   const [first, last] = [left[0]!, left.at(-1)!]
   const together = last - first === left.length - 1
   // After the postcode, or before one that ends the line, as in `main st springfield 62701`.
   const apart = first > at ? name.every(i => i < at) : at === words.length - 1 && first > Math.max(...name)
   if (!together || !apart)
-    return false
+    return undefined
   const town = left.map(i => words[i]).join(' ')
   const whole = !prefix || last < words.length - 1
   const large = (towns?.startingWith(town, [document.country]) ?? []).filter(({ name, name_alt }) => !whole || name === town || !!name_alt?.includes(town))
-  return !large.length || large.some(({ location }) => haversineMeters(location, document.location) <= MAX_TOWN_METERS)
+  return !large.length || large.some(({ location }) => haversineMeters(location, document.location) <= MAX_TOWN_METERS) ? { town, isLarge: large.length > 0 } : undefined
 }

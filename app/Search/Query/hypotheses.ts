@@ -13,11 +13,13 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Language } from '../profiles/languages'
+import type { WithoutNeighbourhood, WordBehindNumber } from '../neighbourhood'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
 import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
+import { withoutNeighbourhood } from '../neighbourhood'
 import { foldText } from '../normalize'
 import { PROFILES, profileFor } from '../profiles'
 import { isOrdinal } from '../numberedStreets'
@@ -101,6 +103,8 @@ export interface Hypothesis {
   spokenIn?: string[]
   /** Another country whose reading asks for the same words: its short forms may be meant (#333). */
   alsoIn?: string
+  /** The searches without what may be the name of a neighbourhood, where the country writes one (`neighbourhood.ts`, #434). */
+  withoutNeighbourhood?: WithoutNeighbourhood[]
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
   classified: ClassifiedQuery
@@ -648,6 +652,8 @@ function hypothesisFrom(
   const words: string[] = []
   /** Positions in `words` the search does not ask for. */
   const optional = new Set<number>()
+  /** For each of `words`, the token it is of. */
+  const tokenOf: number[] = []
   let lastInText: ClassifiedToken | undefined
   let unit: Hypothesis['unit']
   const unitWords: string[] = []
@@ -657,6 +663,8 @@ function hypothesisFrom(
 
   const tokens = classified.tokens
   for (let i = 0; i < tokens.length; i++) {
+    while (tokenOf.length < words.length)
+      tokenOf.push(i - 1)
     if (i === reading.houseNumber?.token)
       continue
     const token = tokens[i]!
@@ -757,6 +765,17 @@ function hypothesisFrom(
   }
   if (regionCode)
     hypothesis.regionCode = regionCode
+  if (profile.neighbourhoods && reading.houseNumber) {
+    const at = (i: number): number => tokenOf[i] ?? tokens.length - 1
+    const kept = words.flatMap((word, i) => optional.has(i) ? [] : [{ word, i: at(i) }])
+    const kindOf = (word: string, i: number): WordBehindNumber['kind'] => i === reading.postcode ? 'postcode' : profile.regionShortForms.get(tokens[i]!.text) === word ? 'region' : 'word'
+    const without = withoutNeighbourhood(
+      kept.filter(({ i }) => i < reading.houseNumber!.token).map(({ word }) => word),
+      kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) })),
+    )
+    if (without.length)
+      hypothesis.withoutNeighbourhood = without
+  }
   return hypothesis
 }
 

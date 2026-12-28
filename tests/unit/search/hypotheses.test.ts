@@ -351,7 +351,8 @@ describe('query-side canonicalization', () => {
     expect(second('IT', 'via condoti 10 rome')!.search.typos).toBeUndefined()
     expect(second('IT', 'via venice 5 milan')!.search.text).toBe('via venice milano')
     expect(second('CH', 'rue du rhone 10 geneva')!.search.text).toBe('rue du rhone geneve')
-    expect(second('MX', 'avenida juarez 50 mexico city')!.search.text).toBe('ave juarez ciudad de mexico')
+    // Read as the capital at once, as `cdmx` is (#434).
+    expect(buildHypotheses('avenida juarez 50 mexico city', { countries: ['MX'] })[0]!.search.text).toBe('ave juarez ciudad de mexico')
     // Not the word that opens the line, a part of one, another country's town or one still being typed.
     for (const [country, q] of [['NL', 'den haag'], ['NL', 'den haagstraat 5 heerlen'], ['US', 'main street 10 rome'], ['AT', 'mariahilfer strasse 10 vien']] as const)
       expect(second(country, q), q).toBeUndefined()
@@ -713,6 +714,44 @@ describe('a house number in a part of its own between commas (#335)', () => {
   it('is not a postcode, a date or a street\'s own number', () => {
     for (const [q, country] of [['Via Roma, 10121 Torino', 'IT'], ['Rue de Rivoli, 75001 Paris', 'FR'], ['Nørrebrogade, 2200 København', 'DK'], ['Laugavegur, 101 Reykjavík', 'IS'], ['Hotel Sol, 5th Avenue, New York', 'US'], ['Centro, 5 de Mayo 10, Puebla', 'MX'], ['Vodičkova, Praha 1', 'CZ']] as const)
       expect([q, read(q, country)[1]]).toEqual([q, undefined])
+  })
+})
+
+describe('a number behind its sign, and with two letters (#433)', () => {
+  const read = (q: string, country: string) => {
+    const { search, houseNumber } = buildHypotheses(q, { countries: [country] })[0]!
+    return [search.text, houseNumber && houseNumber.number + houseNumber.suffix]
+  }
+
+  it('leaves the sign out of the street', () => {
+    for (const [q, country, text, number] of [
+      ['Rua 5 de Outubro Nr. 509, 4100-176 Porto', 'PT', 'rua 5 outubro 4100176 porto', '509'],
+      ['Hauptstr. Nr. 5, Berlin', 'DE', 'haupt str berlin', '5'],
+      ['Hauptstraße Hausnummer 5, Berlin', 'DE', 'haupt str berlin', '5'],
+      ['Bahnhofstrasse Nr. 5, Zürich', 'CH', 'bahnhof str zurich', '5'],
+      ['Kerkstraat nr. 5, Amsterdam', 'NL', 'kerk str amsterdam', '5'],
+      ['Via Roma nr. 5, Milano', 'IT', 'via roma milano', '5'],
+      ['Calle Mayor nr. 5, Madrid', 'ES', 'calle mayor madrid', '5'],
+      ['Storgatan nr 5, Lund', 'SE', 'stor gata lund', '5'],
+      ['rue de Rivoli n° 5, Paris', 'FR', 'rue de rivoli paris', '5'],
+      ['rue Haute N°. 5, Bruxelles', 'BE', 'rue haute bruxelles', '5'],
+    ] as const)
+      expect([q, ...read(q, country)]).toEqual([q, text, number])
+  })
+
+  it('leaves a street that starts with the same letters alone', () => {
+    expect(read('Nr. Voldgade 5, København', 'DK')).toEqual(['nr vold gata kobenhavn', '5'])
+    expect(read('Route N 10, Poitiers', 'FR')[0]).toContain('n')
+  })
+
+  it('takes two letters behind the number for a part of it', () => {
+    expect(read('Carrer d\'Anselm Clavé, 62 AB, 08186 Lliçà d\'Amunt', 'ES')).toEqual(['calle anselm clave 08186 llica amunt', '62ab'])
+    expect(read('Hauptstr. 62 ab, 10115 Berlin', 'DE')).toEqual(['haupt str 10115 berlin', '62ab'])
+    // A word of its own, a postcode's letters, a province, and one still typed.
+    expect(read('Hauptstr. 62 ab Berlin', 'DE')[1]).toBe('62')
+    expect(read('Damrak 1, 1012 AB Amsterdam', 'NL')).toEqual(['damrak 1012ab amsterdam', '1'])
+    expect(read('Calle Hidalgo 5 BC, Tijuana', 'MX')[1]).toBe('5')
+    expect(read('Hauptstr. 62 ab', 'DE')[1]).toBe('62')
   })
 })
 

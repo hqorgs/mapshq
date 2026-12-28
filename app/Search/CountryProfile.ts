@@ -177,6 +177,8 @@ export interface CountryProfile {
   readonly namedHouses: boolean
   /** Many streets are a type and a number, `Calle 60`: the number after the type is the street's, not a house's (#298). */
   readonly numberedStreets: boolean
+  /** An address names the neighbourhood before the town, which streets are not registered by (`neighbourhood.ts`, #434). */
+  readonly neighbourhoods: boolean
   /**
    * Farthest two same-parity neighbours may stand apart and still estimate a
    * missing house number between them, in metres (#416). Set only where at
@@ -277,6 +279,8 @@ export interface ProfileDefinition {
   namedHouses?: boolean
   /** See `CountryProfile.numberedStreets`. */
   numberedStreets?: boolean
+  /** See `CountryProfile.neighbourhoods`. */
+  neighbourhoods?: boolean
   /** See `CountryProfile.numberParts`. */
   numberParts?: 'point' | 'building' | 'none' | 'lot'
   /** See `CountryProfile.maxInterpolationGapMeters`. */
@@ -375,6 +379,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     registryNumbers: def.registryNumbers ?? false,
     namedHouses: def.namedHouses ?? false,
     numberedStreets: def.numberedStreets ?? false,
+    neighbourhoods: def.neighbourhoods ?? false,
     ...(def.numberParts ? { numberParts: def.numberParts } : {}),
     ...(def.maxInterpolationGapMeters !== undefined ? { maxInterpolationGapMeters: def.maxInterpolationGapMeters } : {}),
   }
