@@ -27,13 +27,25 @@ export default new Action({
       if (styleRaw !== 'light' && styleRaw !== 'dark')
         throw invalidParameter('style', 'style must be "light" or "dark"')
 
-      const posRaw = decodeURIComponent(String(request.getParam?.('position') ?? ''))
+      let posRaw: string
+      try {
+        posRaw = decodeURIComponent(String(request.getParam?.('position') ?? ''))
+      }
+      catch {
+        throw invalidParameter('position', 'position contains malformed percent-encoding')
+      }
       const pos = parsePositionSpec(posRaw)
       if (!pos)
         throw invalidParameter('position', 'position must be "lng,lat,zoom" or "auto"')
 
       // The SDK escapes the `@` of `@2x`, and leaves `.png` off.
-      const sizeRaw = decodeURIComponent(String(request.getParam?.('size') ?? ''))
+      let sizeRaw: string
+      try {
+        sizeRaw = decodeURIComponent(String(request.getParam?.('size') ?? ''))
+      }
+      catch {
+        throw invalidParameter('size', 'size contains malformed percent-encoding')
+      }
       const staticCfg = config.mapshq.static
       const size = parseSizeSpec(sizeRaw, staticCfg.maxWidth, staticCfg.maxHeight)
       if (!size)

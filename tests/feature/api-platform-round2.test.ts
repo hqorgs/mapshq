@@ -230,6 +230,19 @@ describe('Bounded concurrency on bulk endpoints', () => {
     const badUri = await http.get('/v1/postcodes/US/%E0%A4%A', { headers: { 'X-MapsHQ-Key': paidAllKey } })
     expect(badUri.status).toBe(400)
     expect((await badUri.json() as { code: string, param?: string })).toMatchObject({ code: 'invalid_parameter', param: 'code' })
+
+    for (const [path, param] of [
+      ['/compat/mapbox/search/searchbox/v1/retrieve/%E0%A4%A', 'id'],
+      ['/compat/mapbox/directions/v5/mapbox/driving/%E0%A4%A', 'coordinates'],
+      ['/v1/fonts/%E0%A4%A/0-255.pbf', 'fontstack'],
+      ['/v1/fonts/Inter/%E0%A4%A.pbf', 'range'],
+      ['/v1/static/light/%E0%A4%A/400x300.png', 'position'],
+      ['/v1/static/light/0,0,5/%E0%A4%A', 'size'],
+    ] as const) {
+      const res = await http.get(path, { headers: { 'X-MapsHQ-Key': paidAllKey } })
+      expect(res.status, path).toBe(400)
+      expect((await res.json() as { code: string, param?: string }), path).toMatchObject({ code: 'invalid_parameter', param })
+    }
   })
 })
 

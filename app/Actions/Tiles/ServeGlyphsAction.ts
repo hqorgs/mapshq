@@ -20,8 +20,20 @@ export default new Action({
 
   async handle(request) {
     try {
-      const rawFontstack = decodeURIComponent(String(request.getParam?.('fontstack') ?? '')).trim()
-      const rawRange = decodeURIComponent(String(request.getParam?.('range') ?? '')).trim()
+      let rawFontstack: string
+      let rawRange: string
+      try {
+        rawFontstack = decodeURIComponent(String(request.getParam?.('fontstack') ?? '')).trim()
+      }
+      catch {
+        throw invalidParameter('fontstack', 'fontstack contains malformed percent-encoding')
+      }
+      try {
+        rawRange = decodeURIComponent(String(request.getParam?.('range') ?? '')).trim()
+      }
+      catch {
+        throw invalidParameter('range', 'range contains malformed percent-encoding')
+      }
       if (!rawFontstack)
         throw invalidParameter('fontstack', 'fontstack is required')
       if (!rawRange.endsWith('.pbf'))

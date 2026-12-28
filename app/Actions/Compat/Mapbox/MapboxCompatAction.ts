@@ -68,7 +68,13 @@ export default new Action({
       }
 
       if (path.includes('/retrieve/')) {
-        const decodedId = decodeURIComponent(idParam)
+        let decodedId: string
+        try {
+          decodedId = decodeURIComponent(idParam)
+        }
+        catch {
+          throw invalidParameter('id', 'id contains malformed percent-encoding')
+        }
         if (config.mapshq.poi.enabled && decodedId.startsWith('mhq:poi:') && !poiEntitled(maps.entitlements))
           throw new ApiError('plan_not_entitled', `The ${maps.entitlements.plan} plan does not include points of interest; they are available on paid plans`, { upgradeUrl: upgradeUrl() })
         const params = new URLSearchParams()
@@ -119,7 +125,13 @@ export default new Action({
         const profile = mapMapboxDirectionsProfile(rawProfile)
         if (!profile)
           throw invalidParameter('profile', 'profile must be driving, driving-traffic, walking, or cycling')
-        const rawCoords = decodeURIComponent(String(request.getParam?.('coordinates') ?? ''))
+        let rawCoords: string
+        try {
+          rawCoords = decodeURIComponent(String(request.getParam?.('coordinates') ?? ''))
+        }
+        catch {
+          throw invalidParameter('coordinates', 'coordinates contains malformed percent-encoding')
+        }
         const waypoints = parseMapboxDirectionsCoordinates(rawCoords)
         if (!waypoints)
           throw invalidParameter('coordinates', 'coordinates must be at least two semicolon-separated "lng,lat" pairs')
