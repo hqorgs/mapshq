@@ -23,8 +23,15 @@ interface Rules {
   forms: ReadonlyMap<string, string>
   /** The kind of street a register leaves out. */
   silent?: ReadonlySet<string>
-  /** Registers put the family name first (`Via Capelli Carlo`): the order of the words says nothing. */
-  anyOrder?: boolean
+  /**
+   * The order of the words says nothing: of the name's, where registers put the family name first (`Via
+   * Capelli Carlo`), or of all, where the kind of street stands on either side (`W 38th Ave`, `38 Avenue W`).
+   */
+  anyOrder?: 'name' | 'all'
+  /** The name as written, before the fold takes its marks away. */
+  reads?: (street: string) => string
+  /** One spelling of a word that is written in Latin letters in more than one way. */
+  spells?: (word: string) => string
 }
 
 const words = (text: string): Set<string> => new Set(text.split(' '))
@@ -51,7 +58,52 @@ const SPANISH: Rules = {
   ]),
 }
 
+/** `St John's Road` is St Johns Road, and `64 Trinity Road 62` the houses 62 to 64 of Trinity Road. */
+const readsBritish = (street: string): string => street.replace(/(\p{L})['’`]s\b/giu, (_, last: string) => /s/i.test(last) ? last : `${last}s`).replace(/^\s*\d+[a-z]?[\s,-]+(?=\p{L}[\p{L}.]*\s+\p{L})/iu, '')
+const BRITISH_WORDS = ['north: n', 'south: s', 'east: e', 'west: w', 'green: grn', 'way: wy', 'meadow: mdw', 'meadows: mdws', 'centre: center ctr']
+
+/** Greek in Latin letters: `Chrisostomou Smirnis` is Chrysostomou Smyrnis, `Auxentiou` Afxentiou, `Irakliou` Irakleiou. */
+function spellsGreek(word: string): string {
+  return word.replace(/ou/g, 'U').replace(/([aei])[uv]/g, '$1f').replace(/ei|oi|y/g, 'i').replace(/ai/g, 'e').replace(/U/g, 'u')
+    .replace(/ph|v/g, 'f').replace(/th/g, 'T').replace(/ch|kh/g, 'h').replace(/ks/g, 'x').replace(/c/g, 'k').replace(/([a-z])\1/gi, '$1')
+}
+const GREEK: Rules = {
+  dropped: words('odos ave avenue st street leof kai and tou tis ton nou sok sokak sokagi cad caddesi'),
+  forms: forms([
+    'ag: agiou agias agios agia agion ayiou ayia ayias ayios ay', 'elevtheriou: el elevth eleftheriou elefth', 'georgiou: geor geo', 'charilaou: char', 'ethnikis: eth', 'stratigou: sgou strat strig',
+    'konstantinou: kon konst', 'grigoriou: grig', 'dimitriou: dim', 'ioannou: ioan', 'nikolaou: nik', 'vasileos: vas', 'archiepiskopou: arch archiep arh archbishop', 'papandreou: papandr', 'makariou: makarios', 'g: iii 3',
+  ]),
+  anyOrder: 'all',
+  spells: spellsGreek,
+}
+
+/** Bulgarian in Latin letters: `Maritsa` and `Marica`, `Lyapchev` and `Ljapcev`, `Dimitur` and `Dimitar`. */
+const spellsBulgarian = (word: string): string => word.replace(/sht/g, 'st').replace(/([scz])h/g, '$1').replace(/ts/g, 'c').replace(/ks/g, 'x').replace(/w/g, 'v').replace(/[yj]/g, 'i').replace(/u/g, 'a').replace(/([a-z])\1+/g, '$1')
+
+/** Canada's highways by province, `NS-6` and `BC-95`, and French and English kinds of one street: `Knowlton Rd`, Chemin de Knowlton. */
+const readsCanadian = (street: string): string => street.replace(/^\s*(?:AB|BC|MB|NB|NL|NS|ON|PE|PEI|QC|SK|YT)[- ](?=\d+\b)/i, 'Highway ').replace(/\b([NS])[. ]+([EWO])\b\.?/gi, '$1$2').replace(/\bside ?road\b/i, 'Side Road')
+
 const RULES: Readonly<Record<string, Rules>> = {
+  GB: { dropped: new Set(), forms: forms(BRITISH_WORDS), reads: readsBritish },
+  // `Leeson Street Upper` is Upper Leeson Street.
+  IE: { dropped: new Set(), forms: forms(BRITISH_WORDS), reads: readsBritish, anyOrder: 'all' },
+  GR: GREEK,
+  CY: GREEK,
+  BG: {
+    dropped: words('ul ulica ulitsa st str street no bl'),
+    forms: forms(['blvd: bul bulevard boulevard']),
+    anyOrder: 'all',
+    // The fold has no letter for this one.
+    reads: street => street.replace(/ъ/g, 'а').replace(/Ъ/g, 'А'),
+    spells: spellsBulgarian,
+  },
+  CA: {
+    dropped: words('de du des la le les l d'),
+    forms: forms(['hwy: rte route', 'rd: ch chemin', 'st: rue', 'way: wy', 'cres: cr', 'private: pvt']),
+    anyOrder: 'all',
+    reads: readsCanadian,
+    spells: word => word.replace(/^(\d+)(?:st|nd|rd|th|e|re|er)$/, '$1'),
+  },
   ES: SPANISH,
   MX: SPANISH,
   PT: {
@@ -66,7 +118,7 @@ const RULES: Readonly<Record<string, Rules>> = {
     forms: forms([
       ...ITALIAN_NUMBERS, ...ROMAN, 'localita: loc', 'santa: sta', 'san: s sant santo', 'generale: gen', 'capitano: cap', 'colonnello: col', 'monsignor: mons', 'cardinale: card cardinal', 'maresciallo: mar', 'fratelli: flli',
     ]),
-    anyOrder: true,
+    anyOrder: 'name',
   },
   // `Kralja Petra I` is the register's `Kralja Petra Prvog`; `i` is also the word for and.
   RS: { dropped: words('dr doktora prof profesora i prvog'), forms: forms(['svetog: sv', 'kralja: kr', 'kneza: kn', 'generala: gen', 'vojvode: vojv']), silent: words('ul ulica') },
@@ -94,8 +146,8 @@ export function looseStreetKey(country: string, street: string): string {
   const profile = profileFor(country)
   if (!profile)
     throw new Error(`No country profile for ${country}`)
-  const canonical = canonicalText(street, profile)
   const rules = RULES[country.toUpperCase()]
+  const canonical = canonicalText(rules?.reads?.(street) ?? street, profile)
   if (!rules)
     return canonical
 
@@ -116,6 +168,11 @@ export function looseStreetKey(country: string, street: string): string {
     const last = read.at(-1) === 'etorbidea' ? 'ave' : read.at(-1)
     if (read.length > 1 && (last === 'calle' || last === 'ave') && !kindsOf(profile).has(read[0]!))
       read = [last, ...read.slice(0, -1)]
+  }
+  if (rules.anyOrder === 'all') {
+    const name = read.filter(word => !rules.dropped.has(word)).map(word => rules.spells?.(word) ?? word)
+    // A kind alone is no street.
+    return name.length && !(name.length === 1 && kindsOf(profile).has(read.find(word => !rules.dropped.has(word))!)) ? name.toSorted().join(' ') : ''
   }
   if (rules.silent?.has(read[0]!))
     read = read.slice(1)
