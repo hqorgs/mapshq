@@ -12,6 +12,7 @@ export default defineProfile({
   name: 'Canada',
   languages: ['en', 'fr'],
   numberPosition: 'first',
+  neighbourGap: { meters: 600, within300m: 93.1 },
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   streetPostcodeArea: true,
   openingTypes: { r: 'rue' },

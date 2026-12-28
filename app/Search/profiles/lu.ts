@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Luxembourg',
   languages: ['fr', 'de', 'lb'],
   numberPosition: 'first',
+  neighbourGap: { meters: 600, within300m: 98.9 },
   template: '{number} {street} {unit}, {postcode} {city}',
   openingTypes: { r: 'rue' },
   townNames: {

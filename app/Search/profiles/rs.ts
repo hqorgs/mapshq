@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Serbia',
   languages: ['sr'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 93.4 },
   template: '{street} {number} {unit}, {postcode} {city}',
   // Cadastral municipalities of one town: `Topola (varošica)`, the town, and `Topola (selo)`, its village (#316).
   // Niš is five of them, each with its name in quotes: `Niš "Bubanj"`.

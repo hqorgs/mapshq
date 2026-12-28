@@ -1199,6 +1199,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           geometry: found?.geometry,
           streetBbox: hit.document.bbox,
           maxInterpolationGapMeters: config.maxInterpolationGapMeters,
+          neighbourGapMeters: profileFor(hit.document.country)?.neighbourGap?.meters,
         })
         const entryUnits = resolution.entry?.units
         if (h.unit && resolution.numberHit !== 'none') {

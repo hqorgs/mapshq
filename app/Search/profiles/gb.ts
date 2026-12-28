@@ -9,6 +9,7 @@ export default defineProfile({
   name: 'United Kingdom',
   languages: ['en'],
   numberPosition: 'first',
+  neighbourGap: { meters: 600, within300m: 94.0 },
   template: '{unit}, {number} {street}, {city} {postcode}',
   streetPostcodeArea: true,
   // The register names the borough (`City of Westminster`) or suburb (`Acton`, `Hammersmith`)

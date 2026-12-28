@@ -10,7 +10,7 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { benchKey } from '../Data/bench/benchKey'
 import { BENCH_PORT } from '../Data/bench/localTypesense'
-import { askAgainAfter, engineMs, judgeRecall, recallMarkdown, recallQuery, recallSampleSql } from '../Data/bench/recall'
+import { askAgainAfter, engineMs, judgeRecall, namesAddress, recallMarkdown, recallQuery, recallSampleSql } from '../Data/bench/recall'
 import { LocalSwapStage } from '../Data/bench/swapStage'
 import { duckdbExec } from '../Data/duckdb'
 
@@ -76,7 +76,8 @@ export default defineCommand((cli) => {
         for (const address of sample) {
           const asked = await ask(stage.baseUrl, key, address, true)
           const worldwide = await ask(stage.baseUrl, key, address, false)
-          rows.push({ ...address, verdict: asked.results ? judgeRecall(address, asked.results) : 'unanswered', worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs })
+          const verdict = asked.results ? judgeRecall(address, asked.results) : 'unanswered'
+          rows.push({ ...address, verdict, elsewhere: verdict !== 'house' && namesAddress(address, asked.results ?? []), worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs })
           if (rows.length % WRITE_EVERY === 0) {
             write()
             log.info(`${rows.length} of ${sample.length} addresses asked`)

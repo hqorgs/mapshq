@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Latvia',
   languages: ['lv'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 98.6 },
   namedHouses: true,
   numberParts: 'building',
   template: '{street} {number} {unit}, {city}, {postcode}',

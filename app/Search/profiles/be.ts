@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Belgium',
   languages: ['fr', 'nl', 'de'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 96.7 },
   template: '{street} {number} {unit}, {postcode} {city}',
   // bpost, "Tout sur les adresses": `Rue de la Senne 32 bte 20`, and `bus` in Dutch.
   unitStyle: 'box',

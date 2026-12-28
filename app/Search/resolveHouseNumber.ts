@@ -21,7 +21,8 @@
  * | anything else                                 | `street`       | `centroid`     |
  *
  * A parcel centroid is never `rooftop`; interpolation never mixes parities
- * and never spans more than `maxInterpolationGapMeters`. The function is
+ * and never spans more than `maxInterpolationGapMeters`, or between two
+ * houses the country's measured limit. The function is
  * pure: suggest, search and verify all call it, and so does the B5 bench.
  */
 
@@ -57,8 +58,10 @@ export interface ResolveInput {
   geometry?: readonly LatLng[] | null
   /** Street bounding box `[west, south, east, north]` (#146). */
   streetBbox?: readonly [number, number, number, number] | null
-  /** Neighbours further apart than this are not interpolated between. */
+  /** Neighbours, or a range's two ends, further apart than this are not interpolated between. */
   maxInterpolationGapMeters: number
+  /** The same for neighbours alone, where the country's profile has a measured limit (`CountryProfile.neighbourGap`, #416). */
+  neighbourGapMeters?: number
 }
 
 export interface Resolution {
@@ -248,6 +251,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     geometry: input.geometry,
     streetBbox: input.streetBbox,
     maxGapMeters: input.maxInterpolationGapMeters,
+    maxNeighbourGapMeters: input.neighbourGapMeters,
   })
   if (interpolated) {
     return {

@@ -53,7 +53,7 @@ export interface RecallAnswer {
   text: string
   center: { lat: number, lng: number }
   placeType?: string
-  properties?: { type?: string, house_number?: string | null }
+  properties?: { type?: string, house_number?: string | null, street?: string | null, postcode?: string | null }
 }
 
 /** `house`: found. `street`: its street, not the house. `other`: only answers elsewhere or of another kind. `none`: no answer. */
@@ -85,6 +85,25 @@ export function dataHasHouse(address: Pick<RecallAddress, 'country' | 'line' | '
   const asked = new Set(canonicalText(address.line, profile).split(' '))
   const length = (list: readonly string[]): number => list.reduce((sum, word) => sum + word.length, 0)
   return length(words.filter(word => asked.has(word))) >= SAME_STREET_SHARE * length(words)
+}
+
+/** A postcode without its country's letters, its spaces and a US ZIP code's last four digits. */
+const bareCode = (code: string | null | undefined, country: string): string =>
+  (code ?? '').toUpperCase().replace(/^[A-Z]{1,2}-/, '').replace(/[^A-Z\d]/g, '').slice(0, country === 'US' ? 5 : undefined)
+
+/**
+ * Whether an answer is the very address asked for, wherever it lies: its number, its street and its postcode.
+ * Where that is over 300 m from the business, the business is mostly on the map in the wrong place: the open
+ * registers place a house at its door. It is counted apart, and never as found.
+ */
+export function namesAddress(address: RecallAddress, answers: readonly RecallAnswer[]): boolean {
+  const written = new Set(digits(address.line))
+  const code = bareCode(address.postcode, address.country)
+  return code.length >= 4 && answers.some(({ properties }) => {
+    const number = digits(properties?.house_number ?? '')
+    return number.length > 0 && number.every(d => written.has(d)) && bareCode(properties?.postcode, address.country) === code
+      && dataHasHouse({ country: address.country, line: address.line, street: properties?.street ?? null, number: number[0]! })
+  })
 }
 
 /** Judged by number and position only, so a street the two sources spell differently still counts. */
@@ -134,6 +153,8 @@ export interface RecallRow extends RecallAddress {
   verdict: RecallVerdict | 'unanswered'
   /** The same address asked without saying which country it is in. */
   worldwide: RecallVerdict | 'unanswered'
+  /** An answer is this very address by number, street and postcode, but not within 300 m of the business. */
+  elsewhere: boolean
   /** The first answer's text. */
   got: string | null
   gotWorldwide: string | null
@@ -174,6 +195,8 @@ export interface RecallSummary {
   asked: number
   house: number
   street: number
+  /** Of the houses not found, those with an answer that is the very address, somewhere else than the business. */
+  elsewhere: number
   /** Houses found without the country. */
   worldwide: number
   /** Of the houses the open data has nearby, on the street asked for: how many there are, and how many were found. */
@@ -184,11 +207,12 @@ export interface RecallSummary {
 export function summarizeRecall(rows: readonly RecallRow[]): RecallSummary[] {
   const by = new Map<string, RecallSummary>()
   for (const row of rows) {
-    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, worldwide: 0, known: 0, knownFound: 0 }
+    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, elsewhere: 0, worldwide: 0, known: 0, knownFound: 0 }
     by.set(row.country, s)
     s.asked++
     if (row.verdict === 'house') s.house++
     if (row.verdict === 'street') s.street++
+    if (row.elsewhere) s.elsewhere++
     if (row.worldwide === 'house') s.worldwide++
     if (dataHasHouse(row)) {
       s.known++
@@ -204,11 +228,11 @@ export function recallMarkdown(rows: readonly RecallRow[], release: string): str
   const summary = summarizeRecall(rows)
   return `# Real addresses found, release ${release}
 
-Addresses businesses give of themselves (Overture places), asked of \`/v1/search\`. A house counts when an answer has its number within ${HOUSE_METERS} m.
+Addresses businesses give of themselves (Overture places), asked of \`/v1/search\`. A house counts when an answer has its number within ${HOUSE_METERS} m. "Same address elsewhere" has the number, street and postcode asked for, but lies farther from the business: it does not count as found, though the business is mostly what lies wrong.
 
-| Country | Asked | House found | Street only | House found without the country | The open data has the house | Of those, found |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
+| Country | Asked | House found | Street only | Same address elsewhere | House found without the country | The open data has the house | Of those, found |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.elsewhere, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
 
 Searches the API could not answer in three tries: ${rows.flatMap(r => [r.verdict, r.worldwide]).filter(v => v === 'unanswered').length} of ${rows.length * 2}.
 

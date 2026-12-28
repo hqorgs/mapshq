@@ -20,10 +20,58 @@ Adding the simplified street centreline in Tier 2's optional `geometry` table cu
 ## Guardrails verified
 
 - Parity is never mixed (`below.number % 2 === number % 2 && above.number % 2 === number % 2`).
-- Gaps wider than `maxGapMeters` (default `300 m`, measured along the centreline arc when geometry exists) refuse interpolation and fall back to the street centroid.
+- Gaps wider than `maxGapMeters` (default `300 m`, measured along the centreline arc when geometry exists) refuse interpolation and fall back to the street centroid. Two houses may be farther apart in the countries below, and only where no range covers the number.
 - Cross-locality endpoints and one-sided streets (only `below` or only `above`) refuse interpolation.
 - Every interpolated point is clamped to `[west, south, east, north]` of the street bounding box when known.
 - Interpolated placements always emit `confidence: 'interpolated'` (`accuracy: 'interpolated'` for neighbour brackets, `accuracy: 'range'` for covering TIGER/address ranges) and never `rooftop`.
+
+## How far apart two neighbours may be (#416)
+
+Each house with a neighbour of the same parity on both sides was left out and estimated from them, on a straight
+line: 51 million addresses of open registers, both neighbours with the same postcode, and 6.6 million houses known
+only from businesses (Overture 2026-12-16.0). The share that came within 300 m of the real house, by the distance
+between the neighbours:
+
+| Country | Registers, 300 to 600 m | Businesses, 300 to 600 m | Allowed |
+| --- | ---: | ---: | ---: |
+| LU | 98.9% | | 600 m |
+| EE | 98.6% | | 600 m |
+| LV | 98.6% | | 600 m |
+| NL | 97.6% | | 600 m |
+| SE | | 96.8% | 1,000 m (90.6% from 600 to 1,000 m) |
+| BE | 96.7% | | 600 m |
+| FR | 96.5% | | 600 m |
+| US | 95.8% | | 1,000 m (90.3% from 600 to 1,000 m) |
+| PL | 95.8% | | 600 m |
+| NO | 95.4% | | 600 m |
+| FI | 95.3% | | 600 m |
+| HU | | 94.9% | 600 m |
+| CH | 94.6% | | 600 m |
+| DE | 94.4% | | 600 m |
+| GB | | 94.0% | 600 m |
+| RS | 93.4% | | 600 m |
+| LT | 93.2% | | 600 m |
+| CA | 93.1% | | 600 m |
+| CY | | 92.3% | 600 m |
+| GR | | 92.0% | 600 m |
+| DK | 91.8% | | 600 m |
+| HR | 90.9% | | 600 m |
+| IT | 90.9% | 91.2% | 600 m |
+| PT | 90.5% | 88.1% | 300 m |
+| IS | 89.9% | | 300 m |
+| RO | | 89.4% | 300 m |
+| BG | | 88.1% | 300 m |
+| IE | | 85.9% | 300 m |
+| SI | 83.3% | | 300 m |
+| MX | 80.9% | 77.7% | 300 m |
+| ES | 80.7% | 90.6% | 300 m |
+| CZ | 76.3% | | 300 m |
+| GL | 74.2% | | 300 m |
+| AT | 70.2% | | 300 m |
+
+Up to 300 m apart the share is 99.0% over all registers. A farther band is allowed from 90% on, in every
+measurement of the country. Countries not in the table keep `MAPS_RESOLVE_MAX_GAP_METERS`, 300 m unless set. Ranges
+keep it everywhere: they were not measured.
 
 ## Launch-country coverage
 

@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Italy',
   languages: ['it', 'de'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 90.9 },
   // Poste Italiane's address specification: `Viale Mazzini 12/E`.
   unitStyle: 'slash',
   template: '{street} {number} {unit}, {postcode} {city}, {state}',

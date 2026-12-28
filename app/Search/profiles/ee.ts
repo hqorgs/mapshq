@@ -18,6 +18,7 @@ export default defineProfile({
   name: 'Estonia',
   languages: ['et'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 98.6 },
   namedHouses: true,
   template: '{street} {number} {unit}, {postcode} {city}',
   // The Land and Spatial Development Board's address handbook, 18.7: `Lai tn 12-21`.

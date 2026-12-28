@@ -9,11 +9,13 @@
  * 2. Covering address range (`range`) within `maxGapMeters`, along the
  *    centreline (with optional left/right side offset) or linearly between the
  *    range's endpoints.
- * 3. `null` (caller falls back to the street centroid).
+ * 3. Same-parity neighbours farther apart, up to `maxNeighbourGapMeters`, where the country's houses were
+ *    measured to lie evenly enough for it (`CountryProfile.neighbourGap`, #416).
+ * 4. `null` (caller falls back to the street centroid).
  *
  * Guardrails:
  * - Never mixes parities.
- * - Never interpolates across gaps wider than `maxGapMeters`.
+ * - Never interpolates across gaps wider than `maxGapMeters`, or `maxNeighbourGapMeters` between two houses.
  * - Never interpolates across a postcode/locality boundary when both endpoints
  *   carry different postcodes and no geometry connects them inside the gap.
  * - Never emits `rooftop` confidence.
@@ -43,6 +45,8 @@ export interface InterpolationInput {
   streetBbox?: readonly [number, number, number, number] | null
   /** Maximum gap between bracketing points or range endpoints, in metres. */
   maxGapMeters: number
+  /** The same between two houses where no range covers the number, when more than `maxGapMeters`. */
+  maxNeighbourGapMeters?: number
   /** Optional side of the street (for range records that carry a side). */
   side?: InterpolationSide
   /** Perpendicular offset from centreline when `side` is known, in metres. Default 8 m. */
@@ -302,6 +306,8 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
   const sideOffset = sideSign * (input.sideOffsetMeters ?? 8)
   const hasGeom = Boolean(geometry && geometry.length >= 2)
   let sharedCum: number[] | undefined
+  /** Between two houses farther apart than `maxGapMeters`: used only where no range covers the number. */
+  let farNeighbours: InterpolationResult | null = null
 
   // 1. Same-parity neighbours on both sides, within `maxGapMeters` and same locality.
   const crossLocality = Boolean(
@@ -331,14 +337,14 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
     else {
       gap = haversineMeters(a, b)
     }
-    if (gap <= maxGapMeters) {
+    if (gap <= Math.max(maxGapMeters, input.maxNeighbourGapMeters ?? 0)) {
       const t = (number - below.number) / (above.number - below.number)
       const placed = hasGeom
         ? { location: pointAtDistanceWithCum(geometry!, sharedCum!, paAlong + (pbAlong - paAlong) * t, 0), usedGeometry: true }
         : placeLinear(a, b, t, 0)
       // The two houses bound the answer too: a street known by one point has businesses' houses beyond it (#322).
       const location = streetBbox ? clampToBbox(placed.location, including(streetBbox, a, b)) : placed.location
-      return {
+      const between: InterpolationResult = {
         location,
         confidence: 'interpolated',
         accuracy: 'interpolated',
@@ -346,6 +352,11 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
         usedGeometry: placed.usedGeometry,
         sources: sourcesOf(below, above),
       }
+      if (gap <= maxGapMeters)
+        return between
+      // The farther limit was measured between houses of one postcode: across two it holds far less often.
+      if (below.postcode === above.postcode)
+        farNeighbours = between
     }
   }
 
@@ -399,5 +410,6 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
     }
   }
 
-  return null
+  // 3. Neighbours farther apart.
+  return farNeighbours
 }

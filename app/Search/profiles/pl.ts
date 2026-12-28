@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Poland',
   languages: ['pl'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 95.8 },
   template: '{street} {number} {unit}, {postcode} {city}',
   optionalWords: { openingType: 'ul' },
   townNames: {

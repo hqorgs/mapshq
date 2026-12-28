@@ -35,6 +35,7 @@ export default defineProfile({
   name: 'United States',
   languages: ['en'],
   numberPosition: 'first',
+  neighbourGap: { meters: 1000, within300m: 90.3 },
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   unitMark: '#',
   districtIsPlace: false,

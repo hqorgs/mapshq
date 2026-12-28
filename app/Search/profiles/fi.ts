@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Finland',
   languages: ['fi', 'sv'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 95.3 },
   template: '{street} {number} {unit}, {postcode} {city}',
   // The town of Ii, which in capitals reads as a numeral.
   townName: name => name === 'II' ? 'Ii' : name,

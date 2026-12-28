@@ -37,6 +37,7 @@ export default defineProfile({
   name: 'Lithuania',
   languages: ['lt'],
   numberPosition: 'last',
+  neighbourGap: { meters: 600, within300m: 93.2 },
   template: '{street} {number} {unit}, {postcode} {city}',
   townName: name => name.endsWith(' m.') ? TOWNS[name.slice(0, -3)] ?? name : name,
 })
