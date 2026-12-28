@@ -331,6 +331,8 @@ export const NUMBER_MARKERS: Partial<Record<Language, readonly string[]>> = {
   pl: ['nr'],
   hu: ['szam'],
   cs: ['c'],
+  sk: ['c'],
+  sl: ['st'],
   bg: ['no', 'nomer'],
   tl: ['no', 'num'],
   tr: ['no'],

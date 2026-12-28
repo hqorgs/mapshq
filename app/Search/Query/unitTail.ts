@@ -30,6 +30,8 @@ const PORTUGUESE_FLOOR = new RegExp(`^(?:(?:\\d{1,2}o|rc|cv|cave)(?:${PORTUGUESE
 const PORTUGUESE_END = /^(?:ft|fte|frt|frente|tras|traseiras)$/
 /** A house, block or entrance of a plot: `12 casa 3`, `5 bloco 2`, `9 c09` (#321). */
 const PORTUGUESE_PART = /^(?:casa|bloco|bl|entrada|ent|edificio|ed|loja|lj|hab|fracao)$/
+/** What names such a part: a number, a letter (`Loja A`) or a side (`Lj Esq`, #411). */
+const PORTUGUESE_PART_NAME = new RegExp(`^(?:\\d{1,3}[a-z]?|[a-z]|${PORTUGUESE_SIDE})$`)
 const PORTUGUESE_LINK = /^(?:de|do|da|dos|das)$/
 
 /** Stands after the flat's number and is no part of it. */
@@ -87,7 +89,7 @@ const READERS: Partial<Record<string, TailReader>> = {
     const [word, number] = rest
     const part = word?.segment === house.segment && /^[a-h]\d{1,3}$/.test(word.text)
       ? 1
-      : word && number?.segment === word.segment && PORTUGUESE_PART.test(word.text) && /^\d{1,3}[a-z]?$/.test(number.text) ? 2 : 0
+      : word && number?.segment === word.segment && PORTUGUESE_PART.test(word.text) && PORTUGUESE_PART_NAME.test(number.text) && (/^\d/.test(number.text) || !number.partial) ? 2 : 0
     return part + portugueseFlat(rest.slice(part))
   },
   // The flat after a building: `2 k-1-5`, `2 k-1 - 5` (#292). Or before the word for one: `4, 222. kab.`.

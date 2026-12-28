@@ -49,9 +49,10 @@ export function flatForm(folded: string): string {
 export function flatAsWritten(unit: string): string {
   const [first = '', ...rest] = unit.trim().split(/\s+/)
   const part = PARTS[first.toLowerCase()]
-  if (part && /^\d/.test(rest[0] ?? ''))
-    return `${part.written} ${rest[0]}${rest.length > 1 ? `, ${flatAsWritten(rest.slice(1).join(' '))}` : ''}`
   const word = (text: string): string => WRITTEN.get(text.toLowerCase()) ?? (/^\p{Lu}{3,}$/u.test(text) ? text[0] + text.slice(1).toLowerCase() : text)
+  // `LJ A`, `LJ ESQ`: a shop has a letter or a side where it has no number (#411).
+  if (part && rest[0] && (/^(?:\d.*|[a-z])$/i.test(rest[0]) || OWN.has(rest[0].toLowerCase())))
+    return `${part.written} ${rest[0].length === 1 ? rest[0].toUpperCase() : word(rest[0])}${rest.length > 1 ? `, ${flatAsWritten(rest.slice(1).join(' '))}` : ''}`
   const low = LOW_WRITTEN[LOW_FLOORS[first.toLowerCase()] ?? '']
   const floor = low ?? (rest.length && /^\d{1,2}$/.test(first) && Number(first) <= MAX_FLOOR ? `${first}º` : word(first))
   return [floor, ...rest.map(word)].join(' ')

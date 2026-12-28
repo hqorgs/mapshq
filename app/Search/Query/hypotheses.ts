@@ -27,7 +27,7 @@ import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
 import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
-import { dropNumberSign, joinNumberParts, streetsOwnNumber, withoutCrossStreets } from './numberParts'
+import { dropNumberSign, joinNumberParts, streetsOwnNumber, tidied } from './numberParts'
 import { tokenize } from './tokenize'
 import { splitFloor } from './floors'
 import { countryOfUnit, splitUnitAhead, splitUnitTail } from './unitTail'
@@ -970,7 +970,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     out.push(spokenIn ? { ...h, spokenIn } : h)
   }
 
-  const { query: joined, unit } = withoutUnit(withoutCrossStreets(query, primary!.profile), primary!.profile)
+  const { query: joined, unit } = withoutUnit(tidied(query, primary!.profile), primary!.profile)
   // Of `suite 100, 34th floor` the suite is the unit.
   const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail && !(tail.floor && h.unit?.value) ? { ...h, unit: { designator: tail.designator ?? '', value: tail.value }, unitText: tail.typed, ...(tail.floor ? { floor: true as const } : {}) } : h
   const classified = classify(joined, primary!.profile)

@@ -187,7 +187,7 @@ export function isGridNumber(text: string, next: string | undefined): boolean {
 const CROSS_STREET = /^(?:entre|entrecalles|esq|esquina)$/
 
 /** The query without the part that names the cross streets, where the street and its number stand before it (#411). */
-export function withoutCrossStreets(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+function withoutCrossStreets(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
   if (profile.code !== 'MX')
     return query
   const { tokens } = query
@@ -224,4 +224,29 @@ export function joinNumberParts(query: TokenizedQuery, profile: CountryProfile):
     return { ...query, tokens: tokens.toSpliced(i, number.length, joined).map((token, index) => ({ ...token, index })) }
   }
   return query
+}
+
+/** The query without the sector of Bucharest (`Sector 3`), whose number is no house's (#411). */
+function withoutSector(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  if (profile.code !== 'RO')
+    return query
+  const { tokens } = query
+  const at = tokens.findIndex(({ text }, i) => i > 1 && (text === 'sector' || text === 'sectorul') && /^[1-6]$/.test(tokens[i + 1]?.text ?? ''))
+  return at < 0 ? query : { ...query, tokens: tokens.toSpliced(at, 2).map((token, index) => ({ ...token, index })) }
+}
+
+/** The query with the letter that opens a later part of it written out: `Entrada por Río Guadarrama, C. Río Mesa, 1` has a calle (#411). */
+function withOpeningTypes(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  const { tokens } = query
+  const typeAt = (i: number): string | undefined => {
+    const { text, segment } = tokens[i]!
+    const next = tokens[i + 1]
+    return i > 0 && tokens[i - 1]!.segment !== segment && next?.segment === segment && /^[a-z]{2,}$/.test(next.text) ? profile.openingTypes.get(text) : undefined
+  }
+  return tokens.some((_, i) => typeAt(i)) ? { ...query, tokens: tokens.map((token, i) => ({ ...token, text: typeAt(i) ?? token.text })) } : query
+}
+
+/** The query without what an address of its country says beside the street and the town, and with its street's type. */
+export function tidied(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  return withOpeningTypes(withoutSector(withoutCrossStreets(query, profile), profile), profile)
 }

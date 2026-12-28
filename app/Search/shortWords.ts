@@ -11,6 +11,7 @@ import type { CountryProfile } from './CountryProfile'
 import type { Language } from './profiles/languages'
 import { canonicalWords } from './CountryProfile'
 import { profileFor } from './profiles'
+import { otherDays } from './streetNumerals'
 
 /** Forms of one word by language, folded, the short one first; a register may have any of them. */
 const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly string[]>>>> = {
@@ -24,11 +25,11 @@ const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly stri
   hu: [['ltp', 'lakotelep'], ['szt', 'szent'], ['dr', 'doktor'], ['gr', 'grof']],
   ro: [['sf', 'sfantul', 'sfanta', 'sfintii'], ['dr', 'doctor'], ['gen', 'general'], ['prof', 'profesor'], ['ing', 'inginer'], ['col', 'colonel'], ['cpt', 'capitan'], ['mr', 'maior'], ['lt', 'locotenent']],
   el: [['ag', 'agiou', 'agias', 'agion']],
-  en: [['gt', 'great'], ['grt', 'great'], ['upr', 'upper'], ['lwr', 'lower'], ['lr', 'lower'], ['lt', 'little'], ['lk', 'lake'], ['rnch', 'ranch'], ['nth', 'north'], ['sth', 'south'], ['twp', 'township'], ['co', 'county'], ['cr', 'county road'], ['sr', 'state route', 'state road']],
+  en: [['gt', 'great'], ['grt', 'great'], ['upr', 'upper'], ['lwr', 'lower'], ['lr', 'lower'], ['lt', 'little'], ['lk', 'lake'], ['rnch', 'ranch'], ['nth', 'north'], ['sth', 'south'], ['ste', 'sainte'], ['twp', 'township'], ['co', 'county'], ['cr', 'county road'], ['sr', 'state route', 'state road']],
   fr: [['sent', 'sentier'], ['ctre', 'centre'], ['cr', 'cours'], ['zi', 'zone industrielle'], ['gal', 'general'], ['gen', 'general'], ['mal', 'marechal'], ['cdt', 'commandant'], ['cne', 'capitaine'], ['col', 'colonel'], ['lt', 'lieutenant'], ['dr', 'docteur'], ['prof', 'professeur'], ['pdt', 'president'], ['gd', 'grand'], ['gde', 'grande'], ['pt', 'petit'], ['pte', 'petite'], ['vx', 'vieux'], ['n d', 'notre dame'], ['nd', 'notre dame'], ['2', 'deux'], ['3', 'trois'], ['4', 'quatre'], ['5', 'cinq'], ['7', 'sept'], ['9', 'neuf'], ['12', 'douze']],
   it: [['s', 'san', 'santa', 'sant'], ['f lli', 'fratelli'], ['gen', 'generale'], ['dott', 'dottor'], ['prof', 'professor'], ['cap', 'capitano'], ['col', 'colonnello'], ['mons', 'monsignor'], ['card', 'cardinale']],
   es: [['hda', 'hacienda'], ['nte', 'norte'], ['lib', 'libramiento'], ['ote', 'oriente'], ['pte', 'poniente'], ['diag', 'diagonal'], ['cam', 'camino'], ['tra', 'travesia'], ['s', 'san'], ['sta', 'santa'], ['sto', 'santo'], ['gral', 'general'], ['dr', 'doctor'], ['cap', 'capitan'], ['cmte', 'comandante'], ['ntra', 'nuestra'], ['sra', 'senora'], ['prof', 'profesor'], ['pdte', 'presidente'], ['ing', 'ingeniero'], ['lic', 'licenciado'], ['hnos', 'hermanos'], ['fco', 'francisco']],
-  pt: [['1', 'primeiro'], ['d', 'dom', 'dona'], ['poe', 'poeta'], ['s', 'sao', 'santo'], ['sta', 'santa'], ['sto', 'santo'], ['dr', 'doutor'], ['gen', 'general'], ['prof', 'professor'], ['eng', 'engenheiro'], ['alm', 'almirante'], ['mal', 'marechal'], ['n s', 'nossa senhora']],
+  pt: [['1', 'primeiro'], ['d', 'dom', 'dona'], ['poe', 'poeta'], ['s', 'sao', 'santo'], ['sta', 'santa'], ['sto', 'santo'], ['dr', 'doutor'], ['gen', 'general'], ['prof', 'professor'], ['eng', 'engenheiro'], ['alm', 'almirante'], ['mal', 'marechal'], ['pe', 'padre'], ['cel', 'coronel'], ['n s', 'nossa senhora']],
   pl: [['prym', 'prymasa'], ['sw', 'swietego', 'swietej'], ['ks', 'ksiedza'], ['bp', 'biskupa'], ['gen', 'generala'], ['marsz', 'marszalka'], ['dr', 'doktora'], ['prof', 'profesora'], ['plk', 'pulkownika'], ['por', 'porucznika'], ['kpt', 'kapitana'], ['mjr', 'majora']],
   cs: [['sv', 'svateho', 'svate'], ['gen', 'generala'], ['dr', 'doktora'], ['kpt', 'kapitana'], ['plk', 'plukovnika']],
   sk: [['sv', 'svateho', 'svatej'], ['gen', 'generala'], ['dr', 'doktora'], ['kpt', 'kapitana'], ['plk', 'plukovnika']],
@@ -94,6 +95,8 @@ function shortenedIn(words: readonly string[], languages: readonly Language[]): 
             others.add(other)
         }
       }
+      for (const day of otherDays(words, at, language))
+        others.add(day)
       for (const [ending, full] of Object.entries(SHORT_NAME_ENDINGS[language] ?? {})) {
         const stem = words[at]!.slice(0, -ending.length)
         if (!ended && length === 1 && stem.length >= MIN_NAME_LETTERS && words[at]!.endsWith(ending)) {

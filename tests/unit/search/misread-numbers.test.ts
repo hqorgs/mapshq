@@ -14,7 +14,16 @@ describe('house numbers in real addresses (#411)', () => {
     ['C. 20 221, entre Calle 25, Mérida', 'MX', 'calle 20 merida', '221'],
     ['Calle 60 491 entre 59 y 61, Mérida', 'MX', 'calle 60 merida', '491'],
     ['Calle Entre Ríos 5, Mérida', 'MX', 'calle entre rios merida', '5'],
+    // A shop by its letter or its side, and Bucharest's sectors.
+    ['Rua Augusta 24 loja A, Lisboa', 'PT', 'rua augusta lisboa', '24', 'lj a'],
+    ['Rua Augusta 24 lj esq lisboa', 'PT', 'rua augusta lisboa', '24', 'lj esq'],
+    ['Rua Augusta 24 casa branca lisboa', 'PT', 'rua augusta casa branca lisboa', '24'],
+    ['Str. Dristorului 91-95, Sector 3, București', 'RO', 'str dristorului bucuresti', '91-95'],
+    // A street that a short type opens after the way in.
+    ['Entrada por Río Guadarrama, C. Río Mesa, 1, Loc 17', 'ES', 'entrada por rio guadarrama calle rio mesa', '1', '17'],
     // The word for the number, and what extends it.
+    ['Hlavná č. 12, Košice', 'SK', 'hlavna kosice', '12'],
+    ['Slovenska cesta št. 12, Ljubljana', 'SI', 'slovenska cesta ljubljana', '12'],
     ['Str. Republicii 3 bis, Tecuci', 'RO', 'str republicii tecuci', '3bis'],
     ['Kralja Petra I br. 9, Смедерево', 'RS', 'kralja petra i smederevo', '9'],
     ['Ilica br. 5, Zagreb', 'HR', 'ilica zagreb', '5'],
@@ -50,5 +59,12 @@ describe('house numbers in real addresses (#411)', () => {
     expect(otherSpellings('jokai mor ltp hajmasker', 'HU', false)).toContain('jokai mor lakotelep hajmasker')
     expect(otherSpellings('agiou dimitriou kifisia', 'GR', false)).toContain('ag dimitriou kifisia')
     expect(otherSpellings('lk rnch rd hulett', 'US', false)[0]).toBe('lake ranch rd hulett')
+  })
+
+  it('writes a date in a street the three ways Italy does', () => {
+    expect(otherSpellings('via 24 maggio bari', 'IT', false)).toEqual(['via xxiv maggio bari', 'via ventiquattro maggio bari'])
+    expect(otherSpellings('via xxiv maggio bari', 'IT', false)).toEqual(['via 24 maggio bari', 'via ventiquattro maggio bari'])
+    expect(otherSpellings('via ventiquattro maggio bari', 'IT', false)).toEqual(['via xxiv maggio bari', 'via 24 maggio bari'])
+    expect(otherSpellings('via maggio 24 firenze', 'IT', false)).toEqual([])
   })
 })

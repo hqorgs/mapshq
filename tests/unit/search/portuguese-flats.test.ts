@@ -20,7 +20,7 @@ describe('a Portuguese flat', () => {
   it('is written as people write it', () => {
     for (const [own, written] of [
       ['3 ESQ', '3º Esq'], ['3 ESQ FT', '3º Esq Frt'], ['RC DTO', 'R/C Dto'], ['RCH', 'R/C'], ['CV ESQ', 'C/V Esq'], ['0 DTO', '0º Dto'], ['5 A', '5º A'], ['2 HAB 14', '2º Hab 14'],
-      ['4 2', '4º 2'], ['7', '7'], ['941 3', '941 3'], ['ANEXO', 'Anexo'], ['CASA 9', 'Casa 9'], ['2 DTO TRAS', '2º Dto Trás'], ['RC 3', 'R/C 3'], ['1º Dto', '1º Dto'], ['BL 2 1 DTO', 'Bloco 2, 1º Dto'], ['ENT 1', 'Entrada 1'], ['C 9', 'C 9'],
+      ['4 2', '4º 2'], ['7', '7'], ['941 3', '941 3'], ['ANEXO', 'Anexo'], ['CASA 9', 'Casa 9'], ['2 DTO TRAS', '2º Dto Trás'], ['RC 3', 'R/C 3'], ['1º Dto', '1º Dto'], ['BL 2 1 DTO', 'Bloco 2, 1º Dto'], ['ENT 1', 'Entrada 1'], ['LJ A', 'Loja A'], ['LJ ESQ', 'Loja Esq'], ['LJ 3', 'Loja 3'], ['C 9', 'C 9'],
     ] as const)
       expect([own, flatAsWritten(own)]).toEqual([own, written])
   })
