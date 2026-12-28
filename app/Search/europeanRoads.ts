@@ -1,3 +1,6 @@
+import { canonicalStreet } from './CountryProfile'
+import { profileFor } from './profiles'
+
 /**
  * The ways a numbered road is written in Spain, France, Italy, Portugal and
  * Romania (#405).
@@ -54,9 +57,9 @@ export function europeanRoadForms(name: string, country: string): string[] {
     for (const code of codes) {
       out.add(`${before}${code} ${found[1]}${after}`)
       out.add(`${before}${code}${found[1]}${after}`)
-      // With dots, `S.S. 16`.
+      // With dots, `S.S. 16`, as a search reads it: `E.R. 1` is `e rua 1` in Portugal.
       if (code.length === 2)
-        out.add(`${before}${[...code].join(' ')} ${found[1]}${after}`)
+        out.add(canonicalStreet(`${before}${[...code].join(' ')} ${found[1]}${after}`, profileFor(country)!).name)
     }
   }
   const other = COUNTRIES[country]?.others?.exec(name)
