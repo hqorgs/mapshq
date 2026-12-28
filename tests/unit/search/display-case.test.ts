@@ -101,6 +101,15 @@ describe('display case for names in capitals only (#52)', () => {
     expect(['O.L.Vrouwestraat', 'St.-Annaparochie', 'Dr. H. Colijnlaan', 'Pierre J.B.'].map(name => displayCase(name, ['nl']))).toEqual(['O.L. Vrouwestraat', 'St.-Annaparochie', 'Dr. H. Colijnlaan', 'Pierre J.B.'])
   })
 
+  it('keeps a letter by itself beside a dot a capital, and an abbreviation\'s last letters small (#375)', () => {
+    expect(['J.T. DRIVE', 'C.K.P.C. RD', 'ST. JOHN\'S'].map(name => displayCase(name, en))).toEqual(['J.T. Drive', 'C.K.P.C. Rd', 'St. John\'s'])
+    expect(['STRADA PROV.LE TIMMARI', 'VIA M.TE SEI BUSI', 'VIA CAV.C. SCOLARI'].map(name => displayCase(name, ['it']))).toEqual(['Strada Prov.le Timmari', 'Via M.te Sei Busi', 'Via Cav.C. Scolari'])
+    expect(['CALLE DINAMARCA-A.H.', 'CALLE C.T.M.', 'PLAZA PADRE ALONSO S.J.'].map(name => displayCase(name, ['es']))).toEqual(['Calle Dinamarca-A.H.', 'Calle C.T.M.', 'Plaza Padre Alonso S.J.'])
+    expect(displayCase('RUA Q.TA DO BOM RETIRO', ['pt'])).toBe('Rua Q.ta do Bom Retiro')
+    expect(displayCase('M.A.DE RUIJTERLAAN', ['nl'])).toBe('M.A.de Ruijterlaan')
+    expect(displayCase('J.N.A.', ['sr'])).toBe('J.N.A.')
+  })
+
   it('cases a name without any capital, where names have them (#375)', () => {
     const types = new Set(['rue'])
     expect(['rue du général lambert', 'les baux', 'rue François Perrin', 'les Trémières', 'l\'église'].map(name => displayCase(name, ['fr'], { types }))).toEqual(['Rue du Général Lambert', 'Les Baux', 'Rue François Perrin', 'Les Trémières', 'L\'Église'])

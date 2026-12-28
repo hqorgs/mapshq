@@ -178,7 +178,7 @@ const RULES: Readonly<Record<string, Rules>> = {
     dropped: words('de da do das dos d e a o as os dr dra doutor doutora dom dona eng engenheiro prof professor professora'),
     forms: forms([
       'sao: s santo sto', 'santa: sta', 'general: gen', 'almirante: alm', 'marechal: mal', 'capitao: cap', 'coronel: cel', 'comandante: cmdt cmte', 'visconde: visc', 'conselheiro: cons',
-      'bispo: bpo', 'mestre: mte', 'presidente: pres', 'padre: pe', 'nossa: na', 'senhora: sra', 'senhor: sr', 'arquiteto: arq arquitecto', 'nova: nv', '1: 1o primeiro',
+      'bispo: bpo', 'mestre: mte', 'presidente: pres presid', 'comendador: comend', 'conego: cong', 'padre: pe', 'nossa: na', 'senhora: sra', 'senhor: sr', 'arquiteto: arq arquitecto', 'nova: nv', '1: 1o primeiro',
     ]),
   },
   IT: {

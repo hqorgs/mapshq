@@ -78,6 +78,8 @@ const SAID_BY_LETTER: readonly Language[] = ['cs', 'es', 'pl', 'sk']
 const SHORTENED = new Set(['BVD', 'CJN', 'CMN', 'KPT', 'PSJ', 'SKPT'])
 /** A dot with a word right behind it, initials aside (`J.M.Thieles Vej`). */
 const RUN_ON = /(?<=[\p{L}\d]\.)(?=\p{L}{3})/gu
+/** A letter by itself beside a dot is an initial (`J.T`, `S.A`, `J.N.A`); two are the end of a word (`PROV.LE`, `Q.TA`). */
+const INITIAL = /^\p{L}\.|\.\p{L}(?:\.|$)/u
 /** Three letters alone say little; these are street names. */
 const SHORT_NAMES = new Set(['ANN', 'ASH', 'BAY', 'BIG', 'DRY', 'ELK', 'ELM', 'FIR', 'FOX', 'IVY', 'JAY', 'LEE', 'OAK', 'OLD', 'OWL', 'RAY', 'RED', 'RIO', 'SKY', 'SUN'])
 /** Road classes written as a code before the road's number (`FM 1960`, `CR 12`). */
@@ -136,6 +138,8 @@ function caseBare(word: string, first: boolean, languages: readonly Language[], 
     return word
   if (CONSONANTS.test(word) && !SHORTENED.has(word) && languages.some(l => SAID_BY_LETTER.includes(l)))
     return word
+  if (INITIAL.test(word))
+    return word.split('.').map((part, i) => [...part].length < 2 ? part : i ? part.toLowerCase() : caseBare(part, first, languages, joining, next)).join('.')
   const lower = word.toLowerCase()
   if (!first && joining.has(lower))
     return lower

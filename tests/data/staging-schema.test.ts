@@ -302,6 +302,9 @@ describe('staging schema (#21)', () => {
     const file = join(root, 'portugal-names.parquet')
     const names: [string, string][] = [
       ['R DR CARLOS MOREIRA', 'RUA DOUTOR CARLOS MOREIRA'],
+      ['AV COMEND ABILIO FERREIRA DE OLIVEIRA', 'AVENIDA COMENDADOR ABILIO FERREIRA DE OLIVEIRA'],
+      ['R PRESID WILSON', 'RUA PRESIDENTE WILSON'],
+      ['AV CONG BERNARDO CHOUZAL', 'AVENIDA CÓNEGO BERNARDO CHOUZAL'],
       ['PCT NSA SRA DO CARMO', 'PRACETA NOSSA SENHORA DO CARMO'],
       ['ESTR N S FÁTIMA', 'ESTRADA NOSSA SENHORA FÁTIMA'],
       ['TV S BENTO', 'TRAVESSA SÃO BENTO'],

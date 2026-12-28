@@ -48,9 +48,10 @@ import { readBackSql } from './WrongLetters'
  * 18: no house numbers in a German street's name but Lübeck's courts in the number, no type twice in Poland, France and Italy,
  * and no Serbian street called "the name isn't recorded", #405;
  * 19: no American or Mexican postcode that is not five digits, #407;
- * 20: more ways to write that an American road has no name, #302).
+ * 20: more ways to write that an American road has no name, #302;
+ * 21: `COMEND`, `CONG` and `PRESID` in Portugal, and American towns called a building, an area or a number, #321, #374).
  */
-export const STAGING_VERSION = 20
+export const STAGING_VERSION = 21
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
