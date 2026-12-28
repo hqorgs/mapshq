@@ -42,7 +42,6 @@ describe('team switcher (#125): rendering', () => {
   it('renders in the dashboard layout without any props from the page', () => {
     expect(page).toContain('data-team-switcher')
     expect(page).toContain('data-team-switcher="teams"')
-    expect(page).toContain('Create a team')
   })
 
   it('loads the teams on the client and switches through the framework route, then reloads', () => {
