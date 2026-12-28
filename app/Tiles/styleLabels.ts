@@ -83,17 +83,33 @@ export function labelTextFieldExpression(language?: string): unknown[] {
   ]
 }
 
-/** Whether a symbol layer's `text-field` reads the feature's name (and not e.g. a highway `ref`). */
-function isNameTextField(expr: unknown): boolean {
-  if (expr === '{name}')
-    return true
+/** The properties an OpenMapTiles source keeps names under. */
+const NAME_KEY = /^name(?:[:_][a-z\d-]+)?$/i
+/** What a label is built with when it only picks one of the names and cuts it. */
+const PICKS = new Set(['let', 'var', 'coalesce', 'case', 'to-string', 'in', 'index-of', 'slice', '>', '>=', '!=', '==', 'literal'])
+
+/** The feature properties an expression reads, or null where it does more than pick a name. */
+function labelReads(expr: unknown): string[] | null {
   if (!Array.isArray(expr))
-    return false
-  if (expr.length === 2 && expr[0] === 'get' && expr[1] === 'name')
-    return true
-  if (expr[0] === 'let' && expr[1] === 'raw')
-    return true
-  return false
+    return []
+  if (expr[0] === 'get')
+    return expr.length === 2 && typeof expr[1] === 'string' ? [expr[1]] : null
+  if (!PICKS.has(expr[0]))
+    return null
+  const reads = expr.slice(1).map(labelReads)
+  return reads.includes(null) ? null : reads.flat() as string[]
+}
+
+/**
+ * Whether a symbol layer's `text-field` reads the feature's name (and not e.g. a
+ * highway `ref`). It goes by what is read, not by how it is written: ts-maps
+ * writes this expression itself since 0.7.6, and may write it differently again.
+ */
+function isNameTextField(expr: unknown): boolean {
+  if (typeof expr === 'string')
+    return /^\{name(?:[:_][a-z\d-]+)?\}$/i.test(expr)
+  const reads = labelReads(expr)
+  return !!reads?.length && reads.every(key => NAME_KEY.test(key))
 }
 
 /**
