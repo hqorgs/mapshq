@@ -20,6 +20,9 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(otherSpellings('ob kneza domagoja zadar', 'HR', false)).toContain('obala kneza domagoja zadar')
     expect(otherSpellings('sv petra izola', 'SI', false)).toEqual(['svetega petra izola', 'svete petra izola', 'sveti petra izola'])
     expect(otherSpellings('vojv putnika kikinda', 'RS', false)).toEqual(['vojvode putnika kikinda'])
+    expect(otherSpellings('ave 1o de maio sintra', 'PT', false)).toEqual(['ave 1 de maio sintra', 'ave primeiro de maio sintra'])
+    expect(otherSpellings('ave primeiro de maio sintra', 'PT', false)).toEqual(['ave 1 de maio sintra', 'ave 1o de maio sintra'])
+    expect(otherSpellings('calle 1o de mayo madrid', 'ES', false)).toEqual(['calle 1 de mayo madrid', 'calle primero de mayo madrid'])
   })
 
   it('writes out a glued ending once, for the street and not its town', () => {

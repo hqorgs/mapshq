@@ -45,10 +45,27 @@ describe('a date in a street\'s name', () => {
     expect(other('FR', 'rue du 1er mai')).toBe('rue du premier mai')
     expect(other('ES', 'calle 2 mayo madrid')).toBe('calle dos mayo madrid')
     expect(other('ES', 'calle dos de mayo madrid')).toBe('calle 2 de mayo madrid')
+    expect(other('ES', 'calle 1o de mayo madrid')).toBe('calle primero de mayo madrid')
+    expect(other('PT', 'ave primeiro de maio sintra')).toBe('ave 1 de maio sintra')
+    expect(other('PT', 'ave 1 de maio sintra')).toBe('ave primeiro de maio sintra')
+    expect(other('PT', 'rua 1o de dezembro lisboa')).toBe('rua primeiro de dezembro lisboa')
+    expect(other('PT', 'rua 25 de abril lisboa')).toBe('rua vinte e cinco de abril lisboa')
+    expect(other('PT', 'rua vinte e cinco de abril lisboa')).toBe('rua 25 de abril lisboa')
     // Poland writes digits everywhere, and a month alone is no date.
     expect(other('PL', '3 maja katowice')).toBeUndefined()
     expect(other('IT', 'via maggio firenze')).toBeUndefined()
     expect(other('FR', 'rue du champ de mars paris')).toBeUndefined()
+  })
+
+  it('recognizes Portuguese and Spanish 1º dates without reading 1º as a house number (#363)', () => {
+    expect(first('PT', 'av. 1º de maio 47 sintra')).toEqual(['ave 1o maio sintra', '47'])
+    expect(first('PT', 'av. 1.º de maio 47 sintra')).toEqual(['ave 1o maio sintra', '47'])
+    expect(first('ES', 'calle 1º de mayo 5 madrid')).toEqual(['calle 1o mayo madrid', '5'])
+    expect(buildHypotheses('av. primeiro de maio 47 sintra', { countries: ['PT'] })[1]).toMatchObject({
+      reason: 'other-spelling',
+      search: { text: 'ave 1 maio sintra', typos: false },
+      houseNumber: { number: '47' },
+    })
   })
 })
 
