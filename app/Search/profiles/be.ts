@@ -27,4 +27,6 @@ export default defineProfile({
     Tournai: ['Doornik'],
     Uccle: ['Ukkel'],
   },
+  // #416: 95.3-97.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })
