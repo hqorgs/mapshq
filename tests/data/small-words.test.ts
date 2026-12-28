@@ -6,7 +6,7 @@ import type { DocumentRow } from '../../app/Data/Clustering'
 import { toDocument } from '../../app/Data/Clustering'
 import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { fullestSpelling, joinSmallWords, withoutSmallWords } from '../../app/Data/SmallWords'
+import { fullestSpelling, joinSmallWords, withoutHouseName, withoutSmallWords } from '../../app/Data/SmallWords'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { computeRedirects } from '../../app/Search/redirects'
@@ -54,7 +54,37 @@ describe('one street with and without its small words (#418)', () => {
     expect(joinSmallWords([{ name: 'rue paix', addresses: 1, spots: ['75002|1|1'] }, { name: 'rue de la paix', addresses: 2, spots: ['75002|1|1'] }], 'FR').size).toBe(0)
   })
 
+  it('knows a house behind the street from a street called after one (#435)', () => {
+    expect(withoutHouseName('rua 5 de outubro casa das hortencias')).toEqual(['rua 5 de outubro'])
+    expect(withoutHouseName('rua mina anexo')).toEqual(['rua mina'])
+    expect(withoutHouseName('rua direita caixa postal 81')).toEqual(['rua direita'])
+    expect(withoutHouseName('travessa do casal casa 2')).toEqual(['travessa do casal'])
+    expect(withoutHouseName('rua nova casa 5 anexo')).toEqual(['rua nova', 'rua nova casa 5'])
+    for (const name of ['rua quinta da igreja', 'travessa quinta seca', 'rua vale casal', 'rua alto da casa nova', 'rua velha caixa agua', 'rua direita patio 11', 'rua casa branca'])
+      expect(withoutHouseName(name)).toEqual([])
+  })
+
+  it('puts a villa on its street in Portugal, and leaves an estate a street of its own (#435)', () => {
+    const spots = ['4100|1|1']
+    const names = [
+      { name: 'rua das flores', addresses: 40, spots },
+      { name: 'rua flores casa azul', addresses: 1, spots },
+      { name: 'rua das flores casa azul', addresses: 2, spots },
+      { name: 'rua das flores casa 5 anexo', addresses: 1, spots: ['4100|2|1'] },
+      { name: 'rua das flores casa 5', addresses: 2, spots },
+      // An estate, a villa elsewhere, and one whose street the town does not have.
+      { name: 'rua das flores vila rosa', addresses: 9, spots },
+      { name: 'rua das flores casa do mar', addresses: 1, spots: ['4100|9|1'] },
+      { name: 'rua do sol casa 1', addresses: 1, spots },
+    ]
+    expect(Object.fromEntries(joinSmallWords(names, 'PT'))).toEqual({
+      'rua flores casa azul': 'rua das flores', 'rua das flores casa azul': 'rua das flores', 'rua das flores casa 5': 'rua das flores', 'rua das flores casa 5 anexo': 'rua das flores',
+    })
+    expect(joinSmallWords([{ name: 'calle flores', addresses: 40, spots }, { name: 'calle flores casa azul', addresses: 1, spots }], 'ES').size).toBe(0)
+  })
+
   it('shows a Portuguese street by its whole name', () => {
+    expect(fullestSpelling('Rua Mina', ['Rua Mina', 'Rua Mina Casa da Avó'], 'PT')).toBe('Rua Mina')
     expect(fullestSpelling('Rua Amoreiras', ['Rua Amoreiras', 'Rua das Amoreiras'], 'PT')).toBe('Rua das Amoreiras')
     expect(fullestSpelling('Rua Amélia Rey Colaço', ['Rua Amélia Rey Colaço', 'Rua de Amélia Rey Colaço'], 'PT')).toBe('Rua Amélia Rey Colaço')
     expect(fullestSpelling('Calle Parra', ['Calle Parra', 'Calle la Parra'], 'ES')).toBe('Calle Parra')
@@ -87,6 +117,22 @@ describe('one street with and without its small words (#418)', () => {
     const doc = toDocument({ id: '1', country: 'PT', street: 'Rua Amoreiras', spellings: ['Rua Amoreiras', 'Rua das Amoreiras'], locality: 'Lamas', region: null, postcode: '2550-368', localities: ['Lamas'], postal_cities: null, districts: null, regions: null, postcodes: ['2550-368'], n_addr: 4, locality_addresses: 5, source: 'reg-pt', ...at })
     expect(doc.d_street).toBe('Rua das Amoreiras')
     expect([doc.name, ...doc.name_alt]).toEqual(expect.arrayContaining(['rua das amoreiras', 'rua amoreiras']))
+  })
+
+  it('finds a villa by its name, on the street, and leads its old id there (#435)', () => {
+    const base = { country: 'PT', locality: 'Lamas', region: null, postcode: '2550-368', localities: ['Lamas'], postal_cities: null, districts: null, regions: null, postcodes: ['2550-368'], locality_addresses: 90, capitals: false, source: 'reg-pt' }
+    const whole = { lat: 39.2339, lon: -9.0655, min_lat: 39.2320, min_lon: -9.0670, max_lat: 39.2350, max_lon: -9.0640 }
+    const one = { lat: 39.2340, lon: -9.0650, min_lat: 39.2340, min_lon: -9.0650, max_lat: 39.2340, max_lon: -9.0650 }
+    const document = (row: Partial<DocumentRow>): StreetDocument => {
+      const { location: [lat, lng], bbox, ...doc } = toDocument({ ...base, ...whole, id: '1', street: 'Rua 5 de Outubro', n_addr: 40, ...row })
+      return { id: doc.id, kind: 'street', name: doc.name, name_alt: doc.name_alt, locality: doc.locality, country: doc.country, importance: doc.importance, location: { lat, lng }, bbox }
+    }
+    const villa = 'Rua 5 de Outubro Casa das Hortências'
+    const after = document({ n_addr: 41, spellings: ['Rua 5 de Outubro', villa] })
+    expect(after.name).toBe('rua 5 de outubro')
+    expect(after.name_alt).toContain('rua 5 de outubro casa das hortencias')
+    const { redirects } = computeRedirects([document({}), document({ id: '2', street: villa, n_addr: 1, ...one })], [after], new Map(), { today: '2026-12-28', tombstoneDays: 90 })
+    expect(redirects.get('2')?.successor).toBe('1')
   })
 
   it('leads the id of a spelling that is gone to the street it is part of', () => {

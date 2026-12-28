@@ -1203,11 +1203,14 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // a street matching every word (1600 Pennsylvania Ave NW, Washington) could
   // sit below the first `probeStreets` and never have its number found.
   const queryText = foldText(q)
-  const probeOrder = (hits: readonly StreetHit[]): StreetHit[] =>
-    rank(hits.map(hit => ({ hit })), {
+  // Streets found by another spelling agree with that one: Florence's Via Roma with `via roma firenze` (#431).
+  const otherTexts = hypotheses.map(h => isOnlyHouse(h) ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined)
+  const probeOrder = (hits: readonly StreetHit[], hypothesis: number): StreetHit[] =>
+    rank(hits.map(hit => ({ hit, hypothesis })), {
       hasNumber: false,
       hasProximity: !!params.proximity,
       queryText,
+      otherTexts,
       limit: config.probeStreets,
       ...(config.rank ? { weights: config.rank } : {}),
     }).map(r => r.hit)
@@ -1219,7 +1222,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     hypotheses.forEach((h, i) => {
       if (!h.houseNumber)
         return
-      for (const hit of probeOrder((hitLists[i] ?? []).filter(x => x.document.kind === 'street'))) {
+      for (const hit of probeOrder((hitLists[i] ?? []).filter(x => x.document.kind === 'street'), i)) {
         const hn = numberOnStreet(h.houseNumber, namesOf(hit), hit.document.country)
         const key = probeKey(hit.document.id, hn)
         if (seen.has(key))
@@ -1406,7 +1409,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     hasProximity: !!params.proximity,
     queryText,
     ...(townOfPostcode ? { town: townOfPostcode } : {}),
-    otherTexts: hypotheses.map(h => isOnlyHouse(h) ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined),
+    otherTexts,
     limit: params.limit,
     shown: true,
     ...(config.rank ? { weights: config.rank } : {}),

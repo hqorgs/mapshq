@@ -664,6 +664,13 @@ describe('a country named at the end (#264)', () => {
     expect(read('100 Queen St Toronto M5V 2T6 Canada')[0]).toEqual(['queen st toronto m5v', 'CA'])
   })
 
+  it('is sure behind a town of it that is typed in another language (#431)', () => {
+    expect(read('via cavour 10 florence italy')).toEqual([['via cavour florence', 'IT'], ['via cavour firenze', 'IT']])
+    expect(read('via cavour 10 florence italy', { countries: ['IT'] }).map(r => r[0])).toEqual(['via cavour florence', 'via cavour firenze'])
+    expect(read('hlavna 20 kassa slovakia').map(r => r[1])).toEqual(['SK', 'SK'])
+    expect(read('via cavour 10 milano italy')[1]![1]).toBe('any')
+  })
+
   it('is not read into a street, a town or a region of that name', () => {
     for (const q of ['rue de france', 'via italia', 'albuquerque new mexico', 'stylida central greece', 'bank of ireland', 'france', 'tell us', 'market center ph', 'paseo de la reforma 222 mexico df'])
       expect(read(q).every(r => r[1] === 'any'), q).toBe(true)

@@ -96,7 +96,8 @@ figure for the same region after the slash.
 - **Germany with the tables**, by car and without the server
   ([run](https://github.com/zig-utils/zig-routing/actions/runs/52310024849), four threads): 25x25 in
   14 to 122 ms, 50x50 in 89 to 178 ms, 200x200 in 1.65 s. MapsHQ sells at most 2,500 pairs per
-  request, which is 50x50. 1000x1000 takes 101 s, and why is still open
+  request, which is 50x50. The version after that searches large matrices another way: 200x200 in 0.6
+  to 0.7 s and 1000x1000 in 3.9 s, where the first needed 83 s on the same machine
   (https://github.com/zig-utils/zig-routing/issues/302).
 - **California with the tables**, through the server: matrices of 25x25 at a p95 of 570 ms instead of
   2,374, and isochrones at 768 ms, where Valhalla took 1.9 s. Germany's isochrones, 1.9 s against

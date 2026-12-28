@@ -53,9 +53,10 @@ import { readBackSql } from './WrongLetters'
  * numbered nameless streets, `Privada Sin Nombre 736`, #302, no Italian house far from its region, #420, and
  * no Romanian town in Cyrillic, #421; 23: no American town that is only its state's letters, #374,
  * and no kind of unit before Missouri's streets, #428; 24: no postcode behind Pontorson's streets, no block of Carrollton
- * for a house, and no type twice in Portugal and France, #430, no `Tbd Road` in the United States, #302).
+ * for a house, and no type twice in Portugal and France, #430, no `Tbd Road` in the United States, #302;
+ * 25: no letter of the house number behind a Portuguese street, #435).
  */
-export const STAGING_VERSION = 24
+export const STAGING_VERSION = 25
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

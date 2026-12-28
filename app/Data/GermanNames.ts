@@ -8,9 +8,11 @@
 /** `Str.` as a word of its own, or at the end of one. `Distr. Feldberg` is a forest district. */
 const SHORT_TYPE = /(?<![\p{L}\d])([Ss])tr(?:\.|(?=$))(?!\p{L})|(?<=\p{L}{2})(?<!(?<!\p{L})[Dd]i)(s)tr(?:\.|(?=$))(?!\p{L})/gu
 
-const writtenOut = (type: string) => (name: string): string =>
-  name.replace(SHORT_TYPE, (_, word: string | undefined, end: string | undefined) => `${word ?? end}${type}`)
+/** `rest` is what follows the first letter of the type, which keeps its case. */
+function writtenOut(name: string, rest: string): string {
+  return name.replace(SHORT_TYPE, (_, word: string | undefined, end: string | undefined) => `${word ?? end}${rest}`)
+}
 
-export const germanStreet = writtenOut('traße')
+export const germanStreet = (name: string): string => writtenOut(name, 'traße')
 /** Switzerland and Liechtenstein have no ß. */
-export const swissStreet = writtenOut('trasse')
+export const swissStreet = (name: string): string => writtenOut(name, 'trasse')

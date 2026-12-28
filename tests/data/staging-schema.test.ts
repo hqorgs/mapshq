@@ -654,6 +654,14 @@ describe('staging schema (#21)', () => {
     expect(await read('PL', [['Plac Plac Wojska Polskiego', '1'], ['gen. gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])).toEqual([['Plac Wojska Polskiego', '1'], ['gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])
     expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement Lotissement les Buissons', '3']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement les Buissons', '3']])
     expect(await read('PT', [['Rua Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])).toEqual([['Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])
+    // The letters of the house number again (#435), and streets that are called by a letter.
+    expect(await read('PT', [
+      ['R IGREJA A', 'A'], ['ESTR S SOFIA P', 'P9'], ['VR VICENTES CCI', 'CCI 72'],
+      ['ZN A', 'A'], ['ZN INDUSTRIAL ZONA B', 'B2'], ['AV D JOÃO I', 'I'], ['R IGREJA A', '4'], ['R IGREJA A', 'B'],
+    ])).toEqual([
+      ['RUA IGREJA', 'A'], ['ESTRADA SANTA SOFIA', 'P9'], ['VEREDA VICENTES', '72'],
+      ['ZONA A', 'A'], ['ZONA INDUSTRIAL ZONA B', 'B2'], ['AVENIDA DOM JOÃO I', 'I'], ['RUA IGREJA A', '4'], ['RUA IGREJA A', 'B'],
+    ])
     expect(await read('RS', [['NAZIV ULICE NIJE UPISAN', '1'], ['KNEZA MILOŠA', '2']])).toEqual([[null, '1'], ['KNEZA MILOŠA', '2']])
   })
 

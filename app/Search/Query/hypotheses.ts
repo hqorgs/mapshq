@@ -962,7 +962,9 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
   if (!named)
     return readings(query, context)
   const inCountry = readings(named.rest, { ...context, countries: [named.country] })
-  return named.sure ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile', countryAsWord: true }]
+  // Its town by a name of another language (`via cavour 10 florence italy`) says as much as a comma, and needs its own reading (#431).
+  const profile = profileFor(named.country)
+  return named.sure || (profile && withRegisterTown(inCountry[0]!.search.text, profile)) ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile', countryAsWord: true }]
 }
 
 /** Precomputed non-US speaking country lists per language (#320). */
