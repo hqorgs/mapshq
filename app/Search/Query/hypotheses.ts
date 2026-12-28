@@ -203,12 +203,12 @@ export function queryLanguage(query: TokenizedQuery, among?: ReadonlySet<Languag
       continue
     const weight = token.partial ? 0.5 : 1
     if (!token.partial && FILIPINO_MARKERS.has(token.text)) {
-      add(['tl'], weight)
+      add(['tl'], weight * 2)
       continue
     }
     // Philippine `Blk <N> Lot <M>` / `Block <N> Lot <M>` opening or inside an address (#406).
     if (!token.partial && (token.text === 'blk' || token.text === 'block') && tokens.slice(ti + 1, ti + 4).some(other => other.text === 'lot' || other.text === 'lt')) {
-      add(['tl'], weight)
+      add(['tl'], weight * 2)
       continue
     }
     const next = tokens[ti + 1]

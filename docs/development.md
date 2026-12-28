@@ -94,3 +94,16 @@ sample, where Massachusetts' statewide register gives most addresses one:
 
 It takes a few minutes: besides the addresses it downloads the TIGER/Line places of the states the
 area touches, for localities. `tests/golden/us.jsonl` was sampled from it.
+
+## Philippines sample
+
+To load a compact local Philippines sample (Metro Manila, Cebu City, Davao City, Blk/Lot
+subdivision addresses, and PSGC barangays) with no network download or DuckDB build:
+
+```bash
+./buddy maps:sample --preset ph --release ph-sample --load
+```
+
+Full-country Philippines downloads, DuckDB staging, and index builds (`PH` via Overture, Geofabrik
+OSM `philippines-latest.osm.pbf`, and PSGC) should run on the 16 GB builder host rather than a local
+laptop.
