@@ -41,6 +41,7 @@ async function licenceRowStatuses(): Promise<Map<string, CoverageSource['status'
 const OVERTURE_NA_EUROPE = ['US', 'CA', 'MX', 'AT', 'BE', 'HR', 'CZ', 'DK', 'EE', 'FO', 'FI', 'FR', 'DE', 'GL', 'IS', 'IT', 'LV', 'LI', 'LT', 'LU', 'NL', 'NO', 'PL', 'PT', 'RS', 'SK', 'SI', 'ES', 'CH']
 const EU_EEA = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO']
 const GAP = ['GB', 'IE', 'SE', 'HU', 'RO', 'GR', 'BG', 'CY', 'MT']
+const ASIA_PACIFIC = ['PH']
 
 describe('coverage matrix', () => {
   it('validates against the schema checked in beside it', () => {
@@ -61,7 +62,7 @@ describe('coverage matrix', () => {
   it('has one row per launch country', () => {
     const codes = matrix.countries.map(c => c.code)
     expect(new Set(codes).size).toBe(codes.length)
-    expect([...codes].sort()).toEqual([...new Set([...OVERTURE_NA_EUROPE, ...GAP, 'GB'])].sort())
+    expect([...codes].sort()).toEqual([...new Set([...OVERTURE_NA_EUROPE, ...GAP, ...ASIA_PACIFIC, 'GB'])].sort())
     for (const code of EU_EEA) expect(codes).toContain(code)
   })
 
@@ -103,7 +104,7 @@ describe('coverage matrix', () => {
 
   it('copies every source status from its row in the licence review', async () => {
     const statuses = await licenceRowStatuses()
-    expect(statuses.size).toBe(88)
+    expect(statuses.size).toBe(91)
     for (const source of matrix.sources)
       expect([source.slug, source.licenceRow, source.status]).toEqual([source.slug, source.licenceRow, statuses.get(source.licenceRow)!])
   })
