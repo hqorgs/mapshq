@@ -485,6 +485,18 @@ describe('ambiguity rules', () => {
     expect(hypotheses[1]).toMatchObject({ reason: 'postcode-not-number', postcode: '20500' })
     expect(hypotheses[1]!.houseNumber).toBeUndefined()
     expect(hypotheses[1]!.search.text).toBe('20500 pennsylvania')
+    // When the address already carries a full trailing postcode, the leading number is only the house number.
+    expect(buildHypotheses('12345 Main St, Springfield 62701', { countries: ['US'] }).map(h => [h.reason, h.search.text, h.postcode])).toEqual([
+      ['primary', 'main st springfield 62701', '62701'],
+    ])
+    expect(buildHypotheses('6766 Ayala Ave, Makati 1226', { countries: ['PH'] }).map(h => [h.reason, h.search.text, h.postcode])).toEqual([
+      ['primary', 'ayala ave makati 1226', '1226'],
+    ])
+    // Freeing slot 2 lets synonyms still expand on five-digit house numbers with a trailing ZIP.
+    expect(buildHypotheses('12345 MLK Blvd, Austin 78701', { countries: ['US'] }).map(h => [h.reason, h.search.text])).toEqual([
+      ['primary', 'mlk blvd austin 78701'],
+      ['other-spelling', 'martin luther king blvd austin 78701'],
+    ])
   })
 
   it('adds a second profile when the IP country and the street language disagree', () => {
@@ -521,8 +533,48 @@ describe('ambiguity rules', () => {
     expect(buildHypotheses('east road finchley', { countries: ['US'] }).map(h => [h.country, h.search.text])).toEqual([
       ['US', 'e rd finchley'],
     ])
-    // Without directionals or UK postcodes, GB collapses into US with no extra search.
+    // Without directionals or UK postcodes, GB collapses into US with no extra search,
+    // including when the US reading parsed a five-digit ZIP code.
     expect(buildHypotheses('baker road finchley')).toHaveLength(1)
+    expect(buildHypotheses('1600 Pennsylvania Ave Washington 20500')).toHaveLength(1)
+    expect(buildHypotheses('2800 broadway st mt vernon 62864')).toHaveLength(1)
+    // Keeping GB from filling slot 2 preserves synonyms, possessives and street-type typo fixes on global US ZIP queries.
+    expect(buildHypotheses('100 mlk blvd austin 78701').map(h => [h.reason, h.search.text])).toEqual([
+      ['primary', 'mlk blvd austin 78701'],
+      ['other-spelling', 'martin luther king blvd austin 78701'],
+    ])
+    expect(buildHypotheses('100 kings rd austin 78701').map(h => [h.reason, h.search.text])).toEqual([
+      ['primary', 'kings rd austin 78701'],
+      ['other-spelling', 'king s rd austin 78701'],
+    ])
+    expect(buildHypotheses('100 woodfield cloe austin 78701').map(h => [h.reason, h.search.text])).toEqual([
+      ['primary', 'woodfield cloe austin 78701'],
+      ['street-type-typo', 'woodfield cl austin 78701'],
+    ])
+    // Directional English queries with a five-digit number still keep the GB reading.
+    expect(buildHypotheses('100 East Rd 12345').map(h => [h.country, h.search.text])).toEqual([
+      ['US', 'e rd 12345'],
+      ['GB', 'east rd 12345'],
+    ])
+  })
+
+  it('does not double a register town name that is already present in full', () => {
+    expect(buildHypotheses('100 Osmena Blvd, Cebu City 6000', { countries: ['PH'] }).map(h => h.search.text)).toEqual([
+      'osmena blvd cebu city 6000',
+    ])
+    expect(buildHypotheses('9 32nd St, Bonifacio Global City 1634', { countries: ['PH'] }).map(h => h.search.text)).toEqual([
+      '32nd st bonifacio global city 1634',
+      '32nd st bgc 1634',
+    ])
+    // Short everyday town aliases still expand to the register town name.
+    expect(buildHypotheses('100 Osmena Blvd, Cebu 6000', { countries: ['PH'] }).map(h => [h.reason, h.search.text])).toEqual([
+      ['primary', 'osmena blvd cebu 6000'],
+      ['other-spelling', 'osmena blvd cebu city 6000'],
+    ])
+    expect(buildHypotheses('9 32nd St, Global City 1634', { countries: ['PH'] }).map(h => [h.reason, h.search.text])).toEqual([
+      ['primary', '32nd st global city 1634'],
+      ['other-spelling', '32nd st bonifacio global city 1634'],
+    ])
   })
 
   it('adds a reading with a mistyped street type corrected, keeping the words as typed first (#59)', () => {

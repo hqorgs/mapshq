@@ -165,15 +165,58 @@ function isSlow(error: unknown, signal?: AbortSignal): boolean {
   return error instanceof IndexTimeoutError || Boolean(signal?.aborted) || name === 'AbortError' || name === 'TimeoutError'
 }
 
+function searchKey(h: StreetHypothesis): string {
+  return [
+    h.text,
+    h.fields?.join(',') ?? '',
+    h.prefix === false ? '0' : '1',
+    h.countries?.join(',') ?? '',
+    h.kinds?.join(',') ?? '',
+    h.town ?? '',
+    h.categories?.join(',') ?? '',
+    h.proximity ? `${h.proximity.lat},${h.proximity.lng}` : '',
+    h.radiusMeters ?? '',
+    h.bbox?.join(',') ?? '',
+    h.limit ?? '',
+    h.dropTokens ? '1' : '0',
+    h.typos === false ? '0' : '1',
+    h.shortTypos ? '1' : '0',
+  ].join('\u0000')
+}
+
 async function searchTier1(
   deps: SuggestDeps,
   searches: StreetHypothesis[],
   options: Pick<SearchOptions, 'explain' | 'onEngineSearches'> & { signal: AbortSignal, cutoffMs: number },
 ): Promise<{ hitLists: StreetHit[][], degraded: boolean }> {
+  let unique = searches
+  let remap: number[] | undefined
+  if (searches.length > 1) {
+    const deduped: StreetHypothesis[] = []
+    const byKey = new Map<string, number>()
+    const indices: number[] = []
+    for (const s of searches) {
+      const key = searchKey(s)
+      const at = byKey.get(key)
+      if (at !== undefined) {
+        indices.push(at)
+      }
+      else {
+        byKey.set(key, deduped.length)
+        indices.push(deduped.length)
+        deduped.push(s)
+      }
+    }
+    if (deduped.length < searches.length) {
+      unique = deduped
+      remap = indices
+    }
+  }
+  const expand = (lists: StreetHit[][]): StreetHit[][] => remap ? remap.map(i => lists[i]!) : lists
   try {
     let partial = false
-    const hitLists = await deps.index.search(searches, { ...options, onPartial: () => { partial = true } })
-    return { hitLists, degraded: partial }
+    const hitLists = await deps.index.search(unique, { ...options, onPartial: () => { partial = true } })
+    return { hitLists: expand(hitLists), degraded: partial }
   }
   catch (error) {
     // The on-disk index (ADR 0002) answers for an engine that is down, and for
@@ -184,7 +227,7 @@ async function searchTier1(
     let cause = error
     if (degradedIndex && askDisk && !options.signal.aborted) {
       try {
-        return { hitLists: await degradedIndex.search(searches, options.explain ? { explain: true } : {}), degraded: true }
+        return { hitLists: expand(await degradedIndex.search(unique, options.explain ? { explain: true } : {})), degraded: true }
       }
       catch (failure) {
         // An engine that is down is reported by what the index on disk said, a busy one as busy.
@@ -468,7 +511,7 @@ function otherTypeTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
   for (let n = 1; n <= MAX_TAIL_WORDS && n < words.length; n++) {
     const street = withoutType(words.slice(0, -n), reading.country)
     const town = words.slice(-n).join(' ')
-    if (street && town.length >= MIN_TOWN_PREFIX && !/^\d/.test(town))
+    if (street && town.length >= MIN_TOWN_PREFIX && !/^\d|\b\d{4,}\b/.test(town))
       splits.push({ street, town })
   }
   const found = splits.flatMap(({ street, town }) => {

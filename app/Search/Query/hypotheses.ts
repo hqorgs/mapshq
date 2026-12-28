@@ -372,12 +372,10 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * number after the street: `11 listopada 42, chorzow` (#367).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
-  const written = writtenPostcode(query)
-  const script = languageOfScript(query)
-  const language = script
-    ?? (written && queryLanguage(query, new Set(written.countries.flatMap(profile => profile.languages))))
-    ?? queryLanguage(query)
-    ?? languageOfLetters(query)
+  return selectProfilesWith(query, context)
+}
+
+function selectProfilesWith(query: TokenizedQuery, context: HypothesisContext, precomputedLanguage?: Language | null): ProfileChoice[] {
   const explicit: CountryProfile[] = []
   if (context.countries) {
     for (let i = 0; i < context.countries.length; i++) {
@@ -388,9 +386,17 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
   }
 
   if (explicit.length) {
-    if (explicit.length > 1 && language) {
-      const rank = (p: CountryProfile): number => (p.languages[0] === language ? 0 : p.languages.includes(language) ? 1 : 2)
-      explicit.sort((a, b) => rank(a) - rank(b))
+    if (explicit.length > 1) {
+      const written = writtenPostcode(query)
+      const script = languageOfScript(query)
+      const language = script
+        ?? (written && queryLanguage(query, new Set(written.countries.flatMap(profile => profile.languages))))
+        ?? (precomputedLanguage !== undefined ? precomputedLanguage ?? undefined : queryLanguage(query))
+        ?? languageOfLetters(query)
+      if (language) {
+        const rank = (p: CountryProfile): number => (p.languages[0] === language ? 0 : p.languages.includes(language) ? 1 : 2)
+        explicit.sort((a, b) => rank(a) - rank(b))
+      }
     }
     const count = Math.min(explicit.length, MAX_HYPOTHESES)
     const out: ProfileChoice[] = []
@@ -398,6 +404,13 @@ export function selectProfiles(query: TokenizedQuery, context: HypothesisContext
       out.push({ profile: explicit[i]!, source: 'countries' })
     return out
   }
+
+  const written = writtenPostcode(query)
+  const script = languageOfScript(query)
+  const language = script
+    ?? (written && queryLanguage(query, new Set(written.countries.flatMap(profile => profile.languages))))
+    ?? (precomputedLanguage !== undefined ? precomputedLanguage ?? undefined : queryLanguage(query))
+    ?? languageOfLetters(query)
 
   const choices: ProfileChoice[] = []
   // A flat only one country writes so says where the address is, wherever the person sits.
@@ -578,8 +591,10 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
 
   if (reading.postcode === undefined) {
     const index = tokens.findIndex((t, i) => i !== reading.houseNumber?.token && top(t) === 'postcode' && isFullPostcode(t, profile))
-    if (index >= 0)
+    if (index >= 0) {
       reading.postcode = index
+      reading.alternative = undefined
+    }
   }
   return reading
 }
@@ -791,8 +806,10 @@ const MIN_POSSESSIVE = 5
 function withRegisterTown(text: string, profile: CountryProfile): string | undefined {
   let found: { at: number, other: string, town: string } | undefined
   for (const [other, town] of profile.townNames) {
+    if (` ${text} `.includes(` ${town} `))
+      continue
     const at = `${text} `.lastIndexOf(` ${other} `)
-    if (at > 0 && (!found || at > found.at))
+    if (at > 0 && (!found || at > found.at || (at === found.at && other.length > found.other.length)))
       found = { at, other, town }
   }
   return found && `${text.slice(0, found.at)} ${found.town}${text.slice(found.at + 1 + found.other.length)}`
@@ -893,14 +910,23 @@ export function buildHypotheses(input: TokenizedQuery | string, context: Hypothe
   return named.sure ? inCountry : [inCountry[0]!, { ...readings(query, context)[0]!, reason: 'other-profile', countryAsWord: true }]
 }
 
+/** Precomputed non-US speaking country lists per language (#320). */
+const SPEAKING_BY_LANGUAGE: ReadonlyMap<Language, string[]> = (() => {
+  const map = new Map<Language, string[]>()
+  for (const lang of LANGUAGE_ORDER) {
+    const speaking = PROFILES.filter(profile => profile.languages.includes(lang)).map(profile => profile.code)
+    if (speaking.length && !speaking.includes(DEFAULT_COUNTRY))
+      map.set(lang, speaking)
+  }
+  return map
+})()
+
 /**
  * The countries that speak the language the query's street type is in. None for
  * a language of the United States, which most streets are in anyway.
  */
-function countriesSpeaking(query: TokenizedQuery, context: HypothesisContext): string[] | undefined {
-  const language = context.countries?.length ? undefined : queryLanguage(query)
-  const speaking = language ? PROFILES.filter(profile => profile.languages.includes(language)).map(profile => profile.code) : []
-  return speaking.length && !speaking.includes(DEFAULT_COUNTRY) ? speaking : undefined
+function countriesSpeaking(language: Language | undefined, context: HypothesisContext): string[] | undefined {
+  return context.countries?.length || !language ? undefined : SPEAKING_BY_LANGUAGE.get(language)
 }
 
 /**
@@ -924,6 +950,18 @@ function isNumbered(part: readonly ClassifiedToken[], profile: CountryProfile): 
  * town has to follow: in `Budapest, Váci utca 10` it is what comes before.
  */
 function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile: CountryProfile): { query: TokenizedQuery, left: number } | undefined {
+  let segments = 0
+  let lastSeg = -1
+  for (let i = 0; i < classified.tokens.length; i++) {
+    const seg = classified.tokens[i]!.segment
+    if (seg !== lastSeg) {
+      lastSeg = seg
+      if (++segments >= 3)
+        break
+    }
+  }
+  if (segments < 3)
+    return undefined
   const parts = Map.groupBy(classified.tokens, token => token.segment)
   const [first, ...later] = [...parts.keys()]
   const hasDigit = (segment: number): boolean => parts.get(segment)!.some(token => /\d/.test(token.text))
@@ -954,8 +992,9 @@ function withoutUnit(query: TokenizedQuery, profile: CountryProfile): UnitTail {
 }
 
 function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis[] {
-  const spokenIn = countriesSpeaking(query, context)
-  const [primary, secondary] = selectProfiles(query, context)
+  const lang = context.countries?.length ? undefined : (queryLanguage(query) ?? null)
+  const spokenIn = countriesSpeaking(lang ?? undefined, context)
+  const [primary, secondary] = selectProfilesWith(query, context, lang)
   const out: Hypothesis[] = []
   const add = (h: Hypothesis): void => {
     if (out.length >= MAX_HYPOTHESES)
@@ -1030,7 +1069,16 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     if (gb) {
       const floor = splitFloor(query, gb)
       const other = classify(floor.query, gb)
-      add(withUnit(hypothesisFrom(other, gb, read(other, gb), { profile: gb, source: primary!.source }, 'other-profile', context), floor.unit))
+      const gbReading = withUnit(hypothesisFrom(other, gb, read(other, gb), { profile: gb, source: primary!.source }, 'other-profile', context), floor.unit)
+      const first = out[0]!
+      const sameNumber = first.houseNumber?.number === gbReading.houseNumber?.number && first.houseNumber?.suffix === gbReading.houseNumber?.suffix
+      if (gbReading.search.text === first.search.text && sameNumber && gbReading.unit?.value === first.unit?.value && !gbReading.postcode) {
+        if (first.country !== gbReading.country)
+          out[0] = { ...first, alsoIn: gbReading.country }
+      }
+      else {
+        add(gbReading)
+      }
     }
   }
 

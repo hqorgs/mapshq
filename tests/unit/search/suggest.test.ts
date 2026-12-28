@@ -1526,6 +1526,39 @@ describe('suggest pipeline (#53)', () => {
     expect(await suggest({ q: 'pennsy', params: params() }, { index: none, attribution }, CONFIG).catch(e => e)).toBeInstanceOf(IndexUnavailableError)
   })
 
+  it('deduplicates identical Tier 1 sub-queries within a round and keeps postcodes out of town filters', async () => {
+    const rounds: Array<Parameters<StreetIndex['search']>[0]> = []
+    const spy: StreetIndex = {
+      ...index,
+      engine: index.engine,
+      get: index.get.bind(index),
+      search: (hyps, opts) => {
+        rounds.push(hyps)
+        return index.search(hyps, opts)
+      },
+    }
+    for (const q of ['12345 Main St, Springfield', 'an d. springlake 59590 geseke', '2800 broadway st mt vernon 62864']) {
+      rounds.length = 0
+      await suggest({ q, params: params() }, { index: spy, store: null, attribution }, CONFIG)
+      for (const batch of rounds) {
+        const keys = batch.map(h => JSON.stringify({
+          text: h.text,
+          fields: h.fields,
+          prefix: h.prefix !== false,
+          countries: h.countries,
+          kinds: h.kinds,
+          town: h.town,
+          typos: h.typos !== false,
+          shortTypos: Boolean(h.shortTypos),
+          dropTokens: Boolean(h.dropTokens),
+          limit: h.limit,
+        }))
+        expect(new Set(keys).size, q).toBe(keys.length)
+        expect(batch.some(h => h.town && /\b\d{4,}\b/.test(h.town)), q).toBe(false)
+      }
+    }
+  })
+
   it('reports per-stage timings for Server-Timing', async () => {
     const { timings } = await run('1600 pennsy')
     expect(Object.keys(timings)).toEqual(['parse', 'tier1', 'tier2', 'rank', 'format'])

@@ -105,8 +105,13 @@ const TELLING_LETTERS: ReadonlyArray<[RegExp, Language]> = [
   [/[þð]/i, 'is'],
 ]
 
+// eslint-disable-next-line no-control-regex
+const NON_ASCII = /[^\x00-\x7F]/
+
 /** The language of a word written with a letter no other language here has, for a query whose street has no type. */
 export function languageOfLetters({ raw }: TokenizedQuery): Language | undefined {
+  if (!NON_ASCII.test(raw))
+    return undefined
   return TELLING_LETTERS.find(([letters]) => letters.test(raw.normalize('NFC')))?.[1]
 }
 
@@ -116,6 +121,8 @@ export function languageOfLetters({ raw }: TokenizedQuery): Language | undefined
  * own, and postcodes of five digits where Bulgaria's have four.
  */
 export function languageOfScript({ raw, tokens }: TokenizedQuery): Language | undefined {
+  if (!NON_ASCII.test(raw))
+    return undefined
   if (/\p{Script=Greek}/u.test(raw))
     return 'el'
   if (!/\p{Script=Cyrillic}/u.test(raw))
