@@ -23,6 +23,8 @@ type Check = [number, string, string, RegExp, number?, string?]
 const checks: Check[] = [
   [236, 'elm st st charles MO', 'us', /^(?!.*Unincorporated).*Elm St.*(Saint|St\.?) Charles/],
   [236, 'main street queens ny', 'us', /^Main Street, (?!Unincorporated)/, 3],
+  [236, 'jamaica avenue queens', 'us', /^Jamaica Avenue, .*NY 11[34]/, 3],
+  [236, 'amsterdam avenue manhattan', 'us', /^Amsterdam Avenue, New York, NY 100/, 3],
   [236, 'oak street kansas city MO', 'us', /^(?!.*OAK).*Oak Street, Kansas City/],
   [239, '350 Fifth Ave New York', '', /^350 (5|5th|Fifth) Ave.*New York/i],
   [239, '350 5th Ave, New York, NY 10118', '', /^350 (5|5th|Fifth) Ave.*New York/i],
