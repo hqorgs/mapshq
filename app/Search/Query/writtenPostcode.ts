@@ -71,6 +71,9 @@ export function writtenPostcode(query: TokenizedQuery): WrittenPostcode | undefi
       if (countries.length)
         return { countries, sure: true }
     }
+    // `rua 1 de maio, 7150-321`: no house number is that long and last.
+    if (opens && i === tokens.length - 1 && token.shape === 'compound' && /^\d{4}-\d{3}$/.test(token.text))
+      return { countries: writtenLike(token.text), sure: true }
     // `2542 NJ Den Haag`, but `9000 St. Gallen` and `1200 NW 23rd St`
     const letters = next && next.text !== 'st' && !(COMPASS.has(next.text) && TYPE_FORMS.has(tokens.at(-1)!.text))
     if (opens && token.shape === 'number' && letters && townAt(i + 2) && POSTCODE_PATTERNS.NL!.full.test(token.text + next.text) && hasNumberedStreet(query, i))

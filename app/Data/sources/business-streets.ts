@@ -149,7 +149,7 @@ const PH_TYPES: ReadonlyArray<readonly [RegExp, string]> = ([
   ['Ln', 'Lane'], ['Pl', 'Place'], ['Ct', 'Court'], ['Cir', 'Circle'], ['Ter|Terr', 'Terrace'],
   ['Pkwy|Pky', 'Parkway'], ['Hwy|Hi-?way', 'Highway'], ['Expy', 'Expressway'], ['Ext|Extn', 'Extension'],
   ['Subd', 'Subdivision'], ['Vil|Vill', 'Village'], ['Cmpd|Cpd', 'Compound'], ['Kly', 'Kalye'],
-] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?\\.?|North|South|East|West|N|S|E|W)$|$)`, 'i'), long] as const)
+] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?\\.?|cor\\.?|North|South|East|West|N|S|E|W)(?:\\s|$)|$)`, 'gi'), long] as const)
 
 /** Everyday Philippine city aliases normalized on business records. */
 const PH_TOWN_ALIASES: Readonly<Record<string, string>> = {
@@ -176,8 +176,14 @@ const PH_TOWN_ALIASES: Readonly<Record<string, string>> = {
   'navotas city': 'Navotas',
   cebu: 'Cebu City',
   davao: 'Davao City',
+  iloilo: 'Iloilo City',
+  zamboanga: 'Zamboanga City',
+  'baguio city': 'Baguio',
+  'bacolod city': 'Bacolod',
   cdo: 'Cagayan de Oro',
+  'cagayan de oro city': 'Cagayan de Oro',
   gensan: 'General Santos',
+  'general santos city': 'General Santos',
 }
 
 const RULES: Readonly<Record<string, StreetRules>> = {
@@ -293,6 +299,12 @@ const NUMBER_LAST = new RegExp(String.raw`^([^,;]*?(?:[^\d,;\s]|\s(?:18|19|20)\d
 const NUMBER_BEFORE = new RegExp(String.raw`^(${NUMBER_CLOSE})(?:\s?[-–/]\s?\d{1,4}\p{L}?)?,?\s+([^\d,;]*\p{L}[^\d,;]*)$`, 'iu')
 /** `Unit 3, 12a High Street, Naas`: the number and name after a comma or at the start. */
 const NUMBER_FIRST = new RegExp(String.raw`(?:^|[,;]\s?)(${NUMBER_CLOSE})(?:\s?[-–/&]\s?\d{1,4}\p{L}?)?,?\s+([^,;\d]*\p{L}[^,;\d]*)`, 'iu')
+/** Philippine number-first lines also allow ordinal numbered streets (`9 32nd St`, `120 9th Ave`) and `Blk`/`Lot` prefixes (#406). */
+const PH_STREET_TAIL = String.raw`((?:\d{1,3}(?:st|nd|rd|th)\s+)?[^,;\d]*\p{L}[^,;\d]*)`
+const PH_NUMBER_FIRST = new RegExp(String.raw`(?:^|[,;]\s?)(${NUMBER_CLOSE})(?:\s?[-–/&]\s?\d{1,4}\p{L}?)?,?\s+${PH_STREET_TAIL}`, 'iu')
+const PH_BLK_LOT_A = new RegExp(String.raw`^(?:blk|block|b)\.?\s*(\d{1,4}[a-z]?)\s*,?\s*(?:lot|lt|l)\.?\s*(\d{1,4}[a-z]?),?\s+${PH_STREET_TAIL}`, 'iu')
+const PH_BLK_LOT_B = new RegExp(String.raw`^(?:lot|lt|l)\.?\s*(\d{1,4}[a-z]?)\s*,?\s*(?:blk|block|b)\.?\s*(\d{1,4}[a-z]?),?\s+${PH_STREET_TAIL}`, 'iu')
+const PH_LOT_ONLY = new RegExp(String.raw`^(?:lot|lt)\.?\s*(\d{1,4}[a-z]?),?\s+${PH_STREET_TAIL}`, 'iu')
 /** The postcode and town some write before the street: `7838 Vajszló, Jókai u. 11.`. */
 const TOWN_BEFORE = /^\d{4,6}\s+[^,\d]+,\s*/u
 const QUOTES = /["„“”«»]/g
@@ -314,7 +326,8 @@ export function readBusinessLine(country: string, line: string, town?: string): 
   const rules = RULES[country]
   if (!rules)
     return null
-  const text = readBack(line).normalize('NFC').replace(/(?:\\n|\n)+/g, ', ').replace(QUOTES, ' ').replace(rules.townAfter ? /\([^)]*\)/g : /$^/, ' ').replace(country === 'CY' ? /['΄´’‘]/g : /$^/, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim().replace(TOWN_BEFORE, '')
+  const cleaned = readBack(line).normalize('NFC').replace(/(?:\\n|\n)+/g, ', ').replace(QUOTES, ' ').replace(rules.townAfter ? /\([^)]*\)/g : /$^/, ' ').replace(country === 'CY' ? /['΄´’‘]/g : /$^/, '').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim()
+  const text = rules.numberFirst ? cleaned : cleaned.replace(TOWN_BEFORE, '')
   const whole = (rules.townAfter && town && readLine(country, withoutTown(country, text, town))) || readLine(country, text)
   if (whole)
     return whole
@@ -345,8 +358,34 @@ function readLine(country: string, text: string): BusinessLine | null {
   const rules = RULES[country]!
   let number: string | undefined
   let street: string | undefined
+  let formattedNumber: string | undefined
   if (rules.numberFirst) {
-    [, number, street] = NUMBER_FIRST.exec(text) ?? []
+    if (country === 'PH') {
+      const blkFirst = PH_BLK_LOT_A.exec(text)
+      const lotFirst = blkFirst ? null : PH_BLK_LOT_B.exec(text)
+      const lotOnly = blkFirst || lotFirst ? null : PH_LOT_ONLY.exec(text)
+      if (blkFirst) {
+        formattedNumber = `Blk ${blkFirst[1]!.toUpperCase()} Lot ${blkFirst[2]!.toUpperCase()}`
+        number = formattedNumber
+        street = blkFirst[3]
+      }
+      else if (lotFirst) {
+        formattedNumber = `Blk ${lotFirst[2]!.toUpperCase()} Lot ${lotFirst[1]!.toUpperCase()}`
+        number = formattedNumber
+        street = lotFirst[3]
+      }
+      else if (lotOnly) {
+        formattedNumber = `Lot ${lotOnly[1]!.toUpperCase()}`
+        number = formattedNumber
+        street = lotOnly[2]
+      }
+      else {
+        [, number, street] = PH_NUMBER_FIRST.exec(text) ?? []
+      }
+    }
+    else {
+      [, number, street] = NUMBER_FIRST.exec(text) ?? []
+    }
     // Philippine business lines also put the house number at the end (`Bilibid Viejo St 1054`, `Road 5 3`, #406).
     if (!street && country === 'PH') {
       [, street, number] = NUMBER_LAST.exec(text) ?? []
@@ -385,9 +424,12 @@ function readLine(country: string, text: string): BusinessLine | null {
     return null
   const profile = profileOf(country)
   const oneCase = street === street.toUpperCase() || street === street.toLowerCase()
+  let shown = displayCase(oneCase ? street.toUpperCase() : street, profile.languages, { types: profile.streetTypes, capitals: oneCase })
+  if (country === 'PH')
+    shown = shown.replace(/(?<!\p{L})edsa(?!\p{L})/giu, 'EDSA')
   return {
-    street: displayCase(oneCase ? street.toUpperCase() : street, profile.languages, { types: profile.streetTypes, capitals: oneCase }),
-    number: number.replace(/\s/g, '').toUpperCase(),
+    street: shown,
+    number: formattedNumber ?? number.replace(/\s/g, '').toUpperCase(),
   }
 }
 

@@ -3,7 +3,8 @@ import { formatPostcode, isPartialPostcode, isPostcode } from '../../../app/Data
 import { canonicalStreet, canonicalText, formatAddress } from '../../../app/Search/CountryProfile'
 import { toGeocodingResult } from '../../../app/Search/format'
 import ph from '../../../app/Search/profiles/ph'
-import { splitFloor } from '../../../app/Search/Query/floors'
+import pt from '../../../app/Search/profiles/pt'
+import { floorAsWritten, splitFloor } from '../../../app/Search/Query/floors'
 import { joinNumberParts, lotForm, numberPartsIn } from '../../../app/Search/Query/numberParts'
 import { tokenize } from '../../../app/Search/Query/tokenize'
 import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
@@ -75,6 +76,14 @@ describe('Philippines (PH) address parsing, normalization, and formatting (#406)
     expect(numberPartsIn('Block 5, Lot 12, Sampaguita St, Parañaque 1720', ph)).toBe('blk 5 lot 12')
     expect(numberPartsIn('B5 L12 Sampaguita St, Parañaque', ph)).toBe('blk 5 lot 12')
     expect(numberPartsIn('Lot 12 Blk 5 Sampaguita St, Parañaque', ph)).toBe('blk 5 lot 12')
+    expect(numberPartsIn('Blk-105 Lot-120 Sampaguita St, Parañaque', ph)).toBe('blk 105 lot 120')
+    expect(numberPartsIn('Lot-120 Sampaguita St, Parañaque', ph)).toBe('lot 120')
+    expect(numberPartsIn('Phase 2 Lot 12 Sampaguita St, Parañaque', ph)).toBe('lot 12')
+    // Bare `Lot <N>` inside POI/street phrases is not hijacked as a house number.
+    expect(numberPartsIn('Parking Lot 2, Ayala Ave, Makati', ph)).toBeUndefined()
+    expect(numberPartsIn('Ayala Open Lot 3, Makati', ph)).toBeUndefined()
+    // Single-token verbatim plot numbers (Portugal `B9`) are also returned by `numberPartsIn`.
+    expect(numberPartsIn('Rua Nova B9', pt)).toBe('b9')
 
     const joined = joinNumberParts(tokenize('Blk 5 Lot 12 Sampaguita St, Parañaque'), ph)
     expect(joined.tokens[0]!.text).toBe('blk 5 lot 12')
@@ -112,6 +121,16 @@ describe('Philippines (PH) address parsing, normalization, and formatting (#406)
     const compact = splitFloor(tokenize('2F 6766 Ayala Ave, Makati'), ph)
     expect(compact.unit).toMatchObject({ value: '2', typed: '2F', floor: true })
     expect(compact.query.tokens.map(t => t.text)).toEqual(['6766', 'ayala', 'ave', 'makati'])
+
+    // Slash floor labels stay uppercase when formatted.
+    for (const [raw, expected] of [['5/f', '5/F'], ['g/f', 'G/F'], ['ug/f', 'UG/F'], ['lg/f', 'LG/F'], ['m/f', 'M/F'], ['2f', '2F']] as const)
+      expect(floorAsWritten(raw)).toBe(expected)
+
+    // Street initials (M. F., G. F.), Unit 5F, and house numbers ending in F (12F Ayala Ave) are not hijacked as floors.
+    expect(splitFloor(tokenize('123 M. F. Jhocson St, Manila'), ph).unit).toBeUndefined()
+    expect(splitFloor(tokenize('45 G. F. Santos St, Manila'), ph).unit).toBeUndefined()
+    expect(splitFloor(tokenize('Unit 5F, 6766 Ayala Ave, Makati'), ph).unit).toBeUndefined()
+    expect(splitFloor(tokenize('12F Ayala Ave, Makati 1226'), ph).unit).toBeUndefined()
   })
 
   it('formats Philippine addresses with optional unit, barangay district, city, province/NCR, and 4-digit postcode', () => {

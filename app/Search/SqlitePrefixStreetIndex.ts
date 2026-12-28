@@ -664,6 +664,8 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       const town = ftsTokens(h.town)
       if (town.length)
         match.push(wordsQuery(town.map(word => [word]), ['locality'], false))
+      if (tagged)
+        match.push(anyOf([kindTag('street')]))
       // The towns a street is in itself (`ownTowns`).
       const first = firstForms(h.town)
       clauses.push(`d.kind = 'street' AND (json_extract(d.doc_json, '$.locality[0]') IN (${first.map(() => '?').join(', ')}) OR (json_extract(d.doc_json, '$.country') IN (${listedIsIn(h.town)})

@@ -338,6 +338,30 @@ function atPostcodeSpelled(readings: readonly Hypothesis[], searches: readonly S
     .filter(({ text }) => !asked.has(text) && !!asked.add(text))
 }
 
+/**
+ * The hits, with those that lack a word typed below the best street at the
+ * postcode typed. Another reading's hits are scored on their own, and each
+ * engine scores in its own way: `rua 1 de maio 7150-321` is the street there,
+ * not Lisbon's, which is also a Rua Primeiro de Maio (#411).
+ */
+function belowPostcode(hitLists: StreetHit[][], readings: readonly Hypothesis[], searches: readonly StreetHypothesis[]): StreetHit[][] {
+  let best = 0
+  hitLists.forEach((list, i) => {
+    const { postcodeWord } = readings[i]!
+    for (const hit of postcodeWord ? list : []) {
+      if (!hit.droppedTokens && hit.document.kind === 'street' && hit.document.postcodes?.includes(postcodeWord!))
+        best = Math.max(best, hit.textScore)
+    }
+  })
+  if (!best)
+    return hitLists
+  return hitLists.map((list, i) => {
+    const words = searches[i]!.text.split(' ').length
+    const most = best * (words - 1) / words
+    return list.map(hit => hit.droppedTokens && hit.textScore > most ? { ...hit, textScore: most } : hit)
+  })
+}
+
 /** The hits without a document's second one. */
 function distinctHits(hits: readonly StreetHit[]): StreetHit[] {
   const ids = new Set<string>()
@@ -963,7 +987,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const tier1Result = await searchTier1(deps, [...searches, ...houses.map(toSearch)], { signal, cutoffMs: remaining(), ...explain })
   const villages = tier1Result.hitLists.slice(searches.length)
   const marked = (lists: StreetHit[][]): StreetHit[][] => lists.map((list, i) => hypotheses[i]!.reason === 'without-postcode' ? list.map(hit => missingPostcode(hit, hypotheses[i]!)) : hypotheses[i]!.nameWords ? list.map(hit => missingName(hit, hypotheses[i]!)) : list)
-  let hitLists = marked(tier1Result.hitLists.slice(0, searches.length)).map((list, i) => lackingPostcode(list, hypotheses[i]!, searches[i]!))
+  const firstLists = marked(tier1Result.hitLists.slice(0, searches.length))
+  let hitLists = belowPostcode(firstLists.map((list, i) => lackingPostcode(list, hypotheses[i]!, searches[i]!)), hypotheses, searches)
   let townsDegraded = false
   // "grafton street dublin ireland": a hit that had to leave out `ireland` is
   // no sign that it is a word of the address, so the country decides (#264).

@@ -16,10 +16,12 @@ import type { LatLng, StreetDocument, StreetIndex } from './StreetIndex'
 import { canonicalPostcode, postcodeArea, postcodeId, postcodeLevel } from '../Data/Postcodes'
 import { compactPostcode, POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { ApiError } from '../Support/ApiError'
+import { placeNameForms } from './CountryProfile'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { profileFor } from './profiles'
 import { regionOfCode } from './rank'
+import { otherSpellings } from './shortWords'
 import { toDegrees } from './tier2/codec'
 
 export interface PostcodeStore {
@@ -274,13 +276,25 @@ export function areasWithTown(queryText: string, countries?: readonly string[]):
 
 /** Whether an area lies in the town typed, as far as it is typed, with its region after it or without. */
 function liesIn({ locality, region = [], country }: StreetDocument, town: string, complete: boolean): boolean {
+  const profile = profileFor(country)
   const begins = (name: string, typed: string): boolean => complete ? name === typed : name.startsWith(typed)
-  return [...locality, ...region].some((name) => {
-    if (begins(name, town))
+  const docNames = [...new Set([...locality.flatMap(name => placeNameForms(name, profile)), ...region])]
+  const typedForms = new Set<string>([town, ...otherSpellings(town, country, !complete)])
+  if (profile?.townNames.size) {
+    const direct = profile.townNames.get(town)
+    if (direct)
+      typedForms.add(direct)
+    for (const [alias, register] of profile.townNames) {
+      if (town.startsWith(`${alias} `))
+        typedForms.add(`${register}${town.slice(alias.length)}`)
+    }
+  }
+  return [...typedForms].some(typed => docNames.some((name) => {
+    if (begins(name, typed))
       return true
-    const after = town.startsWith(`${name} `) ? town.slice(name.length + 1) : ''
+    const after = typed.startsWith(`${name} `) ? typed.slice(name.length + 1) : ''
     return !!after && region.some(own => begins(own, after) || own === regionOfCode(after, country))
-  })
+  }))
 }
 
 /** The areas the data has: those typed alone, and those that lie in the town typed beside them. */

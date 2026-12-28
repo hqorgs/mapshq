@@ -20,6 +20,8 @@
  * two (`joinSpellings`), or the street would be there twice (#331); so does a
  * street whose other name (`street_alt`) is the one the largest has. Names that
  * one source itself tells apart (`Royal Oak PL`, `Royal Oak PLAZA`) stay apart.
+ * In Portugal, Spain and Mexico two names that differ in small words only are
+ * one street too (app/Data/SmallWords.ts, #418).
  *
  * Duplicates. Two rows are the same address when they share
  * `(cut, country, postcode or folded locality, folded street, number, unit)`
@@ -49,6 +51,7 @@ import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type Postcod
 import { codeTownsSql, keyTownSql, namesCounties, postTownRowsSql, showsPostTown, townOfFilledCodeSql } from './PostTowns'
 import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
 import { type Settlement, writeSettlementTowns } from './Settlements'
+import { joinSmallWords, postcodeAreaSql } from './SmallWords'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -73,9 +76,10 @@ import { freshWriter } from './sink'
  * 13: a register's address wins over the same one of a business, #396;
  * 14: a Canadian county gives way to the town of the postcode, #316;
  * 15: a US address takes the ZIP code of the Census area it lies in, and a row without a region its neighbour's, #407;
- * 16: `post_town` writes McDonough, not `Mcdonough`, #374, and a town has the postcodes its businesses give, #378).
+ * 16: `post_town` writes McDonough, not `Mcdonough`, #374, and a town has the postcodes its businesses give, #378;
+ * 17: a street written with and without its small words is one, #418).
  */
-export const CONFLATION_VERSION = 16
+export const CONFLATION_VERSION = 17
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -123,15 +127,19 @@ const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${pos
  * Distinct raw key tuples, numbered, for keying in Bun, the spellings of one
  * town together. `main` says whether the country's largest source has the
  * tuple, `first` and `last` which others do: a list of them would be state
- * that DuckDB cannot spill. `other` is the street's other name there.
+ * that DuckDB cannot spill. `other` is the street's other name there. For a
+ * `country` whose registers write streets in two ways also how many addresses
+ * have the name, and in which postcode areas (#418).
  */
-export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}): string {
+export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}, country = ''): string {
+  const area = postcodeAreaSql(country, 's.postcode')
   return `COPY (
   SELECT row_number() OVER (ORDER BY region, lower(strip_accents(regexp_replace(locality, '[^\\p{L}\\p{N}]+', ' ', 'g'))), locality, street) - 1 AS k, *
   FROM (
     SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
       bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last,
-      min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other
+      min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other${area ? `,
+      count(*) AS addresses, list(DISTINCT ${area}) FILTER (WHERE s.postcode IS NOT NULL) AS areas` : ''}
     FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
   )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
@@ -315,7 +323,7 @@ export interface ConflateReport {
   settlementTowns?: number
   /** Rows without a postcode and how many were given one (#348). Absent for the other countries, and before conflation version 10. */
   postcodes?: FilledPostcodes
-  /** Streets of a town that took another source's spelling of them (#331). Absent in reports before conflation version 8. */
+  /** Streets of a town that took another spelling of them, another source's (#331) or the one with or without small words (#418). Absent in reports before conflation version 8. */
   respelled?: number
   duplicatesRemoved: number
   duplicateRate: number
@@ -414,17 +422,19 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns, settlementTowns: settlementTowns ? settlementsFile : undefined, codeTowns: existsSync(codeTownsFile) ? codeTownsFile : undefined }
 
     await progress(5, `${country}: listing street keys`)
-    await duckdbExec(`${keyTuplesSql(staged, keys, order[0]!, copies, towns)};`)
+    await duckdbExec(`${keyTuplesSql(staged, keys, order[0]!, copies, towns, country)};`)
 
     await progress(15, `${country}: hashing street keys`)
     const registry = options.registry
     const idWriter = freshWriter(ids)
     const keyWriter = freshWriter(keyText)
-    let town: Array<Spelling & { k: number, region: string, locality: string }> = []
+    let town: Array<Spelling & { k: number, region: string, locality: string, addresses?: number, areas?: string[] | null }> = []
     let townKey = ''
     let respelled = 0
     const writeTown = (): void => {
-      const streets = joinSpellings(town, order, profile)
+      const spelled = joinSpellings(town, order, profile)
+      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), areas: town[i]!.areas ?? [] })), country)
+      const streets = spelled.map(name => whole.get(name) ?? name)
       for (const [i, row] of town.entries()) {
         const street = streets[i]!
         if (street !== foldText(row.street))
@@ -447,13 +457,13 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
       }
       town = []
     }
-    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null, other: string | null }>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
+    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null, other: string | null, addresses?: number, areas?: string[] | null }>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
       const at = `${foldText(row.region)}|${foldText(row.locality)}`
       if (at !== townKey) {
         writeTown()
         townKey = at
       }
-      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
+      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, addresses: row.addresses, areas: row.areas, sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
     }
     writeTown()
     respelledStreets = respelled

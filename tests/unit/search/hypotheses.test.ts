@@ -577,6 +577,27 @@ describe('ambiguity rules', () => {
     ])
   })
 
+  it('keeps Philippine street initials, Unit 5F, and house number suffixes intact (#406)', () => {
+    const [mf] = buildHypotheses('123 M. F. Jhocson St, Manila', { countries: ['PH'] })
+    expect(mf).toMatchObject({ houseNumber: { number: '123', suffix: '' }, search: { text: 'm f jhocson st manila' } })
+    expect(mf!.unit).toBeUndefined()
+
+    const [houseF] = buildHypotheses('12F Ayala Ave, Makati 1226', { countries: ['PH'] })
+    expect(houseF).toMatchObject({ houseNumber: { number: '12', suffix: 'f' }, postcode: '1226', search: { text: 'ayala ave makati 1226' } })
+    expect(houseF!.unit).toBeUndefined()
+
+    const [unitF] = buildHypotheses('Unit 5F, 6766 Ayala Ave, Makati 1226', { countries: ['PH'] })
+    expect(unitF).toMatchObject({ houseNumber: { number: '6766', suffix: '' }, unit: { designator: 'unit', value: '5f' }, unitText: 'Unit 5F' })
+    expect(unitF!.floor).toBeUndefined()
+
+    const [hyphenBlk] = buildHypotheses('Blk-105 Lot-120, Sampaguita St, Parañaque', { countries: ['PH'] })
+    expect(hyphenBlk).toMatchObject({ houseNumber: { number: '', suffix: 'blk 105 lot 120' }, search: { text: 'sampaguita st paranaque' } })
+
+    const [parkingLot] = buildHypotheses('Parking Lot 2, Ayala Ave, Makati', { countries: ['PH'] })
+    expect(parkingLot!.houseNumber?.suffix).not.toBe('lot 2')
+    expect(parkingLot!.search.text).toBe('parking lot ayala ave makati')
+  })
+
   it('adds a reading with a mistyped street type corrected, keeping the words as typed first (#59)', () => {
     const readings = (q: string, country: string) => buildHypotheses(q, { countries: [country] }).map(h => [h.reason, h.search.text])
     expect(readings('woodfield cloe marshfield', 'GB')).toEqual([['primary', 'woodfield cloe marshfield'], ['street-type-typo', 'woodfield cl marshfield']])
@@ -615,10 +636,15 @@ describe('a country named at the end (#264)', () => {
   it('leaves the query as typed as a second reading when no comma sets it apart', () => {
     expect(read('grafton street dublin ireland')).toEqual([['grafton st dublin', 'IE'], [expect.stringContaining('ireland'), 'any']])
     expect(read('main st, holland', { ipCountry: 'US' }).map(r => r[1])).toEqual(['NL', 'any'])
+    // Trailing country right after a postcode without a comma (#264, #406).
+    expect(read('6766 Ayala Ave Makati 1226 Philippines')[0]).toEqual(['ayala ave makati 1226', 'PH'])
+    expect(read('100 Main St Austin 78701 USA')[0]).toEqual(['main st austin 78701', 'US'])
+    expect(read('221B Baker St London NW1 6XE UK')[0]).toEqual(['baker st london nw1', 'GB'])
+    expect(read('100 Queen St Toronto M5V 2T6 Canada')[0]).toEqual(['queen st toronto m5v', 'CA'])
   })
 
   it('is not read into a street, a town or a region of that name', () => {
-    for (const q of ['rue de france', 'via italia', 'albuquerque new mexico', 'stylida central greece', 'bank of ireland', 'france', 'tell us', 'paseo de la reforma 222 mexico df'])
+    for (const q of ['rue de france', 'via italia', 'albuquerque new mexico', 'stylida central greece', 'bank of ireland', 'france', 'tell us', 'market center ph', 'paseo de la reforma 222 mexico df'])
       expect(read(q).every(r => r[1] === 'any'), q).toBe(true)
   })
 

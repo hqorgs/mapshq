@@ -130,7 +130,7 @@ export default new Action({
       const results = Array.from<BulkVerifyItemOutcome>({ length: items.length })
       let succeeded = 0
       let matched = 0
-      let attribution = deps.attribution([])
+      const sources = new Set<string>()
 
       const processItem = async (i: number): Promise<void> => {
         const raw = items[i]
@@ -173,8 +173,11 @@ export default new Action({
           const finalResult = storable
             ? filterPermanentVerification(outcome.result, storable, deps.attribution).result
             : outcome.result
-          if (outcome.attribution) attribution = outcome.attribution
-          if (finalResult) matched++
+          if (finalResult) {
+            matched++
+            if (finalResult.source)
+              sources.add(finalResult.source)
+          }
           results[i] = { index: i, ok: true, result: finalResult, deliverability: assessDeliverability(verifyInput, finalResult) }
           succeeded++
         }
@@ -206,7 +209,7 @@ export default new Action({
           failed: body.items.length - succeeded,
           matched,
         },
-        attribution,
+        attribution: deps.attribution([...sources]),
         storage: permanent ? 'permanent' : 'temporary',
       }
       return await commitIdempotentResponse(request, new Response(JSON.stringify(payload), {

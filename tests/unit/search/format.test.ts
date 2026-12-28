@@ -210,6 +210,33 @@ describe('places and postcodes', () => {
     const de: StreetDocument = { id: '4', kind: 'postcode', name: '10115', locality: ['berlin'], country: 'DE', location: { lat: 52.53, lng: 13.38 }, importance: 3, display: { postcode: '10115', locality: 'Berlin' } }
     expect(toGeocodingResult({ document: de, source: 'overture-de', relevance: 0.6 }, profileFor('DE')!)!.text).toBe('10115 Berlin')
   })
+
+  it('includes barangay district when formatting a Philippine POI address (#406)', () => {
+    const doc: StreetDocument = {
+      id: '900',
+      kind: 'poi',
+      name: 'greenbelt 5',
+      locality: ['makati'],
+      region: ['metro manila'],
+      postcodes: ['1226'],
+      country: 'PH',
+      location: { lat: 14.5529, lng: 121.0209 },
+      importance: 50,
+      category: 'shopping_mall',
+      display: {
+        name: 'Greenbelt 5',
+        number: '6766',
+        street: 'Ayala Avenue',
+        district: 'Brgy. San Lorenzo',
+        locality: 'Makati',
+        region: 'Metro Manila',
+        postcode: '1226',
+      },
+    }
+    const result = toGeocodingResult({ document: doc, source: 'overture-places-ph', relevance: 0.9 }, profileFor('PH')!)!
+    expect(result.text).toBe('Greenbelt 5, 6766 Ayala Avenue, Brgy. San Lorenzo, Makati, Metro Manila 1226')
+    expect(result.properties!.district).toBe('Brgy. San Lorenzo')
+  })
 })
 
 describe('bilingual regions', () => {

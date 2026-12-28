@@ -39,6 +39,51 @@ describe('SqliteStreetIndex', () => {
     expect(await reader.stats()).toMatchObject({ activeRelease: 'r1', documents: FIXTURE.length })
   })
 
+  it('pushes town filters into FTS5 so streets buried past top candidates are still found (#224, #273)', async () => {
+    const index = new SqliteStreetIndex({ dir: join(root, 'town-filter'), candidates: 40 })
+    const crowd: StreetDocument[] = Array.from({ length: 120 }, (_, i) => ({
+      id: String(1000 + i),
+      kind: 'street',
+      name: 'main st',
+      locality: [`city${i}`],
+      country: 'US',
+      location: { lat: 40 + i / 100, lng: -80 },
+      importance: 10_000 + i,
+    }))
+    const target: StreetDocument = {
+      id: '9999',
+      kind: 'street',
+      name: 'main st',
+      locality: ['springfield'],
+      country: 'US',
+      location: { lat: 39.78, lng: -89.65 },
+      importance: 1,
+    }
+    const phTarget: StreetDocument = {
+      id: '9998',
+      kind: 'street',
+      name: 'ayala ave',
+      locality: ['makati', 'metro manila'],
+      country: 'PH',
+      location: { lat: 14.5547, lng: 121.0244 },
+      importance: 5,
+    }
+    await index.createRelease('r-town')
+    await index.import('r-town', [...crowd, target, phTarget])
+    await index.activate('r-town')
+    try {
+      const [hits, phHits] = await index.search([
+        { text: 'main st', town: 'springfield', countries: ['US'], prefix: false, typos: false },
+        { text: 'ayala ave', town: 'makati', countries: ['PH'], prefix: false, typos: false },
+      ])
+      expect(hits!.map(h => h.document.id)).toEqual(['9999'])
+      expect(phHits!.map(h => h.document.id)).toEqual(['9998'])
+    }
+    finally {
+      index.close()
+    }
+  })
+
   it('passes the dense-city British street reverse test with and without Tier 2 street cells (#275, #224)', async () => {
     const dir = join(root, 'reverse-275')
     const downing: StreetDocument = {

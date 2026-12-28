@@ -12,7 +12,7 @@ import { tileKeyOptions } from '../../app/Commands/MapsTileKey'
 import { forgetStaticMaps } from '../../app/Static/cache'
 import { creditLayout } from '../../app/Static/draw'
 import { lettering } from '../../app/Static/lettering'
-import { parseMarkers, parsePaths, parseSizeSpec, projectToPixel, renderStaticPng } from '../../app/Static/Renderer'
+import { decodeEncodedPolyline, parseMarkers, parsePaths, parsePositionSpec, parseSizeSpec, projectToPixel, renderStaticPng } from '../../app/Static/Renderer'
 import { forgetEdgeTileJson } from '../../app/Tiles/tilejson'
 import { freshBillingState } from '../fixtures/billing'
 import { testProject } from '../fixtures/keys'
@@ -247,6 +247,13 @@ describe('GET /v1/static/{style}/{position}/{size}', () => {
 
   it('takes the size as the SDK writes it, without .png', async () => {
     expect(parseSizeSpec('600x400@2x', 1280, 1280)).toEqual({ width: 600, height: 400, pixelRatio: 2 })
+    expect(parsePositionSpec(',,')).toBeNull()
+    expect(parsePositionSpec('121.02,,11')).toBeNull()
+    expect(parsePaths(['path-3+2563eb(-122.29,37.79;-122.27,37.80;)'])[0]?.points).toEqual([
+      { lng: -122.29, lat: 37.79 },
+      { lng: -122.27, lat: 37.8 },
+    ])
+    expect(decodeEncodedPolyline('?')).toEqual([])
     expect((await ask(`${PLACE}/100x100%402x`)).status).toBe(200)
   })
 

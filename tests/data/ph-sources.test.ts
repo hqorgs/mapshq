@@ -38,6 +38,7 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
 
   it('normalizes barangay names and builds disambiguated Tier 1 barangay documents', () => {
     expect(normalizeBarangayName('Barangay Pob.')).toEqual({ bare: 'Poblacion', display: 'Brgy. Poblacion' })
+    expect(normalizeBarangayName('San Jose (Pob.)')).toEqual({ bare: 'San Jose (Poblacion)', display: 'Brgy. San Jose (Poblacion)' })
     expect(normalizeBarangayName('Brgy. San Lorenzo')).toEqual({ bare: 'San Lorenzo', display: 'Brgy. San Lorenzo' })
     expect(normalizeBarangayName('Bgy. BF Homes')).toEqual({ bare: 'BF Homes', display: 'Brgy. BF Homes' })
 
@@ -74,8 +75,26 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(docMakati.name_alt).toContain('barangay poblacion')
     expect(docMakati.name_alt).toContain('bgy poblacion')
     expect(docMakati.name_alt).toContain('brgy pob')
+    expect(docMakati.locality).toContain('makati city')
+    expect(docCebu.locality).toContain('cebu')
+    expect(docCebu.region).toContain('central visayas')
     expect(docMakati.display).toMatchObject({ locality: 'Brgy. Poblacion', district: 'Makati', region: 'Metro Manila', postcode: '1210' })
     expect(docCebu.display).toMatchObject({ locality: 'Brgy. Poblacion', district: 'Cebu City', region: 'Cebu', postcode: '6000' })
+
+    // PSA `Sta.` / `Sto.` barangay abbreviations canonicalize to match PH query forms and keep raw forms in `name_alt`.
+    const staCruz = psgcBarangayDocument(parsePsgcRow({
+      code: '1381300099',
+      name: 'Barangay Sta. Cruz',
+      geographicLevel: 'Bgy',
+      city: 'Quezon City',
+      postcode: '1104',
+      lat: 14.6295,
+      lng: 121.0226,
+      population: 15_000,
+    })!)!
+    expect(staCruz.name).toBe('brgy santa cruz')
+    expect(staCruz.name_alt).toEqual(expect.arrayContaining(['santa cruz', 'brgy sta cruz', 'sta cruz']))
+    expect(staCruz.locality).toEqual(expect.arrayContaining(['quezon city', 'qc']))
   })
 
   it('parses Overture PH business street lines and normalizes Philippine city aliases', () => {
@@ -84,6 +103,16 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(businessStreetRules('PH')).toEqual([{ pattern: 'places/ph', slug: 'overture-business-ph' }])
 
     expect(readBusinessLine('PH', '6766 Ayala Ave.')).toEqual({ street: 'Ayala Avenue', number: '6766' })
+    expect(readBusinessLine('PH', '6766 Ayala Ave, Makati')).toEqual({ street: 'Ayala Avenue', number: '6766' })
+    expect(readBusinessLine('PH', '2400 EDSA, Quezon City')).toEqual({ street: 'EDSA', number: '2400' })
+    expect(readBusinessLine('PH', '9 32nd St, BGC, Taguig')).toEqual({ street: '32nd Street', number: '9' })
+    expect(readBusinessLine('PH', '28 32nd Street, Bonifacio Global City')).toEqual({ street: '32nd Street', number: '28' })
+    expect(readBusinessLine('PH', '120 9th Ave, Grace Park, Caloocan')).toEqual({ street: '9th Avenue', number: '120' })
+    expect(readBusinessLine('PH', 'Blk 5 Lot 12 Sampaguita St, BF Homes Subd')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
+    expect(readBusinessLine('PH', 'Block 5, Lot 12 Sampaguita Street, Paranaque')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
+    expect(readBusinessLine('PH', 'Lot 12 Blk 5 Sampaguita St')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
+    expect(readBusinessLine('PH', 'B5 L12 Sampaguita St')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
+    expect(readBusinessLine('PH', '123 Rizal Ave cor. Recto Ave')).toEqual({ street: 'Rizal Avenue cor. Recto Avenue', number: '123' })
     expect(readBusinessLine('PH', '450 Chino Roces Ave. Ext.')).toEqual({ street: 'Chino Roces Avenue Extension', number: '450' })
     expect(readBusinessLine('PH', '88 Kly. Mabini')).toEqual({ street: 'Kalye Mabini', number: '88' })
     expect(readBusinessLine('PH', '100 Osmeña Blvd.')).toEqual({ street: 'Osmeña Boulevard', number: '100' })
@@ -97,6 +126,10 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(readBusinessTown('PH', 'City of Makati')).toBe('Makati')
     expect(readBusinessTown('PH', 'Cebu')).toBe('Cebu City')
     expect(readBusinessTown('PH', 'Davao')).toBe('Davao City')
+    expect(readBusinessTown('PH', 'Iloilo')).toBe('Iloilo City')
+    expect(readBusinessTown('PH', 'Zamboanga')).toBe('Zamboanga City')
+    expect(readBusinessTown('PH', 'Baguio City')).toBe('Baguio')
+    expect(readBusinessTown('PH', 'Bacolod City')).toBe('Bacolod')
     expect(readBusinessTown('PH', 'Metro Manila')).toBeNull()
   })
 

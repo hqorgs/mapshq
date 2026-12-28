@@ -137,7 +137,7 @@ export async function reverse(
         if (!doc) continue
         const source = hit.source || doc.source || 'mapshq'
         sources.add(source)
-        const confidence: ResultConfidence = hit.placement === 'parcel' ? 'interpolated' : 'rooftop'
+        const confidence: ResultConfidence = hit.placement === 'parcel' || hit.placement === 'range' ? 'interpolated' : 'rooftop'
         const accuracy: ResultAccuracy = hit.placement === 'range' ? 'range' : hit.placement
         candidates.push({
           document: doc,

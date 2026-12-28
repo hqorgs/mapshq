@@ -820,11 +820,15 @@ const NUMBER_FOUND = { exact: 2, interpolated: 1, none: 0 } as const
  * town that is really called so (#402): Ljubljana has a Šlajmerjeva ulica, and
  * its Ulica Marka Šlajmerja is found by that name too. Not when only the other
  * has the house number, nor across towns: Brussels' Rue Neuve is the
- * Nieuwstraat before that of a village.
+ * Nieuwstraat before that of a village. A part of the town counts as the town
+ * unless it is typed: Tomšičeva ulica in Ljubljana comes before Ulica Mirka
+ * Tomšiča in Ljubljana - Šmartno (#411).
  */
 function afterOwnName(ranked: RankedCandidate[], words: readonly string[]): RankedCandidate[] {
   type Street = StreetHit['document']
-  const town = (doc: Street): string => `${doc.country}|${foldText(doc.display?.locality ?? '')}`
+  const town = (doc: Street): string => foldText(doc.display?.locality ?? '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const isPartOf = (part: string, whole: string): boolean => whole !== '' && part.startsWith(`${whole} `) && !phraseInQuery(words, part, whole.split(' ').length)
+  const sameTown = (a: Street, b: Street): boolean => a.country === b.country && (town(a) === town(b) || isPartOf(town(a), town(b)) || isPartOf(town(b), town(a)))
   const number = (entry: RankedCandidate): number => NUMBER_FOUND[entry.resolution?.numberHit ?? 'none']
   /** How well the best of the names is typed: 2 as it is written, 1 with a letter wrong (`slkjmerjeva`), 0 not at all. */
   const typed = (names: readonly string[], country: string): number => {
@@ -843,7 +847,7 @@ function afterOwnName(ranked: RankedCandidate[], words: readonly string[]): Rank
     if (byOther === 0 || own(doc) >= byOther)
       continue
     const at = order.indexOf(entry)
-    const called = order.findIndex((other, i) => i > at && other.hit.document.kind === 'street' && town(other.hit.document) === town(doc) && number(other) >= number(entry) && own(other.hit.document) >= byOther)
+    const called = order.findIndex((other, i) => i > at && other.hit.document.kind === 'street' && sameTown(other.hit.document, doc) && number(other) >= number(entry) && own(other.hit.document) >= byOther)
     if (called < 0)
       continue
     entry.relevance = order[called]!.relevance

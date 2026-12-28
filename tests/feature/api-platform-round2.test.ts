@@ -198,6 +198,52 @@ describe('Bounded concurrency on bulk endpoints', () => {
     expect(body.summary.succeeded).toBe(20)
     expect(body.results.map(r => r.index)).toEqual(Array.from({ length: 20 }, (_, i) => i))
   })
+
+  it('refuses empty or null reverse coordinates in bulk geocode, degenerate verify bboxes, and malformed postcode URIs', async () => {
+    const bulk = await http.post('/v1/geocode/bulk', {
+      body: {
+        items: [
+          { lat: '', lng: '' },
+          { lat: null, lng: null },
+          { lat: 38.8977, lng: -77.0365, radius: true },
+        ],
+      },
+      headers: { 'X-MapsHQ-Key': paidAllKey },
+    })
+    expect(bulk.status).toBe(200)
+    const bulkBody = await bulk.json() as {
+      results: Array<{ ok: boolean, error?: { code: string, param?: string } }>
+      summary: { succeeded: number, failed: number }
+    }
+    expect(bulkBody.summary).toEqual({ total: 3, succeeded: 0, failed: 3 })
+    expect(bulkBody.results.map(r => r.error?.param)).toEqual(['lat', 'lat', 'radius'])
+
+    for (const bbox of [['', '', '', ''], ',,,', [0, 10, 1, 10], [5, 0, 5, 1]]) {
+      const badBbox = await http.post('/v1/verify', {
+        body: { line: '1600 Pennsylvania Ave NW', city: 'Washington', postalCode: '20500', country: 'US', bbox },
+        headers: { 'X-MapsHQ-Key': paidAllKey },
+      })
+      expect(badBbox.status).toBe(400)
+      expect((await badBbox.json() as { code: string, param?: string })).toMatchObject({ code: 'invalid_parameter', param: 'bbox' })
+    }
+
+    const badUri = await http.get('/v1/postcodes/US/%E0%A4%A', { headers: { 'X-MapsHQ-Key': paidAllKey } })
+    expect(badUri.status).toBe(400)
+    expect((await badUri.json() as { code: string, param?: string })).toMatchObject({ code: 'invalid_parameter', param: 'code' })
+
+    for (const [path, param] of [
+      ['/compat/mapbox/search/searchbox/v1/retrieve/%E0%A4%A', 'id'],
+      ['/compat/mapbox/directions/v5/mapbox/driving/%E0%A4%A', 'coordinates'],
+      ['/v1/fonts/%E0%A4%A/0-255.pbf', 'fontstack'],
+      ['/v1/fonts/Inter/%E0%A4%A.pbf', 'range'],
+      ['/v1/static/light/%E0%A4%A/400x300.png', 'position'],
+      ['/v1/static/light/0,0,5/%E0%A4%A', 'size'],
+    ] as const) {
+      const res = await http.get(path, { headers: { 'X-MapsHQ-Key': paidAllKey } })
+      expect(res.status, path).toBe(400)
+      expect((await res.json() as { code: string, param?: string }), path).toMatchObject({ code: 'invalid_parameter', param })
+    }
+  })
 })
 
 describe('Client token parent-key cache & per-subject RPS caps', () => {

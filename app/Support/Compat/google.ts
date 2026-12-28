@@ -93,6 +93,11 @@ function pointOf(feature: MapsHQResultLike): { lat: number, lng: number } {
   }
 }
 
+function googleFeatureType(item: MapsHQResultLike): string | undefined {
+  const kind = item.placeType ?? item.type
+  return kind === 'address' && propsOf(item).type === 'street' ? 'street' : kind
+}
+
 function googleTypesFor(type?: string): string[] {
   switch (type) {
     case 'address': return ['street_address', 'geocode']
@@ -124,6 +129,8 @@ function buildGoogleAddressComponents(c: Record<string, string | null | undefine
     addressComponents.push({ long_name: c.unit, short_name: c.unit, types: ['subpremise'] })
   if (c.street)
     addressComponents.push({ long_name: c.street, short_name: c.street, types: ['route'] })
+  if (c.district)
+    addressComponents.push({ long_name: c.district, short_name: c.district, types: ['sublocality_level_1', 'sublocality', 'political'] })
   if (c.city)
     addressComponents.push({ long_name: c.city, short_name: c.city, types: ['locality', 'political'] })
   if (c.state)
@@ -150,7 +157,7 @@ export function toGoogleAutocompleteResponse(native: { results?: MapsHQResultLik
         main_text: mainText,
         secondary_text: secondaryText,
       },
-      types: googleTypesFor(r.placeType ?? r.type),
+      types: googleTypesFor(googleFeatureType(r)),
     }
   })
   return {
@@ -192,7 +199,7 @@ export function toGooglePlaceDetailsResponse(
             }
           : {}),
       },
-      types: googleTypesFor(feature.placeType ?? feature.type),
+      types: googleTypesFor(googleFeatureType(feature)),
     },
   }
 }
@@ -244,7 +251,7 @@ export function toGoogleGeocodeResponse(native: { results?: MapsHQResultLike[], 
             }
           : {}),
       },
-      types: googleTypesFor(feature.placeType ?? feature.type),
+      types: googleTypesFor(googleFeatureType(feature)),
     }
   })
   return {

@@ -30,7 +30,7 @@ import type { StreetDocument } from './StreetIndex'
 import type { SuggestConfig, SuggestDeps, SuggestStage } from './suggest'
 import type { MapsHqResult, ResultConfidence } from './types'
 import { formatPostcode, isPostcode } from '../Data/PostcodePatterns'
-import { canonicalWords, formatAddress, isHouseName } from './CountryProfile'
+import { canonicalWords, formatAddress, isHouseName, placeNameForms } from './CountryProfile'
 import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { houseNumberForms } from './registryNumber'
@@ -197,7 +197,7 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
   // A house with a name (#293): the line is that name, and may leave out its village.
   const houseName = profile && typeof props.housenumber === 'string' && isHouseName(props.housenumber, profile) ? foldText(props.housenumber) : ''
   if (houseName && ` ${foldText(input.line)} `.includes(` ${houseName} `))
-    return localityConflict(props, input)
+    return localityConflict(props, input, profile)
 
   // The words that name the street: not its type, and not a direction many streets share.
   const types = new Set(profile?.streetTypes.values() ?? [])
@@ -217,17 +217,44 @@ export function verifyConflict(result: MapsHqResult, input: VerifyAddressInput):
     gotNumbers.push(foldHouseNumber(`${gotNumber}${props.unit}`), foldHouseNumber(`${gotNumber}-${props.unit}`))
   if (wantNumber && gotNumber && !gotNumbers.includes(wantNumber))
     return 'house-number'
-  return localityConflict(props, input)
+  return localityConflict(props, input, profile)
+}
+
+function cityForms(city: string, profile: CountryProfile | undefined): string[] {
+  const folded = foldText(city)
+  if (!folded)
+    return []
+  const out = new Set<string>(placeNameForms(city, profile))
+  out.add(folded)
+  const register = profile?.townNames.get(folded)
+  if (register)
+    out.add(register)
+  const region = profile?.regionShortForms.get(folded)
+  if (region)
+    out.add(region)
+  return [...out]
+}
+
+function cityAgreement(want: string, got: string, profile: CountryProfile | undefined): 'exact' | 'partial' | 'none' {
+  const wantForms = cityForms(want, profile)
+  const gotForms = cityForms(got, profile)
+  if (!wantForms.length || !gotForms.length)
+    return 'none'
+  if (wantForms.some(w => gotForms.includes(w)))
+    return 'exact'
+  if (wantForms.some(w => w.length >= 3 && gotForms.some(g => g.length >= 3 && (g.includes(w) || w.includes(g)))))
+    return 'partial'
+  return 'none'
 }
 
 /** `locality` when the postcode and the city both disagree. */
-function localityConflict(props: NonNullable<MapsHqResult['properties']>, input: VerifyAddressInput): string | null {
+function localityConflict(props: NonNullable<MapsHqResult['properties']>, input: VerifyAddressInput, profile: CountryProfile | undefined): string | null {
   const wantPc = compactCode(input.postalCode)
   const gotPc = compactCode(props.postcode as string | undefined)
   const wantCity = foldText(input.city)
   const gotCity = foldText(String(props.city ?? ''))
   const postcodeDiffers = Boolean(wantPc && gotPc && wantPc !== gotPc)
-  const cityDiffers = Boolean(wantCity && gotCity && wantCity !== gotCity && !gotCity.includes(wantCity) && !wantCity.includes(gotCity))
+  const cityDiffers = Boolean(wantCity && gotCity && cityAgreement(input.city, String(props.city ?? ''), profile) === 'none')
   if (postcodeDiffers && cityDiffers)
     return 'locality'
   return null
@@ -236,6 +263,8 @@ function localityConflict(props: NonNullable<MapsHqResult['properties']>, input:
 /** Score how closely a candidate result agrees with the structured input. */
 function agreementScore(result: MapsHqResult, input: VerifyAddressInput): number {
   const props = result.properties ?? {}
+  const country = typeof props.country_code === 'string' ? props.country_code.toUpperCase() : ''
+  const profile = profileFor(country || input.country || '')
   let score = result.relevance ?? 0
 
   const wantPc = compactCode(input.postalCode)
@@ -249,14 +278,11 @@ function agreementScore(result: MapsHqResult, input: VerifyAddressInput): number
       score -= 0.25
   }
 
-  const wantCity = foldText(input.city)
-  const gotCity = foldText(String(props.city ?? ''))
-  if (wantCity && gotCity) {
-    if (wantCity === gotCity)
-      score += 0.35
-    else if (gotCity.includes(wantCity) || wantCity.includes(gotCity))
-      score += 0.15
-  }
+  const cityMatch = cityAgreement(input.city, String(props.city ?? ''), profile)
+  if (cityMatch === 'exact')
+    score += 0.35
+  else if (cityMatch === 'partial')
+    score += 0.15
 
   if (input.region) {
     const wantRegion = foldText(input.region)
@@ -284,7 +310,10 @@ function buildLine(result: MapsHqResult, input: VerifyAddressInput, country: str
     return input.line.trim()
   // A street-level answer keeps the number asked about: it is the address's, on the street found.
   const profile = country ? profileFor(country) : undefined
-  const houseNumber = (typeof props.housenumber === 'string' && props.housenumber.trim()) || lineHouseNumber(input.line, profile) || ''
+  const houseNumber = (typeof props.housenumber === 'string' && props.housenumber.trim())
+    || (profile && numberPartsIn(input.line, profile))
+    || lineHouseNumber(input.line, profile)
+    || ''
   const unit = typeof props.unit === 'string' ? props.unit.trim() : ''
   if (!profile)
     return [houseNumber, street, unit].filter(Boolean).join(' ')
@@ -302,10 +331,11 @@ function inputCountry(input: VerifyAddressInput): string | undefined {
   return input.countries?.length === 1 ? input.countries[0]!.toUpperCase() : undefined
 }
 
-/** Whether a street's locality is the city asked for (either containing the other, as `Paris` and `Paris 8e Arrondissement`). */
-function localityAgrees(doc: StreetDocument, city: string): boolean {
-  const names = [...doc.locality, doc.display?.locality ? foldText(doc.display.locality) : ''].filter(Boolean)
-  return names.some(name => name === city || name.includes(city) || city.includes(name))
+/** Whether a street's locality is the city asked for (including shortened words, register aliases, or district containment). */
+function localityAgrees(doc: StreetDocument, city: string, profile: CountryProfile | undefined): boolean {
+  const names = [...doc.locality, ...(doc.display?.locality ? cityForms(doc.display.locality, profile) : [])].filter(Boolean)
+  const wanted = cityForms(city, profile)
+  return names.some(name => wanted.some(w => name === w || (w.length >= 3 && name.length >= 3 && (name.includes(w) || w.includes(name)))))
 }
 
 /** The standardized first line: the street as the release writes it, the number in the country's position. */
@@ -370,7 +400,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
   // be the one thing wrong (a postal town for its village), and the postcode
   // with the street still decide, if they name one street.
   const city = foldText(input.city)
-  const inCity = city ? docs.filter(doc => localityAgrees(doc, city)) : docs
+  const inCity = city ? docs.filter(doc => localityAgrees(doc, input.city, profile)) : docs
   const streets = inCity.length ? inCity : docs
 
   const houseNumber = reading.houseNumber ? reading.houseNumber.number + reading.houseNumber.suffix : undefined

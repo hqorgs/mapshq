@@ -31,6 +31,19 @@ interface BulkGeocodeItemOutcome {
   error?: { code: string, detail: string, param?: string }
 }
 
+function finiteNumber(raw: unknown): number | null {
+  if (typeof raw === 'number')
+    return Number.isFinite(raw) ? raw : null
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (!trimmed)
+      return null
+    const parsed = Number(trimmed)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
 function listParam(raw: unknown): string | undefined {
   if (Array.isArray(raw))
     return raw.map(v => String(v).trim()).filter(Boolean).join(',') || undefined
@@ -155,7 +168,7 @@ export default new Action({
       const items = body.items
       const results = Array.from<BulkGeocodeItemOutcome>({ length: items.length })
       let succeeded = 0
-      let attribution = deps.attribution([])
+      const sources = new Set<string>()
 
       const processItem = async (i: number): Promise<void> => {
         const raw = items[i]
@@ -168,11 +181,11 @@ export default new Action({
         const isReverse = item.lat !== undefined && item.lng !== undefined && item.q === undefined
         try {
           if (isReverse) {
-            const lat = Number(item.lat)
-            const lng = Number(item.lng)
-            if (!Number.isFinite(lat) || lat < -90 || lat > 90)
+            const lat = finiteNumber(item.lat)
+            const lng = finiteNumber(item.lng)
+            if (lat === null || lat < -90 || lat > 90)
               throw invalidParameter('lat', 'lat must be a number from -90 to 90')
-            if (!Number.isFinite(lng) || lng < -180 || lng > 180)
+            if (lng === null || lng < -180 || lng > 180)
               throw invalidParameter('lng', 'lng must be a number from -180 to 180')
 
             const geo = parseGeoParams(
@@ -185,8 +198,8 @@ export default new Action({
               },
               { covered, maxCountries: limits.maxCountries, maxLimit: limits.maxLimit, defaultLimit: limits.defaultLimit, poi: config.mapshq.poi.enabled },
             )
-            const radius = item.radius !== undefined ? Number(item.radius) : reverseCfg.defaultRadiusMeters
-            if (!Number.isFinite(radius) || radius <= 0 || radius > reverseCfg.maxRadiusMeters)
+            const radius = item.radius !== undefined ? finiteNumber(item.radius) : reverseCfg.defaultRadiusMeters
+            if (radius === null || radius <= 0 || radius > reverseCfg.maxRadiusMeters)
               throw invalidParameter('radius', `radius must be a number from 1 to ${reverseCfg.maxRadiusMeters}`)
 
             const revOut = await reverse({ lat, lng }, geo.limit, revDeps, {
@@ -201,7 +214,10 @@ export default new Action({
             const itemResults = storable
               ? filterPermanentResults(revOut.results, storable, deps.attribution).results
               : revOut.results
-            if (revOut.attribution) attribution = revOut.attribution
+            for (const r of itemResults) {
+              if (typeof r.properties?.source === 'string' && r.properties.source)
+                sources.add(r.properties.source)
+            }
             results[i] = { index: i, mode: 'reverse', ok: true, precision: revOut.precision, results: itemResults }
             succeeded++
           }
@@ -232,7 +248,10 @@ export default new Action({
             const filtered = storable
               ? filterPermanentResults(outcome.body.results, storable, deps.attribution)
               : outcome.body
-            if (filtered.attribution) attribution = filtered.attribution
+            for (const r of filtered.results) {
+              if (typeof r.properties?.source === 'string' && r.properties.source)
+                sources.add(r.properties.source)
+            }
             results[i] = { index: i, mode: 'search', ok: true, results: filtered.results }
             succeeded++
           }
@@ -265,7 +284,7 @@ export default new Action({
           succeeded,
           failed: body.items.length - succeeded,
         },
-        attribution,
+        attribution: deps.attribution([...sources]),
         storage: permanent ? 'permanent' : 'temporary',
       }
       return await commitIdempotentResponse(request, new Response(JSON.stringify(payload), {

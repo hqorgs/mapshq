@@ -338,7 +338,7 @@ export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
     input: version => `s3://overturemaps-us-west-2/release/${version}/theme=places/type=place/*`,
     prepare: (version, dir, onProgress, country) => prepareBusinessStreets({ version, dir, country, onProgress }),
     s3: false,
-    inputColumns: BUSINESS_STREETS_INPUT_COLUMNS,
+    get inputColumns() { return BUSINESS_STREETS_INPUT_COLUMNS },
     sourceSlugs: country => businessStreetRules(country),
     checkSchemaVersion: (metadata) => {
       const version = metadata[BUSINESS_STREETS_VERSION_KEY]

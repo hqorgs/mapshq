@@ -42,6 +42,14 @@ describe('the county a place is told by (#356)', () => {
     expect(names('GB', 'Devon')?.shown).toBeUndefined()
   })
 
+  it('shows Philippine provinces and normalizes NCR districts to Metro Manila (#406)', () => {
+    expect(names('PH', 'Province of Bohol')).toEqual({ names: ['bohol'], shown: 'Bohol' })
+    expect(names('PH', 'Province of Davao del Sur')).toEqual({ names: ['davao del sur'], shown: 'Davao del Sur' })
+    expect(names('PH', 'Province of Cebu')).toEqual({ names: ['cebu'], shown: 'Cebu' })
+    expect(names('PH', 'Southern Manila District')).toEqual({ names: ['metro manila', 'ncr'], shown: 'Metro Manila' })
+    expect(names('PH', 'Capital District')).toEqual({ names: ['metro manila', 'ncr'], shown: 'Metro Manila' })
+  })
+
   it('leaves a country alone where the state or canton is the one written', () => {
     expect(names('US', 'Brown County')).toBeUndefined()
     expect(names('DE', 'Regierungsbezirk Arnsberg')).toBeUndefined()
