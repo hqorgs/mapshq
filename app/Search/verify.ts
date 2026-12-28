@@ -427,7 +427,7 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
     const found = lookup.streets[i]
     return {
       doc,
-      resolution: resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber, hasUnit: !!requestedUnitRaw, hyphenedFlats: profile.unitStyle === 'flat', street: doc.location, maxInterpolationGapMeters: config.maxInterpolationGapMeters }),
+      resolution: resolveHouseNumber({ match: found?.found ? found.match ?? null : null, houseNumber, hasUnit: !!requestedUnitRaw, hyphenedFlats: profile.unitStyle === 'flat', street: doc.location, geometry: found?.geometry, streetBbox: doc.bbox, maxInterpolationGapMeters: config.maxInterpolationGapMeters, maxNeighbourGapMeters: profile.maxInterpolationGapMeters }),
     }
   })
   // The number written on exactly one of the streets is the address; on two, it is ambiguous.

@@ -1190,15 +1190,17 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const found = matches.get(probeKey(hit.document.id, hn))
         // Looked up and not in the store: no house number of this street is known. Nor is one known to be missing where none was typed.
         numberUnknown = !!found && (!found.found || found.addresses === 0 || hn === NO_NUMBER)
+        const docProfile = profileFor(hit.document.country)
         resolution = resolveHouseNumber({
           match: found?.found ? found.match ?? null : null,
           houseNumber: hn,
           hasUnit: !!h.unit,
-          hyphenedFlats: profileFor(hit.document.country)?.unitStyle === 'flat',
+          hyphenedFlats: docProfile?.unitStyle === 'flat',
           street: hit.document.location,
           geometry: found?.geometry,
           streetBbox: hit.document.bbox,
           maxInterpolationGapMeters: config.maxInterpolationGapMeters,
+          maxNeighbourGapMeters: docProfile?.maxInterpolationGapMeters,
         })
         const entryUnits = resolution.entry?.units
         if (h.unit && resolution.numberHit !== 'none') {
