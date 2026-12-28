@@ -10,8 +10,8 @@ import { foldText } from '../Search/normalize'
 const set = (words: string): ReadonlySet<string> => new Set(words.split(' '))
 /** Kinds of street, sides and titles: one source writes them, the other does not. */
 const LOOSE = set('calle c avenida av ave boulevard blvd blvrd blv boulevar bulevar bulevard calzada calz privada priv pda prolongacion prol carretera carr camino andador and cerrada cda callejon cjon circuito retorno ampliacion autopista periferico viaducto libramiento norte nte sur oriente ote poniente pte esquina entre de del la las los el y o a en general gral licenciado lic doctor dr profesor profesora prof ingeniero ing coronel cnel capitan cap presidente pdte don')
-/** A kind before the kind: `CALLE CARRETERA FEDERAL 45`, `AVENIDA AV MULTIPARQUE`. Paseos and circuits are part of the name (`Calle Paseo de los Nogales`). */
-const TWO_KINDS = /^(?:calle|avenida|boulevard|carretera(?= carr)|privada(?= p(?:riv|da))) (?=(av|avenida|blvr?d|boulevard?|bulevar|calzada|carretera|libramiento|periferico|privada|carr|priv|pda|prolongacion|andador|callejon|cerrada)\.? \S)/i
+/** A kind before the kind: `CALLE CARRETERA FEDERAL 45`, `AVENIDA AV MULTIPARQUE`. The register's import has the same kinds behind a `CALLE` (#352). */
+const TWO_KINDS = /^(?:calle|avenida|boulevard|carretera(?= carr)|privada(?= p(?:riv|da))) (?=(av|avenida|blvr?d|boulevard?|bulevar|calzada|carretera|libramiento|periferico|privada|carr|priv|pda|prolongacion|andador|callejon|cerrada|(?<=calle )(?:paseo|camino|circuito|retorno|diagonal|eje|pasaje|vereda|brecha|viaducto|corredor|autopista))\.? \S)/i
 const WRITTEN_OUT: Readonly<Record<string, string>> = { av: 'AVENIDA', blvd: 'BOULEVARD', blvrd: 'BOULEVARD', boulevar: 'BOULEVARD', bulevar: 'BOULEVARD', carr: 'CARRETERA', priv: 'PRIVADA', pda: 'PRIVADA' }
 /** Short forms no first letters give away. */
 const SHORT: Readonly<Record<string, string>> = { ma: 'maria', fco: 'francisco', gpe: 'guadalupe', sn: 'san', sta: 'santa', sto: 'santo' }

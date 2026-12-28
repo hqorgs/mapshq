@@ -55,7 +55,9 @@ COPY (SELECT row_number() OVER () AS line, 0 AS reading, * FROM (VALUES ${houses
     expect(mexicanStreetShown('CALLE PROLONGACIÓN HERIBERTO ENRÍQUEZ')).toBe('PROLONGACIÓN HERIBERTO ENRÍQUEZ')
     expect(mexicanStreetShown('CARRETERA CARRETERA A ANAHUAC')).toBe('CARRETERA A ANAHUAC')
     expect(mexicanStreetShown('PRIVADA PDA EL QUETZAL')).toBe('PRIVADA EL QUETZAL')
-    for (const name of ['CARRETERA CARRIZAL', 'PRIVADA PRIVANZA', 'CALLE PASEO DE LOS NOGALES', 'AVENIDA AVIACION', 'CALLE PRIVADA', 'CIRCUITO SANTA ELENA']) expect(mexicanStreetShown(name)).toBe(name)
+    expect(mexicanStreetShown('CALLE PASEO DE LOS NOGALES')).toBe('PASEO DE LOS NOGALES')
+    expect(mexicanStreetShown('CALLE CAMINO A SAN LORENZO')).toBe('CAMINO A SAN LORENZO')
+    for (const name of ['CARRETERA CARRIZAL', 'PRIVADA PRIVANZA', 'CALLE PASEO', 'AVENIDA PASEO DE LA REFORMA', 'CALLE CAMINOS DEL SUR', 'AVENIDA AVIACION', 'CALLE PRIVADA', 'CIRCUITO SANTA ELENA']) expect(mexicanStreetShown(name)).toBe(name)
   })
 
   it('finds a street of a neighbourhood without addresses, with the town of the nearest one', async () => {
