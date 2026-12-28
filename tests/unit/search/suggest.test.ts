@@ -917,6 +917,40 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('85653 aying'))[0]).toBe('mhq:place:9302')
   })
 
+  describe('streets by another name (#411)', () => {
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, region: string[], postcodes: string[] = []) => {
+      const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region, postcodes, importance: 400_000, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const first = async (documents: ReturnType<typeof doc>[], q: string, country: string) => {
+      const index = new MemoryStreetIndex()
+      await index.createRelease('named')
+      await index.import('named', documents)
+      await index.activate('named')
+      return (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    }
+
+    it('finds the first of May at the postcode typed, however the register writes the day', async () => {
+      const days = ['Rua 1 de Maio', 'Rua 1º de Maio', 'Rua Primeiro de Maio']
+      for (const own of days) {
+        for (const elsewhere of days) {
+          const documents = [doc('1', 'street', 'PT', own, 'Rio de Moinhos', ['evora'], ['7150321']), ...['Lisboa', 'Porto', 'Braga', 'Faro', 'Sintra', 'Loures'].map((town, i) => doc(`2${i}`, 'street', 'PT', elsewhere, town, [], [`130047${i}`]))]
+          for (const typed of days)
+            expect([own, elsewhere, typed, await first(documents, `${typed}, 7150-321`, 'PT')]).toEqual([own, elsewhere, typed, 'mhq:street:1'])
+        }
+      }
+    })
+
+    it('puts a street without a type before the hamlet of the same name in its town', async () => {
+      const documents = [doc('1', 'place', 'LI', 'Runkels', 'Runkels', ['triesen']), doc('2', 'street', 'LI', 'Runkels', 'Triesen', ['oberland'], ['9495']), doc('3', 'street', 'LI', 'Landstrasse', 'Triesen', ['oberland'], ['9495'])]
+      expect(await first(documents, 'Runkels, Triesen', 'LI')).toBe('mhq:street:2')
+      expect(await first(documents, 'Landstrasse, Triesen', 'LI')).toBe('mhq:street:3')
+      // Without a street there, the hamlet is meant.
+      expect(await first(documents.filter(({ id }) => id !== '2'), 'Runkels, Triesen', 'LI')).toBe('mhq:place:1')
+    })
+  })
+
   it('portimão fa: a place and the first letters of its region before the streets that have both words (#411)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, region: string[], importance = kind === 'place' ? 400_000 : 500_000) => {
@@ -931,6 +965,8 @@ describe('suggest pipeline (#53)', () => {
       doc('9220', 'place', 'PT', 'Trigaches', 'Trigaches', ['beja']), doc('9221', 'street', 'PT', 'Estrada Trigaches', 'Beringel', ['beja']), doc('9222', 'street', 'PT', 'Rua Beja', 'Trigaches', ['beja']),
       doc('9230', 'place', 'SE', 'Särna', 'Särna', ['dalarna', 'alvdalens', 'alvdalen']), doc('9231', 'street', 'SE', 'Sannå Dalavägen', 'Särö', ['vastra gotaland']),
       doc('9240', 'place', 'PT', 'Vila Real de Santo António', 'Vila Real de Santo António', ['faro']), doc('9241', 'street', 'PT', 'Rua Vila Real de Santo António', 'Famões', ['lisboa']),
+      // More streets than a few, none with its region: they lie in the town, and one word of each begins like the region.
+      doc('9250', 'place', 'PT', 'Mombeja', 'Mombeja', ['beja']), ...['Bela Vista', 'Beatriz Costa', 'Beco Novo', 'Bento Gonçalves', 'Bernardo Santareno', 'Belém', 'Benfica'].map((name, i) => doc(`926${i}`, 'street', 'PT', `Rua ${name}`, 'Mombeja', [])),
       // A street's name that goes on with those letters is what is typed.
       doc('9250', 'place', 'GB', 'Regent', 'Regent', ['staffordshire']), doc('9251', 'street', 'GB', 'Regent Street', 'London', ['greater london']),
       doc('9252', 'place', 'GB', 'Park', 'Park', ['lancashire']), doc('9253', 'street', 'GB', 'Park Lane', 'London', ['greater london']),
@@ -946,6 +982,7 @@ describe('suggest pipeline (#53)', () => {
     for (const [q, country, id] of [
       ['portimão fa', 'PT', '9201'], ['portimão faro', 'PT', '9201'], ['mértola be', 'PT', '9203'], ['meadela viana do cast', 'PT', '9206'], ['gafanha ave', 'PT', '9208'],
       ['trigaches be', 'PT', '9220'], ['särna dala', 'SE', '9230'], ['vila real de santo antónio fa', 'PT', '9240'],
+      ['mombeja be', 'PT', '9250'],
     ] as const)
       expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:place:${id}`])
     for (const [q, country, id] of [['regent st', 'GB', '9251'], ['park la', 'GB', '9253'], ['falcão fa', 'PT', '9255'], ['rua mertola be', 'PT', '9204']] as const)
@@ -1521,6 +1558,39 @@ describe('suggest pipeline (#53)', () => {
     expect((err as ApiError).code).toBe('unavailable')
     const none: StreetIndex = { ...index, engine: 'none', search: async () => { throw new IndexUnavailableError() } } as StreetIndex
     expect(await suggest({ q: 'pennsy', params: params() }, { index: none, attribution }, CONFIG).catch(e => e)).toBeInstanceOf(IndexUnavailableError)
+  })
+
+  it('deduplicates identical Tier 1 sub-queries within a round and keeps postcodes out of town filters', async () => {
+    const rounds: Array<Parameters<StreetIndex['search']>[0]> = []
+    const spy: StreetIndex = {
+      ...index,
+      engine: index.engine,
+      get: index.get.bind(index),
+      search: (hyps, opts) => {
+        rounds.push(hyps)
+        return index.search(hyps, opts)
+      },
+    }
+    for (const q of ['12345 Main St, Springfield', 'an d. springlake 59590 geseke', '2800 broadway st mt vernon 62864']) {
+      rounds.length = 0
+      await suggest({ q, params: params() }, { index: spy, store: null, attribution }, CONFIG)
+      for (const batch of rounds) {
+        const keys = batch.map(h => JSON.stringify({
+          text: h.text,
+          fields: h.fields,
+          prefix: h.prefix !== false,
+          countries: h.countries,
+          kinds: h.kinds,
+          town: h.town,
+          typos: h.typos !== false,
+          shortTypos: Boolean(h.shortTypos),
+          dropTokens: Boolean(h.dropTokens),
+          limit: h.limit,
+        }))
+        expect(new Set(keys).size, q).toBe(keys.length)
+        expect(batch.some(h => h.town && /\b\d{4,}\b/.test(h.town)), q).toBe(false)
+      }
+    }
   })
 
   it('reports per-stage timings for Server-Timing', async () => {

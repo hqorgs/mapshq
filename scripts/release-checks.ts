@@ -463,6 +463,10 @@ const checks: Check[] = [
   [406, 'quezon avenue quezon city', 'ph', /Quezon Ave.*Quezon City/i],
   [406, 'osmeña boulevard cebu city', 'ph', /Osme[nñ]a Blvd.*Cebu/i],
   [406, 'j.p. laurel avenue davao city', 'ph', /Laurel Ave.*Davao/i],
+  // The street, not the area of its postcode: their letters were left out of the reading as a postcode.
+  [288, 'Μενελάου, 185 43 Πειραιάς', 'gr', /^Μενελάου, 185 43/],
+  [288, 'Улица Мелник, 2820 Сандански', 'bg', /Мелник, 2820/],
+  [288, 'Αναγεννήσεως, 3052 Λεμεσός', 'cy', /^Αναγεννήσεως, 3052/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

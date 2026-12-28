@@ -165,15 +165,58 @@ function isSlow(error: unknown, signal?: AbortSignal): boolean {
   return error instanceof IndexTimeoutError || Boolean(signal?.aborted) || name === 'AbortError' || name === 'TimeoutError'
 }
 
+function searchKey(h: StreetHypothesis): string {
+  return [
+    h.text,
+    h.fields?.join(',') ?? '',
+    h.prefix === false ? '0' : '1',
+    h.countries?.join(',') ?? '',
+    h.kinds?.join(',') ?? '',
+    h.town ?? '',
+    h.categories?.join(',') ?? '',
+    h.proximity ? `${h.proximity.lat},${h.proximity.lng}` : '',
+    h.radiusMeters ?? '',
+    h.bbox?.join(',') ?? '',
+    h.limit ?? '',
+    h.dropTokens ? '1' : '0',
+    h.typos === false ? '0' : '1',
+    h.shortTypos ? '1' : '0',
+  ].join('\u0000')
+}
+
 async function searchTier1(
   deps: SuggestDeps,
   searches: StreetHypothesis[],
   options: Pick<SearchOptions, 'explain' | 'onEngineSearches'> & { signal: AbortSignal, cutoffMs: number },
 ): Promise<{ hitLists: StreetHit[][], degraded: boolean }> {
+  let unique = searches
+  let remap: number[] | undefined
+  if (searches.length > 1) {
+    const deduped: StreetHypothesis[] = []
+    const byKey = new Map<string, number>()
+    const indices: number[] = []
+    for (const s of searches) {
+      const key = searchKey(s)
+      const at = byKey.get(key)
+      if (at !== undefined) {
+        indices.push(at)
+      }
+      else {
+        byKey.set(key, deduped.length)
+        indices.push(deduped.length)
+        deduped.push(s)
+      }
+    }
+    if (deduped.length < searches.length) {
+      unique = deduped
+      remap = indices
+    }
+  }
+  const expand = (lists: StreetHit[][]): StreetHit[][] => remap ? remap.map(i => lists[i]!) : lists
   try {
     let partial = false
-    const hitLists = await deps.index.search(searches, { ...options, onPartial: () => { partial = true } })
-    return { hitLists, degraded: partial }
+    const hitLists = await deps.index.search(unique, { ...options, onPartial: () => { partial = true } })
+    return { hitLists: expand(hitLists), degraded: partial }
   }
   catch (error) {
     // The on-disk index (ADR 0002) answers for an engine that is down, and for
@@ -184,7 +227,7 @@ async function searchTier1(
     let cause = error
     if (degradedIndex && askDisk && !options.signal.aborted) {
       try {
-        return { hitLists: await degradedIndex.search(searches, options.explain ? { explain: true } : {}), degraded: true }
+        return { hitLists: expand(await degradedIndex.search(unique, options.explain ? { explain: true } : {})), degraded: true }
       }
       catch (failure) {
         // An engine that is down is reported by what the index on disk said, a busy one as busy.
@@ -277,6 +320,22 @@ function lackingPostcode(hits: readonly StreetHit[], reading: Hypothesis, search
   const near = new Set(nearPostcode([...lacking], postcodeWord))
   return hits.filter(hit => !lacking.has(hit) || near.has(hit))
     .map(hit => near.has(hit) ? { ...hit, droppedTokens: 1, inTownTyped: true as const, textScore: Math.max(hit.textScore, (words - 1) / words) } : hit)
+}
+
+/** A search asked once more in other words, for the reading `i`, and what those words leave out or change. */
+interface AskedAgain { i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName, spare?: SpareWord, there?: OtherType }
+
+/**
+ * The other spellings of a street that was found, but only at other postcodes
+ * than the one typed: `rua 1 de maio 7150-321` is Rua 1º de Maio there, and
+ * Lisbon has a Rua 1 de Maio (#411). With the reading each belongs to.
+ */
+function atPostcodeSpelled(readings: readonly Hypothesis[], searches: readonly StreetHypothesis[], hitLists: readonly StreetHit[][]): Array<{ i: number, text: string }> {
+  if (hitLists.some(list => list.some(hit => !hit.droppedTokens)))
+    return []
+  const asked = new Set(searches.map(({ text }) => text))
+  return searches.flatMap(({ text, prefix }, i) => readings[i]!.postcodeWord ? otherSpellings(text, readings[i]!.country, prefix !== false).map(other => ({ i, text: other })) : [])
+    .filter(({ text }) => !asked.has(text) && !!asked.add(text))
 }
 
 /** The hits without a document's second one. */
@@ -468,7 +527,7 @@ function otherTypeTyped(reading: Hypothesis, search: StreetHypothesis, hits: rea
   for (let n = 1; n <= MAX_TAIL_WORDS && n < words.length; n++) {
     const street = withoutType(words.slice(0, -n), reading.country)
     const town = words.slice(-n).join(' ')
-    if (street && town.length >= MIN_TOWN_PREFIX && !/^\d/.test(town))
+    if (street && town.length >= MIN_TOWN_PREFIX && !/^\d|\b\d{4,}\b/.test(town))
       splits.push({ street, town })
   }
   const found = splits.flatMap(({ street, town }) => {
@@ -578,7 +637,9 @@ const FEW_STREETS = 5
  * nothing found has as typed may be `misspelt`: `murcm vila real`. Nor where
  * few streets were found, wherever the word leads: `portimão fa` finds one, in
  * Famões, and never Portimão in Faro (#411). Then it is every way to part the
- * words, `vila real de santo antónio fa` too.
+ * words, `vila real de santo antónio fa` too. Two letters are enough where the
+ * streets found lie in a town called that: `mértola be` finds those that begin
+ * with `be` there, and Mértola is in Beja.
  */
 function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns?: BigTowns): Array<{ town: string, region: string, misspelt?: boolean }> {
   if (reading.houseNumber || reading.postcode)
@@ -608,12 +669,13 @@ function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: 
     const town = words.slice(0, -n).join(' ')
     const region = words.slice(-n).join(' ')
     const inRegion = streets.some(hit => !!hit.document.region?.some(name => name.startsWith(region)))
+    const inTown = streets.some(hit => hit.document.locality.includes(town))
     if (region.length < MIN_REGION_PREFIX) {
       // Two letters begin many words: not a street's type, nor the next word of a name (`regent st`).
-      if (n > 1 || !/^[a-z]{2}$/.test(region) || town.length < MIN_REGION_PREFIX || types?.has(region) || !(few || inRegion) || called.some(name => ` ${name}`.includes(` ${search.text}`)))
+      if (n > 1 || !/^[a-z]{2}$/.test(region) || town.length < MIN_REGION_PREFIX || types?.has(region) || !(few || inRegion || inTown) || called.some(name => ` ${name}`.includes(` ${search.text}`)))
         continue
     }
-    const known = inRegion || streets.some(hit => hit.document.locality.includes(town)) || !!towns?.hasRegionLike(region, reading.country)
+    const known = inRegion || inTown || !!towns?.hasRegionLike(region, reading.country)
     if (!known && !few)
       continue
     if (called.some(name => ` ${name} `.includes(` ${region} `))) {
@@ -923,7 +985,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const settled = hitLists.some((list, i) => list.some(hit => isAtPostcode(hit, hypotheses[i]!, searches[i]!.prefix !== false, deps.towns)
     || (!!hypotheses[i]!.nameWords && hit.droppedTokens === hypotheses[i]!.nameWords && hit.document.kind === 'street')))
   const again = !tier1Result.degraded && !settled && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
-    ? searches.flatMap((typed, i): Array<{ i: number, search: StreetHypothesis, shorter?: ShorterTown, noPostcode?: true, named?: OtherName, spare?: SpareWord, there?: OtherType }> => {
+    ? searches.flatMap((typed, i): AskedAgain[] => {
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
         const { country, alsoIn } = hypotheses[i]!
@@ -937,7 +999,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const named = otherTypes(typed.text.split(' '), hypotheses[i]!.postcodeWord, country)
         return [...named.map(there => ({ i, there, search: { ...search, text: there.text, prefix: false, typos: false, dropTokens: false } })), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
-    : []
+    : tier1Result.degraded || settled ? [] : atPostcodeSpelled(hypotheses, searches, hitLists).map(({ i, text }): AskedAgain => ({ i, search: { ...searches[i]!, text, typos: false, dropTokens: false } }))
   if (again.length) {
     try {
       const there = await searchTier1(deps, again.map(({ search }) => search), { signal, cutoffMs: remaining(), ...explain })
