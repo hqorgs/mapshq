@@ -35,7 +35,7 @@ export interface StreetImportDocument {
   d_street: string
   d_locality: string
   d_region: string
-  /** The district of a place that shares its name and region with another (#377); places only. */
+  /** The district of a place that shares its name and region with another (#377), or a street's barangay/sub-locality (#406). */
   d_district?: string
   d_postcode: string
   /** Display names of the localities a postcode area covers, most addresses first (#156); postcode documents only. */
@@ -94,7 +94,7 @@ export function streetDocumentProblems(doc: unknown): string[] {
   str('d_region', false, true)
   str('d_postcode', false, true)
   str('source')
-  if (d.d_district !== undefined && (d.kind !== 'place' || typeof d.d_district !== 'string' || d.d_district === '')) p.push('d_district is not the name of a place\'s district')
+  if (d.d_district !== undefined && ((d.kind !== undefined && d.kind !== 'street' && d.kind !== 'place') || typeof d.d_district !== 'string' || d.d_district === '')) p.push('d_district is not the name of a place\'s or street\'s district')
   if (d.d_localities !== undefined && (!Array.isArray(d.d_localities) || d.d_localities.some(v => typeof v !== 'string' || v === ''))) p.push('d_localities is not a list of names')
   if (d.d_names !== undefined) {
     if (typeof d.d_names !== 'object' || d.d_names === null || Array.isArray(d.d_names)) {

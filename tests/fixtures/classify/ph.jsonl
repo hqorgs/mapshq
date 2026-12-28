@@ -1,0 +1,6 @@
+{"q": "6766 ayala", "tokens": [["6766", "number", "6766|"], ["ayala", "word", "ayala"]], "also": {"6766": ["postcode"]}}
+{"q": "6766 Ayala Ave, Brgy. San Lorenzo, Makati, NCR 1226", "tokens": [["6766", "number", "6766|"], ["ayala", "word"], ["ave", "streetType", "ave"], ["brgy", "word", "brgy"], ["san", "word"], ["lorenzo", "word"], ["makati", "word"], ["ncr", "regionCode", "NCR"], ["1226", "postcode", "1226"]], "also": {"6766": ["postcode"], "ncr": ["word"], "1226": ["number"]}}
+{"q": "Blk 5 Lot 12 Sampaguita St, Parañaque 1720", "tokens": [["blk 5 lot 12", "number", "|blk 5 lot 12"], ["sampaguita", "word"], ["st", "streetType", "st"], ["paranaque", "word"], ["1720", "postcode", "1720"]], "also": {"1720": ["number"]}}
+{"q": "Unit 12A 6766 Ayala Ave, Makati", "tokens": [["unit", "unit", "12a"], ["12a", "unit", "12a"], ["6766", "number", "6766|"], ["ayala", "word"], ["ave", "streetType", "ave"], ["makati", "word"]], "also": {"12a": ["number"], "6766": ["postcode"]}}
+{"q": "123 Rizal Ave cor Recto Ave, Manila 1003", "tokens": [["123", "number", "123|"], ["rizal", "word"], ["ave", "streetType", "ave"], ["cor", "word", "cor"], ["recto", "word"], ["ave", "streetType", "ave"], ["manila", "word"], ["1003", "postcode", "1003"]], "also": {"1003": ["number"]}}
+{"q": "PH-1000", "tokens": [["ph-1000", "postcode", "1000"]]}
