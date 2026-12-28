@@ -385,6 +385,21 @@ describe('query-side canonicalization', () => {
     expect(unit!.search.text).toBe('5th ave')
   })
 
+  it('reads an ordinal as the street it counts, however much of the type is typed (#239)', () => {
+    const read = (q: string, country = 'US') => {
+      const [first] = buildHypotheses(q, { countries: [country] })
+      return [first!.search.text, first!.houseNumber?.number]
+    }
+    for (const q of ['23rd street', '5th avenue', '23rd', '23rd s', '5th ave', '111th st'])
+      expect(read(q)[1], q).toBeUndefined()
+    expect(read('23rd street')[0]).toStartWith('23rd')
+    expect(read('10 23rd street')[1]).toBe('10')
+    // Not how English counts, or not English: the number of a house and its letters.
+    expect(read('23th main')[1]).toBe('23')
+    expect(read('10nd main')[1]).toBe('10')
+    expect(read('12b main street')[1]).toBe('12')
+  })
+
   it('reads the house number after a postcode that opens the query (#286)', () => {
     const read = (q: string, country?: string) => buildHypotheses(q, country ? { countries: [country] } : {}).map(h => [h.postcode, h.houseNumber?.number, h.search.text])
     expect(read('1012 lg 1', 'NL')).toEqual([['1012lg', '1', '1012lg']])

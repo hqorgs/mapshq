@@ -35,6 +35,12 @@ export function ordinalOf(n: number): string {
   return `${n}${teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`
 }
 
+/** Whether a folded word is an ordinal as English writes it: `5th` and `22nd`, not `22th`. It counts a street, never a house. */
+export function isOrdinal(word: string, profile: CountryProfile): boolean {
+  const n = /^([1-9]\d{0,2})(?:st|nd|rd|th)$/.exec(word)?.[1]
+  return !!n && word === ordinalOf(Number(n)) && profile.languages.includes('en')
+}
+
 /** The number a folded word names as a street's number: `5`, `5th` and `fifth` are all 5. */
 function numberOf(word: string): number | null {
   const spelled = WORDS.indexOf(word as (typeof WORDS)[number])

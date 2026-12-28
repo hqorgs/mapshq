@@ -354,7 +354,9 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
   const progress = async (p: number, m: string): Promise<void> => { await options.onProgress?.(p, m) }
 
   const versions = await stagedVersions(buildDir, mapping.name)
-  const others = new Map([...versions].filter(([, v]) => v !== version))
+  // Two publishers of one mapping each have versions of their own (`origin`).
+  const origin = mapping.origin?.(country)
+  const others = new Map([...versions].filter(([other, v]) => v !== version && mapping.origin?.(other) === origin))
   if (others.size > 0)
     throw new MixedReleaseError(mapping.name, version, others)
 

@@ -19,6 +19,7 @@ import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
 import { PROFILES, profileFor } from '../profiles'
+import { isOrdinal } from '../numberedStreets'
 import { hasShortenedWord } from '../shortWords'
 import { COMPOUND_SUFFIXES, FRENCH_DIRECTIONALS, linkWordsOf, MIN_COMPOUND_STEM, STREET_TYPES } from '../profiles/languages'
 import { isDateNumber, otherNumeral } from '../streetNumerals'
@@ -470,9 +471,10 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
 
   // A leading number: the house number in number-first countries, the postcode in
   // number-last ones and where a five-digit leading code cannot be a house number.
-  // `5th ave` starts with the street's own number, not a house's (#239).
+  // `5th ave` starts with the street's own number, not a house's (#239). An ordinal
+  // does so before its street type is typed out: a last word may be another's beginning.
   const next = tokens[firstIndex + 1]
-  const numberedStreet = !!first && top(first) === 'word' && !!next && next.segment === first.segment && top(next) === 'streetType'
+  const numberedStreet = !!first && (isOrdinal(first.text, profile) || (top(first) === 'word' && !!next && next.segment === first.segment && top(next) === 'streetType'))
   if (first && numberOf(first) && first.shape !== 'word' && !numberedStreet && !dated(firstIndex)) {
     const postcode = isFullPostcode(first, profile) && first.shape === 'number'
     if (profile.numberPosition === 'first') {
