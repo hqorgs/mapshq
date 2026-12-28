@@ -67,6 +67,8 @@ describe('business addresses as house numbers (#322)', () => {
       .toEqual(['12A | Hauptstraße', '135 | Straße des 17. Juni', '5 | Hauptstr.'])
     expect(await parsed('ES', ['Calle Mayor, 5', 'Calle Mayor nº 7, bajo', 'Calle 2 de Mayo 23'], { lat: 40.4, lon: -3.7 }))
       .toEqual(['5 | Calle Mayor', '7 | Calle Mayor', '23 | Calle 2 de Mayo'])
+    expect(await parsed('PT', ['Av. 29 de Agosto 20 Lj 4', 'Tv. Gaiteiro nr 121', 'Rua do Sol 10 e 12', 'Rua das Flores 7 A', 'Rua do Norte 3 r/c'], { lat: 38.7, lon: -9.1 }))
+      .toEqual(['20 | Av. 29 de Agosto', '121 | Tv. Gaiteiro', '10 | Rua do Sol', '7A | Rua das Flores', '3 | Rua do Norte'])
     expect(await parsed('FR', ['12 bis rue du Lot', '3, rue Pasteur'], { lat: 48.8, lon: 2.3 })).toEqual(['12BIS | rue du Lot', '3 | rue Pasteur'])
   })
 

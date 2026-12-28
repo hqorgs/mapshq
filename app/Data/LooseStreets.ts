@@ -1,0 +1,113 @@
+/**
+ * The key a business's street and a register's are compared by (#408).
+ *
+ * People write `Rua de Timor`, `C. Real`, `Av. Dr. Sá Carneiro` and
+ * `Iturribide Kalea`; the registers have `Rua Timor`, `Calle Real`, `Avenida
+ * Doutor Sá Carneiro` and `Calle Iturribide`. By the search's own fold 42% of
+ * Portugal's businesses, 60% of Spain's and 20% of Serbia's lay on no known
+ * street, though it was there. The search copes, since it weighs words one by
+ * one; a join needs one key.
+ *
+ * Only for names that are also near each other. The kind of street stays in
+ * the key: `Largo de São João` is not `Rua de São João` round the corner.
+ */
+
+import type { CountryProfile } from '../Search/CountryProfile'
+import { canonicalText } from '../Search/CountryProfile'
+import { profileFor } from '../Search/profiles'
+
+interface Rules {
+  /** Articles, prepositions and titles: written or not. */
+  dropped: ReadonlySet<string>
+  /** One form for each word that is also shortened, and for the kinds of street the profile keeps apart. */
+  forms: ReadonlyMap<string, string>
+  /** The kind of street a register leaves out. */
+  silent?: ReadonlySet<string>
+}
+
+const words = (text: string): Set<string> => new Set(text.split(' '))
+/** `general: gen gral` reads as "gen and gral are general". */
+const forms = (lines: readonly string[]): Map<string, string> => new Map(lines.flatMap((line) => {
+  const [form, shortened] = line.split(': ') as [string, string]
+  return shortened.split(' ').map(word => [word, form] as const)
+}))
+
+const SPANISH: Rules = {
+  dropped: words('de del la las los el lo l d les els dels en y e i a o as os da do das dos na dr dra doctor doctora don dona ing ingeniero prof profesor profesora lic licenciado'),
+  forms: forms([
+    'calle: c cl', 'ctra: carr cr crta', 'cno: cam cami camino', 'pasaje: passatge ptge psje pje', 'urbanizacion: urb', 'poligono: pol',
+    'san: s sant santo sto', 'santa: sta', 'general: gen gral', 'capitan: cap', 'comandante: cmte cdte', 'coronel: cnel', 'presidente: pdte pres', 'nuestra: ntra', 'senora: sra',
+    'hermanos: hnos', 'francisco: fco', 'maria: ma m', 'alcalde: alc', 'arquitecto: arq', 'obispo: obpo', '1: 1o primero', '2: 2o segundo',
+  ]),
+}
+
+const RULES: Readonly<Record<string, Rules>> = {
+  ES: SPANISH,
+  MX: SPANISH,
+  PT: {
+    dropped: words('de da do das dos d e a o as os dr dra doutor doutora dom dona eng engenheiro prof professor professora'),
+    forms: forms([
+      'sao: s santo sto', 'santa: sta', 'general: gen', 'almirante: alm', 'marechal: mal', 'capitao: cap', 'coronel: cel', 'comandante: cmdt cmte', 'visconde: visc', 'conselheiro: cons',
+      'bispo: bpo', 'mestre: mte', 'presidente: pres', 'padre: pe', 'nossa: na', 'senhora: sra', 'senhor: sr', 'arquiteto: arq arquitecto', 'nova: nv', '1: 1o primeiro',
+    ]),
+  },
+  IT: {
+    dropped: words('di de del della delle dei degli dell dello d da dal dalla la il lo le l i gli e ed dott dottor dottore ing ingegnere prof professor professore don'),
+    forms: forms([
+      'via: v', 'localita: loc', 'santa: sta', 'san: s sant santo', 'generale: gen', 'capitano: cap', 'colonnello: col', 'monsignor: mons', 'cardinale: card cardinal', 'maresciallo: mar', 'fratelli: flli',
+    ]),
+  },
+  RS: { dropped: words('dr doktora prof profesora'), forms: forms(['svetog: sv', 'kralja: kr', 'kneza: kn', 'generala: gen', 'vojvode: vojv']), silent: words('ul ulica') },
+  HR: { dropped: words('dr doktora prof profesora'), forms: forms(['svetog: sv svetoga', 'kralja: kr', 'kneza: kn', 'generala: gen', 'setaliste: set', 'obala: ob']), silent: words('ul ulica') },
+}
+
+/** Two folded words that are one kind of street: `V.le Roma`, `P.zza Garibaldi`. */
+const PAIRS: ReadonlyMap<string, string> = new Map([
+  ['v le', 'viale'], ['c so', 'corso'], ['p za', 'piazza'], ['p zza', 'piazza'], ['p le', 'piazzale'], ['l go', 'largo'], ['c da', 'contrada'],
+])
+/** What stands between a street's name and its number. */
+const BEFORE_NUMBER = words('n nr num numero nro')
+
+/** Kinds of street by profile, as the canonical text has them. */
+const kinds = new WeakMap<CountryProfile, ReadonlySet<string>>()
+function kindsOf(profile: CountryProfile): ReadonlySet<string> {
+  let found = kinds.get(profile)
+  if (!found)
+    kinds.set(profile, found = new Set(profile.streetTypes.values()))
+  return found
+}
+
+/** The key of a street's name in `country`: the search's own fold, looser where registers and people differ most. */
+export function looseStreetKey(country: string, street: string): string {
+  const profile = profileFor(country)
+  if (!profile)
+    throw new Error(`No country profile for ${country}`)
+  const canonical = canonicalText(street, profile)
+  const rules = RULES[country.toUpperCase()]
+  if (!rules)
+    return canonical
+
+  // `Via F.lli Cervi` is Fratelli Cervi's.
+  let read = canonical.replace(/\bf lli\b/, 'fratelli').split(' ').filter(Boolean)
+  if (country.toUpperCase() === 'IT') {
+    const pair = PAIRS.get(read.slice(0, 2).join(' '))
+    if (pair)
+      read = [...canonicalText(pair, profile).split(' '), ...read.slice(2)]
+  }
+  while (read.length > 1 && BEFORE_NUMBER.has(read.at(-1)!)) read.pop()
+  read = read.map(word => rules.forms.get(word) ?? word)
+  // `Iturribide Kalea` is Calle Iturribide.
+  if (read.length > 1 && read.at(-1) === 'calle' && !kindsOf(profile).has(read[0]!))
+    read = ['calle', ...read.slice(0, -1)]
+  if (rules.silent?.has(read[0]!))
+    read = read.slice(1)
+  const [first, ...rest] = read
+  if (first === undefined)
+    return canonical
+  const opens = kindsOf(profile).has(first)
+  const name = (opens ? rest : read).filter(word => !rules.dropped.has(word))
+  // `Calle A` and `Calle D` keep the only letter they have, and a kind alone is no street.
+  if (!name.length)
+    return rest.length ? read.join(' ') : opens ? '' : canonical
+  return [...opens ? [first] : [], ...name].join(' ')
+}
