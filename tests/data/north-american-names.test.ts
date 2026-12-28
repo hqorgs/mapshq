@@ -59,6 +59,14 @@ describe('what American registers write into the wrong column (#307)', () => {
     expect(out.map(row => row.postal_city)).toEqual(offices.map(([, , town]) => town))
   })
 
+  it('names no such building, area or number for the municipality either (#366, #374)', async () => {
+    const towns: Array<[string, string | null]> = [
+      ['Laveen Annex', null], ['Cave Creek Carrier Annex', null], ['County SE', null], ['COUNTY N', null], ['Out Of Area', null], ['535', null], ['1040134256028', null],
+      ['Vail Area', 'Vail'], ['Mammoth Lakes Area', 'Mammoth Lakes'], ['Chugach Census Area', 'Chugach Census Area'], ['Annex', 'Annex'], ['County Line', 'County Line'], ['Garza-Salinas II', 'Garza-Salinas II'],
+    ]
+    expect((await cleaned('US', towns.map(([town]) => ['5', 'Main St', town]))).map(row => row[2])).toEqual(towns.map(([, town]) => town))
+  })
+
   it('names a town without its state, ZIP code, remarks and stray marks', async () => {
     const towns: Array<[string, string | null]> = [
       ['SILVER CITY, NM', 'SILVER CITY'], ['MIDKIFF 79755', 'MIDKIFF'], ['DRAPER CITY (SL CO)', 'DRAPER CITY'], ['Rockport ( Lamar)', 'Rockport'], ['HOLLISTER,', 'HOLLISTER'],

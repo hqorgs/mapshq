@@ -44,7 +44,7 @@ const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || 
 const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
 
 /** What stands in a town's column for an address outside of any, or for a town the register knows by a code. */
-const NO_TOWN = '^(unknown|none|n/?a|usa?|county|rural|no town|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,2}|pl|ok|pg|tx|altu|atl|avl|pra|rgc|wilm|wmat)$'
+const NO_TOWN = '^(unknown|none|n/?a|usa?|county( [ns]?[ew]?)?|rural|no town|out of area|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,4}|\\d{6,}|pl|ok|pg|tx|altu|atl|avl|pra|rgc|wilm|wmat)$'
 
 const COUNTY = '\\S (county|co|cnty|cnt|parish)\\.?$'
 
@@ -56,7 +56,7 @@ const endsWithState = (col: string): string => `region <> 'CO' AND length(region
 
 /** `col` as the name of a town in the United States, or NULL. */
 function town(col: 'locality' | 'postal_city'): string {
-  const none = col === 'postal_city' ? `${NO_TOWN}|${COUNTY}|${POST_BUILDING}` : NO_TOWN
+  const none = col === 'postal_city' ? `${NO_TOWN}|${COUNTY}|${POST_BUILDING}` : `${NO_TOWN}|${POST_BUILDING}`
   const steps: Array<[pattern: string, replacement: string]> = [
     ['^\\d{5}(-\\d{4})?$|^\\d-[A-Z]{2}-\\d+$', ''],
     ['^([^(]+?) *\\(.*$', '\\1'],
@@ -68,6 +68,8 @@ function town(col: 'locality' | 'postal_city'): string {
     ['(\\S) (?:Co|Cnty|Cnt)$', '\\1 County'],
     ['(\\p{L})( \\d{5}|,)$', '\\1'],
     ['(\\S) (?:CDP|AREA|UNINCORPORATED|Unincorporated|BORO|Boro)$', '\\1'],
+    // `Vail Area`, but not Alaska's `Chugach Census Area`.
+    ['([^sS]|[^uU][sS]) Area$', '\\1'],
     ['^(?:OFALLON|Ofallon|O Fallon|O FALLON)$', 'O\'\'FALLON'],
     ['(\\p{Lu})0(\\p{Lu}|$)', '\\1O\\2'],
     ['(\\p{Ll})0(\\p{Ll}|$)', '\\1o\\2'],
