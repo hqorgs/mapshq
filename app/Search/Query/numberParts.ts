@@ -25,19 +25,27 @@ const HOUSE = /^\d+[a-z]?$/
 const BUILDING_WORD = /^(?:k|korp|korpuss)$/
 
 const LOT = /^(?:(?:mza?|manz|manzana) ?(\d{1,4}[a-z]?|[a-z]) )?(?:lte?|lote) ?(\d{1,4}[a-z]?|[a-z])$/
+/** Philippine block-and-lot numbers: `Blk 5 Lot 12`, `Block 5 Lot 12`, `B5 L12`, `Lot 12 Blk 5`, `Lot 12`. */
+const PH_BLK_LOT = /^(?:(?:blk|block) ?(\d{1,4}[a-z]?|[a-z]) (?:lot|lt|l) ?(\d{1,4}[a-z]?|[a-z])|b ?(\d{1,4}[a-z]?) l ?(\d{1,4}[a-z]?)|(?:lot|lt) ?(\d{1,4}[a-z]?|[a-z]) (?:blk|block) ?(\d{1,4}[a-z]?|[a-z])|l ?(\d{1,4}[a-z]?) b ?(\d{1,4}[a-z]?)|lot ?(\d{1,4}[a-z]?))$/
 
 /** Portugal's houses on a plot, folded: `casa 9`, `b9`, `c8 p5`. */
 const PLOT_HOUSE = /^(?:casa \d{1,3}|[a-h]\d{1,3}(?: [a-z]\d{1,3})?)$/
 
-/** A folded block and lot as they are compared (`mza 5 lt 9` is `mz 5 lote 9`), or the text as it is. */
+/** A folded block and lot as they are compared (`mza 5 lt 9` -> `mz 5 lote 9`, `block 5 lt 12` / `lot 12 blk 5` / `b5 l12` -> `blk 5 lot 12`), or the text as it is. */
 export function lotForm(folded: string): string {
+  const ph = PH_BLK_LOT.exec(folded)
+  if (ph) {
+    const blk = ph[1] ?? ph[3] ?? ph[6] ?? ph[8]
+    const lot = ph[2] ?? ph[4] ?? ph[5] ?? ph[7] ?? ph[9]
+    return blk ? `blk ${blk} lot ${lot}` : `lot ${lot}`
+  }
   const m = LOT.exec(folded)
   return m ? `${m[1] ? `mz ${m[1]} ` : ''}lote ${m[2]}` : folded
 }
 
 /** Whether a joined number has no digits in front to sort by: registers hold it as text. */
 export function isVerbatimNumber(text: string): boolean {
-  return text === NO_NUMBER || LOT.test(text) || PLOT_HOUSE.test(text)
+  return text === NO_NUMBER || LOT.test(text) || PH_BLK_LOT.test(text) || PLOT_HOUSE.test(text)
 }
 
 /** The folded words a joined number may be typed as: `4 1` for `4.1`, `s n` for `s/n`. */
@@ -56,8 +64,8 @@ function noNumberAt(tokens: readonly Token[], at: number): { length: number, tex
 /** How many tokens from `at` are one house number, and that number; undefined when they are not. */
 function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile): { length: number, text: string } | undefined {
   const token = tokens[at]!
-  // A street comes first in all these countries.
-  if (at === 0)
+  // A street comes first in number-last countries; number-first countries (PH Blk/Lot) open with the number.
+  if (at === 0 && profile.numberPosition !== 'first')
     return undefined
   switch (profile.numberParts) {
     case 'point':
@@ -65,6 +73,18 @@ function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile)
     case 'none':
       return noNumberAt(tokens, at)
     case 'lot':
+      if (profile.code === 'PH') {
+        for (let length = Math.min(4, tokens.length - at); length > 0; length--) {
+          const slice = tokens.slice(at, at + length)
+          // Allow at most one comma inside `Blk 5, Lot 12`, never jumping further.
+          if (slice.at(-1)!.segment > token.segment + 1)
+            continue
+          const text = slice.map(next => next.text).join(' ')
+          if (PH_BLK_LOT.test(text))
+            return { length, text: lotForm(text) }
+        }
+        return undefined
+      }
       for (let length = Math.min(4, tokens.length - at); length > 0; length--) {
         const text = tokens.slice(at, at + length).map(next => next.text).join(' ')
         if (LOT.test(text))
@@ -149,7 +169,8 @@ export function joinNumberParts(query: TokenizedQuery, profile: CountryProfile):
   if (!profile.numberParts)
     return query
   const { tokens } = query
-  for (let i = 1; i < tokens.length; i++) {
+  const start = profile.numberPosition === 'first' ? 0 : 1
+  for (let i = start; i < tokens.length; i++) {
     const number = numberAt(tokens, i, profile)
     if (!number)
       continue

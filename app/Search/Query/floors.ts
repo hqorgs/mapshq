@@ -34,6 +34,7 @@ const FLOOR_WORDS: Partial<Record<Language, readonly string[]>> = {
   et: ['korrus'],
   lv: ['stavs'],
   lt: ['aukstas'],
+  tl: ['palapag', 'flr', 'fl', 'floor'],
 }
 
 /** Floors with a name in place of a number. */
@@ -43,6 +44,7 @@ const FLOOR_NAMES: Partial<Record<Language, readonly string[]>> = {
   nl: ['eerste', 'tweede', 'derde', 'vierde'],
   it: ['terra', 'primo', 'secondo', 'terzo', 'quarto'],
   es: ['primer', 'segundo', 'tercer', 'cuarto'],
+  tl: ['ground', 'mezzanine'],
 }
 
 /** Floors that are one word. */
@@ -50,6 +52,7 @@ const WHOLE_FLOORS: Partial<Record<Language, readonly string[]>> = {
   en: ['basement'],
   fr: ['rdc'],
   de: ['eg', 'erdgeschoss', 'dg', 'dachgeschoss', 'hochparterre', 'parterre'],
+  tl: ['gf', 'ugf', 'lgf', 'mf', 'mezzanine'],
 }
 
 /** A floor's number, with whatever ending the language gives an ordinal. */
@@ -61,8 +64,11 @@ const knows = (words: Partial<Record<Language, readonly string[]>>, word: string
   profile.languages.some(language => words[language]?.includes(word))
 const hasDigit = (token: Token | undefined): boolean => !!token && /\d/.test(token.text)
 
-/** Floors that are written in capitals: `3. OG`, `EG`. */
-const CAPITALS = /^(?:og|ug|eg|dg|rdc)$/
+/** Floors that are written in capitals: `3. OG`, `EG`, `GF`, `UGF`, `LGF`, `5F`. */
+const CAPITALS = /^(?:og|ug|eg|dg|rdc|gf|ugf|lgf|mf|\d{1,2}f)$/
+/** Philippine slash-floor prefixes tokenized from `5/F`, `G/F`, `UG/F`, `LG/F`, `M/F`. */
+const PH_SLASH_FLOOR = /^(?:\d{1,2}|g|ug|lg|m)$/
+const PH_COMPACT_FLOOR = /^(\d{1,2})f$/
 /** Those written with a capital letter: English and German ones. */
 const CAPITALISED: ReadonlySet<string> = new Set([...FLOOR_WORDS.en!, ...FLOOR_NAMES.en!, ...WHOLE_FLOORS.en!, ...WHOLE_FLOORS.de!, 'obergeschoss', 'stock', 'stockwerk', 'untergeschoss'])
 
@@ -77,9 +83,18 @@ function floorAt(tokens: readonly Token[], i: number, profile: CountryProfile): 
   const token = tokens[i]!
   const [before, after, following] = [tokens[i - 1], tokens[i + 1], tokens[i + 2]]
   const opens = before?.segment !== token.segment
+  // Philippine floor notation: `5/F`, `12/F`, `G/F`, `UG/F`, `LG/F`, `M/F`, or compact `2F`, `5F`.
+  if (profile.code === 'PH' && !token.partial) {
+    if (PH_COMPACT_FLOOR.test(token.text))
+      return 1
+    if (after && after.segment === token.segment && after.text === 'f' && !after.partial && PH_SLASH_FLOOR.test(token.text)) {
+      if (!(following?.segment === after.segment && profile.streetTypes.has(following.text)))
+        return 2
+    }
+  }
   // `Eg` may be the start of a town: only a finished word beside the number, or alone between commas.
   if (knows(WHOLE_FLOORS, token.text, profile))
-    return !token.partial && (opens ? i > 0 && after?.segment !== token.segment : hasDigit(before)) ? 1 : 0
+    return !token.partial && (opens ? (i > 0 || profile.code === 'PH') && (after?.segment !== token.segment || profile.code === 'PH') : hasDigit(before) || profile.code === 'PH') ? 1 : 0
   if (!after || after.segment !== token.segment || !knows(FLOOR_WORDS, after.text, profile))
     return 0
   const named = knows(FLOOR_NAMES, token.text, profile)
@@ -110,13 +125,19 @@ export function splitFloor(query: TokenizedQuery, profile: CountryProfile): Unit
       continue
     const rest = tokens.toSpliced(i, length)
     // In front of the address it needs a comma: `2nd Floor, 221 Baker Street`.
+    // In PH, `5/F Enterprise Center, 6766 Ayala Ave` or `Unit 12A 5/F Enterprise Center, 6766 Ayala Ave`
+    // places the floor ahead of the building name without a comma.
     const closed = tokens[i + length]?.segment !== tokens[i + length - 1]!.segment
-    const housed = i > 0 ? tokens.slice(0, i).some(hasDigit) : closed && rest.some(hasDigit)
+    const phLeadingFloor = profile.code === 'PH' && rest.some(hasDigit)
+    const housed = phLeadingFloor || (i > 0 ? tokens.slice(0, i).some(hasDigit) : closed && rest.some(hasDigit))
     if (!housed || !rest.some(token => token.shape === 'word'))
       continue
     const taken = tokens.slice(i, i + length)
-    const value = taken.filter((_, n) => n !== 1).map(token => FLOOR_NUMBER.exec(token.text)?.[1] ?? token.text).join(' ')
-    const unit = { value, typed: taken.map(token => token.raw).join(' '), floor: true as const, ...(taken[1] ? { designator: taken[1].text } : {}) }
+    const compact = length === 1 ? PH_COMPACT_FLOOR.exec(taken[0]!.text) : null
+    const slashFloor = length === 2 && taken[1]!.text === 'f' && PH_SLASH_FLOOR.test(taken[0]!.text)
+    const value = compact ? compact[1]! : slashFloor ? taken[0]!.text : taken.filter((_, n) => n !== 1).map(token => FLOOR_NUMBER.exec(token.text)?.[1] ?? token.text).join(' ')
+    const typed = slashFloor ? `${taken[0]!.raw.toUpperCase()}/F` : taken.map(token => token.raw).join(' ')
+    const unit = { value, typed, floor: true as const, ...(taken[1] ? { designator: taken[1].text } : {}) }
     return { query: { ...query, tokens: rest.map((token, index) => ({ ...token, index })) }, unit }
   }
   return { query }
