@@ -217,8 +217,8 @@ WITH source AS (
     CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) -?(\d+[A-Z]?|[A-Z]-?\d+|(?:SPC|SPACE|STE|SUITE|APT|UNIT|BLDG|LOT|TRLR|RM|CASITA) .+)$', ['house', 'unit'], 'i')
       WHEN country = 'MX' THEN regexp_extract(trim(number), '^(\d+[A-Z]?)(?:[ -]*)((?:MZA? ?\w+ ?)?LOTE ?\w+|MZA? ?\w+|LOCAL ?\w+|ALTOS|BAJOS)$', ['house', 'unit'])
       WHEN country = 'BE' THEN regexp_extract(trim(number), '^(\d+[A-Za-z]*)_(\w+)$', ['house', 'unit'])
-      -- A house, block or entrance of a plot behind its number: `12 CASA 3`, `5 BL 2`, `9 C09` (9,000 rows, #321).
-      WHEN country = 'PT' THEN regexp_extract(trim(number), '^(\d+[A-Z]?) ((?:CASA|BLOCO|BL|ENTRADA|ENT|EDIFICIO|ED|LOJA|LJ|HAB|FRACAO|[A-Z]) ?\d+[A-Z]?|CASA|ANEXO)$', ['house', 'unit'])
+      -- A house, block or entrance of a plot behind its number: `12 CASA 3`, `5 BL 2`, `9 C09` (9,000 rows, #321); a ground floor or a lot, `33 R C`, `65 LT B` (2,000, #408).
+      WHEN country = 'PT' THEN regexp_extract(trim(number), '^(\d+[A-Z]?) ((?:CASA|BLOCO|BL|ENTRADA|ENT|EDIFICIO|ED|LOJA|LJ|HAB|FRACAO|LT|LOTE|[A-Z]) ?\d+[A-Z]?|(?:LT|LOTE) ?[A-Z]|R ?C|CASA|ANEXO)$', ['house', 'unit'])
       -- A mobile home or a building of a large plot: `239horizon51`, `152bât 47` (13,500 rows). `40bis 2` is none.
       WHEN country = 'FR' AND NOT regexp_matches(trim(number), '^\d+(bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies)( |\d)', 'i')
       THEN regexp_extract(trim(number), '^(\d+)(\p{L}{3,} ?\d+\p{L}?|\p{L}{3,} \p{L}{1,2})$', ['house', 'unit']) END AS pair

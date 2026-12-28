@@ -45,7 +45,7 @@ const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi'
 const SPANISH: Rules = {
   dropped: words('de del la las los el lo l d les els dels en y e i a o as os da do das dos na dr dra doctor doctora don dona ing ingeniero prof profesor profesora lic licenciado'),
   forms: forms([
-    'calle: c cl', 'ctra: carr cr crta', 'cno: cam cami camino', 'pasaje: passatge ptge psje pje', 'urbanizacion: urb', 'poligono: pol',
+    'ctra: carr cr crta', 'cno: cam cami camino', 'pasaje: passatge ptge psje pje', 'urbanizacion: urb', 'poligono: pol',
     'san: s sant santo sto', 'santa: sta', 'general: gen gral', 'capitan: cap', 'comandante: cmte cdte', 'coronel: cnel', 'presidente: pdte pres', 'nuestra: ntra', 'senora: sra',
     'hermanos: hnos', 'francisco: fco', 'maria: ma m', 'alcalde: alc', 'arquitecto: arq', 'obispo: obpo', '1: 1o primero', '2: 2o segundo',
   ]),
@@ -108,9 +108,15 @@ export function looseStreetKey(country: string, street: string): string {
   }
   while (read.length > 1 && BEFORE_NUMBER.has(read.at(-1)!)) read.pop()
   read = read.map(word => rules.forms.get(word) ?? word)
-  // `Iturribide Kalea` is Calle Iturribide.
-  if (read.length > 1 && read.at(-1) === 'calle' && !kindsOf(profile).has(read[0]!))
-    read = ['calle', ...read.slice(0, -1)]
+  if (rules === SPANISH) {
+    // `C. Real` is Calle Real, but the C-31 is a road.
+    if (read.length > 1 && /^cl?$/.test(read[0]!) && !(read.length === 2 && /^\d+$/.test(read[1]!)))
+      read = ['calle', ...read.slice(1)]
+    // `Iturribide Kalea` is Calle Iturribide, and `Madariaga Etorbidea` Avenida Madariaga.
+    const last = read.at(-1) === 'etorbidea' ? 'ave' : read.at(-1)
+    if (read.length > 1 && (last === 'calle' || last === 'ave') && !kindsOf(profile).has(read[0]!))
+      read = [last, ...read.slice(0, -1)]
+  }
   if (rules.silent?.has(read[0]!))
     read = read.slice(1)
   const [first, ...rest] = read
