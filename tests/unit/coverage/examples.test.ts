@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import process from 'node:process'
+import { cache } from '@stacksjs/cache'
 import { clearCountryExamples, countryExamples, MAX_EXAMPLES } from '../../../app/Coverage/examples'
 import { goldenRowsFor } from '../../../app/Search/goldenSearch'
 import { setAddressStore } from '../../../app/Search/runtime'
@@ -53,6 +55,36 @@ describe('example queries on a coverage page (#128)', () => {
     setAddressStore(null, { id: 'ex-5', sources: new Set() })
     await countryExamples('FR', engine([], calls), [row('a')])
     expect(calls).toEqual(['a', 'a'])
+  })
+
+  it('shares what it found with the other processes and the next deploy', async () => {
+    const release = `ex-shared-${process.pid}`
+    setAddressStore(null, { id: release, sources: new Set() })
+    const calls: string[] = []
+    const answers: GoldenSearch = async ({ q }) => {
+      calls.push(q)
+      const { expectId, expectText } = goldenRowsFor('FR').find(r => r.q === q)!
+      return [{ id: expectId, text: expectText ?? q }]
+    }
+    const examples = await countryExamples('FR', answers)
+    expect(examples.length).toBeGreaterThan(0)
+    const asked = calls.length
+    // A process of its own starts with an empty memory.
+    clearCountryExamples()
+    expect(await countryExamples('FR', answers)).toEqual(examples)
+    expect(calls).toHaveLength(asked)
+    await cache.del(`coverage:examples:${release}|FR`)
+  })
+
+  it('asks again next time when nothing was found', async () => {
+    setAddressStore(null, { id: `ex-none-${process.pid}`, sources: new Set() })
+    const calls: string[] = []
+    const none: GoldenSearch = async ({ q }) => { calls.push(q); return [] }
+    expect(await countryExamples('FR', none)).toEqual([])
+    const asked = calls.length
+    clearCountryExamples()
+    await countryExamples('FR', none)
+    expect(calls).toHaveLength(2 * asked)
   })
 
   it('offers nothing when no release is live, and nothing rather than an error when the engine fails', async () => {
