@@ -56,6 +56,41 @@ export function otherTypes(words: readonly string[], postcode: string | undefine
   return profile.languages[0] === 'en' ? afterName(words.filter(word => word !== postcode), postcode, profile) : beforePostcode(words, postcode, profile)
 }
 
+/** Most words a trailing town name may have when no postcode separates it from the street. */
+const MAX_TOWN_WORDS = 4
+
+/**
+ * The same without a postcode, where `towns` are localities already seen on
+ * candidate streets (#363): `Via Carlo Alberto 133 Canicattì` matches `Via
+ * Generale Carlo Alberto Dalla Chiesa` in `canicatti`, which lacks house 133,
+ * while `Viale Carlo Alberto` in `canicatti` has it.
+ */
+export function otherTypesInTown(words: readonly string[], country: string, towns: ReadonlySet<string>): OtherType[] {
+  const profile = profileFor(country)
+  if (!profile || profile.languages[0] === 'en' || !towns.size)
+    return []
+  const { code, streetTypes } = profile
+  const nameOf = (street: readonly string[]): string[] => tellingWords(street, code).filter(word => !AREA_WORDS.has(word))
+  const out: OtherType[] = []
+  for (let n = 1; n <= Math.min(MAX_TOWN_WORDS, words.length - 2); n++) {
+    const town = words.slice(-n).join(' ')
+    if (town.length < MIN_TOWN || !towns.has(town))
+      continue
+    const typed = words.slice(0, -n)
+    if (!typed.some(word => streetTypes.has(word) || AREA_WORDS.has(word)))
+      continue
+    const name = nameOf(typed).join(' ')
+    if (name.length < MIN_NAME || !/\p{L}/u.test(name))
+      continue
+    const isThere = ({ locality, region }: Named): boolean => locality.includes(town) || !!region?.includes(town)
+    out.push({
+      text: `${name} ${town}`,
+      lacks: (street: Named) => isThere(street) ? fewest(street, typed, own => nameOf(own).join(' ') === name) : undefined,
+    })
+  }
+  return out
+}
+
 /** `broadway st mt vernon il`: the name ends at the type. */
 function afterName(words: readonly string[], postcode: string | undefined, { code, streetTypes }: CountryProfile): OtherType[] {
   const nameOf = (street: readonly string[]): string => tellingWords(street.filter(word => !DIRECTIONS.has(word)), code).join(' ')

@@ -52,9 +52,9 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, areasWithTown, besidePostcode, findAreas, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
+import { goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, nameInQuery, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
-import { otherTypes } from './otherType'
+import { otherTypes, otherTypesInTown } from './otherType'
 import { spareWords } from './spareWords'
 import { otherSpellings } from './shortWords'
 import { toDegrees } from './tier2/codec'
@@ -1139,10 +1139,24 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       if (!reading.houseNumber)
         return []
       const text = underRegisterType(reading, search)
+      // `Via Carlo Alberto 133 Canicattì` matches `Via Generale Carlo Alberto Dalla Chiesa`, which lacks 133, while `Viale Carlo Alberto` has it (#363).
+      // Only when no street of the typed name itself was found: `Lombard Ave 500` in San Francisco does not jump to Lombard Street when Lombard Ave exists.
+      const searchWords = search.text.split(' ')
+      const hasExactName = (hitLists[i] ?? []).some(({ document }) =>
+        document.kind === 'street' && [document.name, ...(document.name_alt ?? [])].some(name => nameInQuery(searchWords, name)),
+      )
+      const matchedTowns = new Set((hitLists[i] ?? []).filter(hit => hit.document.kind === 'street').flatMap(hit => hit.document.locality))
+      const byType = again.length || hasExactName
+        ? []
+        : (() => {
+            const found = otherTypes(searchWords, reading.postcodeWord, reading.country)
+            return found.length || reading.postcodeWord ? found : otherTypesInTown(addressWords(reading, search), reading.country, matchedTowns)
+          })()
       const asked: Array<{ text: string, fits?: (street: StreetDocument) => boolean }> = [
         ...(text ? [{ text }] : []),
         // Griffith has a North Cline Avenue, and 1901 is on Cline Avenue (#371). Where no street has all the words, they were tried already.
         ...(again.length ? [] : spareWords(search.text, reading.country)),
+        ...byType.map(there => ({ text: there.text, fits: (street: StreetDocument) => there.lacks(street) !== undefined })),
       ]
       return asked.map(({ text, fits }) => ({ i, fits, search: { ...search, text, kinds: ['street' as const], ...(fits ? { prefix: false } : {}), typos: false, dropTokens: false } }))
     })

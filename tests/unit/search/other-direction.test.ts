@@ -1,7 +1,7 @@
 import type { SuggestDeps } from '../../../app/Search/suggest'
 import { beforeAll, describe, expect, it } from 'bun:test'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { otherTypes } from '../../../app/Search/otherType'
+import { otherTypes, otherTypesInTown } from '../../../app/Search/otherType'
 import { suggest } from '../../../app/Search/suggest'
 import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
 import { sampleDocuments } from '../../fixtures/sample'
@@ -130,5 +130,19 @@ describe('a direction or a type the register leaves out (#371)', () => {
     expect([street('n main st'), street('main st'), street('main ave')].map(lacks)).toEqual([0, 1, 2])
     expect([street('pennsylvania ave se'), street('pennsylvania ave nw')].map(southeast.lacks)).toEqual([1, undefined])
     expect([street('s main st'), street('main hill st'), street('main st', '97302')].map(lacks)).toEqual([undefined, undefined, undefined])
+  })
+
+  it('finds another street type in a matched non-English town without a postcode (#363)', () => {
+    const found = otherTypesInTown(['via', 'carlo', 'alberto', 'canicatti'], 'IT', new Set(['canicatti']))
+    expect(found.map(one => one.text)).toEqual(['carlo alberto canicatti'])
+    const lacks = found[0]!.lacks
+    const street = (name: string, locality = ['canicatti']) => ({ name, name_alt: [], postcodes: ['92024'], locality, country: 'IT' })
+    expect(lacks(street('viale carlo alberto'))).toBe(1)
+    expect(lacks(street('via generale carlo alberto dalla chiesa'))).toBeUndefined()
+    expect(lacks(street('viale carlo alberto', ['agrigento']))).toBeUndefined()
+    // Multi-word towns work when matched; names without a street type or unknown towns produce nothing.
+    expect(otherTypesInTown(['rua', 'juan', 'florez', 'a', 'coruna'], 'ES', new Set(['a coruna'])).map(one => one.text)).toEqual(['juan florez a coruna'])
+    expect(otherTypesInTown(['carlo', 'alberto', 'canicatti'], 'IT', new Set(['canicatti']))).toEqual([])
+    expect(otherTypesInTown(['via', 'carlo', 'alberto', 'canicatti'], 'IT', new Set(['roma']))).toEqual([])
   })
 })

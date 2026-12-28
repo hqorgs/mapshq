@@ -94,6 +94,10 @@ const STYLES: Partial<Record<Language, NumeralStyle>> = {
     },
   },
   pt: {
+    dates: {
+      days: ['primeiro', ...'dois tres quatro cinco seis sete oito nove dez onze doze treze catorze quinze dezasseis dezassete dezoito dezanove vinte'.split(' '), 'vinte e um', 'vinte e dois', 'vinte e tres', 'vinte e quatro', 'vinte e cinco', 'vinte e seis', 'vinte e sete', 'vinte e oito', 'vinte e nove', 'trinta', 'trinta e um'],
+      otherwise: String,
+    },
     rulers: {
       names: new Set('afonso bento carlos clemente fernando gregorio joao jose leao luis manuel paulo pedro pio sancho'.split(' ')),
       ordinals: [...'primeiro segundo terceiro quarto quinto sexto setimo oitavo nono decimo onze doze treze catorze quinze dezasseis dezassete dezoito dezanove vinte'.split(' '), 'vinte e um', 'vinte e dois', 'vinte e tres'],
@@ -125,9 +129,10 @@ function monthsOf(language: Language): ReadonlySet<string> {
 
 const isMonth = (word: string | undefined, profile: CountryProfile): boolean => !!word && profile.languages.some(language => monthsOf(language).has(word))
 
-/** The day a word names in digits (`4`, `1er`) or Roman numerals (`iv`), or undefined. */
+/** The day a word names in digits (`4`, `1er`, `1o` for `1º`) or Roman numerals (`iv`), or undefined. */
 function dayOf(word: string | undefined): number | undefined {
-  const n = Number(/^(\d{1,2})(?:er)?$/.exec(word ?? '')?.[1] ?? ROMAN_NUMBERS.get(word ?? ''))
+  const match = /^(?:(\d{1,2})(?:er)?|(1)o)$/.exec(word ?? '')
+  const n = Number(match?.[1] ?? match?.[2] ?? ROMAN_NUMBERS.get(word ?? ''))
   return n >= 1 && n <= LARGEST ? n : undefined
 }
 
