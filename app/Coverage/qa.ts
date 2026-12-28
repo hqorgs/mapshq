@@ -83,6 +83,8 @@ export interface CoverageQaInput {
   history?: Readonly<Record<string, TrendPoint[]>>
   /** The build's region figures per country (`buildRegions`). */
   regions?: Readonly<Record<string, RegionCoverage[]>>
+  /** Queries asked at once; 1 by default. The report is the same for any number. */
+  concurrency?: number
   now?: Date
 }
 
@@ -96,7 +98,7 @@ export async function runCoverageQa(input: CoverageQaInput): Promise<CoverageQaR
   const flagged: string[] = []
   for (const code of codes) {
     const counts = input.countries[code]!
-    const roundTrip = await roundTripCountry(code, levels[code]!, samples.get(code) ?? [], input.search, input.settings.thresholds)
+    const roundTrip = await roundTripCountry(code, levels[code]!, samples.get(code) ?? [], input.search, input.settings.thresholds, input.concurrency)
     const name = countryName(code)
     const problem = roundTripProblem(roundTrip, name)
     if (problem) flagged.push(problem)
