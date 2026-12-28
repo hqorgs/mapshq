@@ -138,7 +138,8 @@ export interface StreetHypothesis {
   /**
    * When no document matches every token, try again without the last token,
    * then the last two, keeping at least one (Typesense `drop_tokens_threshold: 1`,
-   * `drop_tokens_mode: right_to_left`). A word that matches nothing, such as a
+   * `drop_tokens_mode: right_to_left`), and never only one that every street
+   * has (`leastKept`). A word that matches nothing, such as a
    * mistyped short locality (`pari`), then narrows nothing instead of emptying
    * the result. Tokens left after a drop are complete words, so none is matched
    * as a prefix. Default false.

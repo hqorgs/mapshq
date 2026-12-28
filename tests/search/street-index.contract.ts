@@ -110,6 +110,22 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect((await index.search([{ text: 'penn zzzz', dropTokens: true }]))[0]).toEqual([])
     })
 
+    it('never drops down to one word that every street has (#411)', async () => {
+      // `rue`, then every street with it: none of them is meant.
+      expect((await index.search([{ text: 'rue xyzzy paris', prefix: false, dropTokens: true }]))[0]).toEqual([])
+      expect((await index.search([{ text: 'rue xyzzy', dropTokens: true }]))[0]).toEqual([])
+      // Two such words are a name, and a word that says something may be the only one left.
+      expect(ids((await index.search([{ text: 'pennsylvania xyzzy', prefix: false, dropTokens: true }]))[0]).length).toBe(3)
+      for (const text of ['rue de rivoli xyzzy', 'rue de rivoli xyzzy paris', 'rue de rivoli xyzzy zzzz 75001']) {
+        for (const countries of [undefined, ['FR']]) {
+          const [hits] = await index.search([{ text, prefix: false, dropTokens: true, countries, kinds: ['street'] }])
+          expect([text, ids(hits)]).toEqual([text, ['7']])
+          expect(hits[0]!.droppedTokens).toBeGreaterThan(0)
+        }
+      }
+      expect((await index.search([{ text: 'rue de rivoli xyzzy', prefix: false, dropTokens: true, countries: ['US'] }]))[0]).toEqual([])
+    })
+
     it('answers the documents nearest a point, closest first, within a distance and kind', async () => {
       const near = await index.nearest({ point: { lat: 48.857, lng: 2.352 }, limit: 3 })
       expect(near[0]!.document.id).toBe('9')

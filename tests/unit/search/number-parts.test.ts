@@ -32,6 +32,7 @@ beforeAll(async () => {
     street('1', 'CH', 'ch du stade', 'Chemin du Stade', 'Lausanne', 'lausanne', '1007'),
     street('2', 'LV', 'enkura iela', 'Enkura iela', 'Rīga', 'riga', 'LV-1048'),
     street('3', 'ES', 'calle inazares', 'Calle Inazares', 'Murcia', 'murcia', '30120'),
+    street('10', 'MX', 'calle santo nino', 'Calle Santo Niño', 'El Salto', 'el salto', '45694'),
     street('8', 'ES', 'calle bailen', 'Calle Bailen', 'Madrid', 'madrid', '28013'),
     street('9', 'ES', 'calle sanchez madrid', 'Calle Sanchez Madrid', 'Bailén', 'bailen', '23710'),
     street('5', 'MX', 'calle andador 105 a', 'Calle Andador 105-A', 'Iztacalco', 'iztacalco', '08700'),
@@ -45,6 +46,7 @@ beforeAll(async () => {
     ['1', blob('1007', '1', '4', '4.1', '41')],
     ['2', blob('LV-1048', '1', '2', '2 k-1', '2 k-12', '5')],
     ['3', blob('30120', 'S-N', '1')],
+    ['10', blob('45694', '1', 'SN')],
     ['8', blob('28013', '1', '3')],
     ['9', blob('23710', 'S-N', '1')],
     ['5', blob('08700', 'MZ 5 LOTE 9', 'MZA 7 LOTE 15', 'LOTE 3', '9')],
@@ -95,6 +97,12 @@ describe('a house number with a part of its own', () => {
   it('is no number in Spain', () => {
     for (const q of ['calle inazares s/n murcia', 'Calle Inazares S-N, Murcia', 'calle inazares s/n. murcia', 'calle inazares sn murcia', 'calle inazares sin número murcia'])
       expect(read('ES', q)).toEqual(['calle inazares murcia', 's-n', null])
+    // Mexico and Portugal write it too, and a block and lot after it is the number.
+    for (const q of ['Calle Santo Niño SN, 45694 El Salto', 'Calle Santo Niño S/N, 45694 El Salto', 'calle santo niño sin número 45694 el salto'])
+      expect(read('MX', q)).toEqual(['calle santo nino 45694 el salto', 's-n', null])
+    expect(read('MX', 'calle andador sn mz 5 lote 9 iztacalco')[1]).toBe('mz 5 lote 9')
+    for (const q of ['Rua da Escola S/N, Silves', 'rua da escola sem número silves'])
+      expect(read('PT', q)[1]).toBe('s-n')
     // South and North elsewhere.
     expect(read('US', '100 s n st')[1]).toBe('100')
   })
@@ -121,6 +129,8 @@ describe('the address of such a number', () => {
       ['chemin du stade 4.1 lausanne', 'CH', '1:4.1', 'Chemin du Stade 4.1, 1007 Lausanne'],
       ['enkura iela 2 k-1 riga', 'LV', '2:2%20k-1', 'Enkura iela 2 k-1, Rīga, LV-1048'],
       ['calle inazares s/n murcia', 'ES', '3:S-N', 'Calle Inazares s/n, 30120 Murcia'],
+      ['calle santo niño s/n el salto', 'MX', '10:SN', undefined],
+      ['Calle Santo Niño SN, 45694 El Salto', 'MX', '10:SN', undefined],
       ['calle andador 105-a mz 5 lt 9 iztacalco', 'MX', '5:MZ%205%20LOTE%209', undefined],
       ['calle andador 105-a mz 7 lote 15 iztacalco', 'MX', '5:MZA%207%20LOTE%2015', undefined],
       ['blumenweg 2 - 8 feldkirchen', 'AT', '6:2%20-%208', 'Blumenweg 2 - 8, 8073 Feldkirchen'],
@@ -155,6 +165,7 @@ describe('the address of such a number', () => {
       ['Chemin du Stade 4.1', 'Lausanne', '1007', 'CH'],
       ['Enkura iela 2 k-1', 'Rīga', 'LV-1048', 'LV'],
       ['Calle Inazares s/n', 'Murcia', '30120', 'ES'],
+      ['Calle Santo Niño SN', 'El Salto', '45694', 'MX'],
       ['Calle Andador 105-A MZA 7 LOTE 15', 'Iztacalco', '08700', 'MX'],
       ['Blumenweg 2 - 8', 'Feldkirchen', '8073', 'AT'],
     ] as const) {

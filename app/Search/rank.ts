@@ -613,7 +613,7 @@ function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'],
     const rest = queryText.startsWith(`${name} `) ? queryText.slice(name.length + 1) : ''
     const coded = rest && regionOfCode(rest, doc.country)
     return (!!coded && !!doc.region?.includes(coded))
-      || (rest.length >= MIN_REGION_PREFIX && !!doc.region?.some(region => region.startsWith(rest)))
+      || (/^[a-z]{2}/.test(rest) && !!doc.region?.some(region => region.startsWith(rest)))
   })
 }
 
@@ -785,6 +785,38 @@ function withNamedTown(ranked: RankedCandidate[], queryText: string, meant?: (do
   return known && (!called || known.hit.document.importance > called.hit.document.importance) ? secondAtLatest(lifted, known) : lifted
 }
 
+/** How well the house number typed is on a street: on it, between two that are, or not known there. */
+const NUMBER_FOUND = { exact: 2, interpolated: 1, none: 0 } as const
+
+/**
+ * Streets that have the name typed as another name, after the one of their
+ * town that is really called so (#402): Ljubljana has a Šlajmerjeva ulica, and
+ * its Ulica Marka Šlajmerja is found by that name too. Not when only the other
+ * has the house number, nor across towns: Brussels' Rue Neuve is the
+ * Nieuwstraat before that of a village.
+ */
+function afterOwnName(ranked: RankedCandidate[], words: readonly string[]): RankedCandidate[] {
+  type Street = StreetHit['document']
+  const town = (doc: Street): string => `${doc.country}|${foldText(doc.display?.locality ?? '')}`
+  const number = (entry: RankedCandidate): number => NUMBER_FOUND[entry.resolution?.numberHit ?? 'none']
+  const isOwn = (doc: Street): boolean =>
+    [doc.name, foldText(doc.display?.street ?? '')].some(name => !!name && (phraseInQuery(words, name) || phraseInQuery(indexSpelling(words, doc.country), name)))
+  const byOther = (doc: Street): boolean => !isOwn(doc) && !!doc.name_alt?.some(name => phraseInQuery(words, name))
+  let order = ranked
+  for (const entry of ranked) {
+    const { document: doc } = entry.hit
+    if (doc.kind !== 'street' || !doc.display?.locality || !byOther(doc))
+      continue
+    const at = order.indexOf(entry)
+    const own = order.findIndex((other, i) => i > at && other.hit.document.kind === 'street' && town(other.hit.document) === town(doc) && number(other) >= number(entry) && isOwn(other.hit.document))
+    if (own < 0)
+      continue
+    entry.relevance = order[own]!.relevance
+    order = [...order.slice(0, at), ...order.slice(at + 1, own + 1), entry, ...order.slice(own + 1)]
+  }
+  return order
+}
+
 function secondAtLatest(ranked: RankedCandidate[], entry: RankedCandidate): RankedCandidate[] {
   const at = ranked.indexOf(entry)
   if (at < 2)
@@ -813,7 +845,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const unfinished = !hasNumber && lastWordUnfinished(queryText, words, candidates)
   // `baden baden` is Baden-Baden where there is one, not Baden in Baden-Württemberg.
   const isPlaceName = !hasNumber && candidates.some(({ hit }) => isCalled(queryText, hit.document))
-  const isBeforeRegion = (doc: StreetHit['document']): boolean => isPlaceName ? isCalled(queryText, doc) : isPlaceBeforeRegion(queryText, doc)
+  // Two letters begin a region, or the next word of a street's name: `regent st` is Regent Street, not a Regent in Staffordshire.
+  const goesOn = !isPlaceName && words.at(-1)?.length === 2 && candidates.some(({ hit: { document: doc } }) => doc.kind === 'street' && allNames(doc).some(name => ` ${name}`.includes(` ${queryText}`)))
+  const isBeforeRegion = (doc: StreetHit['document']): boolean => isPlaceName ? isCalled(queryText, doc) : !goesOn && isPlaceBeforeRegion(queryText, doc)
   // The town begun or misspelt, where none is called what was typed.
   const meant = isPlaceName || hasNumber ? undefined : townMeant(queryText, words, candidates, unfinished)
   const isTop = (doc: StreetHit['document']): boolean => isBeforeRegion(doc) || !!meant?.fits(doc)
@@ -896,7 +930,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       best.set(id, entry)
     }
   }
-  const out = [...best.values()]
+  let out = [...best.values()]
   // On a tie, a name typed as it is beats one read with its compass word
   // left out ("durham road" is Durham Road, then Durham Road South); only
   // ties, so leaving out the compass word never costs a street its place.
@@ -910,6 +944,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     return v
   }
   out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  if (hasQuery)
+    out = afterOwnName(out, words)
   const sliced = ctx.shown ? withoutTwins(hasNumber ? out : withNamedTown(out, queryText, meant?.fits), limit) : out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {

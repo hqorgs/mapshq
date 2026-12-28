@@ -23,6 +23,7 @@ import { LruCacheStore } from '@stacksjs/cache'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { useSearchEngine } from '@stacksjs/search-engine'
+import { COMMON_WORDS, leastKept } from './commonWords'
 import { KeptAnswers } from './KeptAnswers'
 import { tokenize, tokenMatch, typoBudget } from './MemoryStreetIndex'
 import { foldText } from './normalize'
@@ -410,15 +411,7 @@ export function begunWord(tokens: readonly string[], prefix: boolean): string | 
     : undefined
 }
 
-/** Words that name no street: its type, a direction, an article (`rue`, `via`, `n`, `de`), in any country's writing. */
-const COMMON_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
-  ...profile.streetTypes,
-  ...profile.words,
-  ...profile.optionalWords.between,
-  ...profile.optionalWords.articles,
-].flat()).map(foldText).filter(word => /^[a-z]+$/.test(word)))
-
-/** Of those, the types and the words between: a type and its articles are in more names than any other word (`rue de la`). */
+/** Of `COMMON_WORDS`, the types and the words between: a type and its articles are in more names than any other word (`rue de la`). */
 const TYPES_AND_ARTICLES: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [
   ...profile.streetTypes,
   ...profile.optionalWords.between,
@@ -471,6 +464,19 @@ const isNamedWithType = ({ document }: StreetHit, tokens: readonly string[], mis
   const type = called.at(-1)!
   return called.length === tokens.length && type.startsWith(tokens.at(-1)!) && STREET_TYPE_WORDS.has(type) && (misspelt || called.slice(0, -1).every((word, i) => word === tokens[i]))
 })
+
+/**
+ * The search without its last word, then its last two, down to what
+ * `leastKept` leaves: what the engine does with `drop_tokens_threshold`, but
+ * for the end. With the filters left out so far, for the first with a hit is
+ * the answer. The words left are whole.
+ */
+function withoutLast(search: SearchEngineMultiSearchQuery, h: StreetHypothesis, tokens: readonly string[], leftOut: ReadonlyArray<'country' | 'kind'>): SearchEngineMultiSearchQuery[] {
+  const asked = { country: h.countries ?? [], kind: h.kinds ?? [] }
+  const filter = leftOut.reduce((by, field) => and(by, listFilter(field, asked[field])), search.filter_by as string)
+  return Array.from({ length: Math.max(0, tokens.length - leastKept(tokens)) }, (_, dropped) =>
+    ({ ...search, q: tokens.slice(0, tokens.length - 1 - dropped).join(' '), prefix: 'false', filter_by: filter }))
+}
 
 /** Whether each of `tokens` is in the names of a large share of all streets: a common word, or while typing the first letter or two of any. */
 const everyStreetHas = (tokens: readonly string[], prefix: boolean): boolean => tokens.length > 0
@@ -762,7 +768,8 @@ export class TypesenseStreetIndex implements StreetIndex {
       min_len_1typo: h.shortTypos ? Math.min(s.minLen1Typo, MIN_SHORT_TYPO_LETTERS) : s.minLen1Typo,
       min_len_2typo: 100,
       typo_tokens_threshold: s.typoTokensThreshold,
-      drop_tokens_threshold: h.dropTokens ? 1 : 0,
+      // Down to `st` alone, unless the shorter queries are asked for one by one (`withoutLast`).
+      drop_tokens_threshold: h.dropTokens && leastKept(tokens) === 1 ? 1 : 0,
       drop_tokens_mode: 'right_to_left',
       enable_typos_for_numerical_tokens: false,
       prioritize_token_position: true,
@@ -1375,6 +1382,27 @@ export class TypesenseStreetIndex implements StreetIndex {
       }
       catch (error) {
         // The streets on the first page are still an answer, only not one to keep.
+        if (!(error instanceof IndexTimeoutError) && !options.signal?.aborted) throw error
+        outOfTime = { error }
+      }
+    }
+
+    // Nothing has all the words, and the engine was not to drop them.
+    const shorter = plan.flatMap((entry) => {
+      const { h, tokens } = entry.p.engine
+      return h.dropTokens && leastKept(tokens) > 1 && entry.indices.every(i => !results[i]?.error && totalHits(results[i]) === 0)
+        ? entry.indices.map(i => ({ i, asked: withoutLast(searches[i]!, h, tokens, later.get(i) ?? []) })).filter(({ asked }) => asked.length)
+        : []
+    })
+    if (shorter.length) {
+      try {
+        const answers = await this.guarded('search', signal => this.askPages(shorter.flatMap(({ asked }) => asked), signal, options), options.signal)
+        for (const { i, asked } of shorter) {
+          const own = answers.results.splice(0, asked.length)
+          results[i] = own.find(result => result.error || totalHits(result) > 0) ?? results[i]!
+        }
+      }
+      catch (error) {
         if (!(error instanceof IndexTimeoutError) && !options.signal?.aborted) throw error
         outOfTime = { error }
       }

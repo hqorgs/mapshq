@@ -45,6 +45,7 @@ import type {
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { leastKept } from './commonWords'
 import { placeNameForms } from './CountryProfile'
 import { PROFILES } from './profiles'
 import { FRENCH_DIRECTIONALS, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
@@ -509,7 +510,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
         hits = this.runCorrected(tokens, fields, false, h, limit, options, 0, MIN_SHORT_TYPO_LETTERS)
       if (hits.length)
         return hits
-      const maxDrop = Math.min(2, tokens.length - 1)
+      const maxDrop = Math.min(2, tokens.length - leastKept(tokens))
       for (let drop = 1; drop <= maxDrop; drop++) {
         hits = attempt(tokens.slice(0, tokens.length - drop), false, drop)
         if (hits.length > 0)

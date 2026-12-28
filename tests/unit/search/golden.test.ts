@@ -104,6 +104,11 @@ describe('golden-query suite (#59)', () => {
     expect(['350 5 Avenue, New York, NY 10118', '350 5th Avenue, New York, NY 10118', '350 15th Avenue, New York, NY'].map(text => rankOf([{ text }], numbered))).toEqual([1, 1, null])
     const either: GoldenRow = { q: 'grafton street dublin', class: 'clean', country: 'IE', expectText: 'Dublin, Leinster', orText: ['Grafton Street, Dublin'] }
     expect(['Dublin, Leinster', 'Grafton Street, Dublin 2', 'Grafton Road, Dublin'].map(text => rankOf([{ text }], either))).toEqual([1, 1, null])
+    // A row without a postcode does not say that the answer has none; one that names it does.
+    const milan: GoldenRow = { q: 'corso vittorio emanuele ii 20 milano', class: 'clean', country: 'IT', expectText: 'Corso Vittorio Emanuele Secondo 20, Milano' }
+    expect(['Corso Vittorio Emanuele Secondo 20, 20121 Milano, Lombardia', 'Corso Vittorio Emanuele Secondo 20, Milano', 'Corso Vittorio Emanuele Secondo 20, 80121 Napoli', 'Corso Vittorio Emanuele Secondo 20121 Milano'].map(text => rankOf([{ text }], milan))).toEqual([1, 1, null, null])
+    const tapachula: GoldenRow = { q: 'calle hidalgo 20', class: 'clean', country: 'MX', expectText: 'Calle Hidalgo 20, 30796 Tapachula' }
+    expect(['Calle Hidalgo 20, 30796 Tapachula', 'Calle Hidalgo 20, 30700 Tapachula'].map(text => rankOf([{ text }], tapachula))).toEqual([1, null])
     const sampled: GoldenRow = { q: '8 rue de miromesnil paris', class: 'clean', country: 'FR', expectText: 'Miromesnil' }
     const landmark: GoldenRow = { q: 'tour eiffel', class: 'clean', country: 'FR', expectText: 'Eiffel', pinned: true, asWritten: true }
     const [report] = await evaluateGolden([sampled, landmark], async () => [{ text: '8 Rue de Miromesnil, Paris' }])

@@ -7,6 +7,7 @@ import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { firstNamesAsNamed, otherNameFits, otherNames } from '../../../app/Search/givenNames'
 import { isInShorterTown, shorterTowns } from '../../../app/Search/longerTowns'
 import { foldText } from '../../../app/Search/normalize'
+import { possessiveForms } from '../../../app/Search/possessiveStreets'
 import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { DEFAULT_SUGGEST_CONFIG, serverTiming, suggest } from '../../../app/Search/suggest'
@@ -877,6 +878,61 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('falcão', 'PT')).slice(0, 2)).toEqual(['mhq:street:9109', 'mhq:place:9108'])
     expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
+  })
+
+  it('portimão fa: a place and the first letters of its region before the streets that have both words (#411)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, region: string[], importance = kind === 'place' ? 400_000 : 500_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region, postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const documents = [
+      doc('9201', 'place', 'PT', 'Portimão', 'Portimão', ['faro', 'portimao']), doc('9202', 'street', 'PT', 'Rua Cidade de Portimão', 'Famões', ['lisboa']),
+      doc('9203', 'place', 'PT', 'Mértola', 'Mértola', ['beja', 'mertola']), doc('9204', 'street', 'PT', 'Rua Mertola', 'Beja', ['beja']), doc('9205', 'street', 'PT', 'Rua Mertola', 'Salvada', ['beja']),
+      doc('9206', 'place', 'PT', 'Meadela', 'Meadela', ['viana do castelo']), doc('9207', 'street', 'PT', 'Rua Fonte da Meadela', 'Viana do Castelo', ['viana do castelo']),
+      doc('9208', 'place', 'PT', 'Gafanha', 'Gafanha', ['aveiro', 'ilhavo']), ...['Fernandes Lavrador', 'João Corte Real', 'José Estêvão'].map((name, i) => doc(`921${i}`, 'street', 'PT', `Avenida ${name}`, 'Gafanha da Nazaré', ['aveiro'])),
+      doc('9220', 'place', 'PT', 'Trigaches', 'Trigaches', ['beja']), doc('9221', 'street', 'PT', 'Estrada Trigaches', 'Beringel', ['beja']), doc('9222', 'street', 'PT', 'Rua Beja', 'Trigaches', ['beja']),
+      doc('9230', 'place', 'SE', 'Särna', 'Särna', ['dalarna', 'alvdalens', 'alvdalen']), doc('9231', 'street', 'SE', 'Sannå Dalavägen', 'Särö', ['vastra gotaland']),
+      doc('9240', 'place', 'PT', 'Vila Real de Santo António', 'Vila Real de Santo António', ['faro']), doc('9241', 'street', 'PT', 'Rua Vila Real de Santo António', 'Famões', ['lisboa']),
+      // A street's name that goes on with those letters is what is typed.
+      doc('9250', 'place', 'GB', 'Regent', 'Regent', ['staffordshire']), doc('9251', 'street', 'GB', 'Regent Street', 'London', ['greater london']),
+      doc('9252', 'place', 'GB', 'Park', 'Park', ['lancashire']), doc('9253', 'street', 'GB', 'Park Lane', 'London', ['greater london']),
+      doc('9254', 'place', 'PT', 'Falcão', 'Falcão', ['faro']), doc('9255', 'street', 'PT', 'Rua Falcão Fabião', 'Porto', ['porto']),
+    ]
+    const index = new MemoryStreetIndex()
+    await index.createRelease('regions')
+    await index.import('regions', documents)
+    await index.activate('regions')
+    onlyStreetsAtFirst(index)
+    // None of the largest towns lies in these regions.
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, towns: new BigTowns([]), attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, country, id] of [
+      ['portimão fa', 'PT', '9201'], ['portimão faro', 'PT', '9201'], ['mértola be', 'PT', '9203'], ['meadela viana do cast', 'PT', '9206'], ['gafanha ave', 'PT', '9208'],
+      ['trigaches be', 'PT', '9220'], ['särna dala', 'SE', '9230'], ['vila real de santo antónio fa', 'PT', '9240'],
+    ] as const)
+      expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:place:${id}`])
+    for (const [q, country, id] of [['regent st', 'GB', '9251'], ['park la', 'GB', '9253'], ['falcão fa', 'PT', '9255'], ['rua mertola be', 'PT', '9204']] as const)
+      expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:street:${id}`])
+  })
+
+  it('šlajmerjeva ulica: a street of that name before one that has it as another name (#402)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, shown: string, town: string, importance: number) => {
+      const profile = profileFor('SI')!
+      const { name, alt } = canonicalStreet(shown, profile)
+      return { ...base, id, name, name_alt: [...alt, ...possessiveForms(shown, profile).flatMap((other) => { const form = canonicalStreet(other, profile); return [form.name, ...form.alt] })], country: 'SI', locality: [foldText(town)], region: [], postcodes: [], importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('people')
+    await index.import('people', [
+      street('7701', 'Ulica Marka Šlajmerja', 'Ljubljana', 900_000), street('7702', 'Šlajmerjeva ulica', 'Ljubljana', 300_000), street('7703', 'Ulica Marka Šlajmerja', 'Celje', 950_000),
+    ])
+    await index.activate('people')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['SI'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('šlajmerjeva ulica ljubljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
+    // Where no street is called so, the other name finds it.
+    expect((await find('šlajmerjeva ulica celje'))[0]).toBe('mhq:street:7703')
+    expect((await find('ulica marka šlajmerja ljubljana'))[0]).toBe('mhq:street:7701')
   })
 
   it('hart weiz: the village of that district, and the best known where none is named (#377)', async () => {
