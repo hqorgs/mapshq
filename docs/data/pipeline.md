@@ -441,6 +441,9 @@ low confidence do as well as the rest. Then:
   postcode.
 - Where the street has a register's house within 300 m, the register speaks. The business is only
   compared with it, for the report.
+- Unless the register has gaps there (#408): where it knows fewer than 80% of at least 20 numbers that
+  businesses give on its streets, in an area of a twentieth of a degree, they add the ones it lacks. The
+  report's `gapHouses` and `gapAreas` count them.
 - Businesses at one number become one point. A number whose businesses lie apart is left out.
 - A country takes none when fewer than 85% of at least 500 known houses lie within 150 m of the
   register's. By the table above, that is Mexico.

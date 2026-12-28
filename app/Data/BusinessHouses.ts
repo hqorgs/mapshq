@@ -27,6 +27,13 @@
  * `AGREEING_SHARE` of `COMPARED_AT_LEAST` known houses lie within `AGREEING_M`
  * takes none.
  *
+ * **Registers with gaps.** A register that lacks many of the numbers its
+ * neighbourhood's businesses give is not complete there: one of a few cities
+ * (Greece) or with houses missing by the thousand (Portugal, Canada). Where
+ * it knows fewer than `COMPLETE_SHARE` of at least `GAP_NUMBERS` numbers in a
+ * twentieth of a degree, businesses add the numbers it lacks on its own
+ * streets too (#408). A complete register knows nearly all, and is believed.
+ *
  * **Official lists.** The United Kingdom's food register (#380) and Mexico's
  * directory of businesses (#383) are read as well (app/Data/HouseRegisters.ts).
  * They are joined the same way, and where both have a house the list's point
@@ -55,7 +62,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { usStreetMatcher } from './TigerRanges'
 
 /** Bump when the output changes for the same input. */
-export const BUSINESS_HOUSES_VERSION = 3
+export const BUSINESS_HOUSES_VERSION = 4
 
 /** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
 export const HOUSE_STREET_M = 300
@@ -64,6 +71,9 @@ export const BARE_STREET_M = 1000
 export const AGREEING_M = 150
 export const AGREEING_SHARE = 0.85
 export const COMPARED_AT_LEAST = 500
+/** The share of the numbers businesses give that a complete register has, and how many an area needs to be judged by. */
+export const COMPLETE_SHARE = 0.8
+export const GAP_NUMBERS = 20
 
 /** Join cells: at least `BARE_STREET_M` high, and as wide up to 60 degrees north. */
 const CELL_LAT = 0.01
@@ -95,7 +105,10 @@ export interface BusinessHousesReport {
   agreeing: number
   /** Houses handed to the address store; 0 when the country's businesses disagree with its register too often. */
   houses: number
-  /** Of those, the ones the official list gives, and how many of its houses the register has, and has near. */
+  /** Of those, the numbers businesses add to streets a register with gaps has houses on, and the areas with such gaps (#408). */
+  gapHouses: number
+  gapAreas: number
+  /** Of the houses, the ones the official list gives, and how many of its houses the register has, and has near. */
   registerHouses: number
   registerCompared: number
   registerAgreeing: number
@@ -208,14 +221,20 @@ CREATE TEMP TABLE known AS
 CREATE TEMP TABLE trusted AS
   SELECT official FROM (SELECT DISTINCT official FROM placed) LEFT JOIN (SELECT official, count(*) AS compared, count(*) FILTER (off <= ${AGREEING_M}) AS agreeing FROM known JOIN placed USING (k) WHERE known.covered GROUP BY official) USING (official)
   WHERE coalesce(compared, 0) < ${COMPARED_AT_LEAST} OR agreeing >= compared * ${AGREEING_SHARE};
+-- Where the register lacks many of the numbers given on its own streets (#408).
+CREATE TEMP TABLE gaps AS
+  SELECT floor(lat * 20) AS ay, floor(lon * 20) AS ax FROM (
+    SELECT street_id, number, any_value(lat) AS lat, any_value(lon) AS lon, bool_or(known.k IS NOT NULL) AS has FROM placed LEFT JOIN known USING (k)
+    WHERE placed.covered AND NOT official GROUP BY street_id, number)
+  GROUP BY 1, 2 HAVING count(*) >= ${GAP_NUMBERS} AND count(*) FILTER (has) < count(*) * ${COMPLETE_SHARE};
 CREATE TEMP TABLE houses AS
-  SELECT street_id, number, bool_or(official) AS official, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, count(*) FILTER (${metres('lat', 'lon', 'mid_lat', 'mid_lon')} <= ${AGREEING_M}) * 2 > count(*) AS together
+  SELECT street_id, number, bool_and(covered AND NOT official) AS in_gap, bool_or(official) AS official, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, count(*) FILTER (${metres('lat', 'lon', 'mid_lat', 'mid_lon')} <= ${AGREEING_M}) * 2 > count(*) AS together
   FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon
-    FROM (SELECT placed.* FROM placed ANTI JOIN known USING (k) SEMI JOIN trusted USING (official) WHERE official OR NOT covered QUALIFY official = bool_or(official) OVER (PARTITION BY street_id, number)) WINDOW w AS (PARTITION BY street_id, number))
+    FROM (SELECT placed.* FROM placed ANTI JOIN known USING (k) SEMI JOIN trusted USING (official) WHERE official OR NOT covered OR EXISTS (SELECT 1 FROM gaps WHERE ay = floor(placed.lat * 20) AND ax = floor(placed.lon * 20)) QUALIFY official = bool_or(official) OVER (PARTITION BY street_id, number)) WINDOW w AS (PARTITION BY street_id, number))
   GROUP BY street_id, number;
 COPY (SELECT (SELECT count(DISTINCT line) FROM b) AS read, (SELECT count(*) FROM placed) AS on_street, (SELECT count(*) FROM placed WHERE covered) AS covered,
   ${[false, true].map(official => `(SELECT count(*) FROM known JOIN placed USING (k) WHERE known.covered AND official = ${official}) AS ${official ? 'register_' : ''}compared, (SELECT count(*) FROM known JOIN placed USING (k) WHERE known.covered AND off <= ${AGREEING_M} AND official = ${official}) AS ${official ? 'register_' : ''}agreeing,`).join('\n  ')}
-  (SELECT count(*) FROM houses WHERE together) AS houses, (SELECT count(*) FROM houses WHERE together AND official) AS register_houses, (SELECT count(*) FROM houses WHERE NOT together) AS apart) TO ${quoteSql(input.counts)} (FORMAT json);
+  (SELECT count(*) FROM houses WHERE together) AS houses, (SELECT count(*) FROM houses WHERE together AND official) AS register_houses, (SELECT count(*) FROM houses WHERE together AND in_gap) AS gap_houses, (SELECT count(*) FROM gaps) AS gap_areas, (SELECT count(*) FROM houses WHERE NOT together) AS apart) TO ${quoteSql(input.counts)} (FORMAT json);
 COPY (
   SELECT street_id, number AS house_number, CAST(round(lat * 1e6) AS INTEGER) AS lat_e6, CAST(round(lon * 1e6) AS INTEGER) AS lng_e6, 'parcel' AS placement, ${input.registerSlug ? `CASE WHEN official THEN ${quoteSql(input.registerSlug)} ELSE ${quoteSql(input.slug)} END` : quoteSql(input.slug)} AS source
   FROM houses WHERE together
@@ -282,8 +301,8 @@ export async function buildBusinessHouses(options: { buildDir: string, country: 
   rmSync(tmp, { force: true })
   await duckdbExec(joinBusinessesSql({ staged, ...register ? { register: register.file, registerSlug: register.slug } : {}, addresses, streetOnly, matches, slug: inputs.slug, out: tmp, counts: countsFile }))
   renameSync(tmp, out)
-  const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, register_compared: number, register_agreeing: number, houses: number, register_houses: number, apart: number }
-  const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), registerCompared: Number(c.register_compared), registerAgreeing: Number(c.register_agreeing), houses: Number(c.houses), registerHouses: Number(c.register_houses), apart: Number(c.apart) }
+  const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, register_compared: number, register_agreeing: number, houses: number, register_houses: number, gap_houses: number, gap_areas: number, apart: number }
+  const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), registerCompared: Number(c.register_compared), registerAgreeing: Number(c.register_agreeing), houses: Number(c.houses), registerHouses: Number(c.register_houses), gapHouses: Number(c.gap_houses), gapAreas: Number(c.gap_areas), apart: Number(c.apart) }
   const report: BusinessHousesReport = { ...inputs, ...counted, builtAt: new Date().toISOString() }
   writeFileSync(businessReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
   for (const file of [staged, matches, countsFile]) rmSync(file, { force: true })

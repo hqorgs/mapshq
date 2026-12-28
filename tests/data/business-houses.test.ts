@@ -155,6 +155,23 @@ describe('business addresses as house numbers (#322)', () => {
     expect(existsSync(join(buildDir, 'businesses', 'country=GB', 'staged.parquet'))).toBe(false)
   })
 
+  it('adds the numbers a register with gaps lacks on its own streets, and none where it is complete (#408)', async () => {
+    const buildDir = join(dir, 'build-gaps')
+    mkdirSync(join(buildDir, 'addresses'), { recursive: true })
+    // Two towns with 40 businesses on one street each: the first town's register has half of the numbers, the second's all but two.
+    const house = (id: number, n: number, lat: number): string => `(${id}::BIGINT, '${n}', NULL::VARCHAR, NULL::VARCHAR, ${Math.round((lat + n / 100_000) * 1e6)}::INTEGER, 23710000::INTEGER, 'rooftop', 'register', NULL::INTEGER, NULL::VARCHAR, NULL::INTEGER, NULL::INTEGER, '${id === 1 ? 'Ερμού' : 'Αθηνάς'}')`
+    const numbers = Array.from({ length: 40 }, (_, i) => i + 1)
+    const known = [...numbers.filter(n => n <= 20).map(n => house(1, n, 37.96)), ...numbers.filter(n => n !== 7 && n !== 9).map(n => house(2, n, 38.26))]
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${known.join(', ')}) t(street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street)) TO '${tier2InputFile(buildDir, 'GR')}' (FORMAT parquet);
+      COPY (SELECT 0::BIGINT AS street_id, ''::VARCHAR AS street, NULL::VARCHAR AS postcode, 0::INTEGER AS lat_e6, 0::INTEGER AS lng_e6, 'streets' AS source_slug, 'x' AS source_id WHERE false) TO '${streetOnlyFile(buildDir, 'GR')}' (FORMAT parquet)`)
+    const places = join(dir, 'places-gaps.parquet')
+    await writePlaces(places, [[1, 37.96], [2, 38.26]].flatMap(([id, lat]) => numbers.map(n => ({ line: `${id === 1 ? 'Ερμού' : 'Αθηνάς'} ${n}`, country: 'GR', lat: lat! + n / 100_000, lon: 23.71 }))))
+    const { report } = await buildBusinessHouses({ buildDir, country: 'GR', overtureRelease: '2026-12-16.0', places })
+    expect(report).toMatchObject({ onStreet: 80, covered: 80, compared: 58, agreeing: 58, houses: 20, gapHouses: 20, gapAreas: 1 })
+    const added = await Array.fromAsync(duckdbRows<{ street: string, number: number }>(`SELECT CAST(street_id AS VARCHAR) AS street, house_number::INTEGER AS number FROM read_parquet('${businessHousesFile(buildDir, 'GR')}') ORDER BY 2`))
+    expect(added).toEqual(numbers.slice(20).map(number => ({ street: '1', number })))
+  })
+
   it('takes the food register\'s houses beside those of businesses (#380)', async () => {
     const buildDir = join(dir, 'build-register')
     mkdirSync(join(buildDir, 'addresses'), { recursive: true })
