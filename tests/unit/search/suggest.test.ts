@@ -931,6 +931,8 @@ describe('suggest pipeline (#53)', () => {
       doc('9220', 'place', 'PT', 'Trigaches', 'Trigaches', ['beja']), doc('9221', 'street', 'PT', 'Estrada Trigaches', 'Beringel', ['beja']), doc('9222', 'street', 'PT', 'Rua Beja', 'Trigaches', ['beja']),
       doc('9230', 'place', 'SE', 'Särna', 'Särna', ['dalarna', 'alvdalens', 'alvdalen']), doc('9231', 'street', 'SE', 'Sannå Dalavägen', 'Särö', ['vastra gotaland']),
       doc('9240', 'place', 'PT', 'Vila Real de Santo António', 'Vila Real de Santo António', ['faro']), doc('9241', 'street', 'PT', 'Rua Vila Real de Santo António', 'Famões', ['lisboa']),
+      // More streets than a few, none with its region: they lie in the town, and one word of each begins like the region.
+      doc('9250', 'place', 'PT', 'Mombeja', 'Mombeja', ['beja']), ...['Bela Vista', 'Beatriz Costa', 'Beco Novo', 'Bento Gonçalves', 'Bernardo Santareno', 'Belém', 'Benfica'].map((name, i) => doc(`926${i}`, 'street', 'PT', `Rua ${name}`, 'Mombeja', [])),
       // A street's name that goes on with those letters is what is typed.
       doc('9250', 'place', 'GB', 'Regent', 'Regent', ['staffordshire']), doc('9251', 'street', 'GB', 'Regent Street', 'London', ['greater london']),
       doc('9252', 'place', 'GB', 'Park', 'Park', ['lancashire']), doc('9253', 'street', 'GB', 'Park Lane', 'London', ['greater london']),
@@ -946,6 +948,7 @@ describe('suggest pipeline (#53)', () => {
     for (const [q, country, id] of [
       ['portimão fa', 'PT', '9201'], ['portimão faro', 'PT', '9201'], ['mértola be', 'PT', '9203'], ['meadela viana do cast', 'PT', '9206'], ['gafanha ave', 'PT', '9208'],
       ['trigaches be', 'PT', '9220'], ['särna dala', 'SE', '9230'], ['vila real de santo antónio fa', 'PT', '9240'],
+      ['mombeja be', 'PT', '9250'],
     ] as const)
       expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:place:${id}`])
     for (const [q, country, id] of [['regent st', 'GB', '9251'], ['park la', 'GB', '9253'], ['falcão fa', 'PT', '9255'], ['rua mertola be', 'PT', '9204']] as const)

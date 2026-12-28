@@ -578,7 +578,9 @@ const FEW_STREETS = 5
  * nothing found has as typed may be `misspelt`: `murcm vila real`. Nor where
  * few streets were found, wherever the word leads: `portimão fa` finds one, in
  * Famões, and never Portimão in Faro (#411). Then it is every way to part the
- * words, `vila real de santo antónio fa` too.
+ * words, `vila real de santo antónio fa` too. Two letters are enough where the
+ * streets found lie in a town called that: `mértola be` finds those that begin
+ * with `be` there, and Mértola is in Beja.
  */
 function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns?: BigTowns): Array<{ town: string, region: string, misspelt?: boolean }> {
   if (reading.houseNumber || reading.postcode)
@@ -608,12 +610,13 @@ function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: 
     const town = words.slice(0, -n).join(' ')
     const region = words.slice(-n).join(' ')
     const inRegion = streets.some(hit => !!hit.document.region?.some(name => name.startsWith(region)))
+    const inTown = streets.some(hit => hit.document.locality.includes(town))
     if (region.length < MIN_REGION_PREFIX) {
       // Two letters begin many words: not a street's type, nor the next word of a name (`regent st`).
-      if (n > 1 || !/^[a-z]{2}$/.test(region) || town.length < MIN_REGION_PREFIX || types?.has(region) || !(few || inRegion) || called.some(name => ` ${name}`.includes(` ${search.text}`)))
+      if (n > 1 || !/^[a-z]{2}$/.test(region) || town.length < MIN_REGION_PREFIX || types?.has(region) || !(few || inRegion || inTown) || called.some(name => ` ${name}`.includes(` ${search.text}`)))
         continue
     }
-    const known = inRegion || streets.some(hit => hit.document.locality.includes(town)) || !!towns?.hasRegionLike(region, reading.country)
+    const known = inRegion || inTown || !!towns?.hasRegionLike(region, reading.country)
     if (!known && !few)
       continue
     if (called.some(name => ` ${name} `.includes(` ${region} `))) {
