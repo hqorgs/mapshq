@@ -1,4 +1,4 @@
-import type { StreetDocument } from '../../app/Search/StreetIndex'
+import type { StreetImportDocument } from '../../app/Data/StreetDocument'
 import { Database } from 'bun:sqlite'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -9,19 +9,24 @@ import { prefixIndexFileName } from '../../app/Search/SqlitePrefixStreetIndex'
 import { tier1FileName } from '../../app/Search/SqliteStreetIndex'
 
 const RELEASE = '2026-12-16.99'
-const documents = Array.from({ length: 300 }, (_, i): StreetDocument => ({
+const documents = Array.from({ length: 300 }, (_, i): StreetImportDocument => ({
   id: String(1000 + i),
-  kind: 'street',
-  name: `Kastanienallee ${i}`,
-  locality: ['Berlin'],
-  region: ['Berlin'],
+  name: `kastanienallee ${i}`,
+  name_alt: [],
+  locality: ['berlin'],
+  region: ['berlin'],
   postcodes: ['10435'],
   country: 'DE',
   location: [52.54, 13.41],
   bbox: [13.40, 52.53, 13.42, 52.55],
-  importance: 1 - i / 1000,
+  importance: 1000 - i,
   n_addr: 3,
-} as unknown as StreetDocument))
+  d_street: `Kastanienallee ${i}`,
+  d_locality: 'Berlin',
+  d_region: 'Berlin',
+  d_postcode: '10435',
+  source: 'test',
+}))
 
 describe('the search files of a release, written beside each other (#369)', () => {
   let dir: string

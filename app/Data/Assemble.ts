@@ -238,11 +238,14 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
   // MAPS_ENGINE=sqlite to adopt instead of importing (#224), and what became of the previous
   // release's ids (#58).
   await progress(85, 'search files and id redirects')
-  const [prefix, tier1, redirects] = await Promise.all([
+  const files = [
     without.has('prefix') ? null : writeIndex({ index: 'prefix', dir: out, release, file: join(out, prefixIndexFileName(release)) }),
     config.mapshq.sqlite.artifact && !without.has('tier1') ? writeIndex({ index: 'tier1', dir: out, release, file: '' }) : null,
     redirectsFromPrevious(),
-  ])
+  ] as const
+  // One that fails fails the build once the others have ended: a retry writes the same files.
+  await Promise.allSettled(files)
+  const [prefix, tier1, redirects] = await Promise.all(files)
   if (prefix !== null)
     parts.push(`${prefix.toLocaleString()} degraded-prefix docs`)
   if (tier1 !== null)
