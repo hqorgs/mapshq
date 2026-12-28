@@ -7,6 +7,7 @@ import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { firstNamesAsNamed, otherNameFits, otherNames } from '../../../app/Search/givenNames'
 import { isInShorterTown, shorterTowns } from '../../../app/Search/longerTowns'
 import { foldText } from '../../../app/Search/normalize'
+import { possessiveForms } from '../../../app/Search/possessiveStreets'
 import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { DEFAULT_SUGGEST_CONFIG, serverTiming, suggest } from '../../../app/Search/suggest'
@@ -877,6 +878,26 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('falcão', 'PT')).slice(0, 2)).toEqual(['mhq:street:9109', 'mhq:place:9108'])
     expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
+  })
+
+  it('šlajmerjeva ulica: a street of that name before one that has it as another name (#402)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, shown: string, town: string, importance: number) => {
+      const profile = profileFor('SI')!
+      const { name, alt } = canonicalStreet(shown, profile)
+      return { ...base, id, name, name_alt: [...alt, ...possessiveForms(shown, profile).flatMap((other) => { const form = canonicalStreet(other, profile); return [form.name, ...form.alt] })], country: 'SI', locality: [foldText(town)], region: [], postcodes: [], importance, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('people')
+    await index.import('people', [
+      street('7701', 'Ulica Marka Šlajmerja', 'Ljubljana', 900_000), street('7702', 'Šlajmerjeva ulica', 'Ljubljana', 300_000), street('7703', 'Ulica Marka Šlajmerja', 'Celje', 950_000),
+    ])
+    await index.activate('people')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['SI'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('šlajmerjeva ulica ljubljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
+    // Where no street is called so, the other name finds it.
+    expect((await find('šlajmerjeva ulica celje'))[0]).toBe('mhq:street:7703')
+    expect((await find('ulica marka šlajmerja ljubljana'))[0]).toBe('mhq:street:7701')
   })
 
   it('hart weiz: the village of that district, and the best known where none is named (#377)', async () => {
