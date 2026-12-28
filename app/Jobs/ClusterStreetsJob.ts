@@ -16,6 +16,7 @@ import { findOtherNames, otherNamesFile } from '../Data/OtherNames'
 import { LocalityPopulations } from '../Data/Populations'
 import { previousStreets } from '../Data/PreviousStreets'
 import { stagedSources } from '../Data/Staging'
+import { roadExtentsOf } from '../Data/RoadExtents'
 import { streetNamesFor } from '../Data/StreetNames'
 import BuildArtifact from '../Models/BuildArtifact'
 import CountryCoverage from '../Models/CountryCoverage'
@@ -76,6 +77,7 @@ export default new Job({
       const approved = new Set(DataSource.whereIn('status', [...INGESTED_STATUSES]).get().map(s => s.slug as string))
       const streetNames = await streetNamesFor(country, approved, join(buildConfig().dir, 'sources', 'street-names'))
       const cities = await countryCities(country, approved)
+      const extents = await roadExtentsOf(country)
       const otherNames = await otherNamesFor(dir, country, payload.overtureRelease ?? buildConfig().overtureRelease)
       const previous = await previousStreets(build, shardOf(country), country, join(clusterDir(dir, country), 'previous'))
       const { report, skipped } = await clusterCountry({
@@ -85,6 +87,7 @@ export default new Job({
         streetNames,
         knownStreets: knownStreetsOf(country),
         ...(otherNames ? { otherNames } : {}),
+        ...(extents ? { extents } : {}),
         ...(previous ? { previous } : {}),
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `clustering ${message}`),
       }).finally(() => previous?.close())

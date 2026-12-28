@@ -151,25 +151,33 @@ describe('street clustering (#34)', () => {
     mkdirSync(stage, { recursive: true })
     // OS Open Names rows: two stretches of one Cardiff road with its Welsh name, and a Westminster road.
     const values = [
-      `('os-gb', 's1', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'QUEEN STREET', NULL::VARCHAR, NULL::VARCHAR, 51.4816::DOUBLE, -3.1760::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
-      `('os-gb', 's2', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'Queen Street', NULL::VARCHAR, NULL::VARCHAR, 51.4820::DOUBLE, -3.1720::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
-      `('os-gb', 's3', 'GB', 'London', 'City of Westminster', 'City of Westminster', NULL::VARCHAR, 'SW1A', 'Whitehall', NULL::VARCHAR, NULL::VARCHAR, 51.5045::DOUBLE, -0.1265::DOUBLE, 'unknown', false, NULL::VARCHAR)`,
+      `('os-open-names-gb', 's1', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'QUEEN STREET', NULL::VARCHAR, NULL::VARCHAR, 51.4816::DOUBLE, -3.1760::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
+      `('os-open-names-gb', 's2', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'Queen Street', NULL::VARCHAR, NULL::VARCHAR, 51.4820::DOUBLE, -3.1720::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
+      `('os-open-names-gb', 's3', 'GB', 'London', 'City of Westminster', 'City of Westminster', NULL::VARCHAR, 'SW1A', 'Whitehall', NULL::VARCHAR, NULL::VARCHAR, 51.5045::DOUBLE, -0.1265::DOUBLE, 'unknown', false, NULL::VARCHAR)`,
     ].join(', ')
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
-    await conflateCountry({ buildDir: dir, country: 'GB', sources: sourceTable([{ slug: 'os-gb', provider: 'national' }]) })
-
+    await conflateCountry({ buildDir: dir, country: 'GB', sources: sourceTable([{ slug: 'os-open-names-gb', provider: 'national' }]) })
     const { report } = await clusterCountry({ buildDir: dir, country: 'GB' })
     const docs = readDocs(report.docsFile)
     for (const d of docs) expect(streetDocumentProblems(d)).toEqual([])
     expect(report).toMatchObject({ documents: 2, addresses: 0 })
     const queen = docs.find(d => d.d_street === 'Queen Street')!
-    expect(queen).toMatchObject({ d_locality: 'Caerdydd / Cardiff', n_addr: 0, postcodes: ['cf10'], d_postcode: 'CF10', source: 'os-gb' })
+    expect(queen).toMatchObject({ d_locality: 'Caerdydd / Cardiff', n_addr: 0, postcodes: ['cf10'], d_postcode: 'CF10', source: 'os-open-names-gb' })
     expect(queen.name_alt.some(a => a.includes('frenhines'))).toBe(true)
     // A bilingual locality is each of its names too.
     expect(queen.locality).toEqual(expect.arrayContaining(['caerdydd cardiff', 'caerdydd', 'cardiff']))
     expect(docs.find(d => d.d_street === 'Whitehall')!.postcodes).toEqual(['sw1a'])
     const [t2] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM '${tier2InputFile(dir, 'GB')}'`))
     expect(Number(t2!.n)).toBe(0) // nothing for Tier 2
+
+    // A road covers what its register says it reaches (#409); one without an extent, its points.
+    const file = join(dir, 'extents.parquet')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ('s1', 51.4800, -3.1790, 51.4822, -3.1750), ('s3', NULL, NULL, NULL, NULL)) t(id, south, west, north, east)) TO '${file}' (FORMAT parquet)`)
+    const wide = readDocs((await clusterCountry({ buildDir: dir, country: 'GB', extents: { file, sha256: 'a' } })).report.docsFile)
+    expect(wide.map(d => d.id)).toEqual(docs.map(d => d.id))
+    expect(queen.bbox).toEqual([-3.176, 51.4816, -3.172, 51.482])
+    expect(wide.find(d => d.d_street === 'Queen Street')!.bbox).toEqual([-3.179, 51.48, -3.172, 51.4822])
+    expect(wide.find(d => d.d_street === 'Whitehall')!.bbox).toEqual(docs.find(d => d.d_street === 'Whitehall')!.bbox)
   })
 
   it('aggregates documents in ascending id ranges that cover every id, with the same rows as one pass', async () => {

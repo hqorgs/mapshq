@@ -20,7 +20,8 @@
  *
  * **Attached.** A business belongs to the nearest street of its match key, by
  * the points of the street's houses (`HOUSE_STREET_M`) or of a street without
- * any (`BARE_STREET_M`: a street source may give one point for all of it). It
+ * any (`BARE_STREET_M`: a street source may give one point for all of it), or
+ * by how far the road reaches, where its register says so (Britain, #409). It
  * never makes a street, a town or a postcode. Where that street has a house
  * from a register within `HOUSE_STREET_M` the register speaks, and the
  * business only tells how well the two agree. A country where fewer than
@@ -46,6 +47,7 @@
  * address store's approximate placement, so an answer says `interpolated`.
  */
 
+import type { RoadExtents } from './sources/os-open-names'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
@@ -58,11 +60,12 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { looseAmericanKey, looseStreetKey } from './LooseStreets'
 import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
+import { EXTENTS_SOURCE } from './sources/os-open-names'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { usStreetMatcher } from './TigerRanges'
 
 /** Bump when the output changes for the same input. */
-export const BUSINESS_HOUSES_VERSION = 4
+export const BUSINESS_HOUSES_VERSION = 5
 
 /** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
 export const HOUSE_STREET_M = 300
@@ -94,6 +97,8 @@ export interface BusinessHousesReport {
   registerSlug?: string
   registerVersion?: string
   registerSha256?: string
+  /** The roads' extents (#409), for a country whose register gives them. */
+  extentsSha256?: string
   /** Businesses with a house number and a street. */
   read: number
   /** Of those, on a street of the build. */
@@ -187,8 +192,25 @@ export interface HouseRegister {
   version: string
 }
 
+/**
+ * The roads known by their extent (#409): a business lies in it, or beside it by no more than a street with
+ * houses may be away. Of two roads around one business the nearer middle is its road.
+ */
+function extentsSql(extents: string, streetOnly: string): string {
+  const box = `greatest(x.south - b.lat, b.lat - x.north, 0) * 111320`
+  const across = `greatest(x.west - b.lon, b.lon - x.east, 0) * 111320 * cos(radians(b.lat))`
+  return `
+INSERT INTO near
+  SELECT b.k, x.street_id, min(sqrt(pow(${box}, 2) + pow(${across}, 2))) AS d, min(${metres('b.lat', 'b.lon', 'x.lat', 'x.lon')}) AS mid_d, NULL
+  FROM b JOIN (SELECT o.street_id, m.street_match, e.south, e.west, e.north, e.east, o.lat_e6 / 1e6 AS lat, o.lng_e6 / 1e6 AS lon
+    FROM read_parquet(${quoteSql(streetOnly)}) o JOIN m ON m.street = o.street JOIN read_parquet(${quoteSql(extents)}) e ON o.source_slug = ${quoteSql(EXTENTS_SOURCE)} AND e.id = o.source_id WHERE e.south IS NOT NULL) x
+  ON x.street_match = b.street_match AND b.lat BETWEEN x.south - 0.003 AND x.north + 0.003 AND b.lon BETWEEN x.west - 0.006 AND x.east + 0.006
+  WHERE sqrt(pow(${box}, 2) + pow(${across}, 2)) <= ${HOUSE_STREET_M}
+  GROUP BY b.k, x.street_id;`
+}
+
 /** The statements that find each business's street and write the houses and the counts. */
-export function joinBusinessesSql(input: { staged: string, register?: string, addresses: string, streetOnly: string, matches: string, slug: string, registerSlug?: string, twoNumbers?: boolean, out: string, counts: string }): string {
+export function joinBusinessesSql(input: { staged: string, register?: string, addresses: string, streetOnly: string, matches: string, slug: string, registerSlug?: string, twoNumbers?: boolean, extents?: string, out: string, counts: string }): string {
   const register = input.register ? `\n  UNION ALL SELECT -line, reading, number, street, lat, lon, true FROM read_parquet(${quoteSql(input.register)})` : ''
   return `
 -- One line has several readings where its street and town run together; the first that is a street near is the one.
@@ -205,16 +227,16 @@ CREATE TEMP TABLE p AS
   SELECT *, ${cell('lat', 'lon')} FROM (
     SELECT street_id, street_match, true AS housed, avg(lat) AS lat, avg(lon) AS lon FROM h GROUP BY street_id, street_match, floor(lat * 2000), floor(lon * 2000)
     UNION ALL
-    SELECT o.street_id, m.street_match, false, o.lat_e6 / 1e6, o.lng_e6 / 1e6 FROM read_parquet(${quoteSql(input.streetOnly)}) o JOIN m ON m.street = o.street SEMI JOIN b ON b.street_match = m.street_match);
+    SELECT o.street_id, m.street_match, false, o.lat_e6 / 1e6, o.lng_e6 / 1e6 FROM read_parquet(${quoteSql(input.streetOnly)}) o JOIN m ON m.street = o.street SEMI JOIN b ON b.street_match = m.street_match${input.extents ? ` ANTI JOIN read_parquet(${quoteSql(input.extents)}) x ON o.source_slug = ${quoteSql(EXTENTS_SOURCE)} AND x.id = o.source_id AND x.south IS NOT NULL` : ''});
 CREATE TEMP TABLE near AS
-  SELECT c.k, p.street_id, min(d) AS d, min(d) FILTER (housed) AS house_d
+  SELECT c.k, p.street_id, min(d) AS d, min(d) AS mid_d, min(d) FILTER (housed) AS house_d
   FROM (SELECT k, street_match, lat, lon, cy + cell // 3 - 1 AS cy, cx + cell % 3 - 1 AS cx FROM (SELECT *, unnest(range(9)) AS cell FROM b)) c
   JOIN p ON p.street_match = c.street_match AND p.cy = c.cy AND p.cx = c.cx, LATERAL (SELECT ${metres('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d)
   WHERE d <= CASE WHEN housed THEN ${HOUSE_STREET_M} ELSE ${BARE_STREET_M} END
-  GROUP BY c.k, p.street_id;
+  GROUP BY c.k, p.street_id;${input.extents ? extentsSql(input.extents, input.streetOnly) : ''}
 CREATE TEMP TABLE placed AS
   SELECT b.k, b.line, b.official, b.number, b.lat, b.lon, n.street_id, n.house_d IS NOT NULL AS covered
-  FROM (SELECT k, arg_min({'street_id': street_id, 'house_d': house_d}, (d, street_id)) AS n FROM near GROUP BY k) JOIN b USING (k)
+  FROM (SELECT k, arg_min({'street_id': street_id, 'house_d': house_d}, (d, mid_d, street_id)) AS n FROM near GROUP BY k) JOIN b USING (k)
   QUALIFY row_number() OVER (PARTITION BY b.line ORDER BY b.reading) = 1;
 CREATE TEMP TABLE known AS
   SELECT placed.k, any_value(covered) AS covered, min(${metres('placed.lat', 'placed.lon', 'h.lat', 'h.lon')}) AS off
@@ -261,15 +283,15 @@ function streetMatcher(country: string): (street: string) => string {
 }
 
 /** Builds a country's houses, or keeps those made from the same release, streets and settings. */
-export async function buildBusinessHouses(options: { buildDir: string, country: string, overtureRelease: string, places?: string, register?: HouseRegister }): Promise<{ skipped: boolean, report: BusinessHousesReport }> {
-  const { buildDir, overtureRelease, register } = options
+export async function buildBusinessHouses(options: { buildDir: string, country: string, overtureRelease: string, places?: string, register?: HouseRegister, extents?: RoadExtents }): Promise<{ skipped: boolean, report: BusinessHousesReport }> {
+  const { buildDir, overtureRelease, register, extents } = options
   const country = assertCountry(options.country)
   const addresses = tier2InputFile(buildDir, country)
   const streetOnly = streetOnlyFile(buildDir, country)
-  const inputs = { version: BUSINESS_HOUSES_VERSION, overtureRelease, slug: poiSourceSlug(country), addressesSha256: await sha256File(addresses), streetsSha256: await sha256File(streetOnly), ...register ? { registerSlug: register.slug, registerVersion: register.version, registerSha256: await sha256File(register.file) } : {} }
+  const inputs = { version: BUSINESS_HOUSES_VERSION, overtureRelease, slug: poiSourceSlug(country), addressesSha256: await sha256File(addresses), streetsSha256: await sha256File(streetOnly), ...register ? { registerSlug: register.slug, registerVersion: register.version, registerSha256: await sha256File(register.file) } : {}, ...extents ? { extentsSha256: extents.sha256 } : {} }
   const out = businessHousesFile(buildDir, country)
   const prior = readBusinessReport(buildDir, country)
-  if (prior && existsSync(out) && prior.registerSlug === register?.slug && Object.entries(inputs).every(([key, value]) => prior[key as keyof typeof inputs] === value))
+  if (prior && existsSync(out) && prior.registerSlug === register?.slug && prior.extentsSha256 === extents?.sha256 && Object.entries(inputs).every(([key, value]) => prior[key as keyof typeof inputs] === value))
     return { skipped: true, report: prior }
 
   const dir = businessDir(buildDir, country)
@@ -302,7 +324,7 @@ export async function buildBusinessHouses(options: { buildDir: string, country: 
   const tmp = `${out}.tmp`
   const countsFile = join(dir, 'counts.json')
   rmSync(tmp, { force: true })
-  await duckdbExec(joinBusinessesSql({ staged, ...register ? { register: register.file, registerSlug: register.slug } : {}, addresses, streetOnly, matches, slug: inputs.slug, twoNumbers: country === 'CZ' || country === 'SK', out: tmp, counts: countsFile }))
+  await duckdbExec(joinBusinessesSql({ staged, ...register ? { register: register.file, registerSlug: register.slug } : {}, addresses, streetOnly, matches, slug: inputs.slug, twoNumbers: country === 'CZ' || country === 'SK', ...extents ? { extents: extents.file } : {}, out: tmp, counts: countsFile }))
   renameSync(tmp, out)
   const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, register_compared: number, register_agreeing: number, houses: number, register_houses: number, gap_houses: number, gap_areas: number, apart: number }
   const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), registerCompared: Number(c.register_compared), registerAgreeing: Number(c.register_agreeing), houses: Number(c.houses), registerHouses: Number(c.register_houses), gapHouses: Number(c.gap_houses), gapAreas: Number(c.gap_areas), apart: Number(c.apart) }

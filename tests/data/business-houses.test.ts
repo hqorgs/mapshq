@@ -181,6 +181,34 @@ describe('business addresses as house numbers (#322)', () => {
     expect((await buildBusinessHouses({ buildDir, country: 'SK', overtureRelease: '2026-12-16.0', places: slovak })).report).toMatchObject({ covered: 40, compared: 38, agreeing: 38, houses: 0, gapAreas: 0 })
   })
 
+  it('finds a long road by how far it reaches, not by its middle (#409)', async () => {
+    const buildDir = join(dir, 'build-extents')
+    mkdirSync(join(buildDir, 'addresses'), { recursive: true })
+    const extents = join(dir, 'extents.parquet')
+    // Two roads of one name, 4 km and 200 m long with their middles 2.6 km apart, a third without an extent, and one of another register.
+    await duckdbExec(`COPY (SELECT 0::BIGINT AS street_id, ''::VARCHAR AS house_number, NULL::VARCHAR AS unit, NULL::VARCHAR AS postcode, 0::INTEGER AS lat_e6, 0::INTEGER AS lng_e6, 'rooftop' AS placement, 'register' AS source, ''::VARCHAR AS street WHERE false) TO '${tier2InputFile(buildDir, 'GB')}' (FORMAT parquet);
+      COPY (SELECT * FROM (VALUES (1::BIGINT, 'Fulwood Road', 53370000, -1520000, 'os-open-names-gb', 'long'), (2, 'Fulwood Road', 53393000, -1520000, 'os-open-names-gb', 'short'), (3, 'Mill Lane', 53370000, -1520000, 'os-open-names-gb', 'pointed'), (4, 'Bog Road', 53370000, -1520000, 'ni-streets', 'long'))
+        t(street_id, street, lat_e6, lng_e6, source_slug, source_id)) TO '${streetOnlyFile(buildDir, 'GB')}' (FORMAT parquet);
+      COPY (SELECT * FROM (VALUES ('long', 53.352, -1.521, 53.388, -1.519), ('short', 53.392, -1.521, 53.394, -1.519), ('pointed', NULL, NULL, NULL, NULL)) t(id, south, west, north, east)) TO '${extents}' (FORMAT parquet)`)
+    const places = join(dir, 'places-extents.parquet')
+    const at = (line: string, lat: number): { line: string, lat: number, lon: number } => ({ line, lat, lon: -1.52 })
+    await writePlaces(places, [
+      at('216 Fulwood Road', 53.3521), // 2 km from the long road's middle, in its extent
+      at('300 Fulwood Road', 53.3895), // 170 m beyond the long road, 280 m short of the short one
+      at('2 Fulwood Road', 53.3931), // in the short one
+      at('9 Fulwood Road', 53.3490), // 330 m beyond the long road
+      at('5 Mill Lane', 53.3760), // 670 m from a point, which is all there is
+      at('6 Bog Road', 53.3760),
+    ])
+    const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', places }
+    const houses = async (): Promise<string[]> => (await Array.fromAsync(duckdbRows<{ s: string, house_number: string }>(`SELECT street_id::VARCHAR AS s, house_number FROM read_parquet('${businessHousesFile(buildDir, 'GB')}') ORDER BY street_id, house_number`))).map(r => `${r.s} ${r.house_number}`)
+    await buildBusinessHouses({ ...options, extents: { file: extents, sha256: 'a' } })
+    expect(await houses()).toEqual(['1 216', '1 300', '2 2', '3 5', '4 6'])
+    // By their middles alone the far end is lost.
+    expect((await buildBusinessHouses(options)).skipped).toBe(false)
+    expect(await houses()).toEqual(['2 2', '2 300', '3 5', '4 6'])
+  })
+
   it('takes the food register\'s houses beside those of businesses (#380)', async () => {
     const buildDir = join(dir, 'build-register')
     mkdirSync(join(buildDir, 'addresses'), { recursive: true })

@@ -442,6 +442,9 @@ low confidence do as well as the rest. Then:
 - A business belongs to the nearest street of its match key: within 300 m of a house of that street,
   or within 1 km of the point of a street without houses. It never makes a street, a town or a
   postcode.
+- A road of Great Britain reaches as far as OS Open Names says (`app/Data/RoadExtents.ts`, #409): a
+  business belongs to the road whose extent it lies in or is nearest to, up to 300 m away. Of two extents
+  around one business, the road with the nearer middle. The street document's `bbox` is that extent too.
 - Where the street has a register's house within 300 m, the register speaks. The business is only
   compared with it, for the report.
 - Unless the register has gaps there (#408): where it knows fewer than 80% of at least 20 numbers that
