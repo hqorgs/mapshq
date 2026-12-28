@@ -80,6 +80,21 @@ const GREEK: Rules = {
 /** Bulgarian in Latin letters: `Maritsa` and `Marica`, `Lyapchev` and `Ljapcev`, `Dimitur` and `Dimitar`. */
 const spellsBulgarian = (word: string): string => word.replace(/sht/g, 'st').replace(/([scz])h/g, '$1').replace(/ts/g, 'c').replace(/ks/g, 'x').replace(/w/g, 'v').replace(/[yj]/g, 'i').replace(/u/g, 'a').replace(/([a-z])\1+/g, '$1')
 
+const DIRECTION = '(?:[nsew]|[ns][ew])'
+/** What stands behind a street's kind and direction: a floor or a room, `Research Dr 5th`, `Union Ave W C12`, `Bragg St A`. */
+const ROOM_AFTER = new RegExp(`^(\\S+ (?:.+ )?(?:st|ave|blvd|dr|rd|ln|way|pkwy|pl|hwy|ct)(?: ${DIRECTION})?) (?:\\d+(?:st|nd|rd|th)|[a-z]{1,2}\\d+[a-z]?|[abcdf])$`)
+const HIGHWAY = new RegExp(`^(?:(${DIRECTION}) )?(?:(?:us|state) )?(?:hwy|rte) (\\d+[a-z]?)(?: (${DIRECTION}))?$`)
+/**
+ * The key of an American street's match key (`usStreetMatcher`): a highway by its number, since `US-60`, `State
+ * Rte 60` and `Highway 60` in one place are one road, with its direction behind it, and no room.
+ */
+export function looseAmericanKey(key: string): string {
+  // `FM1825` is Farm to Market Road 1825.
+  const street = key.replace(ROOM_AFTER, '$1').replace(/\b([fr]m)(\d)/, '$1 $2')
+  const highway = HIGHWAY.exec(street)
+  return highway ? ['hwy', highway[2], highway[3] ?? highway[1]].filter(Boolean).join(' ') : street
+}
+
 /** Canada's highways by province, `NS-6` and `BC-95`, and French and English kinds of one street: `Knowlton Rd`, Chemin de Knowlton. */
 const readsCanadian = (street: string): string => street.replace(/^\s*(?:AB|BC|MB|NB|NL|NS|ON|PE|PEI|QC|SK|YT)[- ](?=\d+\b)/i, 'Highway ').replace(/\b([NS])[. ]+([EWO])\b\.?/gi, '$1$2').replace(/\bside ?road\b/i, 'Side Road')
 
@@ -147,7 +162,8 @@ export function looseStreetKey(country: string, street: string): string {
   if (!profile)
     throw new Error(`No country profile for ${country}`)
   const rules = RULES[country.toUpperCase()]
-  const canonical = canonicalText(rules?.reads?.(street) ?? street, profile)
+  const written = canonicalText(rules?.reads?.(street) ?? street, profile)
+  const canonical = country.toUpperCase() === 'CA' ? written.replace(ROOM_AFTER, '$1') : written
   if (!rules)
     return canonical
 

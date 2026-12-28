@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { looseStreetKey } from '../../app/Data/LooseStreets'
+import { looseAmericanKey, looseStreetKey } from '../../app/Data/LooseStreets'
+import { usStreetMatcher } from '../../app/Data/TigerRanges'
 
 /** Real spellings of businesses beside those of the registers (#408). */
 describe('the key businesses and registers are joined by (#408)', () => {
@@ -67,6 +68,8 @@ describe('the key businesses and registers are joined by (#408)', () => {
     ['CA', '9th Ave S W', '9 AVENUE SW'],
     ['CA', 'Side Road 10', '10 SIDEROAD'],
     ['CA', 'Boulevard Lasalle', 'LASALLE BLVD'],
+    ['CA', 'King St W 3rd', 'KING STREET W'],
+    ['CA', 'Eglinton Ave W C12', 'EGLINTON AVENUE W'],
   ])('%s: %s is %s', (country, business, register) => {
     expect(looseStreetKey(country, business)).toBe(looseStreetKey(country, register))
   })
@@ -90,6 +93,25 @@ describe('the key businesses and registers are joined by (#408)', () => {
     ['BG', 'бул. Васил Левски', 'ул. Васил Левски'],
   ])('%s: %s is not %s', (country, one, other) => {
     expect(looseStreetKey(country, one)).not.toBe(looseStreetKey(country, other))
+  })
+
+  it.each([
+    ['US-301 S', 'S US Highway 301', true],
+    ['Highway 95', 'State Hwy 95', true],
+    ['Us-60', 'Route 60', true],
+    ['PA-8', 'RTE 8', true],
+    ['FM1825', 'Farm to Market 1825', true],
+    ['Research Dr 5th', 'RESEARCH DR', true],
+    ['Bragg St A', 'BRAGG ST', true],
+    ['Research Blvd LL2', 'RESEARCH BLVD', true],
+    ['Highway 7 S', 'Highway 7 N', false],
+    ['County Road 9', 'Highway 9', false],
+    ['Avenue A', 'Avenue', false],
+    ['E 4th St', 'E 5th St', false],
+    ['Main St', 'Main Ave', false],
+  ])('US: %s and %s: %p', (one, other, same) => {
+    const key = usStreetMatcher()
+    expect(looseAmericanKey(key(one)) === looseAmericanKey(key(other))).toBe(same)
   })
 
   it('has no key for a kind of street alone', () => {
