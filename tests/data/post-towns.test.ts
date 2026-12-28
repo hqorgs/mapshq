@@ -156,7 +156,7 @@ describe('US post towns (#314)', () => {
     const row = (over: Partial<DocumentRow>): DocumentRow => ({ id: '1', country: 'US', region: 'NY', locality: 'Flushing', postal_city: 'Flushing', street: 'Main Street', lat: 40.74, lon: -73.83, min_lat: 40.74, min_lon: -73.83, max_lat: 40.74, max_lon: -73.83, postcode: '11367', postcodes: ['11354', '11367'], districts: ['Queens'], n_addr: 491, locality_addresses: 30_000, source: 'nad-us', ...over }) as unknown as DocumentRow
     expect(toDocument(row({}))).toMatchObject({ locality: ['flushing', 'queens'], d_locality: 'Flushing' })
     // Jamaica Avenue begins in Brooklyn.
-    expect(toDocument(row({ street: 'Jamaica Avenue', locality: 'Woodhaven', postal_city: 'Woodhaven', postcodes: ['11207', '11421'] })).locality).toEqual(['woodhaven', 'queens', 'brooklyn'])
+    expect(toDocument(row({ street: 'Jamaica Avenue', locality: 'Woodhaven', postal_city: 'Woodhaven', postcodes: ['11207', '11421'] })).locality).toEqual(['woodhaven', 'brooklyn', 'queens'])
     // Any other county still is no town.
     expect(toDocument(row({ locality: 'Mineola', postal_city: 'Mineola', postcode: '11501', postcodes: ['11501'], districts: ['Nassau'] })).locality).toEqual(['mineola'])
   })
