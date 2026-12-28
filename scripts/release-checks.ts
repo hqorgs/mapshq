@@ -472,6 +472,13 @@ const checks: Check[] = [
   [406, 'quezon avenue quezon city', 'ph', /Quezon Ave.*Quezon City/i],
   [406, 'osmeña boulevard cebu city', 'ph', /Osme[nñ]a Blvd.*Cebu/i],
   [406, 'j.p. laurel avenue davao city', 'ph', /Laurel Ave.*Davao/i],
+  // Written out, however the register shortens it.
+  [432, 'mommsenstr 5 50935 köln', 'de', /^Mommsenstraße 5, 50935 Köln/],
+  [432, 'velper str 12 tecklenburg', 'de', /^Velper Straße 12, .*Tecklenburg/],
+  [432, 'binziker-str grüningen', 'ch', /^Binziker-Strasse, .*Grüningen/],
+  // A villa's name behind the street: the plain street answers.
+  [435, 'rua josé régio casa da courela 2890-314', 'pt', /^Rua José R[eé]gio, 2890-314/],
+  [436, '4600 beechwood st bakersfield ca', 'us', /^4600 Beechwood St(reet)?, Bakersfield/],
   // The street, not the area of its postcode: their letters were left out of the reading as a postcode.
   [288, 'Μενελάου, 185 43 Πειραιάς', 'gr', /^Μενελάου, 185 43/],
   [288, 'Улица Мелник, 2820 Сандански', 'bg', /Мелник, 2820/],
