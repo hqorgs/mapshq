@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { canonicalStreet } from '../../../app/Search/CountryProfile'
+import { profileFor } from '../../../app/Search/profiles'
 import { joinedAsNamed, otherSpellings, spelledAsNamed } from '../../../app/Search/shortWords'
 
 describe('words people shorten inside a street\'s name (#333)', () => {
@@ -23,6 +25,37 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(otherSpellings('ave 1o de maio sintra', 'PT', false)).toEqual(['ave 1 de maio sintra', 'ave primeiro de maio sintra'])
     expect(otherSpellings('ave primeiro de maio sintra', 'PT', false)).toEqual(['ave 1 de maio sintra', 'ave 1o de maio sintra'])
     expect(otherSpellings('calle 1o de mayo madrid', 'ES', false)).toEqual(['calle 1 de mayo madrid', 'calle primero de mayo madrid'])
+  })
+
+  it('finds the street of a register that shortens the word, and the other way round (#438)', () => {
+    const missed: string[] = []
+    for (const [country, short, full] of [
+      ['BG', 'улица Ген. Гурко', 'улица Генерал Гурко'], ['BG', 'улица Проф. Марков', 'улица Професор Марков'], ['BG', 'улица Св. Атанасий', 'улица Свети Атанасий'],
+      ['BG', 'улица Акад. Борис', 'улица Академик Борис'], ['BG', 'улица Арх. Мусман', 'улица Архитект Мусман'], ['BG', 'улица Полк. Таджер', 'улица Полковник Таджер'],
+      ['BG', 'улица Кап. Райчо', 'улица Капитан Райчо'], ['BG', 'улица Инж. Иванов', 'улица Инженер Иванов'], ['BG', 'улица Хр. Ботев', 'улица Христо Ботев'], ['BG', 'улица Ал. Пушкин', 'улица Александър Пушкин'], ['BG', 'улица Д-р Лонг', 'улица Доктор Лонг'],
+      ['GR', 'Βας. Κωνσταντίνου', 'Βασιλέως Κωνσταντίνου'], ['GR', 'Βας. Σοφίας', 'Βασιλίσσης Σοφίας'], ['GR', 'Μεγ. Αλεξάνδρου', 'Μεγάλου Αλεξάνδρου'], ['GR', 'Εθν. Αντίστασης', 'Εθνικής Αντίστασης'],
+      ['GR', 'Πατρ. Ιωακείμ', 'Πατριάρχου Ιωακείμ'], ['GR', 'Κων. Παλαιολόγου', 'Κωνσταντίνου Παλαιολόγου'], ['GR', 'Αθ. Διάκου', 'Αθανασίου Διάκου'], ['GR', 'Ιωαν. Μεταξά', 'Ιωάννου Μεταξά'],
+      ['GR', 'Δημ. Γούναρη', 'Δημητρίου Γούναρη'], ['GR', 'Νικ. Πλαστήρα', 'Νικολάου Πλαστήρα'], ['GR', 'Γρ. Λαμπράκη', 'Γρηγορίου Λαμπράκη'], ['GR', 'Στρ. Παπάγου', 'Στρατάρχου Παπάγου'], ['GR', 'Ελ. Βενιζέλου', 'Ελευθερίου Βενιζέλου'], ['GR', 'Αλ. Παπάγου', 'Αλεξάνδρου Παπάγου'],
+      ['GR', 'Χρ. Λαδά', 'Χρήστου Λαδά'], ['GR', 'Σπ. Λούη', 'Σπύρου Λούη'], ['GR', 'Εμμ. Μπενάκη', 'Εμμανουήλ Μπενάκη'],
+      ['NL', 'Mr. Treublaan', 'Meester Treublaan'], ['NL', 'Ir. Lelystraat', 'Ingenieur Lelystraat'], ['NL', 'Weth. Beerentshof', 'Wethouder Beerentshof'], ['NL', 'Pr. Beatrixlaan', 'Prinses Beatrixlaan'],
+      ['BE', 'Gebr. Danhieuxstraat', 'Gebroeders Danhieuxstraat'], ['BE', 'Burgem. Heymanstraat', 'Burgemeester Heymanstraat'],
+      ['PL', 'kard. Wyszyńskiego', 'kardynała Wyszyńskiego'], ['PL', 'ppłk. Wryczy', 'podpułkownika Wryczy'], ['PL', 'Gen. Wł. Andersa', 'generała Władysława Andersa'], ['PL', 'rtm. Pileckiego', 'rotmistrza Pileckiego'], ['PL', 'bł. Kolpinga', 'błogosławionego Kolpinga'],
+      ['CZ', 'Čsl. armády', 'Československé armády'], ['CZ', 'Čs. armády', 'Československé armády'], ['CZ', 'Prof. Bechyně', 'Profesora Bechyně'], ['CZ', 'Fr. Kuny', 'Františka Kuny'],
+      ['SK', 'Nám. Čsl. Arm.', 'Námestie Československej armády'], ['SK', 'Nám. SNP', 'Námestie Slovenského národného povstania'],
+      ['LT', 'Šv. Jono g.', 'Šventojo Jono gatvė'], ['LT', 'Kun. Dzekano g.', 'Kunigo Dzekano gatvė'], ['LV', 'Kr. Barona iela', 'Krišjāņa Barona iela'],
+      ['IT', 'Via Cav. Rossi', 'Via Cavaliere Rossi'], ['IT', 'Borgo Ss. Annunziata', 'Borgo Santissima Annunziata'], ['IT', 'Piazza Avv. Moroni', 'Piazza Avvocato Moroni'],
+      ['ES', 'Avenida Alc. Domingo', 'Avenida Alcalde Domingo'], ['ES', 'Avenida Gl Riego', 'Avenida General Riego'], ['ES', 'Calle Pol. Ind. Cuquet', 'Calle Polígono Industrial Cuquet'],
+      ['MX', 'Calle Jose Ma. Morelos', 'Calle José María Morelos'], ['MX', 'Avenida 5 de Feb.', 'Avenida 5 de Febrero'],
+      ['RO', 'Strada Gh. Doja', 'Strada Gheorghe Doja'], ['RO', 'Aleea Slt. Mareș', 'Aleea Sublocotenent Mareș'], ['HU', 'Dózsa Gy. út', 'Dózsa György út'],
+      ['DK', 'Chr. Adams Vej', 'Christian Adams Vej'], ['NO', 'Dr. Aamodts veg', 'Doktor Aamodts veg'], ['AT', 'Pfr. Künzleweg', 'Pfarrer Künzleweg'],
+    ] as const) {
+      const [a, b] = [short, full].map(street => canonicalStreet(street, profileFor(country)!).name) as [string, string]
+      for (const [typed, register] of [[a, b], [b, a]] as const) {
+        if (!otherSpellings(`${typed} x`, country, false).includes(`${register} x`))
+          missed.push(`${country} ${typed} -> ${register}: ${otherSpellings(`${typed} x`, country, false).join(' | ')}`)
+      }
+    }
+    expect(missed).toEqual([])
   })
 
   it('writes out a glued ending once, for the street and not its town', () => {
