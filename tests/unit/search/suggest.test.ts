@@ -1249,6 +1249,39 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('17 Rue de la Gare Prolongée, 7228 Walferdange', 'LU')).toBe('mhq:place:8604')
   })
 
+  it('40050 castello d\'argile: the town typed has the street too, without its postcode (#433)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, postcodes: string[], lat: number, importance = 500_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes, importance, location: { lat, lng: 11 }, display: { street: shown, locality: town } }
+    }
+    const documents = [
+      doc('8701', 'street', 'IT', 'Via Guglielmo Marconi', 'Valsamoggia', ['40050'], 44.5, 600_000), doc('8702', 'street', 'IT', 'Via Guglielmo Marconi', 'Castello d\'Argile', [], 44.7),
+      // Of the same name in another part of the country.
+      doc('8703', 'street', 'IT', 'Via Garibaldi', 'Valsamoggia', ['40050'], 44.5), doc('8704', 'street', 'IT', 'Via Garibaldi', 'Castello d\'Argile', [], 40.1, 900_000),
+      // A large town, written for one around it.
+      doc('8705', 'street', 'DK', 'Skolegade', 'Valby', ['2500'], 55.66), doc('8706', 'street', 'DK', 'Skolegade', 'København', ['1000'], 55.68, 900_000), doc('8707', 'place', 'DK', 'København', 'København', [], 55.68, 950_000),
+      doc('8708', 'street', 'HR', 'Ulica Lipa', 'Poreč', ['52440'], 45.2, 700_000), doc('8709', 'street', 'HR', 'Ulica Lipa', 'Vrsar', ['52450'], 45.15),
+    ]
+    const index = new MemoryStreetIndex()
+    await index.createRelease('beside')
+    await index.import('beside', documents)
+    await index.activate('beside')
+    const towns = new BigTowns(documents.filter(d => d.kind === 'place'))
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(result => result.id)
+    for (const [q, country, id] of [
+      ['Via Guglielmo Marconi, 5, 40050 Castello d\'Argile', 'IT', '8702'],
+      ['Via Guglielmo Marconi, 5, 40050 Valsamoggia', 'IT', '8701'],
+      ['Via Garibaldi, 5, 40050 Castello d\'Argile', 'IT', '8703'],
+      ['Skolegade 5, 2500 København', 'DK', '8705'],
+      ['Ulica Lipa 3, 52440 Vrsar', 'HR', '8709'],
+      ['Ulica Lipa 3, 52440 Poreč', 'HR', '8708'],
+    ] as const)
+      expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:street:${id}`])
+    // The one at the postcode stays in the list.
+    expect(await find('Via Guglielmo Marconi, 5, 40050 Castello d\'Argile', 'IT')).toContain('mhq:street:8701')
+  })
+
   it('hotel sacher, philharmonikerstraße: the address after a name, below one that has every word (#341)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, postcodes: string[], importance = 500_000) => {

@@ -716,6 +716,44 @@ describe('a house number in a part of its own between commas (#335)', () => {
   })
 })
 
+describe('a number behind its sign, and with two letters (#433)', () => {
+  const read = (q: string, country: string) => {
+    const { search, houseNumber } = buildHypotheses(q, { countries: [country] })[0]!
+    return [search.text, houseNumber && houseNumber.number + houseNumber.suffix]
+  }
+
+  it('leaves the sign out of the street', () => {
+    for (const [q, country, text, number] of [
+      ['Rua 5 de Outubro Nr. 509, 4100-176 Porto', 'PT', 'rua 5 outubro 4100176 porto', '509'],
+      ['Hauptstr. Nr. 5, Berlin', 'DE', 'haupt str berlin', '5'],
+      ['Hauptstraße Hausnummer 5, Berlin', 'DE', 'haupt str berlin', '5'],
+      ['Bahnhofstrasse Nr. 5, Zürich', 'CH', 'bahnhof str zurich', '5'],
+      ['Kerkstraat nr. 5, Amsterdam', 'NL', 'kerk str amsterdam', '5'],
+      ['Via Roma nr. 5, Milano', 'IT', 'via roma milano', '5'],
+      ['Calle Mayor nr. 5, Madrid', 'ES', 'calle mayor madrid', '5'],
+      ['Storgatan nr 5, Lund', 'SE', 'stor gata lund', '5'],
+      ['rue de Rivoli n° 5, Paris', 'FR', 'rue de rivoli paris', '5'],
+      ['rue Haute N°. 5, Bruxelles', 'BE', 'rue haute bruxelles', '5'],
+    ] as const)
+      expect([q, ...read(q, country)]).toEqual([q, text, number])
+  })
+
+  it('leaves a street that starts with the same letters alone', () => {
+    expect(read('Nr. Voldgade 5, København', 'DK')).toEqual(['nr vold gata kobenhavn', '5'])
+    expect(read('Route N 10, Poitiers', 'FR')[0]).toContain('n')
+  })
+
+  it('takes two letters behind the number for a part of it', () => {
+    expect(read('Carrer d\'Anselm Clavé, 62 AB, 08186 Lliçà d\'Amunt', 'ES')).toEqual(['calle anselm clave 08186 llica amunt', '62ab'])
+    expect(read('Hauptstr. 62 ab, 10115 Berlin', 'DE')).toEqual(['haupt str 10115 berlin', '62ab'])
+    // A word of its own, a postcode's letters, a province, and one still typed.
+    expect(read('Hauptstr. 62 ab Berlin', 'DE')[1]).toBe('62')
+    expect(read('Damrak 1, 1012 AB Amsterdam', 'NL')).toEqual(['damrak 1012ab amsterdam', '1'])
+    expect(read('Calle Hidalgo 5 BC, Tijuana', 'MX')[1]).toBe('5')
+    expect(read('Hauptstr. 62 ab', 'DE')[1]).toBe('62')
+  })
+})
+
 describe('a floor written before its word (#338)', () => {
   const read = (q: string, country: string) => {
     const { search, houseNumber, unit } = buildHypotheses(q, { countries: [country] })[0]!

@@ -31,7 +31,7 @@ import { ApiError } from '../Support/ApiError'
 import { hostReport } from '../Support/hostReport'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
-import { isAtPostcode } from './atPostcode'
+import { isAround, isAtPostcode, isBesideSmallTown } from './atPostcode'
 import { resolveLocation } from './location'
 import { floorAsWritten } from './Query/floors'
 import type { OtherName } from './givenNames'
@@ -1060,6 +1060,33 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     }
     catch (error) {
       // What was found without them is still an answer, only not one to keep.
+      if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
+      townsDegraded = true
+    }
+  }
+  // The street at the postcode is in another town than the small one typed, which may have it too: `via marconi 5 40050 castello d'argile`.
+  const beside = tier1Result.degraded || !settled
+    ? []
+    : hypotheses.flatMap((h, i) => {
+        const search = searches[i]!
+        const prefix = search.prefix !== false
+        const at = hitLists[i]!.filter(hit => isAtPostcode(hit, h, prefix, deps.towns))
+        const text = at.length && at.every(hit => isBesideSmallTown(hit, h, prefix, deps.towns)) ? withoutPostcode(h, search.text) : undefined
+        return text ? [{ i, at, search: { ...search, text, typos: false, dropTokens: false } }] : []
+      })
+  if (beside.length) {
+    try {
+      const more = await searchTier1(deps, beside.map(({ search }) => search), { signal, cutoffMs: remaining(), ...explain })
+      townsDegraded ||= more.degraded
+      beside.forEach(({ i, at }, n) => {
+        const best = Math.max(...at.map(hit => hit.textScore))
+        const inTown = more.hitLists[n]!.filter(hit => hit.document.kind === 'street' && isAround(hit, at))
+          .map(hit => ({ ...hit, droppedTokens: 1, inTownTyped: true as const, textScore: Math.max(hit.textScore, best) }))
+        hitLists[i] = distinctHits([...inTown, ...hitLists[i]!])
+      })
+    }
+    catch (error) {
+      // The street at the postcode is still an answer, only not one to keep.
       if (!(error instanceof ApiError) || error.code !== 'unavailable') throw error
       townsDegraded = true
     }
