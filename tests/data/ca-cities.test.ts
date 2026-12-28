@@ -182,5 +182,14 @@ describe('address files Canadian municipalities publish (#331)', () => {
     expect(await findMissingPlaces(both, places)).toEqual({ missing: 1, placed: 1 })
     const placed = await Array.fromAsync(duckdbRows(`SELECT DISTINCT locality, postcode FROM ${placedRowsSql(both, places)}`))
     expect(placed).toEqual([{ locality: 'Glenburnie', postcode: 'K0H 1S0' }])
+    // One whose register leaves out the province as well takes both (#407); another province's says nothing to one that names its own.
+    const nowhere = `(SELECT * REPLACE (CASE WHEN number = '12' THEN region END AS region) FROM ${both})`
+    expect(await findMissingPlaces(nowhere, places)).toEqual({ missing: 1, placed: 1 })
+    const [region] = await Array.fromAsync(duckdbRows<{ region: string }>(`SELECT DISTINCT region FROM ${both}`))
+    expect(region!.region).toBeTruthy()
+    expect(await Array.fromAsync(duckdbRows(`SELECT number, region, locality FROM ${placedRowsSql(nowhere, places)} ORDER BY number`))).toEqual([
+      { number: '10', region: region!.region, locality: 'Glenburnie' }, { number: '12', region: region!.region, locality: 'Glenburnie' },
+    ])
+    expect(await findMissingPlaces(`(SELECT * REPLACE (CASE WHEN number = '12' THEN region ELSE 'QC' END AS region) FROM ${both})`, places)).toEqual({ missing: 1, placed: 0 })
   })
 })

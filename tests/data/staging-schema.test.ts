@@ -140,6 +140,13 @@ describe('staging schema (#21)', () => {
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'FI' })
     const got = await Array.fromAsync(duckdbRows<{ postcode: string | null }>(`SELECT postcode FROM (${sql}) ORDER BY source_id`))
     expect(got.map(row => row.postcode)).toEqual([null, '00100', null])
+    // What American and Mexican registers write for one, and a ZIP code with its four more digits (#407).
+    const written = ['75104', '7510432', '34461-', '78130-4512', '-7', 'TEXAS', '754', '02128']
+    const [us, usFile] = [join(root, 'postcodes-us-made.parquet'), join(root, 'postcodes-us.parquet')]
+    await writeOverture(us, written.map((_, i) => [`u${i}`, 'US', 'Main Street', '5', ['TX', 'Ennis'], 'us/test', -96.6, 32.3]))
+    await duckdbExec(`COPY (SELECT * REPLACE ([${written.map(code => `'${code}'`).join(', ')}][CAST(substr(id, 2) AS INTEGER) + 1] AS postcode) FROM '${us}') TO '${usFile}' (FORMAT parquet)`)
+    const zips = await Array.fromAsync(duckdbRows<{ postcode: string | null }>(`SELECT postcode FROM (${renderMappingSql(readMappingSql(overture.name), { input: usFile, country: 'US' })}) ORDER BY source_id`))
+    expect(zips.map(row => row.postcode)).toEqual(['75104', '75104', '34461', '78130-4512', null, null, null, '02128'])
   })
 
   it('knows what other registers write for no name, and leaves real names alone (#302)', async () => {

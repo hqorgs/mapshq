@@ -5,7 +5,7 @@ import { log } from '@stacksjs/logging'
 import { path } from '@stacksjs/path'
 import { assertNotCancelled, buildConfig, buildDir, reportProgress } from './BuildProgress'
 import { attachSourceReleases } from './Orchestration'
-import { downloadTigerLayer, tigerCacheDir } from './sources/tiger'
+import { downloadTigerLayer, tigerCacheDir, tigerFileUnit } from './sources/tiger'
 import { currentTigerRanges, stageTigerRanges, tigerDir } from './TigerRanges'
 import { tigerSourceRelease } from './TigerRelease'
 
@@ -25,7 +25,7 @@ export async function fetchTigerLayer(buildId: number, layer: TigerLayer, onProg
     ...(onProgress ? { onProgress } : {}),
   })
   for (const file of downloads.older)
-    log.warn(`TIGER ${vintage}: the server refuses ${layer === 'PLACE' ? 'state' : 'county'} ${file.code}, so its ${file.vintage} file is used`)
+    log.warn(`TIGER ${vintage}: the server refuses ${tigerFileUnit(layer, file.code)}, so its ${file.vintage} file is used`)
   await attachSourceReleases(buildId, await Promise.all([...new Set(downloads.older.map(file => file.vintage))].map(tigerSourceRelease)))
   return { vintage, files: downloads.files }
 }

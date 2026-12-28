@@ -1,6 +1,6 @@
 /**
  * US Census TIGER/Line files: where a vintage's layers are, and how to name
- * and fetch them. Two layers are read:
+ * and fetch them. Three layers are read:
  *
  * - ADDRFEAT, address ranges (#28): one shapefile per county,
  *   `tl_<vintage>_<county FIPS>_addrfeat.zip`. Each record is one street edge
@@ -11,6 +11,9 @@
  * - PLACE, municipalities (#29): one shapefile per state,
  *   `tl_<vintage>_<state FIPS>_place.zip`, with every incorporated place and
  *   census-designated place as a polygon. Places of one state never overlap.
+ * - ZCTA520, ZIP code areas (#407): one shapefile for the whole country,
+ *   `tl_<vintage>_us_zcta520.zip`: the census blocks of 2020 whose addresses
+ *   mostly have one ZIP code, as a polygon. Where nobody lives there is none.
  */
 
 import { closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync } from 'node:fs'
@@ -23,31 +26,35 @@ export const TIGER_SOURCE_SLUG = 'tiger-us'
 
 const ZIP_MAGIC = Buffer.from([0x50, 0x4B, 0x03, 0x04])
 
-export type TigerLayer = 'ADDRFEAT' | 'PLACE'
+export type TigerLayer = 'ADDRFEAT' | 'PLACE' | 'ZCTA520'
 
-/** What one file of a layer covers: a county (5-digit FIPS) or a state (2-digit FIPS). */
-const LAYERS: Readonly<Record<TigerLayer, { suffix: string, digits: number, unit: string }>> = {
-  ADDRFEAT: { suffix: 'addrfeat', digits: 5, unit: 'county' },
-  PLACE: { suffix: 'place', digits: 2, unit: 'state' },
+/** What one file of a layer covers: a county (5-digit FIPS), a state (2-digit FIPS) or the country (`us`). */
+const LAYERS: Readonly<Record<TigerLayer, { suffix: string, code: string, unit: string }>> = {
+  ADDRFEAT: { suffix: 'addrfeat', code: '\\d{5}', unit: 'county' },
+  PLACE: { suffix: 'place', code: '\\d{2}', unit: 'state' },
+  ZCTA520: { suffix: 'zcta520', code: 'us', unit: 'country' },
 }
+
+/** `county 48091`, for a message. */
+export const tigerFileUnit = (layer: TigerLayer, code: string): string => `${LAYERS[layer].unit} ${code}`
 
 /** The directory of a vintage's files of one layer. */
 export function tigerLayerDir(vintage: string, layer: TigerLayer): string {
   return `${TIGER_BASE_URL}/TIGER${assertVintage(vintage)}/${layer}/`
 }
 
-/** The file name of one county's (ADDRFEAT) or state's (PLACE) file. */
+/** The file name of one county's (ADDRFEAT), one state's (PLACE) or the country's (ZCTA520) file. */
 export function tigerFileName(vintage: string, layer: TigerLayer, code: string): string {
-  const { suffix, digits, unit } = LAYERS[layer]
-  if (!new RegExp(`^\\d{${digits}}$`).test(code))
+  const { suffix, code: pattern, unit } = LAYERS[layer]
+  if (!new RegExp(`^${pattern}$`).test(code))
     throw new Error(`Not a ${unit} FIPS code: ${code}`)
   return `tl_${assertVintage(vintage)}_${code}_${suffix}.zip`
 }
 
 /** The FIPS codes a vintage's directory listing of one layer links to, sorted. */
 export function codesInListing(html: string, vintage: string, layer: TigerLayer): string[] {
-  const { suffix, digits } = LAYERS[layer]
-  const pattern = new RegExp(`href="tl_${assertVintage(vintage)}_(\\d{${digits}})_${suffix}\\.zip"`, 'g')
+  const { suffix, code } = LAYERS[layer]
+  const pattern = new RegExp(`href="tl_${assertVintage(vintage)}_(${code})_${suffix}\\.zip"`, 'g')
   return [...new Set([...html.matchAll(pattern)].map(match => match[1]!))].sort()
 }
 
@@ -89,7 +96,7 @@ export interface TigerDownloadOptions {
 }
 
 export interface TigerDownloads {
-  /** One file per county (ADDRFEAT) or state (PLACE), by FIPS code. */
+  /** One file per county (ADDRFEAT) or state (PLACE), by FIPS code, or the country's one. */
   files: { code: string, path: string, vintage: string }[]
   /** The files the server would not hand over in the vintage asked for, taken from the year before. */
   older: { code: string, vintage: string }[]

@@ -46,9 +46,10 @@ import { readBackSql } from './WrongLetters'
  * and no German street called a made-up number or by its district's letters, #375;
  * 17: a Portuguese house, block or entrance out of the number, and `98 100` as one building's, #321;
  * 18: no house numbers in a German street's name but Lübeck's courts in the number, no type twice in Poland, France and Italy,
- * and no Serbian street called "the name isn't recorded", #405).
+ * and no Serbian street called "the name isn't recorded", #405;
+ * 19: no American or Mexican postcode that is not five digits, #407).
  */
-export const STAGING_VERSION = 18
+export const STAGING_VERSION = 19
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

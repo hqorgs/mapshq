@@ -96,7 +96,7 @@ describe('US post towns (#314)', () => {
     const [rows, codes, places] = ['rows', 'codes', 'places'].map(name => join(root, `plan-${name}.parquet`)) as [string, string, string]
     await duckdbExec(`COPY (SELECT 'US' AS country, CASE WHEN i % 3 > 0 THEN 'NY' END AS region, 'Main Street' AS street, i / 1000 AS lat, 0.5 AS lon, NULL::VARCHAR AS locality, CASE WHEN i % 5 = 0 THEN 'Albany' END AS postal_city, CASE WHEN i % 2 = 0 THEN lpad((i % 50)::VARCHAR, 5, '0') END AS postcode FROM range(5000) t(i)) TO '${rows}' (FORMAT parquet);
       COPY (SELECT lpad(i::VARCHAR, 5, '0') AS postcode, CASE WHEN i < 40 THEN 'NY' ELSE 'NJ' END AS region, 'Town ' || i AS town FROM range(4000) t(i)) TO '${codes}' (FORMAT parquet);
-      COPY (SELECT region, street, lat, lon, 'Troy' AS place FROM (SELECT DISTINCT coalesce(region, '') AS region, street, lat, lon FROM read_parquet('${rows}'))) TO '${places}' (FORMAT parquet)`)
+      COPY (SELECT region, street, lat, lon, 'Troy' AS place, nullif(region, '') AS in_region FROM (SELECT DISTINCT coalesce(region, '') AS region, street, lat, lon FROM read_parquet('${rows}'))) TO '${places}' (FORMAT parquet)`)
     const from = placedRowsSql(postTownRowsSql(`read_parquet('${rows}')`, codes), places, 'post_town')
     const plan = await duckdbPlan(`SELECT post_town, count(*) FROM ${from} GROUP BY ALL`)
     expect(plan).toContain('HASH_JOIN')
