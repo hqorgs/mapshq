@@ -1,5 +1,6 @@
 import type { BuiltinThemeId, Palette, SnazzyStyleRule, ThemeDefinition } from 'ts-maps'
 import { withCsrfHeader } from '@stacksjs/browser/composables/csrf'
+import { localizeStyleLabels, pageLanguage } from '../../app/Tiles/styleLabels'
 
 type MapModule = typeof import('ts-maps')
 type TsMap = InstanceType<MapModule['Map']>
@@ -157,6 +158,7 @@ export function mountThemePreview(
   options: {
     apiKey: string
     tiles?: string
+    language?: string
     initialTheme: ClientGalleryTheme
     load: { map: () => Promise<MapModule> }
     onReady?: () => void
@@ -186,11 +188,14 @@ export function mountThemePreview(
   const buildStyle = (mod: MapModule, theme: ClientGalleryTheme | ThemeDefinition) => {
     const def = toThemeDef(theme)
     const isBuiltin = 'source' in theme && theme.source !== 'community'
-    return mod.styles.mapshq({
-      ...(options.tiles ? { baseUrl: options.tiles } : {}),
-      ...(options.apiKey ? { key: options.apiKey } : {}),
-      theme: isBuiltin ? (def.id as BuiltinThemeId) : def,
-    })
+    return localizeStyleLabels(
+      mod.styles.mapshq({
+        ...(options.tiles ? { baseUrl: options.tiles } : {}),
+        ...(options.apiKey ? { key: options.apiKey } : {}),
+        theme: isBuiltin ? (def.id as BuiltinThemeId) : def,
+      }),
+      options.language ?? pageLanguage(),
+    )
   }
 
   void options.load.map().then((mod) => {

@@ -54,6 +54,9 @@ export function europeanRoadForms(name: string, country: string): string[] {
     for (const code of codes) {
       out.add(`${before}${code} ${found[1]}${after}`)
       out.add(`${before}${code}${found[1]}${after}`)
+      // With dots, `S.S. 16`.
+      if (code.length === 2)
+        out.add(`${before}${[...code].join(' ')} ${found[1]}${after}`)
     }
   }
   const other = COUNTRIES[country]?.others?.exec(name)

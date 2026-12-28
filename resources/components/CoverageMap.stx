@@ -19,6 +19,7 @@ export const colors = Object.fromEntries(Object.entries(LEVELS).map(([level, inf
 <script client>
 import 'ts-maps/styles.css'
 import type { Map as MapView } from 'ts-maps'
+import { localizeStyleLabels, pageLanguage } from '../../app/Tiles/styleLabels'
 
 interface FeatureProps {
   code: string
@@ -63,11 +64,14 @@ onMount(async () => {
     return
   const baseUrl = container.dataset.tiles || undefined
   const key = container.dataset.key || undefined
-  const basemap = () => styles.mapshq({
-    ...(baseUrl ? { baseUrl } : {}),
-    ...(key ? { key } : {}),
-    theme: colorMode.isDark ? 'dark' : 'light',
-  })
+  const basemap = () => localizeStyleLabels(
+    styles.mapshq({
+      ...(baseUrl ? { baseUrl } : {}),
+      ...(key ? { key } : {}),
+      theme: colorMode.isDark ? 'dark' : 'light',
+    }),
+    pageLanguage(),
+  )
   map = new MapClass(container, {
     center: [22, 10],
     zoom: 2,

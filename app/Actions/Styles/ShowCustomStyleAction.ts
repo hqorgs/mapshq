@@ -4,6 +4,7 @@ import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import Style from '../../Models/Style'
 import StyleVersion from '../../Models/StyleVersion'
+import { parseLanguage } from '../../Search/params'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
 import { personalizeStyleDocument, styleContentHash } from '../../Tiles/styles'
 
@@ -22,7 +23,7 @@ export default new Action({
   responses: {
     200: { description: 'Mapbox GL Style Spec v8 JSON document' },
     304: { description: 'Not Modified' },
-    ...problemResponses('not_found', 'internal_error'),
+    ...problemResponses('invalid_parameter', 'not_found', 'internal_error'),
   },
 
   async handle(request) {
@@ -60,11 +61,13 @@ export default new Action({
         ?? (request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim() || undefined)
         ?? (request.get('key') as string | undefined)
       const embedKey = maps?.key?.kind === 'publishable' || callerKey?.startsWith('mapshq_pk_') ? callerKey : undefined
+      const language = parseLanguage(name => request.get(name) as string | undefined)
       const styleCfg = config.mapshq.styles
       const personalized = personalizeStyleDocument(rawDoc, {
         key: embedKey,
         glyphsUrl: styleCfg.glyphsUrl || undefined,
         spriteUrl: styleCfg.spriteUrl || undefined,
+        language,
       })
       const body = JSON.stringify(personalized, null, 2)
       const etag = `"${styleContentHash(body).slice(0, 16)}"`

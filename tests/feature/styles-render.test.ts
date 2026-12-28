@@ -3,6 +3,7 @@ import { createApiKey } from '@stacksjs/auth'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
 import { normalizeVectorStyleLayers } from 'ts-maps'
+import { compileExpression, validateStyle } from 'ts-maps/style-spec'
 import { flushUsage } from '../../app/Billing/meter'
 import { buildAndPersistBuiltinStyles, validateStyleDocument } from '../../app/Tiles/styles'
 import { freshBillingState } from '../fixtures/billing'
@@ -92,5 +93,48 @@ describe('hosted map styles (#162)', () => {
     // Hybrid is gated and answers 404 until imagery is decided (#167).
     const hybridRes = await http.get('/v1/styles/hybrid.json', { headers: { 'X-MapsHQ-Key': secretKey } })
     expect(hybridRes.status).toBe(404)
+  })
+
+  it('splits semicolon-separated names in built-in styles and localizes labels with ?language= (#404)', async () => {
+    for (const id of ['light', 'dark'] as const) {
+      const baseRes = await http.get(`/v1/styles/${id}.json`, {
+        headers: { 'X-MapsHQ-Key': pubKey, 'Origin': 'https://example.test' },
+      })
+      expect(baseRes.status).toBe(200)
+      const baseDoc = await baseRes.json() as { layers: Array<{ id: string, type: string, layout?: Record<string, unknown> }> }
+      const basePlace = baseDoc.layers.find(l => l.id === 'place-label')!
+      const baseEval = compileExpression(basePlace.layout!['text-field'] as never, 'string')
+      expect(validateStyle(baseDoc as never)).toEqual([])
+      expect(baseEval.evaluate({ zoom: 3, feature: { type: 1, properties: { name: 'América do Sul;América del Sur' } } })).toBe('América do Sul')
+      expect(baseEval.evaluate({ zoom: 3, feature: { type: 1, properties: { name: 'Deutschland', 'name:en': 'Germany' } } })).toBe('Deutschland')
+
+      const deRes = await http.get(`/v1/styles/${id}.json?language=de`, {
+        headers: { 'X-MapsHQ-Key': pubKey, 'Origin': 'https://example.test' },
+      })
+      expect(deRes.status).toBe(200)
+      expect(deRes.headers.get('etag')).not.toBe(baseRes.headers.get('etag'))
+      const deDoc = await deRes.json() as { metadata?: Record<string, unknown>, layers: Array<{ id: string, type: string, layout?: Record<string, unknown> }> }
+      expect(validateStyleDocument(deDoc)).toEqual({ valid: true, errors: [] })
+      expect(validateStyle(deDoc as never)).toEqual([])
+      expect(normalizeVectorStyleLayers(deDoc.layers as never).length).toBeGreaterThan(0)
+      expect(deDoc.metadata?.['mapshq:language']).toBe('de')
+
+      const dePlace = deDoc.layers.find(l => l.id === 'place-label')!
+      const deEval = compileExpression(dePlace.layout!['text-field'] as never, 'string')
+      expect(deEval.evaluate({ zoom: 4, feature: { type: 1, properties: { name: 'Ελλάδα', 'name:de': 'Griechenland' } } })).toBe('Griechenland')
+      expect(deEval.evaluate({ zoom: 4, feature: { type: 1, properties: { name: 'Ελλάδα', name_de: 'Griechenland' } } })).toBe('Griechenland')
+      expect(deEval.evaluate({ zoom: 4, feature: { type: 1, properties: { name: 'América do Sul;América del Sur', 'name:de': 'Südamerika;Lateinamerika' } } })).toBe('Südamerika')
+      expect(deEval.evaluate({ zoom: 4, feature: { type: 1, properties: { name: 'Ελλάδα', 'name:latin': 'Ellada' } } })).toBe('Ellada')
+      expect(deEval.evaluate({ zoom: 4, feature: { type: 1, properties: { name: 'América do Sul;América del Sur' } } })).toBe('América do Sul')
+    }
+
+    // Invalid BCP 47 language tag is rejected with 400 invalid_parameter.
+    const badRes = await http.get('/v1/styles/light.json?language=not_a_tag!', {
+      headers: { 'X-MapsHQ-Key': secretKey },
+    })
+    expect(badRes.status).toBe(400)
+    const badBody = await badRes.json() as { code: string, param?: string }
+    expect(badBody.code).toBe('invalid_parameter')
+    expect(badBody.param).toBe('language')
   })
 })

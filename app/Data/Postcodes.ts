@@ -116,29 +116,34 @@ export interface PostcodeGroupRow {
 
 const compactCodeSql = (col: string): string => `upper(regexp_replace(${col}, '[^0-9A-Za-z]', '', 'g'))`
 
-/** Addresses per distinct postcode, with their centroid, extent and leading localities, sorted by code. */
+/**
+ * Addresses per distinct postcode, with their centroid, extent and leading
+ * localities, sorted by code. A code's towns, regions and sources are counted
+ * first and ranked after: DuckDB keeps every address of every code in memory
+ * to rank them itself (`mode(… ORDER BY …)`) and can't spill that, which took
+ * more than 12 GB for Canada's 17 million addresses and 900,000 codes (#369).
+ */
 export function postcodeGroupsSql(conflated: string): string {
+  const counted = (column: string): string => `SELECT code, ${column}, count(*) AS n FROM a WHERE ${column} IS NOT NULL GROUP BY code, ${column}`
   return `WITH a AS (
   SELECT ${compactCodeSql('postcode')} AS code, lat, lon, ${writtenTownSql('c')} AS locality, region, source_slug
   FROM read_parquet(${quoteSql(conflated)}) c
   WHERE NOT duplicate AND postcode IS NOT NULL AND number IS NOT NULL
 ),
-loc AS (SELECT code, locality, count(*) AS n FROM a WHERE locality IS NOT NULL GROUP BY ALL),
-top AS (SELECT code, list_slice(list({'name': locality, 'n': n} ORDER BY n DESC, locality), 1, ${MAX_POSTCODE_LOCALITIES}) AS localities FROM loc GROUP BY code)
-SELECT
-  a.code AS code,
-  count(*)::INTEGER AS n,
-  count(*)::INTEGER AS points,
-  avg(a.lat) AS lat, avg(a.lon) AS lon,
-  min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat,
-  mode(a.region ORDER BY a.region) AS region,
-  mode(a.source_slug ORDER BY a.source_slug) AS source,
-  any_value(top.localities) AS localities
-FROM a
-LEFT JOIN top ON top.code = a.code
-WHERE a.code <> ''
-GROUP BY a.code
-ORDER BY a.code`
+codes AS (
+  SELECT code, count(*)::INTEGER AS n, avg(lat) AS lat, avg(lon) AS lon,
+    min(lon) AS min_lon, min(lat) AS min_lat, max(lon) AS max_lon, max(lat) AS max_lat
+  FROM a WHERE code <> '' GROUP BY code
+),
+towns AS (SELECT code, list_slice(list({'name': locality, 'n': n} ORDER BY n DESC, locality), 1, ${MAX_POSTCODE_LOCALITIES}) AS localities FROM (${counted('locality')}) GROUP BY code),
+regions AS (SELECT code, list(region ORDER BY n DESC, region)[1] AS region FROM (${counted('region')}) GROUP BY code),
+sources AS (SELECT code, list(source_slug ORDER BY n DESC, source_slug)[1] AS source FROM (${counted('source_slug')}) GROUP BY code)
+SELECT codes.code AS code, n, n AS points, lat, lon, min_lon, min_lat, max_lon, max_lat, regions.region AS region, sources.source AS source, towns.localities AS localities
+FROM codes
+LEFT JOIN towns ON towns.code = codes.code
+LEFT JOIN regions ON regions.code = codes.code
+LEFT JOIN sources ON sources.code = codes.code
+ORDER BY codes.code`
 }
 
 /** One staged unit postcode (`STAGED_POSTCODE_COLUMNS`), its code compacted. */

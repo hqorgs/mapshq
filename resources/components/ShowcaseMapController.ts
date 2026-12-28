@@ -14,6 +14,7 @@
  */
 
 import type { ShowcaseScene } from '../data/products'
+import { localizeStyleLabels, pageLanguage } from '../../app/Tiles/styleLabels'
 
 type MapModule = typeof import('ts-maps')
 type TsMap = InstanceType<MapModule['Map']>
@@ -31,6 +32,8 @@ export interface ShowcaseMapOptions {
   apiKey: string
   /** The tile host, when not ts-maps' default (tiles.mapshq.org). */
   tiles?: string
+  /** BCP 47 language tag for map labels; defaults to the page language (`<html lang>`). */
+  language?: string
   scenes: ShowcaseScene[]
   words: { play: string, pause: string }
   isDark?: () => boolean
@@ -207,11 +210,14 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
       return
     const scene = scenes[index]!
     const dark = (): boolean => options.isDark?.() ?? false
-    const basemap = () => maps.styles.mapshq({
-      key: options.apiKey,
-      theme: dark() ? 'dark' : 'light',
-      ...(options.tiles ? { baseUrl: options.tiles } : {}),
-    })
+    const basemap = () => localizeStyleLabels(
+      maps.styles.mapshq({
+        key: options.apiKey,
+        theme: dark() ? 'dark' : 'light',
+        ...(options.tiles ? { baseUrl: options.tiles } : {}),
+      }),
+      options.language ?? pageLanguage(),
+    )
     // The halo round the globe, the space behind it and the sky over a
     // tilted city, in the page's colours.
     const atmosphere = (): void => {

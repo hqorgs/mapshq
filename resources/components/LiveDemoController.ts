@@ -20,6 +20,7 @@
  */
 
 import type { AddressAutocomplete } from 'ts-maps/autocomplete'
+import { localizeStyleLabels, pageLanguage } from '../../app/Tiles/styleLabels'
 
 type AutocompleteModule = typeof import('ts-maps/autocomplete')
 type ServicesModule = typeof import('ts-maps/services')
@@ -130,7 +131,10 @@ export function mountLiveDemo(el: LiveDemoElements, options: LiveDemoOptions): L
       const point: [number, number] = [result.center.lat, result.center.lng]
       if (!map) {
         const theme = () => options.isDark?.() ? 'dark' as const : 'light' as const
-        const basemap = () => styles.mapshq({ ...(options.tiles ? { baseUrl: options.tiles } : {}), ...(options.apiKey ? { key: options.apiKey } : {}), theme: theme() })
+        const basemap = () => localizeStyleLabels(
+          styles.mapshq({ ...(options.tiles ? { baseUrl: options.tiles } : {}), ...(options.apiKey ? { key: options.apiKey } : {}), theme: theme() }),
+          options.language ?? pageLanguage(),
+        )
         map = new TsMap(container, { center: point, zoom: 15, theme: theme(), style: basemap() })
         const stopTheme = options.onThemeChange?.(() => {
           map?.setTheme(theme())

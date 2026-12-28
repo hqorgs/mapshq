@@ -2626,9 +2626,19 @@
             "name": "spec",
             "in": "path",
             "required": true,
-            "description": "Style slug (e.g. streets.json)",
+            "description": "Style slug (e.g. light.json, dark.json, light@1.json)",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "BCP 47 language tag for map labels (e.g. de, en, fr). Prefers OpenMapTiles name:<lang> and name_<lang> properties before falling back to local names, and shows the first value of multi-value names.",
+            "schema": {
+              "type": "string",
+              "example": "de"
             }
           },
           {
@@ -2691,6 +2701,16 @@
             "description": "Custom style slug",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "BCP 47 language tag for map labels (e.g. de, en, fr).",
+            "schema": {
+              "type": "string",
+              "example": "de"
             }
           }
         ],
