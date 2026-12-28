@@ -30,6 +30,8 @@ interface InheritedContext {
   ogType?: 'website' | 'article'
   article?: { publishedTime: string, modifiedTime?: string, author?: string, tags?: string[] }
   structuredData?: Record<string, unknown> | Array<Record<string, unknown>>
+  pageStyles?: string[]
+  inlineHeadHtml?: string
 }
 
 const appName = config.app.name || 'MapsHQ'
@@ -52,6 +54,8 @@ const robots = typeof noindex !== 'undefined' && noindex ? 'noindex, nofollow' :
 const headType = typeof ogType !== 'undefined' && ogType === 'article' ? 'article' : 'website'
 const headArticle = headType === 'article' && typeof article !== 'undefined' && article ? article : null
 const headStructuredData = typeof structuredData !== 'undefined' && structuredData ? structuredData : null
+const headPageStyles = typeof pageStyles !== 'undefined' && Array.isArray(pageStyles) ? pageStyles : []
+const headInlineHtml = typeof inlineHeadHtml !== 'undefined' && inlineHeadHtml ? inlineHeadHtml : ''
 </script>
 <title>{{ headTitle }}</title>
 <meta name="description" content="{{ headDescription }}">
@@ -79,4 +83,10 @@ const headStructuredData = typeof structuredData !== 'undefined' && structuredDa
 <meta name="twitter:image" content="{{ imageUrl }}">
 <link rel="alternate" type="application/rss+xml" title="MapsHQ changelog" href="{{ siteUrl }}/changelog/feed.xml">
 <link rel="alternate" type="application/rss+xml" title="MapsHQ blog" href="{{ siteUrl }}/blog/feed.xml">
+@foreach(headPageStyles as styleHref)
+  <link rel="stylesheet" href="{{ styleHref }}">
+@endforeach
+@if(headInlineHtml)
+  {!! headInlineHtml !!}
+@endif
 @structuredData(headStructuredData)
