@@ -449,6 +449,7 @@ coverage:
     north_america: 'Nordamerika'
     europe: 'Europa'
     europe_gap: 'Europa, über Overture hinaus'
+    asia_pacific: 'Asien-Pazifik'
     other: 'Sonstige'
   country:
     title: 'Abdeckung in {country}'
