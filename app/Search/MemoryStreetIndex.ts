@@ -1,4 +1,5 @@
 import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions, StreetDocument, StreetField, StreetHit, StreetHypothesis, StreetIndex } from './StreetIndex'
+import { leastKept } from './commonWords'
 import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, isInTown, MIN_SHORT_TYPO_LETTERS, MIN_TYPO_LETTERS, STREET_FIELDS } from './StreetIndex'
 
 const TOKEN_SEP = /[\s\-/'.,]+/
@@ -428,7 +429,7 @@ export class MemoryStreetIndex implements StreetIndex {
         }).slice(0, h.limit ?? 30)
       }
       const budgets = tokens.map(token => h.typos === false ? 0 : typoBudget(token, h.shortTypos))
-      const attempts = h.dropTokens ? tokens.length : 1
+      const attempts = h.dropTokens ? tokens.length - leastKept(tokens) + 1 : 1
       for (let dropped = 0; dropped < attempts; dropped++) {
         const kept = tokens.length - dropped
         const hits = this.scan(docs, h, tokens, budgets, kept, fieldMask, dropped === 0 ? (h.prefix ?? true) : false, dropped, tokens.length)

@@ -39,6 +39,7 @@ import type { ImportResult, IndexHealth, IndexStats, NearestQuery, SearchOptions
 import { Database } from 'bun:sqlite'
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { leastKept } from './commonWords'
 import { buildDocFieldTokens, fieldsFromMask, fieldsMaskOf, SCORE_OUT, scoreFieldTokens, tokenize, typoBudget } from './MemoryStreetIndex'
 import { compareHits, DEFAULT_FIELD_WEIGHTS, haversineMeters, IndexUnavailableError, isInTown, STREET_FIELDS } from './StreetIndex'
 import { cellsInBbox, geoCell, proximityCells } from './TypesenseStreetIndex'
@@ -396,7 +397,7 @@ export class SqliteStreetIndex implements StreetIndex {
       }
       return found
     }
-    const attempts = h.dropTokens ? tokens.length : 1
+    const attempts = h.dropTokens ? tokens.length - leastKept(tokens) + 1 : 1
     for (let dropped = 0; dropped < attempts; dropped++) {
       const kept = tokens.length - dropped
       const prefix = dropped === 0 && (h.prefix ?? true)
