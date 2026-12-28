@@ -19,6 +19,7 @@ const OTHER_NAMES: Record<string, readonly string[]> = {
   NL: ['the netherlands', 'holland'],
   CZ: ['czech republic'],
   TR: ['turkey'],
+  PH: ['ph', 'phl', 'philippines', 'pilipinas', 'republic of the philippines', 'republika ng pilipinas'],
 }
 
 /** Names that are also a city or region of the country: the words stay in the search. */
