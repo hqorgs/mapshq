@@ -6,7 +6,8 @@ import { buildConfig, buildDir, failBuild, loadBuild, markStep, reportProgress }
 import { conflatedFile } from '../Data/Conflation'
 import { buildLocalityTable, LOCALITY_TABLE_VERSION, localitiesDir, localityReportFile, municipalitySourceOf, streetMunicipalitiesFile } from '../Data/LocalityTable'
 import { attachSourceReleases } from '../Data/Orchestration'
-import { downloadTigerLayer, tigerCacheDir } from '../Data/sources/tiger'
+import { tigerCacheDir } from '../Data/sources/tiger'
+import { downloadTigerLayer } from '../Data/TigerDownload'
 import { sha256File } from '../Data/Staging'
 import { tigerSourceRelease } from '../Data/TigerRelease'
 
