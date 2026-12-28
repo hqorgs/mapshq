@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        region: [europe/denmark]
+        region: [europe/denmark, europe/austria, north-america/us/texas, north-america/us/california, europe/spain, europe/poland, europe/germany]
     env:
       REGION: ${{ matrix.region }}
     steps:
@@ -29,7 +29,7 @@ jobs:
           curl -fsSL https://registry.pantry.dev/binaries/github.com/valhalla/valhalla/metadata.json | python3 -I -c "import json,sys;print(json.load(sys.stdin)['versions']['3.9.0']['platforms']['linux-x86-64']['sha256']+'  v.tgz')" | sha256sum -c
           tar xzf v.tgz -C $HOME/valhalla
           echo "PATH: $PATH" | tr ':' '\n' | head -20; command -v python3 unzip spatialite spatialite_tool; P=$(dirname $(dirname $(command -v spatialite))); echo "root $P"; ls $P | head -40; ls $GITHUB_WORKSPACE | head
-          L=$(find $GITHUB_WORKSPACE/pantry $HOME/.pantry $HOME/.local/share/pantry -maxdepth 6 -type d -name lib 2>/dev/null | grep -v node_modules | sort -u | paste -sd: -); echo "$L" | tr ':' '\n' | head -70
+          L=$( (find -L $GITHUB_WORKSPACE/pantry -maxdepth 6 -type d -name lib 2>/dev/null || true) | sort -u | paste -sd: -); echo "$L" | tr ':' '\n' | head -70
           echo "$HOME/valhalla/bin" >> $GITHUB_PATH; echo "VLIB=$HOME/valhalla/lib:$L" >> $GITHUB_ENV
           readelf -d $HOME/valhalla/bin/valhalla_service | grep -E "RPATH|RUNPATH|NEEDED"
           echo "--- without a library path"; ldd $HOME/valhalla/bin/valhalla_service | grep -E "not found|/usr/lib|/lib/x86" || true
