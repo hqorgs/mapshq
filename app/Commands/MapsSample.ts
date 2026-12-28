@@ -22,6 +22,7 @@ import { conflateCountry } from '../Data/Conflation'
 import { buildCountryShapes } from '../Data/CountryShapes'
 import { duckdbExec, duckdbRows } from '../Data/duckdb'
 import { buildLocalityTable, conflatedRegions, municipalitySourceOf } from '../Data/LocalityTable'
+import { writePhSampleRelease } from '../Data/PhSample'
 import { buildCountryPostcodes, readPostcodeUnits } from '../Data/Postcodes'
 import { postTownsFile } from '../Data/PostTowns'
 import { settlementsOf } from '../Data/Settlements'
@@ -203,7 +204,7 @@ export default defineCommand((cli) => {
   cli
     .command('maps:sample', 'Build a local or multi-country sample index release from real data')
     .option('--country <code>', 'ISO alpha-2 country of the area', { default: 'FR' })
-    .option('--preset <name>', 'Preset: single (default) or global (27 Overture countries + worldwide GeoNames places)')
+    .option('--preset <name>', 'Preset: single (default), ph (compact offline Philippines sample), or global (27 Overture countries + worldwide GeoNames places)')
     .option('--bbox <w,s,e,n>', 'Area to cut out (default: Paris 8e)')
     .option('--release <id>', 'Release id to write under the artifacts path', { default: 'sample' })
     .option('--overture <version>', 'Overture release (default: config.mapshq.build.overtureRelease)')
@@ -226,13 +227,37 @@ export default defineCommand((cli) => {
           log.info(`Active release ${current.release ?? 'none'} covers ${current.covered} countries (< 10); building ${options.release}`)
         }
 
-        const isGlobal = (options.preset ?? '').toLowerCase() === 'global'
+        const preset = (options.preset ?? '').toLowerCase()
+        const isGlobal = preset === 'global'
         const version = options.overture ?? buildConfig().overtureRelease
         const mapping = SOURCE_MAPPINGS['overture-addresses']!
         const buildDir = join(buildConfig().dir, `sample-${options.release}`)
         const outDir = releaseDir(options.release)
         if (options.fresh)
           rmSync(buildDir, { recursive: true, force: true })
+
+        // Compact offline Philippines sample release (#406): no DuckDB or network download needed.
+        if (preset === 'ph') {
+          const summary = await writePhSampleRelease(outDir, options.release)
+          const buildId = await upsertSampleBuild(options.release)
+          await recordSampleCountry(buildId, 'PH', {
+            addressPoints: summary.addresses,
+            interpolated: 0,
+            streets: summary.streets,
+            places: summary.places,
+            postcodes: summary.postcodes,
+            sources: summary.sources,
+          })
+          const recorded = (await IndexBuild.where('release', options.release).first())!
+          const releaseManifest = await writeReleaseManifest(recorded, outDir)
+          log.info(`Manifest: ${releaseManifest.files.length} files`)
+          if (options.load)
+            await activateWithEngine(options.release, outDir)
+          log.success(`Philippines sample release ${options.release} in ${outDir}: ${summary.streets.toLocaleString()} streets, ${summary.addresses.toLocaleString()} addresses, ${summary.places.toLocaleString()} places and barangays${options.load ? ', now active' : `; run buddy maps:load --release ${options.release}`}`)
+          process.exitCode = ExitCode.Success
+          return
+        }
+
         mkdirSync(join(buildDir, 'input'), { recursive: true })
 
         // Ensure the approved worldwide GeoNames S30 source exists for global builds.

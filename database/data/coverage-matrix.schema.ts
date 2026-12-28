@@ -10,7 +10,7 @@ import { PROVIDERS, SOURCE_STATUSES, SOURCE_TIERS } from '../../app/Models/DataS
  */
 
 export const LEVELS = ['rooftop', 'street', 'place'] as const
-export const GROUPS = ['north-america', 'europe-overture', 'europe-gap'] as const
+export const GROUPS = ['north-america', 'europe-overture', 'europe-gap', 'asia-pacific'] as const
 export const TIERS = ['address', 'street', 'place', 'postcode', 'poi'] as const
 
 export interface TierSources {
@@ -118,9 +118,9 @@ const countryShape = {
     text: schema.string().min(1).required(),
     sources: schema.array().each(schema.string().min(1)).min(1).required(),
   })).optional(),
-  owners: schema.array().each(schema.string().matches(/^M(2[2-9]|30|145)$/)).min(1).required(),
+  owners: schema.array().each(schema.string().matches(/^M(2[2-9]|30|145|406)$/)).min(1).required(),
   licences: schema.array().each(schema.string().min(1)).required(),
-  licenceRows: schema.array().each(schema.string().matches(/^S(0[1-9]|[1-5]\d|[67]\d|8[0-9])$/)).required(),
+  licenceRows: schema.array().each(schema.string().matches(/^S(0[1-9]|[1-9]\d)$/)).required(),
   b0: schema.object().shape({
     addresses: schema.number().min(0).required(),
     streetKeys: schema.number().min(0).required(),
@@ -136,7 +136,7 @@ const sourceShape = {
   region: schema.string().max(100).optional(),
   provider: schema.enum([...PROVIDERS]).required(),
   tier: schema.enum([...SOURCE_TIERS]).required(),
-  licenceRow: schema.string().matches(/^S(0[1-9]|[1-5]\d|[67]\d|8[0-9])$/).required(),
+  licenceRow: schema.string().matches(/^S(0[1-9]|[1-9]\d)$/).required(),
   licenseSpdx: schema.string().max(64).optional(),
   licenseName: schema.string().min(1).max(255).required(),
   licenseUrl: schema.string().max(500).optional(),

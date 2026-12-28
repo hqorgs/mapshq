@@ -33,6 +33,7 @@ import { canonicalText } from '../../Search/CountryProfile'
 import { displayCase } from '../../Search/displayCase'
 import { foldText } from '../../Search/normalize'
 import { profileFor } from '../../Search/profiles'
+import phProfile from '../../Search/profiles/ph'
 import { HELD_OUT } from '../bench/recall'
 import { duckdbExec, duckdbRows } from '../duckdb'
 import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath } from '../Pois'
@@ -142,6 +143,43 @@ const MALTESE_TOWNS: Readonly<Record<string, string>> = { 'San Ġiljan': 'St Jul
 /** Many Maltese towns are written with an article or `Ħal`: `Ħaż-Żabbar`, `Il-Ħamrun`, `Tal-Pietà`, `Tas-Sliema`; and some with `St`. */
 const malteseTownKey = (town: string): string => foldText(town).replace(/^(?:ha[lzstd]|h|i?[lzsnxrtd]|ta[lszxrntd]?)\s(?=[a-z]{3})(?!xbiex)/, '').replace(/^sta?\s(?=venera|lucija)/, 'santa ')
 
+/** Streets, roads, avenues and Filipino street types in the Philippines (#406). */
+const PH_TYPES: ReadonlyArray<readonly [RegExp, string]> = ([
+  ['St', 'Street'], ['Rd', 'Road'], ['Ave|Av', 'Avenue'], ['Blvd|Bvd', 'Boulevard'], ['Dr', 'Drive'],
+  ['Ln', 'Lane'], ['Pl', 'Place'], ['Ct', 'Court'], ['Cir', 'Circle'], ['Ter|Terr', 'Terrace'],
+  ['Pkwy|Pky', 'Parkway'], ['Hwy|Hi-?way', 'Highway'], ['Expy', 'Expressway'], ['Ext|Extn', 'Extension'],
+  ['Subd', 'Subdivision'], ['Vil|Vill', 'Village'], ['Cmpd|Cpd', 'Compound'], ['Kly', 'Kalye'],
+] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?\\.?|North|South|East|West|N|S|E|W)$|$)`, 'i'), long] as const)
+
+/** Everyday Philippine city aliases normalized on business records. */
+const PH_TOWN_ALIASES: Readonly<Record<string, string>> = {
+  qc: 'Quezon City',
+  'q c': 'Quezon City',
+  bgc: 'Taguig',
+  'bonifacio global city': 'Taguig',
+  'fort bonifacio': 'Taguig',
+  'makati city': 'Makati',
+  'taguig city': 'Taguig',
+  'pasig city': 'Pasig',
+  'city of manila': 'Manila',
+  maynila: 'Manila',
+  'mandaluyong city': 'Mandaluyong',
+  'pasay city': 'Pasay',
+  'paranaque city': 'Parañaque',
+  'las pinas city': 'Las Piñas',
+  'muntinlupa city': 'Muntinlupa',
+  'marikina city': 'Marikina',
+  'caloocan city': 'Caloocan',
+  'valenzuela city': 'Valenzuela',
+  'san juan city': 'San Juan',
+  'malabon city': 'Malabon',
+  'navotas city': 'Navotas',
+  cebu: 'Cebu City',
+  davao: 'Davao City',
+  cdo: 'Cagayan de Oro',
+  gensan: 'General Santos',
+}
+
 const RULES: Readonly<Record<string, StreetRules>> = {
   SE: {
     street: /(?:gatan?|vägen|väg|gränd(?:en)?|torg(?:et)?|allén?|stigen|stig|backen|leden|plan(?:en)?|platsen?|plats|kajen|gången|esplanaden|kroken|ringen|strand|hamnen|parken|svängen|slingan|bron)$/u,
@@ -210,6 +248,21 @@ const RULES: Readonly<Record<string, StreetRules>> = {
     never: /\b(?:no|unit|floor|suite|block|centre|center|business|industrial|retail|shopping|estate|building|house|km|co)\b/u,
     writtenOut: [[/\s+unit$/i, ''], ...IRISH_TYPES, ...IRISH_SIDES],
   },
+  PH: {
+    numberFirst: true,
+    street: /(?:^(?:kalye|kalsada|daan|daang|eskinita|calle|avenida|paseo|plaza|camino)\s|^(?:road|street|avenue)\s+\d+\b|\b(?:street|road|avenue|boulevard|drive|lane|place|court|circle|terrace|parkway|highway|expressway|extension|subdivision|village|compound|circumferential|edsa)(?:\s(?:extension|north|south|east|west|n|s|e|w))?$)/u,
+    never: /\b(?:unit|floor|flr|bldg|building|room|rm|suite|ste|stall|kiosk|tower|level|mall|po\s?box|p\.o\.)\b/u,
+    writtenOut: [
+      [/^(?:kly|kalye)\.?\s+/iu, 'Kalye '],
+      [/\bcor\.?\s+/giu, 'cor. '],
+      [/\bsta\.?\s+/giu, 'Santa '],
+      [/\bsto\.?\s+/giu, 'Santo '],
+      [/\bnatl\.?\s+/giu, 'National '],
+      ...PH_TYPES,
+    ],
+    postcode: /^(?:[1-8]\d{3}|9[0-7]\d{2}|980\d|981[01])$/,
+    townKey: town => foldText(PH_TOWN_ALIASES[foldText(town)] ?? town),
+  },
 }
 
 export const BUSINESS_STREET_COUNTRIES: readonly string[] = Object.keys(RULES)
@@ -225,7 +278,8 @@ const CYRILLIC = /\p{Script=Cyrillic}/u
 /** The alphabet of the street sign, where people also write in Latin letters. */
 const OWN_ALPHABET = /[\p{Script=Cyrillic}\p{Script=Greek}]/u
 
-const matchKey = (country: string, street: string): string => RULES[country]!.streetKey?.(street) ?? canonicalText(street, profileFor(country)!)
+const profileOf = (country: string) => profileFor(country) ?? (country === 'PH' ? phProfile : undefined)!
+const matchKey = (country: string, street: string): string => RULES[country]!.streetKey?.(street) ?? canonicalText(street, profileOf(country))
 const townKey = (country: string, town: string): string => RULES[country]!.townKey?.(town) ?? foldText(town)
 
 const NUMBER = String.raw`\d{1,4}(?:\s?(?:bis|\p{L})(?!\p{L}))?`
@@ -293,6 +347,21 @@ function readLine(country: string, text: string): BusinessLine | null {
   let street: string | undefined
   if (rules.numberFirst) {
     [, number, street] = NUMBER_FIRST.exec(text) ?? []
+    // Philippine business lines also put the house number at the end (`Bilibid Viejo St 1054`, `Road 5 3`, #406).
+    if (!street && country === 'PH') {
+      [, street, number] = NUMBER_LAST.exec(text) ?? []
+      if (!street)
+        [, street, number] = /^((?:road|street|avenue|kalye)\s+\d{1,3})\s+(\d{1,4}[a-z]?)$/iu.exec(text) ?? []
+      if (street && !namesStreet(country, street.replace(/\s+(?:st|ave|blvd|rd|dr|ext)\.?\s*$/iu, m => m))) {
+        // Keep trailing-number parses only when the street itself names a street type (avoids `Makati 1226`).
+        let expanded = street.trim()
+        for (const [short, long] of rules.writtenOut) expanded = typeof long === 'string' ? expanded.replace(short, long) : expanded.replace(short, long)
+        if (!namesStreet(country, expanded)) {
+          street = undefined
+          number = undefined
+        }
+      }
+    }
   }
   else {
     [, street, number] = NUMBER_LAST.exec(text) ?? []
@@ -314,7 +383,7 @@ function readLine(country: string, text: string): BusinessLine | null {
   }
   if (street.replace(/\P{L}/gu, '').length < 3 || TYPE_ALONE.test(street) || rules.never.test(street.toLowerCase()))
     return null
-  const profile = profileFor(country)!
+  const profile = profileOf(country)
   const oneCase = street === street.toUpperCase() || street === street.toLowerCase()
   return {
     street: displayCase(oneCase ? street.toUpperCase() : street, profile.languages, { types: profile.streetTypes, capitals: oneCase }),
@@ -351,7 +420,16 @@ export function readBusinessTown(country: string, town: string): string | null {
   // Only Bucharest has sectors, and many give theirs for the town.
   if (country === 'RO' && /^sector(?:ul)?$/i.test(text))
     return 'București'
-  return displayCase(text, profileFor(country)!.languages, { capitals: text === text.toUpperCase() })
+  if (country === 'PH') {
+    const stripped = text.replace(/^(?:city|municipality) of /i, '').trim()
+    const aliased = PH_TOWN_ALIASES[foldText(stripped)]
+    if (aliased)
+      return aliased
+    if (/^(?:ncr|metro manila|national capital region|philippines|ph)$/i.test(stripped))
+      return null
+    return displayCase(stripped, profileOf(country).languages, { capitals: stripped === stripped.toUpperCase() })
+  }
+  return displayCase(text, profileOf(country).languages, { capitals: text === text.toUpperCase() })
 }
 
 /**

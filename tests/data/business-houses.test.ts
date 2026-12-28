@@ -181,6 +181,26 @@ describe('business addresses as house numbers (#322)', () => {
     expect((await buildBusinessHouses({ buildDir, country: 'SK', overtureRelease: '2026-12-16.0', places: slovak })).report).toMatchObject({ covered: 40, compared: 38, agreeing: 38, houses: 0, gapAreas: 0 })
   })
 
+  it('takes a name without the kind of street for the only street near that has it (#408)', async () => {
+    const buildDir = join(dir, 'build-bare')
+    mkdirSync(join(buildDir, 'addresses'), { recursive: true })
+    const house = (id: number, street: string, n: number, lat: number): string => `(${id}::BIGINT, '${n}', NULL::VARCHAR, NULL::VARCHAR, ${Math.round((lat + n / 100_000) * 1e6)}::INTEGER, -99130000::INTEGER, 'rooftop', 'register', NULL::INTEGER, NULL::VARCHAR, NULL::INTEGER, NULL::INTEGER, '${street}'::VARCHAR)`
+    const numbers = Array.from({ length: 40 }, (_, i) => i + 1)
+    // Half of the houses of one Pólvora are known; Allende is a private road and an avenue at once.
+    const known = numbers.filter(n => n <= 20).flatMap(n => [house(1, 'PRIVADA PÓLVORA', n, 19.40), house(2, 'PRIVADA ALLENDE', n, 19.60), house(3, 'AVENIDA ALLENDE', n, 19.60)])
+    const write = async (country: string): Promise<void> => duckdbExec(`COPY (SELECT * FROM (VALUES ${known.join(', ')}) t(street_id, house_number, unit, postcode, lat_e6, lng_e6, placement, source, range_end, range_parity, range_end_lat_e6, range_end_lng_e6, street)) TO '${tier2InputFile(buildDir, country)}' (FORMAT parquet);
+      COPY (SELECT 0::BIGINT AS street_id, ''::VARCHAR AS street, NULL::VARCHAR AS postcode, 0::INTEGER AS lat_e6, 0::INTEGER AS lng_e6, 'streets' AS source_slug, 'x' AS source_id WHERE false) TO '${streetOnlyFile(buildDir, country)}' (FORMAT parquet)`)
+    const built = async (country: string): Promise<Awaited<ReturnType<typeof buildBusinessHouses>>['report']> => {
+      await write(country)
+      const places = join(dir, `places-bare-${country}.parquet`)
+      await writePlaces(places, numbers.flatMap(n => [{ line: `Pólvora ${n}`, country, lat: 19.40 + n / 100_000, lon: -99.13 }, { line: `Allende ${n}`, country, lat: 19.60 + n / 100_000, lon: -99.13 }]))
+      return (await buildBusinessHouses({ buildDir, country, overtureRelease: '2026-12-16.0', places })).report
+    }
+    expect(await built('MX')).toMatchObject({ onStreet: 40, compared: 20, agreeing: 20, houses: 20, gapHouses: 20 })
+    const added = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT DISTINCT CAST(street_id AS VARCHAR) AS street FROM read_parquet('${businessHousesFile(buildDir, 'MX')}')`))
+    expect(added).toEqual([{ street: '1' }])
+  })
+
   it('finds a long road by how far it reaches, not by its middle (#409)', async () => {
     const buildDir = join(dir, 'build-extents')
     mkdirSync(join(buildDir, 'addresses'), { recursive: true })

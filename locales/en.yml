@@ -449,6 +449,7 @@ coverage:
     north_america: 'North America'
     europe: 'Europe'
     europe_gap: 'Europe, beyond Overture'
+    asia_pacific: 'Asia-Pacific'
     other: 'Other'
   country:
     title: 'Coverage in {country}'

@@ -136,9 +136,9 @@ export const showsPostTown = (country: string): boolean => SHOWN_IN.includes(cou
  * beside the municipality or village. Norway's names 76,477 of 118,336 streets
  * by a municipality nobody writes: Kong Rings gate, 3510 Hønefoss, lies in
  * Ringerike, and Mosjøen in Vefsn. Klek 32, 1420 Trbovlje, is in the village
- * of Klek (#344).
+ * of Klek (#344). Britain's is given for London alone: Acton W3 is written London.
  */
-const WRITES_POSTAL_CITY: readonly string[] = ['NO', 'SI']
+const WRITES_POSTAL_CITY: readonly string[] = ['NO', 'SI', 'GB']
 /** The part of the country in a post office's name: Kristiansand S, which people write as Kristiansand. */
 const PART_LETTER = ' [NSØV]$'
 

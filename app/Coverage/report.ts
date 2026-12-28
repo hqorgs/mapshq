@@ -58,7 +58,7 @@ export interface ReportSource {
 export interface CountryReport {
   code: string
   name: string
-  /** `north-america`, `europe-overture` or `europe-gap` (the matrix's groups); `other` for a country outside it. */
+  /** `north-america`, `europe-overture`, `europe-gap` or `asia-pacific` (the matrix's groups); `other` for a country outside it. */
   group: string
   level: ReportLevel
   /** The level the data-sources ADR expects once every planned source is in. */

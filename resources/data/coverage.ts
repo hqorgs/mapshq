@@ -53,6 +53,7 @@ export const GROUPS: Record<string, string> = {
   'north-america': 'north_america',
   'europe-overture': 'europe',
   'europe-gap': 'europe_gap',
+  'asia-pacific': 'asia_pacific',
   'other': 'other',
 }
 

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "language": "tl",
+  "notes": "Philippine Filipino, English and Spanish address abbreviations and common aliases (#406).",
+  "synonyms": {
+    "barangay": ["barangay", "brgy", "bgy"],
+    "subdivision": ["subdivision", "subd"],
+    "village": ["village", "vil", "vill"],
+    "poblacion": ["poblacion", "pob"],
+    "quezon_city": ["quezon city", "qc"],
+    "bgc": ["bonifacio global city", "bgc", "fort bonifacio"],
+    "metro_manila": ["metro manila", "ncr", "national capital region"],
+    "corner": ["corner", "cor"],
+    "extension": ["extension", "ext", "extn"],
+    "santa": ["santa", "sta"],
+    "santo": ["santo", "sto"],
+    "edsa": ["edsa", "epifanio de los santos ave"],
+    "nlex": ["nlex", "north luzon expy"],
+    "slex": ["slex", "south luzon expy"],
+    "cdo": ["cagayan de oro", "cdo"],
+    "gensan": ["general santos", "gensan"]
+  }
+}

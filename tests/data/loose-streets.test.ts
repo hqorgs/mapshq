@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { looseAmericanKey, looseStreetKey } from '../../app/Data/LooseStreets'
+import { bareStreetKey, looseAmericanKey, looseStreetKey } from '../../app/Data/LooseStreets'
 import { usStreetMatcher } from '../../app/Data/TigerRanges'
 
 /** Real spellings of businesses beside those of the registers (#408). */
@@ -186,6 +186,17 @@ describe('the key businesses and registers are joined by (#408)', () => {
   ])('US: %s and %s: %p', (one, other, same) => {
     const key = usStreetMatcher()
     expect(looseAmericanKey(key(one)) === looseAmericanKey(key(other))).toBe(same)
+  })
+
+  it('gives a name without its kind where that is enough to go by', () => {
+    const bare = (country: string, street: string): string => bareStreetKey(country, looseStreetKey(country, street))
+    expect(bare('MX', 'PRIVADA PÓLVORA')).toBe(looseStreetKey('MX', 'Pólvora'))
+    expect(bare('MX', 'Pólvora')).toBe(looseStreetKey('MX', 'Pólvora'))
+    expect(bare('ES', 'AVENIDA CALVO SOTELO')).toBe(looseStreetKey('ES', 'C. Calvo Sotelo'))
+    expect(bare('PL', 'Aleja Jana Pawła II')).toBe(looseStreetKey('PL', 'Jana Pawła II'))
+    // A number or a letter alone is any of them, and Italy's kinds of street are too often all in one place.
+    expect(bare('MX', 'AVENIDA 14')).toBe('')
+    expect(bare('IT', 'VIA DEL MARE')).toBe('')
   })
 
   it('has no key for a kind of street alone', () => {

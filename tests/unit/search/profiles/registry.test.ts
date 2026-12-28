@@ -8,7 +8,7 @@ import { OPENING_PAIRS } from '../../../../app/Search/profiles/languages'
 /** The launch countries (North America and Europe), from `config.mapshq.countries` (#16). */
 const LAUNCH = config.mapshq.countries
 
-const NUMBER_FIRST = ['US', 'CA', 'GB', 'IE', 'FR', 'LU', 'MT']
+const NUMBER_FIRST = ['US', 'CA', 'GB', 'IE', 'FR', 'LU', 'MT', 'PH']
 
 describe('the spellings of a town\'s name (#266)', () => {
   const us = profileFor('US')

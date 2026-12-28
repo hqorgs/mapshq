@@ -18,8 +18,8 @@ licence, the row says so and the source is blocked until someone does.
 |---|---|---|
 | Approved | 10 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
 | Approved with conditions | 66 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
-| Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
-| Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01); a lawyer must review the reasoning before launch. |
+| Blocked | 14 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
+| Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01), but a lawyer must review the ODbL isolation boundary before launch. |
 
 Headline decisions:
 
@@ -62,7 +62,7 @@ Headline decisions:
 
 ## Decision table
 
-Row ids (S01 to S89) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
+Row ids (S01 to S92) are stable so ingest issues can cite them. S07, one row for six US publishers whose terms were
 unread, was split into S54 to S59 on 2026-12-25.
 
 ### Overture addresses: North America
@@ -144,7 +144,7 @@ unread, was split into S54 to S59 on 2026-12-25.
 
 | Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
 |---|---|---|---|---|---|---|
-| S31 | OSM address layer for gap areas: United Kingdom, Ireland, Sweden, Hungary, Romania, Greece, Bavaria. Separate layer, never merged, deduplicated or matched against other sources | `ODbL-1.0` | Credit "© OpenStreetMap contributors" linked to openstreetmap.org/copyright. "Geocoders that use OpenStreetMap data must credit OpenStreetMap", and so must applications that incorporate the geocoder: response (per result), docs, and customer UI via the customer terms | Yes, with the obligations in [the share-alike section](#openstreetmap-and-the-share-alike-question): we must offer the OSM layer (or the changes from OSM) under the ODbL | Individual results yes, no share-alike on the customer's database. Systematic harvesting of a region is not allowed (it would form a Derivative Database) | Needs counsel (owner decision 2026-12-01 to proceed; lawyer before launch) |
+| S31 | OSM address layer for gap areas: United Kingdom, Ireland, Sweden, Hungary, Romania, Greece, Bavaria, and Philippines (Geofabrik `philippines-latest.osm.pbf`, #406). Separate layer, never merged, deduplicated or matched against other sources | `ODbL-1.0` | Credit "© OpenStreetMap contributors" linked to openstreetmap.org/copyright. "Geocoders that use OpenStreetMap data must credit OpenStreetMap", and so must applications that incorporate the geocoder: response (per result), docs, and customer UI via the customer terms | Yes, with the obligations in [the share-alike section](#openstreetmap-and-the-share-alike-question): we must offer the OSM layer (or the changes from OSM) under the ODbL | Individual results yes, no share-alike on the customer's database. Systematic harvesting of a region is not allowed (it would form a Derivative Database) | Needs counsel (owner decision 2026-12-01 to proceed; lawyer before launch) |
 | S32 | OSM-derived routing (Valhalla graph), later milestone | `ODbL-1.0` | "© OpenStreetMap contributors" on every routing response and in docs (ADR 0006) | Yes. **Interpretation:** the graph is built from OSM alone by algorithm, which the (proposal-stage) Trivial Transformations guideline treats as adding nothing that must be shared; adding non-OSM data to the graph would change that | Route results are Produced Works; no storage restriction beyond credit | Approved with conditions |
 | S41 | Timezone Boundary Builder (`timezones-with-oceans`, built from OSM boundaries; the timezone index behind `GET /v1/timezone`, #154) | `ODbL-1.0` | "Timezone boundaries from Timezone Boundary Builder, © OpenStreetMap contributors (openstreetmap.org/copyright), ODbL" on every `/v1/timezone` response, in the `datasets` of `/v1/attribution`, and in docs | Yes. The index (`timezones.sqlite`) is a Derivative Database: the boundaries recoded into bands by algorithm, nothing else added, kept apart from the search index and never joined to it. We offer it, or the build that makes it from the public release, under the ODbL on request | Answers are Produced Works: a zone name and offset per point, credit only. Systematic harvesting of the boundaries through the API is not allowed (it would rebuild the database) | Approved with conditions |
 | S42 | Overture divisions (`division_area`, land areas of the launch countries) as a separate boundary layer: the boundary index behind `GET /v1/boundaries` and `include=boundaries`, #155 | `ODbL-1.0` (as S28) | "Boundaries from Overture Maps Foundation divisions, © OpenStreetMap contributors (openstreetmap.org/copyright), ODbL" on every `/v1/boundaries` response, in the `datasets` of `/v1/attribution`, and in docs | Yes. The index (`boundaries.sqlite`) is a Derivative Database: the areas simplified per level and recoded into bands by algorithm, kept apart from the search index and the places tier and never joined to either (no boundary value is written into an address, street or place record). We offer it, or the build that makes it from the public release, under the ODbL on request | Answers are Produced Works: the areas holding a point, credit only. `include=boundaries` adds them to a result at response time; they are never stored in the index or the result cache. Systematic harvesting of the areas through the API is not allowed (it would rebuild the database) | Approved with conditions |
@@ -215,6 +215,14 @@ licence, in `sources`.
 | S45 | DB-IP IP to City Lite (fills the location layer where DB11 has no city), monthly | `CC-BY-4.0` | "IP Geolocation by DB-IP" linked to db-ip.com, which DB-IP asks for on pages that display or use results: in `attribution` of every answer read from it, in `/v1/attribution`, in docs, and passed on to customers in the terms (#87) | Yes: CC BY 4.0 has no non-commercial or share-alike term | Yes, with the credit. No extra restriction may be added (CC BY 4.0 § 2(a)(5)(B); counsel question 3) | Approved with conditions |
 | S46 | IP2Location ASN LITE (leads the network layer: AS number and name) | `CC-BY-SA-4.0`, on the same terms as S44 (named in the same "CC BY-SA 4.0 Databases" definition) | "MapsHQ uses the IP2Location ASN LITE database for autonomous system lookup" linked to ip2location.com (LITE agreement §3(2)): in every answer read from it, in `/v1/attribution`, in docs | Yes, as S44 | As S44 | Approved with conditions |
 | S47 | DB-IP IP to ASN Lite (fills the network layer), monthly | `CC-BY-4.0` | As S45 | Yes, as S45 | As S45 | Approved with conditions |
+
+### Philippines open data (#406)
+
+| Id | Source | Licence | Attribution and placement | Paid API | Customer storage | Status |
+|---|---|---|---|---|---|---|
+| S90 | Philippine Statistics Authority (PSA), Philippine Standard Geographic Code (PSGC): official 10-digit codes and names for Regions, Provinces, Highly Urbanized Cities, Cities/Municipalities and Barangays | No licence stated on the PSGC publication page itself (PSA OpenSTAT tables state `CC-BY-4.0`, RA 8293 § 176.1 covers government works; proposed `LicenseRef-PHGov-PD` pending human licence review) | Courtesy credit "Philippine Statistics Authority (PSA), PSGC" once cleared | Unverified until licence is confirmed | Unverified | Blocked (no licence stated on PSGC download page; first PH release uses GeoNames S30 barangays/places until reviewed) |
+| S91 | PhilGIS open geospatial administrative and barangay datasets (derived from PSA and NAMRIA data) | `CC-BY-4.0` claimed by PhilGIS, but derived from NAMRIA Geoportal whose terms are noted on the OSM wiki as restricting commercial use | n/a | No (upstream NAMRIA commercial restriction) | No | Blocked (upstream NAMRIA commercial terms not cleared for paid API) |
+| S92 | OpenAddresses Philippines (`ph/*` municipal and regional open address layers, distributed via OpenAddresses under S35) | Per-publisher licence (`LicenseRef-OpenAddresses-PH`); share-alike and OSM-derived layers excluded from conflation per S35 | Per publisher once pinned with SHA-256; courtesy credit "OpenAddresses Philippines contributors" | Pending per-publisher review before pinning archive SHA-256 | Pending per-publisher review | Blocked (pin reviewed non-share-alike PH publisher files before enabling ingestion) |
 
 ## OpenStreetMap and the share-alike question
 

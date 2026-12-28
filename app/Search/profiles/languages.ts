@@ -12,7 +12,7 @@
 export type Language =
   | 'bg' | 'ca' | 'cs' | 'da' | 'de' | 'el' | 'en' | 'es' | 'et' | 'eu' | 'fi' | 'fo' | 'fr' | 'ga'
   | 'gl' | 'hr' | 'hu' | 'is' | 'it' | 'lb' | 'lt' | 'lv' | 'mt' | 'nl' | 'no' | 'pl' | 'pt' | 'ro'
-  | 'sk' | 'sl' | 'sr' | 'sv' | 'tr'
+  | 'sk' | 'sl' | 'sr' | 'sv' | 'tl' | 'tr'
 
 /**
  * One street type. `canonical` is what every form becomes on both the
@@ -211,6 +211,11 @@ export const STREET_TYPES: readonly StreetType[] = [
   { canonical: 'tee', forms: { et: ['tee'] } },
   { canonical: 'iela', forms: { lv: ['iela'] } },
   { canonical: 'g', forms: { lt: ['gatve', 'g'] } },
+
+  // Filipino / Tagalog
+  { canonical: 'kalye', forms: { tl: ['kalye', 'kly', 'kalsada'] } },
+  { canonical: 'daan', forms: { tl: ['daan', 'daang'] } },
+  { canonical: 'eskinita', forms: { tl: ['eskinita'] } },
 ]
 
 /**
@@ -307,6 +312,7 @@ export const UNIT_DESIGNATORS: Partial<Record<Language, readonly string[]>> = {
   lv: ['dz', 'dzivoklis', 'kab', 'kabinets'],
   lt: ['but', 'butas', 'kab', 'kabinetas'],
   bg: ['ap', 'apartament', 'et', 'etaz', 'vhod', 'vh', 'bl', 'blok'],
+  tl: ['unit', 'flr', 'floor', 'bldg', 'building', 'rm', 'room', 'ste', 'suite', 'phase', 'purok', 'prk', 'sitio', 'tower', 'twr', 'door', 'stall', '#'],
   tr: ['daire', 'kat'],
 }
 
@@ -324,6 +330,7 @@ export const NUMBER_MARKERS: Partial<Record<Language, readonly string[]>> = {
   hu: ['szam'],
   cs: ['c'],
   bg: ['no', 'nomer'],
+  tl: ['no', 'num'],
   tr: ['no'],
 }
 
@@ -343,6 +350,7 @@ const LINK_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = {
   ca: ['de', 'del', 'dels', 'd', 'la', 'les', 'el', 'els', 'l'],
   pt: ['de', 'do', 'da', 'dos', 'das', 'd'],
   nl: ['de', 'den', 'der', 'het', 't', 'van'],
+  tl: ['ng', 'sa'],
 }
 
 /** The words after which a town's official name says where it lies (`Krems an der Donau`, `Villefranche-sur-Saône`), by language, folded. */
@@ -359,6 +367,7 @@ const TOWN_SITE_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = 
   pl: ['nad'],
   sl: ['na', 'ob', 'pri', 'v'],
   hr: ['na', 'nad'],
+  tl: ['ng', 'sa'],
 }
 
 const linkWordSets = new Map<string, ReadonlySet<string>>()

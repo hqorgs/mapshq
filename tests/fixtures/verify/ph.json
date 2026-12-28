@@ -1,0 +1,219 @@
+{
+  "country": "PH",
+  "note": "Labelled verification cases for Philippines (#406). Includes Metro Manila, Cebu City, Davao City, and Blk/Lot subdivision addresses.",
+  "streets": [
+    {
+      "id": "100",
+      "street": "Ayala Avenue",
+      "locality": "Makati",
+      "region": "Metro Manila",
+      "postcode": "1226",
+      "lat": 14.5547,
+      "lng": 121.0244,
+      "numbers": [
+        ["6750", "rooftop", -80],
+        ["6766", "rooftop", 0],
+        ["6770", "parcel", 20],
+        ["6780", "entrance", 70]
+      ]
+    },
+    {
+      "id": "200",
+      "street": "Sampaguita Street",
+      "locality": "Parañaque",
+      "region": "Metro Manila",
+      "postcode": "1720",
+      "lat": 14.4550,
+      "lng": 121.0250,
+      "numbers": [
+        ["Blk 5 Lot 12", "rooftop", 0],
+        ["Blk 5 Lot 14", "rooftop", 25]
+      ]
+    },
+    {
+      "id": "300",
+      "street": "Osmeña Boulevard",
+      "locality": "Cebu City",
+      "region": "Cebu",
+      "postcode": "6000",
+      "lat": 10.3157,
+      "lng": 123.8854,
+      "numbers": [
+        ["100", "rooftop", 0],
+        ["108", "rooftop", 40]
+      ]
+    },
+    {
+      "id": "400",
+      "street": "Rizal Street",
+      "locality": "Makati",
+      "region": "Metro Manila",
+      "postcode": "1210",
+      "lat": 14.5651,
+      "lng": 121.0315,
+      "numbers": [
+        ["10", "rooftop", 0],
+        ["12", "rooftop", 20]
+      ]
+    },
+    {
+      "id": "500",
+      "street": "Rizal Street",
+      "locality": "Taguig",
+      "region": "Metro Manila",
+      "postcode": "1210",
+      "lat": 14.5580,
+      "lng": 121.0550,
+      "numbers": [
+        ["12", "rooftop", 0],
+        ["14", "rooftop", 20]
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "exact rooftop in Makati",
+      "input": {
+        "line": "6766 Ayala Ave",
+        "city": "Makati",
+        "postalCode": "1226",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "6766",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "exact entrance in Makati",
+      "input": {
+        "line": "6780 Ayala Avenue",
+        "city": "Makati",
+        "postalCode": "1226",
+        "region": "NCR"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "6780",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "parcel centroid is interpolated, not rooftop",
+      "input": {
+        "line": "6770 Ayala Ave",
+        "city": "Makati",
+        "postalCode": "1226",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "6770",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "same-parity interpolated house number",
+      "input": {
+        "line": "6758 Ayala Ave",
+        "city": "Makati",
+        "postalCode": "1226",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "6758",
+        "confidence": "interpolated"
+      }
+    },
+    {
+      "name": "Blk/Lot subdivision address verified to rooftop",
+      "input": {
+        "line": "Blk 5 Lot 12 Sampaguita St",
+        "city": "Parañaque",
+        "postalCode": "1720",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "200",
+        "houseNumber": "Blk 5 Lot 12",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "Cebu City street typed without tilde",
+      "input": {
+        "line": "100 Osmena Blvd",
+        "city": "Cebu City",
+        "postalCode": "6000",
+        "region": "Cebu"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "100",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "street without a house number",
+      "input": {
+        "line": "Ayala Ave",
+        "city": "Makati",
+        "postalCode": "1226",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "100",
+        "confidence": "street"
+      }
+    },
+    {
+      "name": "wrong postcode corrected from city and street",
+      "input": {
+        "line": "6766 Ayala Ave",
+        "city": "Makati",
+        "postalCode": "1200",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "100",
+        "houseNumber": "6766",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "city picks one of two streets sharing postcode",
+      "input": {
+        "line": "10 Rizal St",
+        "city": "Makati",
+        "postalCode": "1210",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "400",
+        "houseNumber": "10",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "number present on both streets with another city is ambiguous",
+      "input": {
+        "line": "12 Rizal St",
+        "city": "Elsewhere",
+        "postalCode": "1210",
+        "region": "Metro Manila"
+      },
+      "expect": null
+    },
+    {
+      "name": "unknown street returns null",
+      "input": {
+        "line": "7 Zzyzxq St",
+        "city": "Makati",
+        "postalCode": "1226"
+      },
+      "expect": null
+    }
+  ]
+}

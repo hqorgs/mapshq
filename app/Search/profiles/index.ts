@@ -37,6 +37,7 @@ import mt from './mt'
 import mx from './mx'
 import nl from './nl'
 import no from './no'
+import ph from './ph'
 import pl from './pl'
 import pt from './pt'
 import ro from './ro'
@@ -88,6 +89,8 @@ export const PROFILES: readonly CountryProfile[] = [
   bg,
   cy,
   mt,
+  // Asia-Pacific (#406)
+  ph,
 ]
 
 /** Launch country codes, upper case, in registry order. */

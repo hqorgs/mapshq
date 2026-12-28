@@ -250,6 +250,23 @@ function withoutFirstNames(read: string[], rules: Rules, profile: CountryProfile
   return read.filter((word, i) => i >= tells || kind.has(word) || PREPOSITIONS.has(word) || !(/^(?:[a-z]|[ivx]+)$/.test(word) || rules.firstNames!.has(word) || isGivenName(word, profile.languages)))
 }
 
+/**
+ * Countries where a name without its kind is as good as one with it, if only one street near has it. Measured where
+ * the register has the business's house: Mexico 90.3% within 150 m against 90.1% by the whole key, Portugal 92.5 and
+ * 90.2, Spain 93.4 and 96.2, Poland 93.0 and 95.2, Canada 89.8 and 91.8. Not Italy, with 86.8 and 93.4.
+ */
+const BARE_NAMES = new Set(['MX', 'PT', 'ES', 'PL', 'CA'])
+
+/** A street's key without the kind of street: `polvora` for `privada polvora`. Empty where a name alone tells too little. */
+export function bareStreetKey(country: string, key: string): string {
+  const profile = profileFor(country)
+  if (!profile || !BARE_NAMES.has(country.toUpperCase()))
+    return ''
+  const kind = kindsOf(profile)
+  const bare = key.split(' ').filter(word => !kind.has(word)).join(' ')
+  return /\p{L}{3}/u.test(bare) ? bare : ''
+}
+
 /** The key of a street's name in `country`: the search's own fold, looser where registers and people differ most. */
 export function looseStreetKey(country: string, street: string): string {
   const profile = profileFor(country)

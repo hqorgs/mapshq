@@ -165,6 +165,14 @@ export const POSTCODE_PATTERNS: Readonly<Record<string, PostcodePattern>> = {
     format: c => upper(c.length === 7 ? `${c.slice(0, 3)} ${c.slice(3)}` : c),
     example: 'VLT 1117',
   },
+  PH: {
+    // Philippine 4-digit postal codes (1000-9811, PHLPost).
+    full: /^(?:[1-8]\d{3}|9[0-7]\d{2}|980\d|981[01])$/,
+    partial: /^(?:[1-8]\d{0,3}|9(?:[0-7]\d{0,2}|8(?:0\d?|1[01]?)?)?)$/,
+    prefixes: ['ph'],
+    format: c => c,
+    example: '1000',
+  },
 }
 
 /** Fold a postcode as written and drop spaces and hyphens. */

@@ -124,6 +124,47 @@ LEFT JOIN municipality m ON m.code = u.MUN_CODE
 ANTI JOIN joined j ON j.MUN_CODE = u.MUN_CODE AND j.street = u.street`
 }
 
+/**
+ * OpenAddresses Philippines cleaning SQL (#406, licence row S92): reads
+ * standard OpenAddresses CSV columns (`STREET`, `NUMBER`, `CITY`, `DISTRICT`,
+ * `POSTCODE`, `LON`, `LAT`), drops rows outside the Philippine archipelago
+ * bounds or without a usable street/house identifier, normalizes `Blk`/`Lot`
+ * and `City of ...` prefixes, and validates 4-digit PH postal codes (1000-9811).
+ *
+ * Admitted to `OPENADDRESSES_SOURCES` only once a non-share-alike publisher
+ * archive's licence is read and its SHA-256 is pinned (per licence row S35).
+ */
+export function phOpenAddressesSql(input: string): string {
+  return `
+WITH raw AS (
+  SELECT
+    trim(regexp_replace(coalesce(STREET, ''), '\\s+', ' ', 'g')) AS street,
+    trim(regexp_replace(coalesce(NUMBER, ''), '\\s+', ' ', 'g')) AS number,
+    trim(regexp_replace(regexp_replace(coalesce(CITY, ''), '^(?:City|Municipality) of ', '', 'i'), '\\s+', ' ', 'g')) AS city,
+    trim(regexp_replace(coalesce(DISTRICT, ''), '\\s+', ' ', 'g')) AS barangay,
+    TRY_CAST(LAT AS DOUBLE) AS lat,
+    TRY_CAST(LON AS DOUBLE) AS lon
+  FROM read_csv(${input}, header = true, all_varchar = true, quote = '"', escape = '"', delim = ',')
+),
+usable AS (
+  SELECT DISTINCT * FROM raw
+  WHERE lat BETWEEN 4.5 AND 21.2
+    AND lon BETWEEN 116.8 AND 126.7
+    AND regexp_matches(street, '\\p{L}{2}')
+    AND city <> ''
+    AND (number = '' OR regexp_full_match(lower(number), '^(?:[1-9]\\d{0,4}[a-z]?(?:[-/][1-9]\\d{0,4}[a-z]?)?|(?:blk|block)\\s*\\d{1,4}[a-z]?\\s*(?:lot|lt|l)\\s*\\d{1,4}[a-z]?|(?:lot|lt)\\s*\\d{1,4}[a-z]?)$'))
+)
+SELECT
+  concat_ws(':', city, barangay, street, number, round(lat, 6), round(lon, 6)) AS source_id,
+  city AS locality,
+  nullif(barangay, '') AS postal_city,
+  street,
+  nullif(number, '') AS number,
+  lat,
+  lon
+FROM usable`
+}
+
 export const OPENADDRESSES_SOURCES: readonly OpenAddressesSource[] = [
   {
     sourceKey: 'gr/countrywide',

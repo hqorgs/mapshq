@@ -14,11 +14,12 @@ const appOrigin = ((raw: string): string => /^https?:\/\//.test(raw) ? raw : `ht
  * `process.env.MAPS_*`; tests/config/no-stray-env.test.ts holds that line.
  */
 const mapshq = {
-  /** Launch countries (North America and Europe, ADR 0003), upper-case ISO 3166-1 alpha-2. */
+  /** Launch countries (North America, Europe, and Asia-Pacific), upper-case ISO 3166-1 alpha-2. */
   countries: [
     'US', 'CA', 'MX', 'GL',
     'AT', 'BE', 'CH', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FO', 'FR', 'HR', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'NL', 'NO', 'PL', 'PT', 'RS', 'SI', 'SK',
     'GB', 'IE', 'SE', 'HU', 'RO', 'GR', 'BG', 'CY', 'MT',
+    'PH',
   ] as string[],
 
   /**

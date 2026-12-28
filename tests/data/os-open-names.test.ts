@@ -196,11 +196,11 @@ describe('OS Open Names (#26)', () => {
     expect(report.schemaVersion).toBe(VERSION)
 
     const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(
-      `SELECT source_slug, source_id, country, region, district, locality, postcode, street, street_alt, number, unit, placement FROM read_parquet(${quoteSql(stagedFile(buildDir, 'GB', 'os-open-names'))}) ORDER BY source_id`,
+      `SELECT source_slug, source_id, country, region, district, locality, postal_city, postcode, street, street_alt, number, unit, placement FROM read_parquet(${quoteSql(stagedFile(buildDir, 'GB', 'os-open-names'))}) ORDER BY source_id`,
     ))
-    expect(rows[0]).toEqual({ source_slug: 'os-open-names-gb', source_id: 'osgb4000000030000001', country: 'GB', region: 'London', district: 'City of Westminster', locality: 'City of Westminster', postcode: 'SW1A', street: 'Downing Street', street_alt: null, number: null, unit: null, placement: 'unknown' })
+    expect(rows[0]).toEqual({ source_slug: 'os-open-names-gb', source_id: 'osgb4000000030000001', country: 'GB', region: 'London', district: 'City of Westminster', locality: 'City of Westminster', postal_city: 'London', postcode: 'SW1A', street: 'Downing Street', street_alt: null, number: null, unit: null, placement: 'unknown' })
     // No populated place: the locality falls back to the county or unitary authority.
-    expect(rows[3]).toMatchObject({ street: 'Bute Terrace, East', locality: 'Cardiff', district: 'Cardiff' })
+    expect(rows[3]).toMatchObject({ street: 'Bute Terrace, East', locality: 'Cardiff', district: 'Cardiff', postal_city: null })
     expect(rows[2]).toMatchObject({ street: 'Queen Street', street_alt: 'Heol y Frenhines', locality: 'Cardiff', region: 'Wales' })
     // `Powys - Powys` is one name; `Caerdydd - Cardiff` (two names) stays as OS writes it.
     expect(rows[4]).toMatchObject({ street: 'Broad Street', locality: 'Powys', district: 'Powys' })
@@ -211,7 +211,7 @@ describe('OS Open Names (#26)', () => {
     const units = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT source_slug, code, locality, region FROM read_parquet(${quoteSql(report.postcodes!.file)})`))
     expect(units).toEqual([
       { source_slug: 'os-open-names-gb', code: 'CF10 1AA', locality: 'Caerdydd - Cardiff', region: 'Wales' },
-      { source_slug: 'os-open-names-gb', code: 'SW1A 2AA', locality: 'City of Westminster', region: 'London' },
+      { source_slug: 'os-open-names-gb', code: 'SW1A 2AA', locality: 'London', region: 'London' },
     ])
   })
 

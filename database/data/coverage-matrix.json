@@ -2661,6 +2661,72 @@
         "S84",
         "S85"
       ]
+    },
+    {
+      "blockedSources": [
+        "psgc-ph",
+        "philgis-ph",
+        "openaddresses-ph"
+      ],
+      "place": {
+        "sources": [
+          "geonames-ph"
+        ]
+      },
+      "code": "PH",
+      "name": "Philippines",
+      "group": "asia-pacific",
+      "inOverture": false,
+      "address": {
+        "sources": [
+          "overture-business-ph",
+          "osm-ph"
+        ]
+      },
+      "street": {
+        "sources": [
+          "overture-business-ph",
+          "osm-ph"
+        ]
+      },
+      "postcode": {
+        "sources": [
+          "overture-business-ph"
+        ]
+      },
+      "poi": {
+        "sources": [
+          "overture-places-ph"
+        ]
+      },
+      "expectedLevel": "place",
+      "knownGaps": [
+        "No open national rooftop address register; towns, postcodes, and barangays come from GeoNames (S30) while PSA PSGC (S90) and PhilGIS/NAMRIA (S91) remain blocked pending licence review.",
+        "The separate OSM gap layer (Geofabrik philippines-latest.osm.pbf) stays isolated behind the S31 counsel review before ingestion."
+      ],
+      "sourceGaps": [
+        {
+          "text": "Streets and house numbers are built from Overture places business addresses (overture-business-ph) where multiple businesses agree; full-country ingestion runs on the AWS builder.",
+          "sources": [
+            "overture-business-ph"
+          ]
+        }
+      ],
+      "owners": [
+        "M406",
+        "M29",
+        "M145"
+      ],
+      "licences": [
+        "CC-BY-4.0",
+        "CDLA-Permissive-2.0",
+        "ODbL-1.0"
+      ],
+      "licenceRows": [
+        "S30",
+        "S31",
+        "S48"
+      ]
     }
   ],
   "sources": [
@@ -5595,6 +5661,111 @@
       "licenseUrl": "https://cdla.dev/permissive-2-0/",
       "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
       "notes": "Street addresses and points of businesses in the Overture places theme, without Foursquare's records, for a country without an open address or street source (#323). Number, street, town, postcode and point only. Approximate positions."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-business-ph",
+      "name": "Overture Maps business addresses: Philippines",
+      "country": "PH",
+      "provider": "overture",
+      "tier": "address",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement - Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Business addresses from Overture Maps Foundation (CDLA Permissive 2.0)",
+      "notes": "Street addresses and points of businesses in the Overture places theme for the Philippines, without Foursquare records (#406). Number, street, barangay/city, postcode and point only."
+    },
+    {
+      "shareAlike": false,
+      "slug": "overture-places-ph",
+      "name": "Overture Maps places: Philippines",
+      "country": "PH",
+      "provider": "overture",
+      "tier": "poi",
+      "licenceRow": "S48",
+      "status": "conditional",
+      "licenseSpdx": "CDLA-Permissive-2.0",
+      "licenseName": "Community Data License Agreement - Permissive, Version 2.0",
+      "licenseUrl": "https://cdla.dev/permissive-2-0/",
+      "attributionText": "Places from Overture Maps Foundation (CDLA Permissive 2.0), including data © Foursquare Labs, Inc. (Apache 2.0)",
+      "notes": "Overture places theme (points of interest) for the Philippines (#406)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "geonames-ph",
+      "name": "GeoNames: Philippines",
+      "country": "PH",
+      "provider": "geonames",
+      "tier": "place",
+      "licenceRow": "S30",
+      "status": "conditional",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionText": "GeoNames (geonames.org), CC BY 4.0",
+      "notes": "Populated places and administrative units of the Philippines from GeoNames (#406)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "psgc-ph",
+      "name": "PSA Philippine Standard Geographic Code (PSGC)",
+      "country": "PH",
+      "provider": "national",
+      "tier": "place",
+      "licenceRow": "S90",
+      "status": "blocked",
+      "licenseSpdx": "LicenseRef-PHGov-PD",
+      "licenseName": "Philippine Government Public Domain (RA 8293 § 176.1)",
+      "licenseUrl": "https://psa.gov.ph/classification/psgc",
+      "attributionText": "Philippine Statistics Authority (PSA), PSGC",
+      "notes": "Official Region, Province/HUC, City/Municipality and Barangay hierarchy of the Philippines (#406)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "philgis-ph",
+      "name": "PhilGIS: Philippines administrative and barangay boundaries",
+      "country": "PH",
+      "provider": "national",
+      "tier": "place",
+      "licenceRow": "S91",
+      "status": "blocked",
+      "licenseSpdx": "CC-BY-4.0",
+      "licenseName": "Creative Commons Attribution 4.0 International",
+      "licenseUrl": "https://philgis.org/",
+      "attributionText": "PhilGIS (philgis.org), PSA/NAMRIA",
+      "notes": "Open Philippine administrative and barangay boundary datasets derived from PSA and NAMRIA data (#406)."
+    },
+    {
+      "shareAlike": true,
+      "slug": "osm-ph",
+      "name": "OpenStreetMap gap layer: Philippines (Geofabrik philippines-latest.osm.pbf)",
+      "country": "PH",
+      "provider": "osm",
+      "tier": "address",
+      "licenceRow": "S31",
+      "status": "pending",
+      "licenseSpdx": "ODbL-1.0",
+      "licenseName": "Open Database License 1.0",
+      "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "attributionText": "© OpenStreetMap contributors (openstreetmap.org/copyright)",
+      "notes": "Isolated ODbL address and street layer from Geofabrik philippines-latest.osm.pbf; never merged with non-OSM sources (#406)."
+    },
+    {
+      "shareAlike": false,
+      "slug": "openaddresses-ph",
+      "name": "OpenAddresses: Philippines",
+      "country": "PH",
+      "provider": "openaddresses",
+      "tier": "address",
+      "licenceRow": "S92",
+      "status": "blocked",
+      "licenseSpdx": "LicenseRef-OpenAddresses-PH",
+      "licenseName": "OpenAddresses Philippines publisher terms (per-source S35 review)",
+      "licenseUrl": "https://openaddresses.io/",
+      "attributionText": "OpenAddresses Philippines contributors",
+      "notes": "Non-share-alike Philippine address layers via OpenAddresses; staged only once publisher licence and archive SHA-256 are pinned (#406)."
     }
   ]
 }

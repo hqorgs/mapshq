@@ -136,8 +136,8 @@ export interface CountryProfile {
   readonly townName: (name: string, within?: TownWithin) => string
   /**
    * Display template for one address line. Placeholders: `{number}`,
-   * `{street}`, `{unit}`, `{postcode}`, `{city}`, `{state}`. Empty parts and
-   * the separators around them are dropped.
+   * `{street}`, `{unit}`, `{district}`, `{postcode}`, `{city}`, `{state}`.
+   * Empty parts and the separators around them are dropped.
    */
   readonly template: string
   /** A two-letter province code follows the town with no comma (Italy's `Milano MI`), where a region's full name has the template's. */
@@ -545,6 +545,7 @@ export interface AddressParts {
   number?: string | null
   street?: string | null
   unit?: string | null
+  district?: string | null
   postcode?: string | null
   city?: string | null
   state?: string | null
@@ -676,7 +677,7 @@ export function formatAddress(parts: AddressParts, profile: CountryProfile): str
   }
   // `Milano MI`, but `Milano, Lombardia`.
   const template = profile.codeFollowsCity && /^[A-Z]{2}$/.test(value('state')) ? profile.template.replace('{city}, {state}', '{city} {state}') : profile.template
-  const line = template.replace(/\{(number|street|unit|postcode|city|state)\}/g, (_, key: keyof AddressParts) => value(key))
+  const line = template.replace(/\{(number|street|unit|district|postcode|city|state)\}/g, (_, key: keyof AddressParts) => value(key))
   return line
     .replace(/[ \t]+/g, ' ')
     .replace(/ ,/g, ',')
