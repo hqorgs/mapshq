@@ -168,6 +168,11 @@ describe('postcodes for registers without them (#348)', () => {
     expect(after.rows.map(r => r.postcode ?? '')).toEqual(['78130', '', '', '78130-4512'])
     // The nine-digit code of the register is the same ZIP code.
     expect(after.report.postcodes).toMatchObject({ missing: 3, filled: 1, byBusinesses: 1, byTown: 0, checked: 1, right: 1 })
+    // Houses beside each other share a square: each gets the code once.
+    const beside = Array.from({ length: 6 }, (_, i): House => ({ street: 'Center St', number: String(200 + i), town: 'New Braunfels', lat: 29.7031 + i * 0.00002, lon: -98.1239 }))
+    const row = await conflate('us-beside', 'US', beside, blocks)
+    expect(row.rows.map(r => [r.number, r.postcode])).toEqual(beside.map(h => [h.number, '78130']))
+    expect(row.report).toMatchObject({ rowsIn: 6, addresses: 6, postcodes: { missing: 6, filled: 6 } })
     // A square where every address has one may be left out of the check, and nothing there changes.
     const known = await conflate('us-known', 'US', houses.slice(3), blocks)
     expect(known.report.postcodes!.checked).toBeLessThanOrEqual(1)

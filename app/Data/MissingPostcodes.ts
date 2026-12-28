@@ -221,14 +221,18 @@ export interface FilledPostcodes {
 export const postcodesAgree = (counts: Pick<FilledPostcodes, 'checked' | 'right'>, share = RIGHT_SHARE): boolean =>
   counts.checked < CHECKED_AT_LEAST || counts.right / counts.checked >= share
 
-/** The statements that write `(y, x, code)` for each square of `rows` with a postcode by the rule, and the counts. */
+/**
+ * The statements that write `(y, x, town, code)` for each square of `rows` with a postcode by the rule, and the
+ * counts. The squares name their groups: `GROUP BY ALL` also takes the columns `HAVING` reads, so each point was
+ * a square of its own, and `filledRowsSql` gave an address one copy for every point beside it.
+ */
 export function missingPostcodesSql(input: { rows: string, files: PostcodeFiles, out: string, counts: string }): string {
   const { rows, files } = input
   return `CREATE TEMP TABLE codes AS ${files.codes ? `SELECT * FROM read_parquet(${quoteSql(files.codes)})` : 'SELECT \'\' AS code, \'\' AS town, 0.0 AS lat, 0.0 AS lon WHERE false'};
 CREATE TEMP TABLE spots AS
   SELECT ${cell('lat', SPOT_LAT)} AS y, ${cell('lon', SPOT_LON)} AS x, ${townKey(`coalesce(locality, postal_city, '')`)} AS town, avg(lat) AS lat, avg(lon) AS lon,
     count(*) FILTER (coalesce(postcode, '') = '') AS missing, mode(left(nullif(trim(postcode), ''), 5)) AS own, count(*) FILTER (coalesce(postcode, '') <> '') AS known
-  FROM ${rows} GROUP BY ALL${files.checkOneIn ? ` HAVING count(*) FILTER (coalesce(postcode, '') = '') > 0 OR hash(y, x) % ${files.checkOneIn} = 0` : ''};
+  FROM ${rows} GROUP BY y, x, town${files.checkOneIn ? ` HAVING count(*) FILTER (coalesce(postcode, '') = '') > 0 OR hash(y, x) % ${files.checkOneIn} = 0` : ''};
 CREATE TEMP TABLE by_town AS
   SELECT s.y, s.x, s.town, min(c.code) AS code FROM spots s JOIN codes c ON c.town = s.town AND c.town <> ''
   WHERE ${metres('s', 'c')} <= ${CODE_KM * 1000} GROUP BY ALL HAVING count(DISTINCT c.code) = 1;
