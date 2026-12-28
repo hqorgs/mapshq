@@ -111,7 +111,11 @@ onMount(async () => {
     return parts.join(' · ')
   }
 
+  // Over the tiles (200) and under the basemap's names (350), which the
+  // colours would otherwise wash out.
+  map.createPane('coveragePane').style.zIndex = '300'
   const layer = geoJSON(data as never, {
+    pane: 'coveragePane',
     style: (feature: any) => styleFor(feature?.properties?.level ?? 'not_covered', false),
     onEachFeature: (feature: any, shape: any) => {
       const props = feature.properties as FeatureProps
