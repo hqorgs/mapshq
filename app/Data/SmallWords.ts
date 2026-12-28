@@ -20,6 +20,11 @@ const SMALL: Readonly<Record<string, ReadonlySet<string>>> = {
   PT: words('de da do das dos as os'),
 }
 
+/** Spain's register has some streets with their kind in Spanish and in Catalan or Galician: `Avenida Diagonal` and `Avinguda Diagonal`. */
+const KIND_IN_SPANISH: Readonly<Record<string, string>> = {
+  avinguda: 'avenida', carrer: 'calle', placa: 'plaza', passeig: 'paseo', passatge: 'pasaje', cami: 'camino', travessia: 'travesia', rua: 'calle', praza: 'plaza', estrada: 'carretera',
+}
+
 /** Whether the registers of `country` write one street in two ways. */
 export const writesTwoWays = (country: string): boolean => country in SMALL
 
@@ -46,13 +51,16 @@ function beside(spot: string, spots: ReadonlySet<string>): boolean {
 
 /**
  * A folded name without its small words. The first word is the kind of street
- * and the last may be the name itself (`Andador E`, `Rua do O`), so both stay.
+ * and the last may be the name itself (`Andador E`, `Rua do O`), so both stay,
+ * the kind in Spanish.
  */
 export function withoutSmallWords(name: string, country: string): string {
   const small = SMALL[country]
   if (!small)
     return name
   const all = name.split(' ')
+  if (country === 'ES' && all.length > 1)
+    all[0] = KIND_IN_SPANISH[all[0]!] ?? all[0]!
   return all.filter((word, i) => {
     if (i === 0 || i === all.length - 1)
       return true
