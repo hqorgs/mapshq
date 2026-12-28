@@ -21,11 +21,11 @@ export interface LevelInfo {
 
 /** Each level's map fill and badge; its words are `coverage.levels.<level>`. */
 export const LEVELS: Record<ReportLevel, Pick<LevelInfo, 'color' | 'badge'>> = {
-  rooftop: { color: '#16a34a', badge: 'bg-green-500/10 text-green-700 dark:text-green-400' },
-  interpolated: { color: '#65a30d', badge: 'bg-lime-500/10 text-lime-700 dark:text-lime-400' },
+  rooftop: { color: '#16a34a', badge: 'bg-green-500/10 text-green-800 dark:text-green-400' },
+  interpolated: { color: '#65a30d', badge: 'bg-lime-500/10 text-lime-800 dark:text-lime-400' },
   street: { color: '#2563eb', badge: 'bg-blue-500/10 text-blue-700 dark:text-blue-400' },
   postcode: { color: '#7c3aed', badge: 'bg-violet-500/10 text-violet-700 dark:text-violet-400' },
-  place: { color: '#d97706', badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-400' },
+  place: { color: '#d97706', badge: 'bg-amber-500/10 text-amber-800 dark:text-amber-400' },
   not_covered: { color: '#9ca3af', badge: 'bg-gray-500/10 text-fg-muted' },
 }
 
