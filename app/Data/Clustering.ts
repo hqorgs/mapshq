@@ -67,7 +67,7 @@ import { IMPORTANCE_VERSION, streetImportance } from './Importance'
 import { streetMunicipalitiesFile } from './LocalityTable'
 import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingual'
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
-import { knownTown, shownTown } from './PostTowns'
+import { shownTown } from './PostTowns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
@@ -543,10 +543,9 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
   // A source that names no city at all: the municipality the street's points lie in (#29).
   // A US county, township or borough is not what people write: the town of the post is (#314).
   const registered = shownTown({ country: row.country, locality: row.locality, postalCity: row.postal_city ?? row.postal_cities?.[0], municipality: row.municipalities?.[0], postTown: row.post_town, village }) ?? ''
-  const place = row.country === 'US' && populations ? knownTown(registered, row.post_town, name => populations.knows(name, row.lat, row.lon)) : registered
   const postcode = row.postcode ?? row.postcodes?.[0]
   const townName = (place: string): string => profile?.townName(place, { district: row.districts?.[0], region: row.region, postcode, at: row }) ?? place
-  const dLocality = townName(place)
+  const dLocality = townName(registered)
   const brackets = readBrackets(written, row.country, dLocality, profile)
   const display = brackets.shown
   let name: string

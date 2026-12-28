@@ -72,6 +72,16 @@ describe('map style labels and language localization (#404)', () => {
     expect(evalLabel(result.layers[1]!.layout['text-field'], { name: 'Ελλάδα', 'name:de': 'Griechenland' })).toBe('Griechenland')
   })
 
+  it('knows a label by the names it reads, however ts-maps or an editor writes it', () => {
+    const field = (textField: unknown): unknown => localizeStyleLabels({ version: 8, sources: {}, layers: [{ id: 'l', type: 'symbol', layout: { 'text-field': textField } }] }, 'de').layers[0]!.layout['text-field']
+    const german = labelTextFieldExpression('de')
+    for (const name of [styles.labelName(), styles.labelName('fr'), '{name:latin}', ['get', 'name_en'], ['coalesce', ['get', 'name:en'], ['get', 'name']]])
+      expect(field(name)).toEqual(german)
+    // A road's number, and a label that says more than the name, stay.
+    for (const other of [['get', 'ref'], '{ref}', 'Exit', ['coalesce', ['get', 'ref'], ['get', 'name']], ['concat', ['get', 'name'], ' ', ['get', 'ele']]])
+      expect(field(other)).toEqual(other)
+  })
+
   it('localizes every map rendered on mapshq.org in the page language', () => {
     for (const file of [
       'resources/components/ShowcaseMapController.ts',

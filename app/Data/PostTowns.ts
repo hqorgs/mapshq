@@ -132,9 +132,6 @@ const COUNTY = ' (county|parish)$'
 /** A legal division people do not write in an address. */
 const DIVISION = `${COUNTY}|( (township|twp\\.?|borough|boro|plantation)$)|(^(charter township|township|town|borough) of )`
 
-/** What a register adds to a town's name, and the post does not. */
-const KINDS = ['city', 'town', 'village'] as const
-
 export const showsPostTown = (country: string): boolean => SHOWN_IN.includes(country.toUpperCase())
 
 /**
@@ -160,7 +157,7 @@ export const keyTownSql = (row: string): string =>
 
 /** The town an address is written with, for a ZIP code's own towns. */
 export const writtenTownSql = (row: string): string =>
-  `CASE WHEN ${writesPostalCity(row)} THEN coalesce(regexp_replace(${row}.postal_city, '${PART_LETTER}', ''), ${row}.locality) WHEN ${inCanadianCounty(row)} OR (${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i') OR ${KINDS.map(kind => `lower(${row}.locality) = lower(coalesce(${row}.postal_city, ${row}.post_town)) || ' ${kind}'`).join(' OR ')})) THEN coalesce(CASE WHEN NOT regexp_matches(${row}.postal_city, '${DIVISION}', 'i') THEN ${row}.postal_city END, ${row}.post_town, ${row}.postal_city, ${row}.locality) ELSE ${row}.locality END`
+  `CASE WHEN ${writesPostalCity(row)} THEN coalesce(regexp_replace(${row}.postal_city, '${PART_LETTER}', ''), ${row}.locality) WHEN ${inCanadianCounty(row)} OR (${inPostTownCountry(row)} AND (${row}.locality IS NULL OR regexp_matches(${row}.locality, '${DIVISION}', 'i') OR lower(${row}.locality) = lower(coalesce(${row}.postal_city, ${row}.post_town)) || ' city')) THEN coalesce(${row}.postal_city, ${row}.post_town, ${row}.locality) ELSE ${row}.locality END`
 
 const division = new RegExp(DIVISION, 'i')
 const partLetter = new RegExp(PART_LETTER)
@@ -188,28 +185,12 @@ export function shownTown({ country, locality, postalCity, municipality, postTow
     return postalCity ?? postTown ?? locality
   if (!showsPostTown(country))
     return locality ?? postalCity ?? municipality ?? undefined
-  // Scranton's register calls it `SCRANTON City`, Idaho's capital is Boise City on paper (#375), and Virginia writes `Vienna Town`.
+  // Scranton's register calls it `SCRANTON City`, and Idaho's capital is Boise City on paper (#375).
   const post = postalCity ?? postTown
-  if (post && KINDS.some(kind => locality?.toLowerCase() === `${post.toLowerCase()} ${kind}`))
+  if (post && locality?.toLowerCase() === `${post.toLowerCase()} city`)
     return post
   const written = (town?: string | null): string | undefined => town && !division.test(town) ? town : undefined
-  // Pennsylvania's register puts the township there too: `Hempfield Township` for Greensburg (#374).
-  return written(locality) ?? written(postalCity) ?? (locality ? undefined : written(municipality)) ?? postTown ?? postalCity ?? locality ?? municipality ?? undefined
-}
-
-/**
- * An American town the way people write it (#374), for a name no place near it
- * is known by. Registers add what the town is in law (`Vienna Town` in
- * Virginia, `St George City` in Utah), or the part or post office of the ZIP
- * code's town (`Mesa Falcon Field`). A known place keeps its name: Salt Lake
- * City, Charles Town, Hot Springs Village.
- */
-export function knownTown(town: string, postTown: string | null | undefined, known: (name: string) => boolean): string {
-  const bare = town.replace(new RegExp(` (?:${KINDS.join('|')})$`, 'i'), '')
-  const ofPost = postTown && town.toLowerCase().startsWith(`${postTown.toLowerCase()} `) ? postTown : undefined
-  if ((bare === town && !ofPost) || known(town))
-    return town
-  return bare !== town && known(bare) ? bare : ofPost && known(ofPost) ? ofPost : town
+  return written(locality) ?? postalCity ?? (locality ? undefined : written(municipality)) ?? postTown ?? locality ?? municipality ?? undefined
 }
 
 export const postTownsUrl = (country: string): string => `https://download.geonames.org/export/zip/${country.toUpperCase()}.zip`
