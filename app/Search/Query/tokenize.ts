@@ -31,6 +31,8 @@ const SIGNED_NUMBER = /^(?:n\.?[º°]\.?|№)(?=\d)/i
 const ORDINAL_DOT = /\.(?=[ºª])/g
 /** Portugal's ground floor, `rés-do-chão`. */
 const GROUND_FLOOR = /^r\/c$/i
+/** A number and its letter: `111-A` (#422). */
+const LETTERED_NUMBER = /^\d{1,5}-[a-z]$/i
 /** A house and flat with the word for the flat written to them, as Latvians do: `4-222.kab`. */
 const WORD_AFTER_COMPOUND = /(?<=^\d+[a-z]?-\d+[a-z]?)\.(?=\p{L}{2,}\.?$)/iu
 const ENDS_IN_SEPARATOR = /[\s,]$/u
@@ -112,9 +114,10 @@ export function tokenize(raw: string): TokenizedQuery {
       }
       else {
         const piece = words.length === 2 && NUMBER_PIECE.test(chunk) ? chunk.toLowerCase() : undefined
+        const hyphened = words.length === 2 && LETTERED_NUMBER.test(chunk)
         for (let wi = 0; wi < words.length; wi++) {
           const word = words[wi]!
-          tokens.push({ text: word, raw: word, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(wi === 0 && OPENS_NAME.test(chunk) ? { opensName: true } : {}), ...(wi === 0 && piece ? { piece } : {}) })
+          tokens.push({ text: word, raw: word, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(wi === 0 && OPENS_NAME.test(chunk) ? { opensName: true } : {}), ...(wi === 0 && piece ? { piece } : {}), ...(wi === 1 && hyphened ? { hyphened } : {}) })
         }
       }
     }

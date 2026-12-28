@@ -11,8 +11,10 @@
 import type { CountryProfile } from '../CountryProfile'
 import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, TokenizedQuery } from './types'
 import { canonicalSingleWord, pairType } from '../CountryProfile'
+import { isCanadianRoadKind } from '../canadianRoads'
 import { foldText } from '../normalize'
-import { linkWordsOf, STREET_TYPES } from '../profiles/languages'
+import { isRoadKind } from '../numberedRoads'
+import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, STREET_TYPES } from '../profiles/languages'
 import { isGridNumber, isVerbatimNumber } from './numberParts'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
@@ -215,14 +217,40 @@ function isLetterOfNumber(letter: string, next: Token | undefined, profile: Coun
   return NUMBER_LETTER.test(letter) && !profile.streetTypes.has(next.text) && !linkWordsOf(profile.languages).has(next.text)
 }
 
-/** The house number to look for on a street: without a letter typed apart that opens the street's own name (`HouseNumber.apart`). */
-export function numberOnStreet(houseNumber: HouseNumber, names: readonly string[]): string {
-  const ofName = houseNumber.apart && names.some(name => foldText(name).startsWith(`${houseNumber.suffix} `))
+/** A compass letter and the words it stands for at the start of a street's name. */
+const COMPASS: ReadonlyMap<string, string> = new Map(Object.entries(NORTH_AMERICAN_DIRECTIONALS).map(([word, letters]) => [letters, word]))
+
+/**
+ * The house number to look for on a street: without a letter typed apart that
+ * opens the street's own name (`HouseNumber.apart`). A query read by the rules
+ * of a country that writes `616 s` for house 616s can find an American street,
+ * where the letter is the direction (#422).
+ */
+export function numberOnStreet(houseNumber: HouseNumber, names: readonly string[], country: string): string {
+  const direction = COMPASS.get(houseNumber.suffix)
+  const ofName = houseNumber.apart && ((country === 'US' && !!direction) || names.some((name) => {
+    const text = foldText(name)
+    return text.startsWith(`${houseNumber.suffix} `) || (country === 'CA' && !!direction && text.startsWith(`${direction} `))
+  }))
   return ofName ? houseNumber.number : houseNumber.number + houseNumber.suffix
 }
 
+/**
+ * Whether a letter hyphened to a number makes a house number of the two where
+ * numbers come first (#422): `111-A Main Street`, and `Branimirova Obala 111-A`
+ * from abroad. `Highway 71-B` is a road.
+ */
+function isHyphenedLetter(a: Token, b: Token, c: Token | undefined, before: readonly ClassifiedToken[], profile: CountryProfile): boolean {
+  if (!b.hyphened)
+    return false
+  if (a.index === 0)
+    return c?.segment === a.segment
+  const words = before.filter(token => token.segment === a.segment).map(token => token.text)
+  return c?.segment !== a.segment && !!words.length && !profile.streetTypes.has(words.at(-1)!) && !isRoadKind(words) && !isCanadianRoadKind(words)
+}
+
 /** Join a house number and its suffix written apart (`12 a`, `12 bis`, `12 1/2`). */
-function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, profile: CountryProfile): ClassifiedToken | undefined {
+function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, before: readonly ClassifiedToken[], profile: CountryProfile): ClassifiedToken | undefined {
   if (!b || a.shape !== 'number' || a.segment !== b.segment || (a.text.length > 1 && a.text.startsWith('0')))
     return undefined
   // `42, 15005 A Coruña`: a postcode opens this part, and the letter the town (#363).
@@ -234,13 +262,13 @@ function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, p
   // in number-first countries it may start the street (`12 N Main St`, `isLetterOfNumber`).
   // The `'s` of `'s-Hertogenbosch` opens the town's name.
   const letter = b.shape === 'word' && !b.opensName && LETTER.test(b.text) && !profile.streetTypes.has(b.text) && !profile.units.has(b.text)
-    && (profile.numberPosition === 'last' || (a.index === 0 && isLetterOfNumber(b.text, c?.segment === a.segment ? c : undefined, profile)))
+    && (profile.numberPosition === 'last' || isHyphenedLetter(a, b, c, before, profile) || (a.index === 0 && isLetterOfNumber(b.text, c?.segment === a.segment ? c : undefined, profile)))
   if (!fraction && !suffixWord && !letter)
     return undefined
   const houseNumber: HouseNumber = {
     number: a.text,
     suffix: fraction ? ` ${b.text}` : typedLetters(b.raw, b.text),
-    ...(letter && profile.numberPosition !== 'last' ? { apart: true } : {}),
+    ...(letter && !b.hyphened && (profile.numberPosition !== 'last' || (a.index === 0 && c?.segment === a.segment)) ? { apart: true } : {}),
   }
   return merged([a, b], `${a.text} ${b.text}`, [{ class: 'number', confidence: 0.9, houseNumber }])
 }
@@ -279,7 +307,7 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!
     const next = tokens[i + 1]
-    const joined = joinPostcode(token, next, profile) ?? joinHouseNumber(token, next, tokens[i + 2], profile) ?? joinStreetType(token, next, !out.some(before => before.shape === 'word'), profile)
+    const joined = joinPostcode(token, next, profile) ?? joinHouseNumber(token, next, tokens[i + 2], out, profile) ?? joinStreetType(token, next, !out.some(before => before.shape === 'word'), profile)
     if (joined) {
       out.push(joined)
       i++

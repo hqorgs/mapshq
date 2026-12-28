@@ -349,6 +349,27 @@ function countryOfTown({ tokens }: TokenizedQuery, fits: (profile: CountryProfil
   return undefined
 }
 
+/** Italy's provinces that are an American state's letters as well: `20121 Milano, MI`. */
+const ITALIAN_PROVINCES: ReadonlySet<string> = new Set(['al', 'ar', 'ca', 'co', 'ct', 'me', 'mi', 'mn', 'mo', 'ms', 'mt', 'or', 'pa', 'ri', 'tn', 'va', 'vt'])
+
+/**
+ * Whether a query with a postcode of five digits before its town ends in an
+ * American state's letters, alone after a comma: `46580 Warsaw, IN` is in
+ * Indiana, whatever other country has a large Warsaw (#422). Not where one of
+ * the `countries` with such a postcode has those letters itself, for a region
+ * or for its own name: `10115 Berlin, DE`.
+ */
+function endsInAmericanState({ tokens }: TokenizedQuery, countries: readonly CountryProfile[]): boolean {
+  const last = tokens.at(-1)
+  const before = tokens.at(-2)
+  if (!last || before?.segment === last.segment || before?.shape !== 'word')
+    return false
+  const code = last.text.toUpperCase()
+  return countries.some(profile => profile.code === 'US' && Object.hasOwn(profile.regions, code))
+    && !ITALIAN_PROVINCES.has(last.text)
+    && !countries.some(profile => profile.code === code || (profile.code !== 'US' && Object.hasOwn(profile.regions, code)))
+}
+
 /**
  * Whether a French compass word follows the first word: `sherbrooke ouest
  * montréal` (#250). Other languages have `est`, `nord` and `sud` too, so it
@@ -420,6 +441,8 @@ function selectProfilesWith(query: TokenizedQuery, context: HypothesisContext, p
   const postcodeProfile = profileFor(countryOfPostcode(query) ?? '')
   if (postcodeProfile)
     return [{ profile: postcodeProfile, source: 'postcode' }]
+  if (written && !written.sure && endsInAmericanState(query, written.countries))
+    return [{ profile: profileFor('US')!, source: 'postcode' }]
   if (written) {
     const speaking = written.countries.filter(profile => !!language && profile.languages.includes(language))
       .sort((a, b) => Number(b.languages[0] === language) - Number(a.languages[0] === language))

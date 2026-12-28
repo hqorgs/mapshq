@@ -35,6 +35,8 @@ export interface Token {
   opensName?: boolean
   /** On the first of the words the fold made of one typed piece that may be a house number (`4.1`, `s/n`): that piece, in small letters (`joinNumberParts`). */
   piece?: string
+  /** A letter written to the number before it with a hyphen: the `A` of `111-A` (#422). */
+  hyphened?: true
 }
 
 export interface TokenizedQuery {
@@ -54,8 +56,8 @@ export interface HouseNumber {
   suffix: string
   /**
    * The letter stood apart before the street's name (`12 B rue Pasteur`), where
-   * it can also be the name's first: `1 A Philip Randolph Blvd`. The street
-   * found decides (`numberOnStreet`).
+   * it can also be the name's first: `1 A Philip Randolph Blvd`, `616 S Buffalo
+   * St`. The street found decides (`numberOnStreet`).
    */
   apart?: true
 }
