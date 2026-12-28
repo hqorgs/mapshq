@@ -1,0 +1,102 @@
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { DocumentRow } from '../../app/Data/Clustering'
+import { toDocument } from '../../app/Data/Clustering'
+import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { fullestSpelling, joinSmallWords, withoutSmallWords } from '../../app/Data/SmallWords'
+import { sourceTable } from '../../app/Data/SourcePriority'
+import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { computeRedirects } from '../../app/Search/redirects'
+import type { StreetDocument } from '../../app/Search/StreetIndex'
+
+setDefaultTimeout(60_000)
+
+const lit = (v: string): string => `'${v.replaceAll('\'', '\'\'')}'`
+
+describe('one street with and without its small words (#418)', () => {
+  let root: string
+  beforeAll(() => { root = mkdtempSync(join(tmpdir(), 'mapshq-small-words-')) })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it('leaves out the words between the kind of street and the end of its name', () => {
+    expect(withoutSmallWords('rua das amoreiras', 'PT')).toBe('rua amoreiras')
+    expect(withoutSmallWords('calle puente de la morena', 'ES')).toBe('calle puente morena')
+    expect(withoutSmallWords('calle l esquirol', 'ES')).toBe('calle esquirol')
+    expect(withoutSmallWords('carretera d esclanya', 'ES')).toBe('carretera esclanya')
+  })
+
+  it('keeps a letter that is the name, a cut-off end and the names of other countries', () => {
+    for (const name of ['andador d', 'andador e', 'andador l', 'calle d 14'])
+      expect(withoutSmallWords(name, 'ES')).toBe(name)
+    expect(withoutSmallWords('rua d marcos cruz', 'PT')).toBe('rua d marcos cruz')
+    expect(withoutSmallWords('camino pobla de montornes de la', 'ES')).toBe('camino pobla montornes la')
+    expect(withoutSmallWords('rue de la paix', 'FR')).toBe('rue de la paix')
+    expect(withoutSmallWords('calle de reforma', 'MX')).toBe('calle de reforma')
+  })
+
+  it('goes by the spelling with most addresses, where the houses stand together', () => {
+    const joined = joinSmallWords([
+      // Beside it, in another postcode area.
+      { name: 'calle flores', addresses: 1, spots: ['75710|9600|-49001'] },
+      { name: 'calle las flores', addresses: 70, spots: ['75720|9600|-49000', '75720|9601|-49000'] },
+      { name: 'calle de las flores', addresses: 3, spots: ['75720|9602|-49001', '75730|9650|-49000'] },
+      // In the same postcode area, on the other side of the town.
+      { name: 'calle de flores', addresses: 2, spots: ['75720|9610|-49000'] },
+    ], 'ES')
+    expect([...joined]).toEqual([['calle de las flores', 'calle las flores']])
+    expect(joinSmallWords([{ name: 'rue paix', addresses: 1, spots: ['75002|1|1'] }, { name: 'rue de la paix', addresses: 2, spots: ['75002|1|1'] }], 'FR').size).toBe(0)
+  })
+
+  it('shows a Portuguese street by its whole name', () => {
+    expect(fullestSpelling('Rua Amoreiras', ['Rua Amoreiras', 'Rua das Amoreiras'], 'PT')).toBe('Rua das Amoreiras')
+    expect(fullestSpelling('Rua Amélia Rey Colaço', ['Rua Amélia Rey Colaço', 'Rua de Amélia Rey Colaço'], 'PT')).toBe('Rua Amélia Rey Colaço')
+    expect(fullestSpelling('Calle Parra', ['Calle Parra', 'Calle la Parra'], 'ES')).toBe('Calle Parra')
+  })
+
+  it('makes one street of both, with every house once, found by either name', async () => {
+    const rows: Array<[string, string, string, string, number, number]> = [
+      ['a1', 'Rua Amoreiras', '1', '2550-368', 39.2338, -9.0655],
+      ['a2', 'Rua Amoreiras', '3', '2550-368', 39.2339, -9.0655],
+      ['a3', 'Rua Amoreiras', '5', '2550-368', 39.2340, -9.0655],
+      // The same house under the other name, and one that only has that name.
+      ['b1', 'Rua das Amoreiras', '3', '2550-368', 39.23392, -9.0655],
+      ['b2', 'Rua das Amoreiras', '7', '2550-369', 39.2341, -9.0655],
+      // The same name in another postcode area of the municipality.
+      ['c1', 'Rua da Amoreiras', '1', '2560-001', 39.3338, -9.0655],
+    ]
+    const stage = join(root, 'stage', 'country=PT')
+    mkdirSync(stage, { recursive: true })
+    const values = rows.map(([id, street, number, postcode, lat, lon]) =>
+      `('reg-pt', ${lit(id)}, 'PT', NULL::VARCHAR, NULL::VARCHAR, 'Lamas', NULL::VARCHAR, ${lit(postcode)}, ${lit(street)}, ${lit(number)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'rooftop', false, NULL::VARCHAR)`).join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
+    const { report } = await conflateCountry({ buildDir: root, country: 'PT', sources: sourceTable([{ slug: 'reg-pt', provider: 'national' }]) })
+    expect(report).toMatchObject({ rowsIn: 6, addresses: 5, streets: 2, respelled: 1 })
+    const streets = await Array.fromAsync(duckdbRows<{ street_fold: string, numbers: string[] }>(`SELECT street_fold, list(number ORDER BY number) AS numbers FROM read_parquet('${conflatedFile(root, 'PT')}') WHERE NOT duplicate GROUP BY street_id, street_fold ORDER BY street_fold`))
+    expect(streets).toEqual([{ street_fold: 'rua amoreiras', numbers: ['1', '3', '5', '7'] }, { street_fold: 'rua da amoreiras', numbers: ['1'] }])
+  })
+
+  it('is found by either name', () => {
+    const at = { lat: 39.2339, lon: -9.0655, min_lat: 39.2338, min_lon: -9.0655, max_lat: 39.2341, max_lon: -9.0655 }
+    const doc = toDocument({ id: '1', country: 'PT', street: 'Rua Amoreiras', spellings: ['Rua Amoreiras', 'Rua das Amoreiras'], locality: 'Lamas', region: null, postcode: '2550-368', localities: ['Lamas'], postal_cities: null, districts: null, regions: null, postcodes: ['2550-368'], n_addr: 4, locality_addresses: 5, source: 'reg-pt', ...at })
+    expect(doc.d_street).toBe('Rua das Amoreiras')
+    expect([doc.name, ...doc.name_alt]).toEqual(expect.arrayContaining(['rua das amoreiras', 'rua amoreiras']))
+  })
+
+  it('leads the id of a spelling that is gone to the street it is part of', () => {
+    const base = { country: 'ES', locality: 'Lucena', region: null, postcode: '14900', localities: ['Lucena'], postal_cities: null, districts: null, regions: null, postcodes: ['14900'], locality_addresses: 90, source: 'reg-es' }
+    const whole = { lat: 37.41, lon: -4.485, min_lat: 37.408, min_lon: -4.487, max_lat: 37.412, max_lon: -4.483 }
+    // One house, on a hundredth of the street's ground.
+    const one = { lat: 37.4115, lon: -4.4835, min_lat: 37.4115, min_lon: -4.4835, max_lat: 37.4115, max_lon: -4.4835 }
+    const document = (row: Partial<DocumentRow>): StreetDocument => {
+      const { location: [lat, lng], bbox, ...doc } = toDocument({ ...base, ...whole, id: '1', street: 'Calle Parra', n_addr: 67, ...row })
+      return { id: doc.id, kind: 'street', name: doc.name, name_alt: doc.name_alt, locality: doc.locality, country: doc.country, importance: doc.importance, location: { lat, lng }, bbox }
+    }
+    const before = [document({}), document({ id: '2', street: 'Calle la Parra', n_addr: 1, ...one })]
+    const after = [document({ n_addr: 68, spellings: ['Calle Parra', 'Calle la Parra'] })]
+    const { redirects } = computeRedirects(before, after, new Map(), { today: '2026-12-28', tombstoneDays: 90 })
+    expect(redirects.get('2')?.successor).toBe('1')
+  })
+})
