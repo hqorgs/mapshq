@@ -12,6 +12,7 @@ import { config } from '@stacksjs/config'
 import { styles as tsMapsStyles } from 'ts-maps'
 import Style from '../Models/Style'
 import StyleVersion from '../Models/StyleVersion'
+import { localizeStyleLabels } from './styleLabels'
 
 export const BUILTIN_STYLE_IDS = ['light', 'dark'] as const
 export type BuiltinStyleId = typeof BUILTIN_STYLE_IDS[number]
@@ -62,10 +63,10 @@ function appendKeyToUrl(rawUrl: string, key: string | undefined, tilesHost: stri
   return rawUrl
 }
 
-/** Rewrite MapsHQ tile source URLs in `doc` to include `key` (and set optional glyphs/sprite). */
+/** Rewrite MapsHQ tile source URLs in `doc` to include `key` (and set optional glyphs/sprite/language). */
 export function personalizeStyleDocument(
   rawDoc: Record<string, unknown>,
-  options: { key?: string, glyphsUrl?: string, spriteUrl?: string, tilesHost?: string } = {},
+  options: { key?: string, glyphsUrl?: string, spriteUrl?: string, tilesHost?: string, language?: string } = {},
 ): Record<string, unknown> {
   const tilesHost = options.tilesHost ?? new URL(config.mapshq.tiles.baseUrl).hostname
   const doc = structuredClone(rawDoc)
@@ -83,13 +84,13 @@ export function personalizeStyleDocument(
     doc.glyphs = options.glyphsUrl
   if (options.spriteUrl && !doc.sprite)
     doc.sprite = options.spriteUrl
-  return doc
+  return localizeStyleLabels(doc, options.language)
 }
 
 /** Build a built-in hosted style (`light` or `dark`) from `ts-maps`. */
 export function buildBuiltinStyle(
   id: BuiltinStyleId,
-  options: { key?: string, glyphsUrl?: string, spriteUrl?: string } = {},
+  options: { key?: string, glyphsUrl?: string, spriteUrl?: string, language?: string } = {},
 ): { document: Record<string, unknown>, json: string, contentHash: string, tsMapsVersion: string } {
   const tsMapsVersion = installedTsMapsVersion()
   const base = tsMapsStyles.mapshq({ theme: id }) as unknown as Record<string, unknown>
@@ -100,6 +101,7 @@ export function buildBuiltinStyle(
     key: options.key,
     glyphsUrl,
     spriteUrl,
+    language: options.language,
   })
   const metadata = typeof personalized.metadata === 'object' && personalized.metadata !== null
     ? { ...(personalized.metadata as Record<string, unknown>) }

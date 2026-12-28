@@ -4,6 +4,7 @@ import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import Style from '../../Models/Style'
 import StyleVersion from '../../Models/StyleVersion'
+import { parseLanguage } from '../../Search/params'
 import { BUILTIN_STYLE_IDS, buildBuiltinStyle, personalizeStyleDocument, styleContentHash } from '../../Tiles/styles'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
 
@@ -23,7 +24,7 @@ export default new Action({
   responses: {
     200: { description: 'Mapbox GL Style Spec v8 JSON document' },
     304: { description: 'Not Modified (ETag matched)' },
-    ...problemResponses('not_found', 'internal_error'),
+    ...problemResponses('invalid_parameter', 'not_found', 'internal_error'),
   },
 
   async handle(request) {
@@ -75,11 +76,14 @@ export default new Action({
         version = 1
       }
 
+      const language = parseLanguage(name => request.get(name) as string | undefined)
+
       const styleCfg = config.mapshq.styles
       const personalized = personalizeStyleDocument(baseDoc, {
         key: embedKey,
         glyphsUrl: styleCfg.glyphsUrl || undefined,
         spriteUrl: styleCfg.spriteUrl || undefined,
+        language,
       })
       const includeTerrain = request.get('terrain') === 'true' || request.get('terrain') === '1'
       if (includeTerrain) {
