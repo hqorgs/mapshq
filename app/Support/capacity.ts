@@ -25,10 +25,16 @@ export const SCALING = {
   minSuggests: 200,
 } as const
 
-/** Monthly cost delta estimate for running the optional EU replica (#99). */
+/**
+ * Monthly cost estimate for running the optional EU replica (#99), at list prices on demand in
+ * eu-central-1 on 2026-12-27. It has 16 GiB because Typesense needs up to 5.4 GB during a refresh and
+ * the address files are 5.6 GB, and 100 GB of disk because it keeps two releases of 18.5 GB each.
+ */
 export const EU_REPLICA_COST_USD = {
-  computeM7gLarge: 60,
-  ebsGp330Gb: 3,
+  /** $0.1955 an hour. */
+  computeM7gXlarge: 143,
+  ebsGp3100Gb: 10,
+  publicIpv4: 4,
   cloudflareLoadBalancing: 20,
   crossRegionTransfer: 5,
 } as const
@@ -39,7 +45,9 @@ export function multiRegionCostSummary(): {
   twoBoxMonthlyUsd: number
   breakdown: typeof EU_REPLICA_COST_USD
 } {
-  const singleBoxMonthlyUsd = 70
+  // The shared HQ host on its savings plan, with its volumes, snapshots and address
+  // (docs/operations/capacity-and-cost.md). MapsHQ is one of its tenants.
+  const singleBoxMonthlyUsd = 140
   const euReplicaDeltaUsd = Object.values(EU_REPLICA_COST_USD).reduce((sum, n) => sum + n, 0)
   return {
     singleBoxMonthlyUsd,

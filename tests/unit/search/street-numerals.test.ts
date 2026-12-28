@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { foldText } from '../../../app/Search/normalize'
 import { profileFor } from '../../../app/Search/profiles'
 import { buildHypotheses } from '../../../app/Search/Query/hypotheses'
 import { otherNumeral, romanOf } from '../../../app/Search/streetNumerals'
@@ -61,6 +62,25 @@ describe('a king\'s or a pope\'s number elsewhere', () => {
     expect(other('ES', 'calle alfonso doce madrid')).toBe('calle alfonso xii madrid')
     expect(other('PT', 'rua dom joao v lisboa')).toBe('rua dom joao quinto lisboa')
     expect(other('PL', 'jana pawla ii krakow')).toBe('jana pawla drugiego krakow')
+  })
+
+  it('is known up to John XXIII, also where it takes several words', () => {
+    expect(other('ES', 'calle juan veintitres murcia')).toBe('calle juan xxiii murcia')
+    expect(other('ES', 'calle leon xiii')).toBe('calle leon trece')
+    expect(other('PT', 'rua joao vinte e tres braga')).toBe('rua joao xxiii braga')
+    expect(other('PT', 'rua joao xxi')).toBe('rua joao vinte e um')
+    expect(other('PL', 'jana dwudziestego trzeciego poznan')).toBe('jana xxiii poznan')
+    expect(other('PL', 'jana dwudziestego poznan')).toBe('jana xx poznan')
+    expect(other('PL', 'mieszka i gniezno')).toBe('mieszka pierwszego gniezno')
+    expect(other('HR', 'pape ivana dvadeset treceg')).toBe('pape ivana xxiii')
+  })
+
+  it('has every number once, folded as a query is', () => {
+    for (const [country, words] of [['ES', 'calle pio'], ['PT', 'rua pio'], ['PL', 'piusa'], ['HR', 'pape pija']] as const) {
+      const names = Array.from({ length: 23 }, (_, n) => other(country, `${words} ${romanOf(n + 1)}`))
+      expect(new Set(names).size).toBe(23)
+      names.forEach((name, n) => expect([name, other(country, name!)]).toEqual([foldText(name!), `${words} ${romanOf(n + 1)}`]))
+    }
   })
 
   it('takes the Serbian word for "and" for no number', () => {

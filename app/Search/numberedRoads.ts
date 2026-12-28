@@ -99,6 +99,9 @@ const STATE_NAMED: Readonly<Record<string, RegExp>> = Object.fromEntries([...STA
  */
 export function numberedRoadForms(name: string, state?: string | null): string[] {
   const code = state?.toLowerCase() ?? ''
+  // Some registers give a main road its number alone, `84` in Davie, Florida (#405).
+  if (/^\d{1,4}$/.test(name))
+    return [...WRITTEN.hwy!, 'state rd', 'county rd', ...STATE_CODES.has(code) ? [code] : []].map(form => `${form} ${name}`)
   // `County Road No 5`; `Navajo Route 12` is Indian Route 12.
   const written = name.replace(/ (?:no|number) (?=\d)/, ' ').replace(STATE_NAMED[code] ?? /^$/, '$1state hwy ').replace(/^navajo(?: service)? (?:rte|rt|rd) (?=\d)/, 'bia rte ').replace(code === 'tx' ? 'farm rd ' : /^$/, 'fm ')
   const before = BEFORE.exec(written)![0]

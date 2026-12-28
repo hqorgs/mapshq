@@ -155,7 +155,6 @@ export const tsCloud: TsCloudConfig = {
         MAPS_BUILD_RELEASE: String(env.MAPS_BUILD_RELEASE ?? ''),
         MAPS_BUILD_COUNTRIES: String(env.MAPS_BUILD_COUNTRIES ?? ''),
         MAPS_BUILD_UPLOAD: String(env.MAPS_BUILD_UPLOAD ?? 'true'),
-        MAPS_BUILD_WORKERS: String(env.MAPS_BUILD_WORKERS ?? '3'),
         // The Overture release to stage from, and what the builder's hour costs for its report.
         MAPS_BUILD_OVERTURE: String(env.MAPS_BUILD_OVERTURE ?? ''),
         MAPS_BUILDER_HOURLY_COST: String(env.MAPS_BUILDER_HOURLY_COST ?? ''),
@@ -255,6 +254,14 @@ export const tsCloud: TsCloudConfig = {
         // DB_HOST and REDIS_URL are the primary's, over the private link (ADR 0002, #99):
         // set as secrets, never here. Quota admissions cross it in blocks of this many units.
         MAPS_METERING_LEASE_SIZE: '50',
+      },
+      infrastructure: {
+        compute: {
+          // 4 vCPU, 16 GiB, arm64: a refresh takes Typesense to 5.4 GB beside 5.6 GB of address
+          // files. The disk holds two releases of 18.5 GB (docs/operations/capacity-and-cost.md).
+          size: 'm7g.xlarge',
+          disk: { size: 100, type: 'gp3', encrypted: true },
+        },
       },
     },
   },

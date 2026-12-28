@@ -69,8 +69,8 @@ const ROMAN_NUMBERS: ReadonlyMap<string, number> = new Map(Array.from({ length: 
 
 /** Kings, princes, tsars and popes of Serbia and Croatia, in the case a street has them. */
 const SOUTH_SLAVIC_RULERS: NumeralStyle['rulers'] = {
-  names: new Set('aleksandra kresimira milana mihaila pavla petra stefana'.split(' ')),
-  ordinals: 'prvog drugog treceg cetvrtog petog sestog'.split(' '),
+  names: new Set('aleksandra ivana kresimira lava milana mihaila pavla petra pija stefana'.split(' ')),
+  ordinals: [...'prvog drugog treceg cetvrtog petog sestog sedmog osmog devetog desetog jedanaestog dvanaestog trinaestog cetrnaestog petnaestog sesnaestog sedamnaestog osamnaestog devetnaestog dvadesetog'.split(' '), 'dvadeset prvog', 'dvadeset drugog', 'dvadeset treceg'],
   titles: new Set('kralja kneza knjaza cara pape'.split(' ')),
 }
 
@@ -88,19 +88,29 @@ const STYLES: Partial<Record<Language, NumeralStyle>> = {
   es: {
     dates: { days: ['primero', ...'dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta'.split(' '), 'treinta y uno'], otherwise: String },
     rulers: {
-      names: new Set('alfonso carlos enrique felipe fernando jaime juan pablo pedro pio sancho'.split(' ')),
+      names: new Set('alfonso amadeo benedicto carlos clemente enrique felipe fernando gregorio inocencio jaime juan leon luis pablo pedro pio sancho sixto urbano'.split(' ')),
       // After ten, people say the plain number: Alfonso Doce.
-      ordinals: 'primero segundo tercero cuarto quinto sexto septimo octavo noveno decimo once doce trece'.split(' '),
+      ordinals: 'primero segundo tercero cuarto quinto sexto septimo octavo noveno decimo once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres'.split(' '),
     },
   },
-  pt: { rulers: { names: new Set('afonso carlos fernando joao jose luis manuel paulo pedro pio sancho'.split(' ')), ordinals: 'primeiro segundo terceiro quarto quinto sexto setimo oitavo nono decimo'.split(' ') } },
-  pl: { rulers: { names: new Set('jana kazimierza pawla wladyslawa zygmunta'.split(' ')), ordinals: 'pierwszego drugiego trzeciego czwartego'.split(' ') } },
+  pt: {
+    rulers: {
+      names: new Set('afonso bento carlos clemente fernando gregorio joao jose leao luis manuel paulo pedro pio sancho'.split(' ')),
+      ordinals: [...'primeiro segundo terceiro quarto quinto sexto setimo oitavo nono decimo onze doze treze catorze quinze dezasseis dezassete dezoito dezanove vinte'.split(' '), 'vinte e um', 'vinte e dois', 'vinte e tres'],
+    },
+  },
+  pl: {
+    rulers: {
+      names: new Set('augusta grzegorza jana kazimierza leona mieszka pawla piusa wladyslawa zygmunta'.split(' ')),
+      ordinals: [...'pierwszego drugiego trzeciego czwartego piatego szostego siodmego osmego dziewiatego dziesiatego jedenastego dwunastego trzynastego czternastego pietnastego szesnastego siedemnastego osiemnastego dziewietnastego dwudziestego'.split(' '), 'dwudziestego pierwszego', 'dwudziestego drugiego', 'dwudziestego trzeciego'],
+    },
+  },
   hr: { rulers: SOUTH_SLAVIC_RULERS },
   sr: { rulers: SOUTH_SLAVIC_RULERS },
 }
 
-/** Most words a written-out day has (`vingt et un`). */
-const LONGEST_DAY = 3
+/** Most words a written-out number has (`vingt et un`, `vinte e tres`). */
+const LONGEST_NUMBER = 3
 
 const monthsByLanguage = new Map<Language, ReadonlySet<string>>()
 
@@ -154,7 +164,7 @@ export function otherNumeral(text: string, profile: CountryProfile): string | un
         if (n !== undefined)
           return replaced(end - 1, 1, dates.days[n - 1]!)
         // The longest first: `vingt deux` is not `deux`.
-        for (let length = Math.min(LONGEST_DAY, end); length > 0; length--) {
+        for (let length = Math.min(LONGEST_NUMBER, end); length > 0; length--) {
           const day = dates.days.indexOf(words.slice(end - length, end).join(' '))
           if (day >= 0)
             return replaced(end - length, length, dates.otherwise(day + 1))
@@ -165,9 +175,11 @@ export function otherNumeral(text: string, profile: CountryProfile): string | un
         const n = words[i] === 'i' && titles && !titles.has(words[i - 2] ?? '') ? undefined : dayOf(words[i])
         if (n !== undefined && ordinals[n - 1])
           return replaced(i, 1, ordinals[n - 1]!)
-        const spelled = ordinals.indexOf(words[i]!)
-        if (spelled >= 0)
-          return replaced(i, 1, romanOf(spelled + 1))
+        for (let length = Math.min(LONGEST_NUMBER, words.length - i); length > 0; length--) {
+          const spelled = ordinals.indexOf(words.slice(i, i + length).join(' '))
+          if (spelled >= 0)
+            return replaced(i, length, romanOf(spelled + 1))
+        }
       }
     }
   }

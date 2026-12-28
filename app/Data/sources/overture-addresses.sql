@@ -59,6 +59,13 @@
 -- Cologne puts the letters of its district behind a name that several have (`Germaniastr. Po` in Porz, 24,000 rows on
 -- 600 streets), and Aurich and its neighbours put them between dashes (`Esenser Postweg-Df-`). Nobody writes them (#375).
 --
+-- Four towns of the Wesermarsch cut a street in parts by its house numbers, `Jader Straße (27-59,26-46)`, and give
+-- each house the part it is in. Lübeck's courts have their gate's number behind the street, and the house's own in
+-- `number`: `Rosenstraße 25/` and 3 is Rosenstraße 25/3 (#405).
+--
+-- Some records of Poland, France and Italy have the type or title twice (`Plac Plac Wojska Polskiego`), and Serbia
+-- has `NAZIV ULICE NIJE UPISAN` where no street name is recorded.
+--
 -- Austria gives a plot without a house number the number of its parcel (`GNR 4600/3`), or says what it is near
 -- (`neben 11d`): 18,700 rows with a street and no number.
 --
@@ -114,12 +121,22 @@
 --
 -- Overture carries no point placement and no lifecycle, so every row is `unknown` and not retired.
 WITH source AS (
-  SELECT * REPLACE (CASE WHEN ca_route.route <> '' THEN ca_route.name || ' ' || ca_route.type WHEN fi_house THEN fi.name ELSE street END AS street,
-      CASE WHEN fi_house THEN replace(fi.house, ' ', '') ELSE number END AS number),
+  SELECT * REPLACE (CASE WHEN ca_route.route <> '' THEN ca_route.name || ' ' || ca_route.type WHEN fi_house THEN fi.name
+        WHEN court.name <> '' THEN court.name
+        WHEN parted.name <> '' AND regexp_extract(trim(number), '^\d+')::INTEGER BETWEEN list_min(part_numbers) AND list_max(part_numbers) THEN parted.name
+        WHEN country = 'RS' AND trim(street) ILIKE 'naziv ulice nije upisan' THEN NULL
+        WHEN country IN ('PL', 'FR', 'IT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione)$', 'i')
+          AND lower(split_part(trim(street), ' ', 1)) = lower(split_part(trim(street), ' ', 2)) AND split_part(trim(street), ' ', 3) <> ''
+        THEN substr(trim(street), length(split_part(trim(street), ' ', 1)) + 2)
+        ELSE street END AS street,
+      CASE WHEN fi_house THEN replace(fi.house, ' ', '') WHEN court.name <> '' THEN court.house || '/' || trim(number) ELSE number END AS number),
     CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
   FROM (SELECT *, CASE WHEN country = 'FI' THEN regexp_extract(trim(street), '^(\D*\p{L}{4,}) (\d{1,4} ?[A-Za-z]?)$', ['name', 'house']) END AS fi,
     coalesce(country = 'FI' AND struct_extract(fi, 'house') <> '' AND (coalesce(trim(number), '') = '' OR lower(replace(number, ' ', '')) = lower(replace(struct_extract(fi, 'house'), ' ', ''))), false) AS fi_house,
     CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route,
+    CASE WHEN country = 'DE' AND regexp_matches(trim(number), '^\d') THEN regexp_extract(trim(street), '^(.*\p{L}\.?) (\d+[a-z]?)/$', ['name', 'house']) END AS court,
+    CASE WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{1,4}\D?') AND contains(street, '-') THEN regexp_extract(trim(street), '^(\D*\p{L}\.?) ?\(?(\d+[a-z]?(?:-\d+[a-z]?)?(?:, ?\d+[a-z]?(?:-\d+[a-z]?)?)*)\)?$', ['name', 'numbers']) END AS parted,
+    CASE WHEN struct_extract(parted, 'numbers') <> '' THEN list_transform(regexp_extract_all(struct_extract(parted, 'numbers'), '\d+'), lambda n: n::INTEGER) END AS part_numbers,
     -- 21,000 rows have no town and the province where it would be (`NS`).
     country = 'CA' AND len(address_levels) = 2 AND nullif(trim(address_levels[1].value), '') IS NULL AND regexp_matches(trim(address_levels[2].value), '^(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$') AS ca_no_town FROM read_parquet({{input}}))
   WHERE country = {{country}}
@@ -310,7 +327,7 @@ SELECT
     THEN nullif(regexp_replace(trim(street), '^(.*\S) \p{Lu}\p{Ll}$', '\1'), '')
     WHEN country = 'DE' THEN nullif(regexp_replace(trim(street), '^(.*[^\s-]) *-\p{Lu}\p{Ll}-$', '\1'), '')
     WHEN country = 'US' THEN nullif(array_to_string(us_words, ' '), '')
-    WHEN country = 'BE' THEN nullif(regexp_replace(trim(street), ' ?\([A-Z]{2}\)$', ''), '')
+    WHEN country = 'BE' THEN nullif(regexp_replace(trim(street), ' ?\([A-Z]{2,3}\)$', ''), '')
     WHEN country = 'MX' THEN nullif(regexp_replace(regexp_replace(coalesce(mx_street, mx_register), '(\p{L})\(', '\1 ('), '(\p{Lu}{2})0(\p{Lu}| |$)', '\1O\2', 'g'), '')
     WHEN country = 'CA' AND regexp_matches(trim(street), '^\D*\p{L} \d+[A-Za-z]? (RD|LINE|HWY)( [NSEW]{1,2})?$')
       AND NOT regexp_matches(trim(street), '\b(No|Number|Line|Road|Rd|Street|St|Route|Rte|Highway|Hwy|Old|Trunk|Rang|Firelane|Fire) \d+[A-Z]? [A-Z]+( [NSEW]{1,2})?$', 'i')

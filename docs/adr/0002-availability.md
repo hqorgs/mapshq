@@ -126,5 +126,8 @@ only (accounts, billing, and dashboard remain on the `us-east-1` primary):
   `PublishReleaseJob` drive it (`app/Data/remoteBox.ts`): this box in process, each replica over
   its signed `/api/internal/release/*` routes, where the prepare runs as a queued job the
   primary polls.
-- **Monthly cost delta:** ~\$88/month (`app/Support/capacity.ts` `EU_REPLICA_COST_USD`: m7g.large
-  compute + 30 GB gp3 + Cloudflare Load Balancing geo-steering + cross-region artifact transfer).
+- **Monthly cost delta:** about \$182 on demand (`app/Support/capacity.ts` `EU_REPLICA_COST_USD`):
+  `m7g.xlarge` \$143, 100 GB gp3 \$10, public address \$4, Cloudflare Load Balancing with
+  geo-steering \$20, transfer between regions \$5. Until 27 December this said \$88 for an
+  `m7g.large` with 30 GB of disk. Measured since, that is too small: a refresh takes Typesense to
+  5.4 GB beside 5.6 GB of address files, and two releases take 37 GB of disk.
