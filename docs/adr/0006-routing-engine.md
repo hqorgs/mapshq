@@ -89,13 +89,18 @@ figure for the same region after the slash.
 - **No answer.** 4 of 296 routes found no way in each region, and 1 of 60 matrices in Germany was
   refused for its memory use, which is fixed since
   (https://github.com/zig-utils/zig-routing/issues/290).
-- **Matrices are from before the new tables.** The version measured above searched every pair. The
-  next one keeps tables between nested cells of streets, and on Denmark, with four threads, it fills
-  50x50 in 8 to 13 ms instead of 105 to 998, and 1000x1000 in 0.3 s
+- **Matrices now use tables between nested cells of streets** instead of searching every pair
   ([design and numbers](https://github.com/zig-utils/zig-routing/blob/feat/cells/docs/design/matrix-cells.md)).
-  Germany follows. Tables take memory for each set of options: 50 MB on Denmark.
-- **Isochrones are slower than Valhalla's in Germany**, 1.9 s against 0.8 s. The same tables are planned
-  for them (https://github.com/zig-utils/zig-routing/issues/262).
+  On Germany's graph, car: 25x25 in 13 to 122 ms, 50x50 in 90 to 178 ms, 200x200 in 1.65 s. A
+  1000x1000 matrix takes 101 s there, twenty times over the target, because the cells barely shrink
+  in size above the lowest two levels at this scale
+  ([zig-routing#302](https://github.com/zig-utils/zig-routing/issues/302)). MapsHQ's own limits stay
+  well under that size, but the bug needs fixing before a request could ever reach it.
+  Tables take memory for each set of options: 50 MB on Denmark.
+- **Isochrones now use the same tables**, and on California through the server they answer in 126 ms
+  at the median and 768 ms at the slowest 5%, against Valhalla's 1.9 s for the same region
+  (https://github.com/zig-utils/zig-routing/issues/262). Germany through the server is still to be
+  measured with these.
 - **Memory.** At the end the server held 0.7 GB of its own at most and 6.4 GB of the graph.
 - **Size for North America and Europe.** The extracts are 19.6 GB and 35.8 GB, and a graph is 1.8 to 2.1
   times its extract. That is 100 to 116 GB, and the volume holds two.
