@@ -22,7 +22,9 @@
  * the points of the street's houses (`HOUSE_STREET_M`) or of a street without
  * any (`BARE_STREET_M`: a street source may give one point for all of it), or
  * by how far the road reaches, where its register says so (Britain, #409). It
- * never makes a street, a town or a postcode. Where that street has a house
+ * never makes a street, a town or a postcode. One without the kind of street
+ * (`Pólvora 10`) belongs to the only street near of that name, `Privada
+ * Pólvora`, where that is as good (`bareStreetKey`). Where that street has a house
  * from a register within `HOUSE_STREET_M` the register speaks, and the
  * business only tells how well the two agree. A country where fewer than
  * `AGREEING_SHARE` of `COMPARED_AT_LEAST` known houses lie within `AGREEING_M`
@@ -57,7 +59,7 @@ import { HELD_OUT } from './bench/recall'
 import { profileFor } from '../Search/profiles'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
-import { looseAmericanKey, looseStreetKey } from './LooseStreets'
+import { bareStreetKey, looseAmericanKey, looseStreetKey } from './LooseStreets'
 import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
 import { EXTENTS_SOURCE } from './sources/os-open-names'
@@ -65,7 +67,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { usStreetMatcher } from './TigerRanges'
 
 /** Bump when the output changes for the same input. */
-export const BUSINESS_HOUSES_VERSION = 5
+export const BUSINESS_HOUSES_VERSION = 6
 
 /** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
 export const HOUSE_STREET_M = 300
@@ -215,25 +217,34 @@ export function joinBusinessesSql(input: { staged: string, register?: string, ad
   return `
 -- One line has several readings where its street and town run together; the first that is a street near is the one.
 CREATE TEMP TABLE s AS SELECT row_number() OVER (ORDER BY street, number, lat, lon) AS line, 0 AS reading, number, street, lat, lon, false AS official FROM read_parquet(${quoteSql(input.staged)})${register};
-CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR'});
-CREATE TEMP TABLE b AS SELECT row_number() OVER (ORDER BY s.street, s.number, s.lat, s.lon, s.line) AS k, s.line, s.reading, s.official, s.number, m.street_match, s.lat, s.lon, ${cell('s.lat', 's.lon')}
+CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR', bare: 'VARCHAR'});
+CREATE TEMP TABLE b AS SELECT row_number() OVER (ORDER BY s.street, s.number, s.lat, s.lon, s.line) AS k, s.line, s.reading, s.official, s.number, m.street_match, m.bare <> '' AND m.bare = m.street_match AS kindless, s.lat, s.lon, ${cell('s.lat', 's.lon')}
   FROM s JOIN m ON m.street = s.street WHERE m.street_match <> '';
-CREATE TEMP TABLE h AS SELECT a.street_id, m.street_match, upper(replace(a.house_number, ' ', '')) AS number, a.lat_e6 / 1e6 AS lat, a.lng_e6 / 1e6 AS lon
-  FROM read_parquet(${quoteSql(input.addresses)}) a JOIN m ON m.street = a.street SEMI JOIN b ON b.street_match = m.street_match;
+-- The names of the streets asked for, and of those a business without the kind of street may mean.
+CREATE TEMP TABLE asked AS SELECT * FROM m WHERE street_match IN (SELECT street_match FROM b) OR (bare <> '' AND bare IN (SELECT street_match FROM b WHERE kindless));
+CREATE TEMP TABLE h AS SELECT a.street_id, m.street_match, m.bare, upper(replace(a.house_number, ' ', '')) AS number, a.lat_e6 / 1e6 AS lat, a.lng_e6 / 1e6 AS lon
+  FROM read_parquet(${quoteSql(input.addresses)}) a JOIN asked m ON m.street = a.street;
 -- A register's 12A or 5-7 is a 12 or a 5 as well, and a Czech or Slovak 1234/5 is written 5, 1234 or both.
 CREATE TEMP TABLE written AS SELECT street_id, lat, lon, unnest(list_distinct(list_filter([number, regexp_extract(number, '^\\d+')]${input.twoNumbers ? ` || [regexp_extract(number, '/(.+)$', 1), regexp_extract(number, '/(\\d+)', 1)]` : ''}, lambda n: n <> ''))) AS number FROM h;
 -- The points a street is found by, one for each 50 metres or so.
 CREATE TEMP TABLE p AS
   SELECT *, ${cell('lat', 'lon')} FROM (
-    SELECT street_id, street_match, true AS housed, avg(lat) AS lat, avg(lon) AS lon FROM h GROUP BY street_id, street_match, floor(lat * 2000), floor(lon * 2000)
+    SELECT street_id, street_match, bare, true AS housed, avg(lat) AS lat, avg(lon) AS lon FROM h GROUP BY street_id, street_match, bare, floor(lat * 2000), floor(lon * 2000)
     UNION ALL
-    SELECT o.street_id, m.street_match, false, o.lat_e6 / 1e6, o.lng_e6 / 1e6 FROM read_parquet(${quoteSql(input.streetOnly)}) o JOIN m ON m.street = o.street SEMI JOIN b ON b.street_match = m.street_match${input.extents ? ` ANTI JOIN read_parquet(${quoteSql(input.extents)}) x ON o.source_slug = ${quoteSql(EXTENTS_SOURCE)} AND x.id = o.source_id AND x.south IS NOT NULL` : ''});
+    SELECT o.street_id, m.street_match, m.bare, false, o.lat_e6 / 1e6, o.lng_e6 / 1e6 FROM read_parquet(${quoteSql(input.streetOnly)}) o JOIN asked m ON m.street = o.street${input.extents ? ` ANTI JOIN read_parquet(${quoteSql(input.extents)}) x ON o.source_slug = ${quoteSql(EXTENTS_SOURCE)} AND x.id = o.source_id AND x.south IS NOT NULL` : ''});
 CREATE TEMP TABLE near AS
   SELECT c.k, p.street_id, min(d) AS d, min(d) AS mid_d, min(d) FILTER (housed) AS house_d
   FROM (SELECT k, street_match, lat, lon, cy + cell // 3 - 1 AS cy, cx + cell % 3 - 1 AS cx FROM (SELECT *, unnest(range(9)) AS cell FROM b)) c
   JOIN p ON p.street_match = c.street_match AND p.cy = c.cy AND p.cx = c.cx, LATERAL (SELECT ${metres('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d)
   WHERE d <= CASE WHEN housed THEN ${HOUSE_STREET_M} ELSE ${BARE_STREET_M} END
   GROUP BY c.k, p.street_id;${input.extents ? extentsSql(input.extents, input.streetOnly) : ''}
+-- A business that names no kind of street, on no street of its key: the one street of that name near, if it is one.
+INSERT INTO near
+  SELECT k, arg_min(street_id, d) FILTER (housed), min(d) FILTER (housed), min(d) FILTER (housed), min(d) FILTER (housed)
+  FROM (SELECT k, street_match, lat, lon, cy + cell // 3 - 1 AS cy, cx + cell % 3 - 1 AS cx FROM (SELECT *, unnest(range(9)) AS cell FROM b WHERE kindless AND line NOT IN (SELECT line FROM b SEMI JOIN near USING (k)))) c
+  JOIN p ON p.bare = c.street_match AND p.cy = c.cy AND p.cx = c.cx, LATERAL (SELECT ${metres('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d)
+  WHERE d <= ${BARE_STREET_M}
+  GROUP BY k HAVING count(DISTINCT p.street_match) = 1 AND min(d) FILTER (housed) <= ${HOUSE_STREET_M};
 CREATE TEMP TABLE placed AS
   SELECT b.k, b.line, b.official, b.number, b.lat, b.lon, n.street_id, n.house_d IS NOT NULL AS covered
   FROM (SELECT k, arg_min({'street_id': street_id, 'house_d': house_d}, (d, mid_d, street_id)) AS n FROM near GROUP BY k) JOIN b USING (k)
@@ -313,8 +324,9 @@ export async function buildBusinessHouses(options: { buildDir: string, country: 
     const names = [...listed, addresses, streetOnly].map(file => `SELECT street FROM read_parquet(${quoteSql(file)})`).join(' UNION ')
     for await (const row of duckdbRows<{ street: string }>(`SELECT DISTINCT street FROM (${names}) WHERE street IS NOT NULL AND street <> ''`)) {
       const key = matchKey(row.street)
-      if (wanted.has(key))
-        writer.write(`${JSON.stringify({ street: row.street, street_match: key })}\n`)
+      const bare = bareStreetKey(country, key)
+      if (wanted.has(key) || (bare !== '' && wanted.has(bare)))
+        writer.write(`${JSON.stringify({ street: row.street, street_match: key, bare })}\n`)
     }
   }
   finally {
