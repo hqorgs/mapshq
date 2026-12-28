@@ -15,12 +15,13 @@ jobs:
       - uses: pantry-pm/pantry/packages/action@main
         with:
           install: 'false'
-          packages: protobuf.dev@34.1.0 abseil.io@20250127.2 zlib.net lz4.org curl.se sqlite.org gaia-gis.it/libspatialite libgeos.org luajit.org github.com/kevinkreiser/prime_server zeromq.org zeromq.org/czmq python.org gaia-gis.it/spatialite-tools info-zip.org/unzip boost.org cmake.org freedesktop.org/pkg-config
+          packages: protobuf.dev@34.1.0 abseil.io@20250127.2 zlib.net lz4.org curl.se gaia-gis.it/libspatialite libgeos.org luajit.org github.com/kevinkreiser/prime_server zeromq.org zeromq.org/czmq python.org gaia-gis.it/spatialite-tools info-zip.org/unzip boost.org cmake.org freedesktop.org/pkg-config
       # The recipes' own steps, with the dependencies Pantry has just installed.
       - run: |
           set -eo pipefail; P=$GITHUB_WORKSPACE/pantry; O=$HOME/out; J=$(nproc)
           dirs() { find -L $P -maxdepth 7 -type d -path "*$1" 2>/dev/null | grep -E '/v[0-9][^/]*'"$1"'$' | awk -F'/v[0-9]' '{k=$1} !(k in s){s[k]=1; print}' | paste -sd: -; }
           export LD_LIBRARY_PATH=$(dirs /lib) PKG_CONFIG_PATH=$(dirs /lib/pkgconfig); PRE=$(echo "$LD_LIBRARY_PATH" | tr ':' '\n' | sed 's#/lib$##' | paste -sd';' -)
+          export CPATH=$(dirs /include) LIBRARY_PATH=$LD_LIBRARY_PATH
           sudo apt-get install -y -q libunwind-dev libbsd-dev >/dev/null   # present, so that switching them off is what counts
           curl -fsSL https://github.com/zeromq/libzmq/releases/download/v4.3.5/zeromq-4.3.5.tar.gz | tar xz
           (cd zeromq-4.3.5 && ./configure --disable-Werror --disable-debug --prefix=$O/zmq --without-docs --disable-curve --disable-libunwind --disable-libbsd >/dev/null && make -j$J install >/dev/null)
