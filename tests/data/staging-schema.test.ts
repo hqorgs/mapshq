@@ -106,12 +106,12 @@ describe('staging schema (#21)', () => {
     const at = (id: string, street: string): Row => [id, 'MX', street, '5', ['Chihuahua', 'Delicias'], 'mx/test', -105.47, 28.19]
     await writeOverture(file, [
       at('m1', 'CALLE NINGUNO'), at('m2', 'OTRO SIN REFERENCIA'), at('m3', 'RASGO ARROYO'), at('m4', 'CALLE SN'), at('m5', 'PEATONAL CERRADA NINGUNO'),
-      at('m6', 'OTRO CARRETERA NACIONAL'), at('m7', 'CALLE NO REELECCIÓN'), at('m8', 'CIRCUITO SN ANTONIO'),
+      at('m6', 'OTRO CARRETERA NACIONAL'), at('m7', 'CALLE NO REELECCIÓN'), at('m8', 'CIRCUITO SN ANTONIO'), at('m9', 'PRIVADA SIN NOMBRE 736'),
     ])
     const dir = join(root, 'build-nameless')
     const mx = { ...mapping, sourceSlugs: () => [{ pattern: 'mx/*', slug: 'overture-mx' }] }
     const { report } = await stageCountry({ ...base, mapping: mx, country: 'MX', buildDir: dir, input: file })
-    expect(report.dropped.nameless_street).toBe(5)
+    expect(report.dropped.nameless_street).toBe(6)
     const streets = await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM '${stagedFile(dir, 'MX', 'overture-addresses')}' ORDER BY source_id`))
     expect(streets.map(row => row.street)).toEqual(['CARRETERA NACIONAL', 'CALLE NO REELECCIÓN', 'CIRCUITO SN ANTONIO'])
     const codes = await Array.fromAsync(duckdbRows<{ code: string, locality: string, region: string, source_slug: string }>(`SELECT code, locality, region, source_slug FROM read_parquet('${report.postcodes!.file}', hive_partitioning = false)`))
