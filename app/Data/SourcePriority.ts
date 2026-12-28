@@ -32,11 +32,17 @@ export const PROVIDER_RANK: Readonly<Record<string, number>> = {
   osm: 7,
 }
 
+let cachedSlugRank: ReadonlyMap<string, number> | undefined
+
 /**
  * Sources that rank otherwise than their provider: a business's own address is
  * published by Overture as its registers are, but is no register (#396).
+ * Resolved lazily to avoid a module-init cycle with `business-streets.ts`.
  */
-export const SLUG_RANK: ReadonlyMap<string, number> = new Map(BUSINESS_STREET_SLUGS.map(slug => [slug, 4]))
+export function slugRank(slug: string): number | undefined {
+  cachedSlugRank ??= new Map(BUSINESS_STREET_SLUGS.map(s => [s, 4]))
+  return cachedSlugRank.get(slug)
+}
 
 /** Lower is better. */
 export const PLACEMENT_RANK: Readonly<Record<string, number>> = {
@@ -90,7 +96,7 @@ export function sourceTable(sources: readonly SourceInfo[]): SourceTable {
     const provider = PROVIDER_RANK[s.provider]
     if (provider === undefined)
       throw new Error(`No source priority for provider ${s.provider} (${s.slug}); add it to app/Data/SourcePriority.ts`)
-    rank.set(s.slug, SLUG_RANK.get(s.slug) ?? provider)
+    rank.set(s.slug, slugRank(s.slug) ?? provider)
     cut.set(s.slug, SEPARATE_PROVIDERS.has(s.provider) ? s.slug : 'merged')
   }
   return { rank, cut }
