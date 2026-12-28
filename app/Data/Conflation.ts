@@ -73,7 +73,7 @@ import { freshWriter } from './sink'
  * 13: a register's address wins over the same one of a business, #396;
  * 14: a Canadian county gives way to the town of the postcode, #316;
  * 15: a US address takes the ZIP code of the Census area it lies in, and a row without a region its neighbour's, #407;
- * 16: `post_town` writes McDonough, not `Mcdonough`, #374).
+ * 16: `post_town` writes McDonough, not `Mcdonough`, #374, and a town has the postcodes its businesses give, #378).
  */
 export const CONFLATION_VERSION = 16
 

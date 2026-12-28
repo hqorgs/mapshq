@@ -37,6 +37,13 @@ describe('house numbers in real addresses (#411)', () => {
     })
   }
 
+  it('reads a flat alone in every country that numbers its roads', () => {
+    for (const country of ['US', 'CA', 'MX']) {
+      for (const typed of ['apt 4b', 'apt', '4b', '#4', 'ste', 'entre', 'unit 5,', 'n2676'])
+        expect(() => buildHypotheses(typed, { countries: [country] })).not.toThrow()
+    }
+  })
+
   it('writes out the words Romania, Hungary, Greece and the United States shorten', () => {
     expect(otherSpellings('str sf ioan romanul dorohoi', 'RO', false)[0]).toBe('str sfantul ioan romanul dorohoi')
     expect(otherSpellings('str sf varvara moldova noua', 'RO', false)).toContain('str sfanta varvara moldova noua')

@@ -142,14 +142,17 @@ const MAX_KIND_WORDS = 6
  * (#298, #411).
  */
 export function streetsOwnNumber(tokens: ReadonlyArray<Pick<Token, 'text' | 'segment'>>, from: number, profile: CountryProfile): number {
+  const type = tokens[from]
+  // A query that is only a flat, `apt 4b`, leaves no word for the street.
+  if (!type)
+    return -1
   const isKind = ROAD_KINDS[profile.code]
   if (isKind) {
-    const at = tokens.findIndex((token, i) => i > from && i <= from + MAX_KIND_WORDS && token.segment === tokens[from]!.segment && /^\d{1,4}[a-z]?$/.test(token.text))
+    const at = tokens.findIndex((token, i) => i > from && i <= from + MAX_KIND_WORDS && token.segment === type.segment && /^\d{1,4}[a-z]?$/.test(token.text))
     return at > 0 && isKind(tokens.slice(from, at).map(({ text }) => profile.streetTypes.get(text) ?? text)) ? at : -1
   }
-  const type = tokens[from]
   const number = tokens[from + 1]
-  return profile.numberedStreets && type && number && number.segment === type.segment && /^\d/.test(number.text)
+  return profile.numberedStreets && number && number.segment === type.segment && /^\d/.test(number.text)
     && (profile.streetTypes.has(type.text) || profile.openingTypes.has(type.text))
     ? from + 1
     : -1
