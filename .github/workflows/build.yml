@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     steps:
@@ -22,6 +22,8 @@ jobs:
           dirs() { find -L $P -maxdepth 7 -type d -path "*$1" 2>/dev/null | grep -E '/v[0-9][^/]*'"$1"'$' | awk -F'/v[0-9]' '{k=$1} !(k in s){s[k]=1; print}' | paste -sd: -; }
           export LD_LIBRARY_PATH=$(dirs /lib) PKG_CONFIG_PATH=$(dirs /lib/pkgconfig); PRE=$(echo "$LD_LIBRARY_PATH" | tr ':' '\n' | sed 's#/lib$##' | paste -sd';' -)
           export CPATH=$(dirs /include) LIBRARY_PATH=$LD_LIBRARY_PATH
+          A=$([ $(uname -m) = x86_64 ] && echo x86-64 || echo arm64); mkdir $HOME/old; curl -fsSL https://registry.pantry.dev/binaries/github.com/valhalla/valhalla/3.9.0/linux-$A/github.com-valhalla-valhalla-3.9.0.tar.gz | tar xz -C $HOME/old
+          echo "the published 3.9.0:"; ldd $HOME/old/bin/valhalla_service | grep -E "not found" || true; $HOME/old/bin/valhalla_service --version 2>&1 | tail -2 || true
           sudo apt-get install -y -q libunwind-dev libbsd-dev >/dev/null   # present, so that switching them off is what counts
           curl -fsSL https://github.com/zeromq/libzmq/releases/download/v4.3.5/zeromq-4.3.5.tar.gz | tar xz
           (cd zeromq-4.3.5 && ./configure --disable-Werror --disable-debug --prefix=$O/zmq --without-docs --disable-curve --disable-libunwind --disable-libbsd >/dev/null && make -j$J install >/dev/null)
@@ -31,7 +33,7 @@ jobs:
           git submodule update -q --init --recursive --depth 1 third_party/rapidjson third_party/dirent third_party/date third_party/libosmium third_party/protozero third_party/microtar third_party/cpp-statsd-client third_party/cxxopts third_party/just_gtfs third_party/tz third_party/unordered_dense third_party/vtzero third_party/flatbush
           sed -i.orig 's/message(FATAL_ERROR "spatialite-tools not found/message(WARNING "spatialite-tools not found/' CMakeLists.txt
           SQ=$(ls -d $P/sqlite.org/v3.* | head -1); AB=$P/abseil.io/v20250127.2
-          export LDFLAGS="${LDFLAGS:-} -Wl,--as-needed -Wl,-rpath-link,$LD_LIBRARY_PATH"
+          export LDFLAGS="${LDFLAGS:-} -Wl,--as-needed -Wl,--allow-shlib-undefined -Wl,-rpath-link,$LD_LIBRARY_PATH"
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$O/valhalla -DCMAKE_INSTALL_LIBDIR=lib "-DCMAKE_PREFIX_PATH=$PRE" -Dabsl_DIR=$AB/lib/cmake/absl -DSQLITE3_INCLUDE_DIR=$SQ/include -DSQLITE3_LIBRARY=$SQ/lib/libsqlite3.so -DENABLE_TESTS=OFF -DENABLE_BENCHMARKS=OFF -DENABLE_PYTHON_BINDINGS=OFF -DENABLE_NODE_BINDINGS=OFF -DENABLE_CCACHE=OFF -DENABLE_GEOTIFF=OFF -DENABLE_SINGLE_FILES_WERROR=OFF -DENABLE_SERVICES=ON -DENABLE_DATA_TOOLS=ON -DENABLE_TOOLS=ON -DENABLE_HTTP=ON | tail -15
           cmake --build build --parallel $J | grep -E "error|Error|100%" | tail -5; cmake --install build >/dev/null
           export LD_LIBRARY_PATH=$O/zmq/lib:$LD_LIBRARY_PATH PATH=$O/valhalla/bin:$PATH
