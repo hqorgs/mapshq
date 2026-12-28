@@ -75,7 +75,8 @@ function town(col: 'locality' | 'postal_city'): string {
     ['(\\p{Ll})0(\\p{Ll}|$)', '\\1o\\2'],
   ]
   const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `CASE WHEN ${endsWithState(col)} THEN rtrim(left(trim(${col}), -3), ',. ') WHEN regexp_matches(${col}, '^Mc\\p{Ll}{3}') THEN upper(${col}) ELSE trim(${col}) END`)
-  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt|cdp|area|unincorporated|boro)$|^mc\\p{L}{3}|^o ?fallon$', 'i') OR (${endsWithState(col)}) THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
+  // A row's own state alone is no town: `IN`, Indiana.
+  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') OR (length(region) = 2 AND upper(trim(${col})) = upper(region)) THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt|cdp|area|unincorporated|boro)$|^mc\\p{L}{3}|^o ?fallon$', 'i') OR (${endsWithState(col)}) THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
 }
 
 /** The columns of a staged row to replace, for `SELECT * REPLACE (…)`; empty for every other country. */
