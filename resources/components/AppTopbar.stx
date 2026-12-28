@@ -117,7 +117,7 @@ useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
           @endif
         </div>
         <div class="py-1">
-          <DropdownItem as="a" href="/dashboard/account" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Account</DropdownItem>
+          <DropdownItem as="a" href="/dashboard/settings/profile" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Account</DropdownItem>
           @if(area === 'admin')
             <DropdownItem as="a" href="/dashboard" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Customer dashboard</DropdownItem>
           @endif

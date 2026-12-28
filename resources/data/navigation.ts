@@ -132,7 +132,7 @@ export const docsGroups: NavGroup[] = [
     links: [
       { label: 'Introduction', href: '/docs' },
       { label: 'Quickstart', href: '/docs/quickstart' },
-      { label: 'Authentication', href: '/docs/authentication' },
+      { label: 'Authentication', href: '/docs/concepts/keys' },
     ],
   },
   {
@@ -141,7 +141,7 @@ export const docsGroups: NavGroup[] = [
       { label: 'Suggest and retrieve', href: '/docs/api/suggest' },
       { label: 'Search and reverse', href: '/docs/api/search' },
       { label: 'Errors', href: '/docs/api/errors' },
-      { label: 'Attribution', href: '/docs/attribution' },
+      { label: 'Attribution', href: '/docs/concepts/attribution' },
     ],
   },
 ]

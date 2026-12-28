@@ -101,9 +101,6 @@ load()
         </div>
       </div>
       <p :if="switchError()" role="alert" class="px-4 py-2 text-danger text-xs">{{ switchError() }}</p>
-      <div class="py-1">
-        <DropdownItem as="a" href="/dashboard/teams/new" className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Create a team</DropdownItem>
-      </div>
     </DropdownItems>
   </Dropdown>
 </div>
