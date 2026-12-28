@@ -587,8 +587,8 @@ function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: 
     return own.length > 1 && types?.has(own[0]!) ? own.slice(1).join(' ') : name
   })
   // Looking for a place by its name costs little, and it has to lie in that region: any will do where few streets were
-  // found and none of them is named in full, as in `masti tee laeva küla`.
-  const few = streets.length > 0 && streets.length <= FEW_STREETS && !streets.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some(name => ` ${search.text} `.includes(` ${name} `)))
+  // found and none of them is named in full, as in `masti tee laeva küla`, nor any street typed (`grafton street dublin`).
+  const few = !words.some(word => types?.has(word)) && streets.length > 0 && streets.length <= FEW_STREETS && !streets.some(({ document }) => [document.name, ...(document.name_alt ?? [])].some(name => ` ${search.text} `.includes(` ${name} `)))
   const found: Array<{ town: string, region: string, misspelt?: boolean }> = []
   for (let n = Math.min(MAX_REGION_WORDS, words.length - 1); n > 0; n--) {
     const town = words.slice(0, -n).join(' ')
@@ -600,8 +600,7 @@ function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: 
         continue
     }
     const known = inRegion || streets.some(hit => hit.document.locality.includes(town)) || !!towns?.hasRegionLike(region, reading.country)
-    // `grafton st` of `grafton street dublin` is a street.
-    if (!known && (!few || town.split(' ').some(word => types?.has(word))))
+    if (!known && !few)
       continue
     if (called.some(name => ` ${name} `.includes(` ${region} `))) {
       if (known)
