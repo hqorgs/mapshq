@@ -12,6 +12,7 @@ import { foldText } from './normalize'
 import { FIRST_NAMES } from './possessiveStreets'
 import { profileFor } from './profiles'
 import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS } from './profiles/languages'
+import { shortFormsOf } from './shortWords'
 
 /**
  * First names many streets have, as they stand in a street's name, folded.
@@ -44,18 +45,49 @@ function namesOf(language: Language): ReadonlySet<string> {
   return names
 }
 
-/** What stands before a person's name in a street's, folded, and may be missing from the register's (`Avenida Alcalde Gómez Laguna`). */
+/**
+ * What stands before a person's name in a street's, folded and in full, and may be missing from the
+ * register's: `Avenida Alcalde Gómez Laguna`, `generała Władysława Andersa`. Their short forms are
+ * the ones in `shortWords.ts`.
+ */
 const TITLES: Readonly<Partial<Record<Language, readonly string[]>>> = {
-  de: ['burgermeister', 'doktor', 'dr', 'general', 'pfarrer', 'professor'],
-  es: ['alcalde', 'alcaldesa', 'arquitecto', 'capitan', 'comandante', 'doctor', 'doctora', 'dr', 'general', 'gral', 'ingeniero', 'maestro', 'obispo', 'padre', 'pintor', 'poeta', 'presidente', 'profesor'],
-  fr: ['abbe', 'capitaine', 'colonel', 'commandant', 'docteur', 'dr', 'general', 'marechal', 'president', 'professeur'],
-  it: ['cardinale', 'don', 'dottor', 'generale', 'monsignor', 'papa', 'professor'],
-  pt: ['doutor', 'dr', 'engenheiro', 'general', 'marechal', 'padre', 'poeta', 'presidente', 'professor'],
+  bg: ['doktor', 'general', 'kapitan', 'major', 'polkovnik', 'profesor'],
+  cs: ['biskupa', 'doktora', 'generala', 'inzenyra', 'kapitana', 'kardinala', 'krale', 'majora', 'marsala', 'plukovnika', 'podplukovnika', 'porucika', 'prezidenta', 'profesora'],
+  de: ['bischof', 'burgermeister', 'direktor', 'doktor', 'general', 'kaplan', 'kardinal', 'oberburgermeister', 'pastor', 'pfarrer', 'prasident', 'professor'],
+  es: ['alcalde', 'alcaldesa', 'almirante', 'arquitecto', 'capitan', 'cardenal', 'comandante', 'doctor', 'doctora', 'don', 'dona', 'general', 'ingeniero', 'licenciado', 'maestro', 'mariscal', 'obispo', 'padre', 'pintor', 'poeta', 'presidente', 'profesor', 'profesora', 'teniente'],
+  fr: ['abbe', 'amiral', 'capitaine', 'cardinal', 'chanoine', 'colonel', 'commandant', 'docteur', 'general', 'lieutenant', 'marechal', 'monseigneur', 'president', 'professeur', 'sergent'],
+  hr: ['bana', 'biskupa', 'doktora', 'generala', 'kardinala', 'kneza', 'kralja', 'nadbiskupa', 'profesora'],
+  it: ['ammiraglio', 'avvocato', 'capitano', 'cardinale', 'colonnello', 'don', 'dottor', 'generale', 'ingegner', 'maresciallo', 'monsignor', 'onorevole', 'papa', 'presidente', 'professor', 'senatore', 'tenente'],
+  lt: ['daktaro', 'generolo', 'kapitono', 'kardinolo', 'kunigo', 'profesoriaus', 'pulkininko', 'vyskupo'],
+  nl: ['burgemeester', 'doctor', 'dokter', 'dominee', 'generaal', 'kapelaan', 'monseigneur', 'pastoor', 'professor', 'wethouder'],
+  pl: ['biskupa', 'doktora', 'generala', 'hetmana', 'inzyniera', 'kapitana', 'kardynala', 'krola', 'ksiecia', 'ksiedza', 'majora', 'marszalka', 'porucznika', 'prezydenta', 'profesora', 'prymasa', 'pulkownika', 'rotmistrza'],
+  pt: ['almirante', 'bispo', 'capitao', 'cardeal', 'comandante', 'conselheiro', 'coronel', 'dom', 'dona', 'doutor', 'doutora', 'engenheiro', 'general', 'major', 'marechal', 'padre', 'poeta', 'presidente', 'professor', 'professora'],
+  ro: ['capitan', 'colonel', 'doctor', 'general', 'inginer', 'locotenent', 'maior', 'maresal', 'preot', 'profesor'],
+  sk: ['biskupa', 'doktora', 'generala', 'inziniera', 'kapitana', 'kardinala', 'krala', 'majora', 'marsala', 'plukovnika', 'porucika', 'prezidenta', 'profesora'],
+  sl: ['doktorja', 'generala', 'kapetana', 'profesorja', 'skofa'],
+  sr: ['doktora', 'generala', 'kapetana', 'kneza', 'kralja', 'majora', 'profesora', 'vojvode'],
+}
+
+const TITLES_OF = new Map<Language, ReadonlySet<string>>()
+
+/** The titles of a language, in full and shortened. A letter alone is an initial. */
+function titlesOf(language: Language): ReadonlySet<string> {
+  let titles = TITLES_OF.get(language)
+  if (!titles) {
+    const full = TITLES[language] ?? []
+    TITLES_OF.set(language, titles = new Set([...full, ...full.flatMap(title => shortFormsOf(title, language)).filter(short => short.length > 1)]))
+  }
+  return titles
+}
+
+/** Whether `word` stands before a person's name in one of the languages: `generala`, `ks`. */
+export function isTitle(word: string, languages: readonly Language[]): boolean {
+  return languages.some(language => titlesOf(language).has(word))
 }
 
 /** Whether `word` is a first name or a title, which a register may leave out before the name that tells the street. */
 export function isBeforeFamilyName(word: string, languages: readonly Language[]): boolean {
-  return isGivenName(word, languages) || languages.some(language => TITLES[language]?.includes(word))
+  return isGivenName(word, languages) || isTitle(word, languages)
 }
 
 /** Whether `word` is a first name many streets have, in one of the languages. */
@@ -76,8 +108,10 @@ export interface OtherName {
   family: readonly string[]
   /** Letters typed for a first name: the street has a word that starts with each. */
   initials: readonly string[]
-  /** First names left out of `text`. */
+  /** First names and titles left out of `text`. */
   without: number
+  /** Whether the street may have this word though nobody typed it: a first name, where only a title was typed. */
+  mayHave?: (word: string) => boolean
 }
 
 const isName = (word: string | undefined): word is string => !!word && /^\p{L}+$/u.test(word)
@@ -100,7 +134,8 @@ function firstNamePlaces(words: readonly string[], profile: CountryProfile): num
 
 /**
  * How else the register may have the first names in `text`: as initials, in
- * full where only the letter was typed, or not at all.
+ * full where only the letter was typed, or not at all. Nor may it have the
+ * title typed: `generała Władysława Andersa` is Władysława Andersa in Koszalin.
  */
 export function otherNames(text: string, country: string): OtherName[] {
   const profile = profileFor(country)
@@ -121,7 +156,7 @@ export function otherNames(text: string, country: string): OtherName[] {
   const full = [...new Set([...known, ...firstNamePlaces(words, profile)])]
     .filter(i => isName(words[i]) && words[i]!.length >= MIN_FAMILY_NAME && !types.has(words[i]!) && !links.has(words[i]!) && family(i))
   const found: OtherName[] = []
-  const add = (places: readonly number[], spelled: (word: string) => string[], rest: Pick<OtherName, 'initials' | 'without'>): void => {
+  const add = (places: readonly number[], spelled: (word: string) => string[], rest: Omit<OtherName, 'text' | 'family'>): void => {
     const last = Math.max(...places)
     found.push({ text: words.flatMap((word, i) => places.includes(i) ? spelled(word) : [word]).join(' '), family: [family(last)!], ...rest })
   }
@@ -131,6 +166,15 @@ export function otherNames(text: string, country: string): OtherName[] {
     add(full, word => [word[0]!], { initials: [], without: 0 })
   if (known.length)
     add(known, () => [], { initials: [], without: known.length })
+  const titles = words.flatMap((word, i) => isTitle(word, languages) && !known.includes(i) && !types.has(word) && family(i) ? [i] : [])
+  if (titles.length) {
+    // `Calle del Doctor Fleming` is Calle Fleming: the small words go with the title.
+    const before = titles.flatMap((title) => {
+      const first = words.slice(0, title).findLastIndex(word => !links.has(word)) + 1
+      return Array.from({ length: title - first }, (_, i) => first + i)
+    })
+    add([...before, ...known, ...titles], () => [], { initials: [], without: known.length + titles.length, ...(known.length ? {} : { mayHave: (word: string) => isGivenName(word, languages) }) })
+  }
   return found
 }
 
@@ -138,9 +182,10 @@ export function otherNames(text: string, country: string): OtherName[] {
  * How well a street is the one typed with its first name in another form, 0
  * when it is not: it has the family name, and a word for each letter typed or
  * no first name at all, which is half as good (Corso Garibaldi for `corso g.
- * garibaldi`). Where first names are left out, none that was not typed.
+ * garibaldi`). Where first names are left out, none that was not typed: only
+ * `generała andersa` may be Władysława Andersa.
  */
-export function otherNameFits({ kind, name, name_alt }: Pick<StreetDocument, 'kind' | 'name' | 'name_alt'>, text: string, { family, initials, without }: OtherName): 0 | 0.5 | 1 {
+export function otherNameFits({ kind, name, name_alt }: Pick<StreetDocument, 'kind' | 'name' | 'name_alt'>, text: string, { family, initials, without, mayHave }: OtherName): 0 | 0.5 | 1 {
   if (kind !== 'street')
     return 0
   const typed = new Set(text.split(' '))
@@ -148,7 +193,7 @@ export function otherNameFits({ kind, name, name_alt }: Pick<StreetDocument, 'ki
     const words = form.split(' ')
     if (!family.every(word => words.includes(word)))
       return 0
-    const more = words.filter(word => !typed.has(word))
+    const more = words.filter(word => !typed.has(word) && !mayHave?.(word))
     if (!more.length)
       return without || initials.length ? 0.5 : 1
     return !without && initials.every(letter => more.some(word => word.startsWith(letter))) ? 1 : 0

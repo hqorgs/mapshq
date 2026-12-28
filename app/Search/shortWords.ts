@@ -206,3 +206,8 @@ export function spelledAsNamed(words: readonly string[], name: string, country: 
   })
   return changed ? spelled : null
 }
+
+/** How `word`, folded and in full, is shortened in a language: `ks` for księdza. */
+export function shortFormsOf(word: string, language: Language): string[] {
+  return (SHORT_WORDS[language] ?? []).filter(([, ...full]) => full.includes(word)).map(([short]) => short!)
+}
