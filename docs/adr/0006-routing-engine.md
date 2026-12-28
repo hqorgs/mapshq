@@ -89,18 +89,18 @@ figure for the same region after the slash.
 - **No answer.** 4 of 296 routes found no way in each region, and 1 of 60 matrices in Germany was
   refused for its memory use, which is fixed since
   (https://github.com/zig-utils/zig-routing/issues/290).
-- **Matrices now use tables between nested cells of streets** instead of searching every pair
+- **The table's matrices and isochrones are from before the new tables.** The next version keeps
+  tables between nested cells of streets instead of searching every pair
   ([design and numbers](https://github.com/zig-utils/zig-routing/blob/feat/cells/docs/design/matrix-cells.md)).
-  On Germany's graph, car: 25x25 in 13 to 122 ms, 50x50 in 90 to 178 ms, 200x200 in 1.65 s. A
-  1000x1000 matrix takes 101 s there, twenty times over the target, because the cells barely shrink
-  in size above the lowest two levels at this scale
-  ([zig-routing#302](https://github.com/zig-utils/zig-routing/issues/302)). MapsHQ's own limits stay
-  well under that size, but the bug needs fixing before a request could ever reach it.
-  Tables take memory for each set of options: 50 MB on Denmark.
-- **Isochrones now use the same tables**, and on California through the server they answer in 126 ms
-  at the median and 768 ms at the slowest 5%, against Valhalla's 1.9 s for the same region
-  (https://github.com/zig-utils/zig-routing/issues/262). Germany through the server is still to be
-  measured with these.
+  They are not merged yet. Tables take memory for each set of options: 50 MB on Denmark.
+- **Germany with the tables**, by car and without the server
+  ([run](https://github.com/zig-utils/zig-routing/actions/runs/52310024849), four threads): 25x25 in
+  14 to 122 ms, 50x50 in 89 to 178 ms, 200x200 in 1.65 s. MapsHQ sells at most 2,500 pairs per
+  request, which is 50x50. 1000x1000 takes 101 s, and why is still open
+  (https://github.com/zig-utils/zig-routing/issues/302).
+- **California with the tables**, through the server: matrices of 25x25 at a p95 of 570 ms instead of
+  2,374, and isochrones at 768 ms, where Valhalla took 1.9 s. Germany's isochrones, 1.9 s against
+  Valhalla's 0.8 s without the tables, are not measured with them yet.
 - **Memory.** At the end the server held 0.7 GB of its own at most and 6.4 GB of the graph.
 - **Size for North America and Europe.** The extracts are 19.6 GB and 35.8 GB, and a graph is 1.8 to 2.1
   times its extract. That is 100 to 116 GB, and the volume holds two.
