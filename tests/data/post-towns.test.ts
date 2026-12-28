@@ -1,14 +1,15 @@
+import type { DocumentRow } from '../../app/Data/Clustering'
 import type { StagingRow } from '../../app/Data/StagingSchema'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { clusterCountry, countryDocsFile } from '../../app/Data/Clustering'
+import { clusterCountry, countryDocsFile, toDocument } from '../../app/Data/Clustering'
 import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbPlan, duckdbRows } from '../../app/Data/duckdb'
 import { placedRowsSql } from '../../app/Data/MissingPlaces'
 import { buildCountryPostcodes } from '../../app/Data/Postcodes'
-import { keyTownSql, knownTown, postTownRowsSql, postTownsFile, postTownsUrl, shownTown, showsPostTown, writtenTownSql } from '../../app/Data/PostTowns'
+import { boroughsAt, keyTownSql, knownTown, postTownRowsSql, postTownsFile, postTownsUrl, shownTown, showsPostTown, writtenTownSql } from '../../app/Data/PostTowns'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { canonicalStreetKey, streetIdOfKey } from '../../app/Data/StreetKey'
@@ -145,6 +146,19 @@ describe('US post towns (#314)', () => {
     expect(town('Teton Village', 'Teton Village')).toBe('Teton Village')
     for (const kept of ['Salt Lake City', 'Charles Town', 'Queens Village', 'Panorama City', 'Doney Park'])
       expect(town(kept, 'Flagstaff')).toBe(kept)
+  })
+
+  it('finds a street of New York City by its borough, and shows it as the post writes it (#236)', () => {
+    expect(['10001', '10282', '10312', '10463', '11385', '11004', '11697', '11201'].map(zip => boroughsAt('US', [zip])))
+      .toEqual([['Manhattan'], ['Manhattan'], ['Staten Island'], ['Bronx'], ['Queens'], ['Queens'], ['Queens'], ['Brooklyn']])
+    // Nassau County, Westchester, and other countries' codes.
+    expect([boroughsAt('US', ['11001', '11580', '10801', '10504']), boroughsAt('DE', ['11201', '10001']), boroughsAt('US', [])]).toEqual([[], [], []])
+    const row = (over: Partial<DocumentRow>): DocumentRow => ({ id: '1', country: 'US', region: 'NY', locality: 'Flushing', postal_city: 'Flushing', street: 'Main Street', lat: 40.74, lon: -73.83, min_lat: 40.74, min_lon: -73.83, max_lat: 40.74, max_lon: -73.83, postcode: '11367', postcodes: ['11354', '11367'], districts: ['Queens'], n_addr: 491, locality_addresses: 30_000, source: 'nad-us', ...over }) as unknown as DocumentRow
+    expect(toDocument(row({}))).toMatchObject({ locality: ['flushing', 'queens'], d_locality: 'Flushing' })
+    // Jamaica Avenue begins in Brooklyn.
+    expect(toDocument(row({ street: 'Jamaica Avenue', locality: 'Woodhaven', postal_city: 'Woodhaven', postcodes: ['11207', '11421'] })).locality).toEqual(['woodhaven', 'brooklyn', 'queens'])
+    // Any other county still is no town.
+    expect(toDocument(row({ locality: 'Mineola', postal_city: 'Mineola', postcode: '11501', postcodes: ['11501'], districts: ['Nassau'] })).locality).toEqual(['mineola'])
   })
 
   it('writes the post office of a Norwegian address, and its municipality where it has none (#344)', async () => {

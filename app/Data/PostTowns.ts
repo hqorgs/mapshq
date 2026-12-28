@@ -107,6 +107,22 @@ const croatianTown = (name: string): string =>
  * addresses get no town from here.
  */
 const NEW_YORK_CITY = '^(10[0-4]|11[1-4]|116)'
+/**
+ * Its boroughs by ZIP code. Each is a county, which no register calls a town, and the post writes `Flushing`
+ * for Queens and `New York` for Manhattan. The rest of 110 is Nassau County's.
+ */
+const BOROUGHS: ReadonlyArray<readonly [string, RegExp]> = [
+  ['Manhattan', /^10[0-2]/],
+  ['Staten Island', /^103/],
+  ['Bronx', /^104/],
+  ['Queens', /^(?:11[134]|116|1100[45])/],
+  ['Brooklyn', /^112/],
+]
+
+/** The boroughs of New York City that a street's ZIP codes lie in: it is found by their names, and not shown with them. */
+export function boroughsAt(country: string, postcodes: readonly string[]): string[] {
+  return country === 'US' ? BOROUGHS.flatMap(([name, codes]) => postcodes.some(code => codes.test(code)) ? [name] : []) : []
+}
 
 /** The file writes McDonough, Georgia as `Mcdonough`, and Laveen, Arizona as `Laveen Annex`, its post office. Hawaii's `Mcbh Kaneohe Bay` is a base's initials. */
 const americanTown = (name: string): string => `CASE WHEN regexp_matches(trim(${name}), '^Mc\\p{Ll}{3}') THEN 'Mc' || upper(substr(trim(${name}), 3, 1)) || substr(trim(${name}), 4) ELSE nullif(regexp_replace(trim(${name}), '^(\\S+) Annex$', '\\1'), '') END`
