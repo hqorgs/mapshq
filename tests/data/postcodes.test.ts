@@ -1,12 +1,13 @@
+import type { PostcodeGroupRow } from '../../app/Data/Postcodes'
 import type { StreetImportDocument } from '../../app/Data/StreetDocument'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
-import { conflateCountry } from '../../app/Data/Conflation'
-import { duckdbExec } from '../../app/Data/duckdb'
-import { ADDRESSES_PER_UNIT, buildCountryPostcodes, canonicalPostcode, postcodeArea, postcodeId, postcodeImportance, postcodeLevel, readPostcodeUnits } from '../../app/Data/Postcodes'
+import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { ADDRESSES_PER_UNIT, buildCountryPostcodes, canonicalPostcode, postcodeArea, postcodeGroupsSql, postcodeId, postcodeImportance, postcodeLevel, readPostcodeUnits } from '../../app/Data/Postcodes'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { stagedPostcodesFile } from '../../app/Data/Staging'
 import { STAGED_POSTCODE_COLUMN_NAMES, STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
@@ -106,6 +107,19 @@ describe('postcodes (#30)', () => {
     expect(downing.lat).toBeCloseTo(51.5035, 4)
 
     expect((await buildCountryPostcodes({ buildDir: root, country: 'GB' })).skipped).toBe(true)
+  })
+
+  it('names a postcode after the town, region and source most of its addresses have, the first by name of two alike (#369)', async () => {
+    const dir = join(root, 'usual')
+    await prepare(dir, 'FR', [
+      ['a', 'Lyon', 'Rhône', '69001', 'Rue A', '1', 45.76, 4.83], ['b', 'Lyon', 'Rhône', '69001', 'Rue A', '3', 45.761, 4.831], ['c', 'Bron', 'Ain', '69001', 'Rue B', '1', 45.762, 4.832],
+      ['d', 'Vienne', 'Isère', '38200', 'Rue C', '1', 45.52, 4.87], ['e', 'Ampuis', 'Drôme', '38200', 'Rue D', '1', 45.49, 4.81],
+    ])
+    const rows = await Array.fromAsync(duckdbRows<PostcodeGroupRow>(postcodeGroupsSql(conflatedFile(dir, 'FR'))))
+    expect(rows.map(row => [row.code, row.n, row.region, row.source, row.localities])).toEqual([
+      ['38200', 2, 'Drôme', 'reg-fr', [{ name: 'Ampuis', n: 1 }, { name: 'Vienne', n: 1 }]],
+      ['69001', 3, 'Rhône', 'reg-fr', [{ name: 'Lyon', n: 2 }, { name: 'Bron', n: 1 }]],
+    ])
   })
 
   it('keeps the full code as the area where the country has no unit postcodes, prefix or not', async () => {
