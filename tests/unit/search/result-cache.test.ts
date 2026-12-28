@@ -30,6 +30,11 @@ function pipeline(over: Partial<SuggestOutcome> = {}) {
 }
 
 describe('normalizeQuery', () => {
+  it('has a comma for a line break (#440)', () => {
+    for (const q of ['Hauptstr. 5\n50667 Köln', 'Hauptstr. 5,\r\n50667 Köln\n', '\nHauptstr. 5 \n\n 50667 Köln'])
+      expect(normalizeQuery(q)).toBe('hauptstr. 5, 50667 köln')
+  })
+
   it('trims, collapses whitespace and lower-cases', () => {
     expect(normalizeQuery('  Main   St\t ')).toBe('main st')
     expect(normalizeQuery('10 DOWNING st')).toBe('10 downing st')
