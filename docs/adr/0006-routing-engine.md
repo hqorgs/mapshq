@@ -12,18 +12,21 @@
   provider in ts-maps work with it as they are. One engine covers every planned routing product:
   driving, walking and cycling profiles, time and distance matrices (#174), isochrones (#175), map
   matching (#176), optimization via its matrix (#177) and elevation (#178).
-- **Why not Valhalla.** Warm routes take 35% to 40% of the time, large matrices take fractions of a
-  second, and what MapsHQ misses can be added at the source. The price is a larger
-  graph, a longer build, and an engine that nobody has run in production yet. Because the API is
-  the same, Valhalla stays the way back.
+- **Why not Valhalla.** In Germany routes and matrices take about half of the time or less once the
+  server is warm, its own memory is a quarter of Valhalla's, and what MapsHQ misses can be added at
+  the source. The price is a larger graph, a longer build, slower first requests after a start, and
+  an engine that nobody has run in production yet. Because the API is the same, Valhalla stays the
+  way back.
 - **Why not OSRM.** It is fast per route but has no isochrones or elevation and needs a separate
   process per profile.
 - **Build on a temporary machine.** The routing graph for North America and Europe is built from
   the OSM extracts on a rented, self-terminating EC2 machine (stacksjs/ts-cloud#262, C13), the same
-  pattern as the weekly map-tile build. The artifact is one graph bundle, uploaded to S3 under
-  a versioned prefix. The build machine is removed when the job ends.
+  pattern as the weekly map-tile build. The artifact is one graph bundle with the files that speed up
+  each travel mode (`zr metrics build`), uploaded to S3 under a versioned prefix. The box does not
+  have the memory to make those files for a graph of this size. The build machine is removed when
+  the job ends.
 - **Serve on an 8 GB box.** A separate EC2 instance, `m7g.large` (Graviton, 2 vCPU, 8 GiB) with a
-  300 GB gp3 data volume, never the search box. The engine memory-maps the graph, so resident
+  400 GB gp3 data volume, never the search box. The engine memory-maps the graph, so resident
   memory is the hot working set, not the whole graph. `r7g.medium` has the same memory for less, but
   one vCPU, and every measurement below was taken with two.
 - **Installed with Pantry**, on the build machine and on the box, as every other program MapsHQ runs.
@@ -51,18 +54,18 @@ month. Storage is gp3 at $0.08 per GB-month.
 | Serving, `r7g.medium` (1 vCPU, 8 GiB) | $0.0536 an hour | $39.13 |
 | Serving fallback, `r7g.large` (2 vCPU, 16 GiB) | $0.1071 an hour | $78.18 |
 | Build machine, `r7g.4xlarge` (16 vCPU, 128 GiB) | $0.8568 an hour | only while it builds |
-| Graph volume, 300 GB | $0.08 per GB-month | $24.00 |
-| **Serving in all: `m7g.large` with 300 GB** | | **$83.57** |
+| Graph volume, 400 GB | $0.08 per GB-month | $32.00 |
+| **Serving in all: `m7g.large` with 400 GB** | | **$91.57** |
 | One build a month, 10 to 25 hours (estimate) | $0.8568 an hour | $9 to $21 |
 
-The volume holds two graphs, the one being served and the next one. The hours of a build come from
-the time per gigabyte that the runners below needed with four cores. The build machine has sixteen,
+The volume holds two graphs with their files, the one being served and the next one. The hours of a
+build come from the time per gigabyte that the runners below needed with four cores. The build machine has sixteen,
 but larger regions took longer per gigabyte, so only a real build settles this.
 
 ## Still to decide
 
-- **Go or no-go.** The measurements support renting the box: about $84 a month, and an estimated $9 to $21 for
-  each build. Nothing is rented until Chris says so.
+- **Go or no-go.** The measurements support renting the box: about $92 a month, and an estimated
+  $9 to $21 for each build. Nothing is rented until Chris says so.
 - **Rebuild cadence.** Proposed: monthly, with the address index refresh (#42), and only after the
   new graph answers a set of known routes. Weekly, like the map tiles, is possible but costs four
   times the build hours. Not accepted yet.
@@ -75,39 +78,52 @@ the page cache was emptied, warm the next ones. The box is ARM and was not measu
 
 ### zig-routing
 
-[Germany](https://github.com/zig-utils/zig-routing/actions/runs/52277068058) and
-[California](https://github.com/zig-utils/zig-routing/actions/runs/52294479131). The development
-version of that day, with one graph for all three profiles. p95 in milliseconds, with Valhalla's
-figure for the same region after the slash.
+The development version of that day, with one graph for all three profiles:
+[Germany](https://github.com/zig-utils/zig-routing/actions/runs/52390127119) and
+[California](https://github.com/zig-utils/zig-routing/actions/runs/52340879895), a few hours older.
+p95 in milliseconds, with Valhalla's figure for the same region after the slash. As with Valhalla, every
+place could be matched to any street within 2 km.
 
 | Region | Extract | Graph | Built in | Route cold | Route warm | Matrix 25x25 | Isochrone 30 min |
 |---|---|---|---|---|---|---|---|
-| California | 1.34 GB | 2.8 GB / 1.76 GB | 900 s / 292 s | 152 / 235 | 50 / 130 | 2,374 / 2,800 | 1,589 / 1,900 |
-| Germany | 4.91 GB | 8.9 GB / 5.34 GB | 8,120 s / 1,015 s | 346 / 295 | 57 / 159 | 672 / 900 | 1,912 / 800 |
+| California | 1.34 GB | 2.8 GB / 1.76 GB | 908 s / 292 s | 472 / 235 | 237 / 130 | 570 / 2,800 | 768 / 1,900 |
+| Germany | 4.91 GB | 8.9 GB / 5.34 GB | 8,120 s / 1,015 s | 495 / 295 | 72 / 159 | 301 / 900 | 1,008 / 800 |
 
-- **Passed.** The target was a p95 under 500 ms for a 500 km route, warm. It is met cold as well.
-- **No answer.** 4 of 296 routes found no way in each region, and 1 of 60 matrices in Germany was
-  refused for its memory use, which is fixed since
-  (https://github.com/zig-utils/zig-routing/issues/290).
-- **The table's matrices and isochrones are from before the new tables.** The next version keeps
-  tables between nested cells of streets instead of searching every pair
-  ([design and numbers](https://github.com/zig-utils/zig-routing/blob/feat/cells/docs/design/matrix-cells.md)).
-  They are not merged yet. Tables take memory for each set of options: 50 MB on Denmark.
-- **Germany with the tables**, by car and without the server
-  ([run](https://github.com/zig-utils/zig-routing/actions/runs/52310024849), four threads): 25x25 in
-  14 to 122 ms, 50x50 in 89 to 178 ms, 200x200 in 1.65 s. MapsHQ sells at most 2,500 pairs per
-  request, which is 50x50. The version after that searches large matrices another way: 200x200 in 0.6
-  to 0.7 s and 1000x1000 in 3.9 s, where the first needed 83 s on the same machine
+In California the server was still making its files while it answered, on the same two cores, so its
+routes are slower there than they would be otherwise. In Germany the files were made before.
+
+MapsHQ sends no such radius, so a place is matched to the street next to it. After the requests above:
+
+| Region | Route | Matrix 25x25 | 50x50, car | 50x50, foot | 200x200, car | Isochrone 30 min |
+|---|---|---|---|---|---|---|
+| California | 44 | 44 | 95 | 127 | 380 | 610 |
+| Germany | 55 | 152 | 284 | 220 | 1,481 | 479 |
+| Germany, 3 GB of memory | 319 | 235 | 346 | 258 | 1,740 | 1,918 |
+
+- **Passed.** The target was a p95 under 500 ms for a 500 km route, warm. Both regions meet it, and
+  with an empty page cache as well, if only just.
+- **Slower than Valhalla** are the first routes after a start, as more is read from the disk, and
+  isochrones in Germany with the radius of 2 km.
+- **No answer.** 4 of 296 routes found no way in Germany.
+- **Large matrices.** MapsHQ sells at most 2,500 pairs per request, which is 50x50. By itself the
+  engine fills 1000x1000 by car across Germany in 3.9 s
   (https://github.com/zig-utils/zig-routing/issues/302).
-- **California with the tables**, through the server: matrices of 25x25 at a p95 of 570 ms instead of
-  2,374, and isochrones at 768 ms, where Valhalla took 1.9 s. Germany's isochrones, 1.9 s against
-  Valhalla's 0.8 s without the tables, are not measured with them yet.
-- **Memory.** At the end the server held 0.7 GB of its own at most and 6.4 GB of the graph.
-- **Size for North America and Europe.** The extracts are 19.6 GB and 35.8 GB, and a graph is 1.8 to 2.1
-  times its extract. That is 100 to 116 GB, and the volume holds two.
-- **Build time.** 670 to 1,650 seconds for each GB of extract, more for a larger region, so 10 to
-  25 hours on four cores or longer. How much sixteen cores save, and how much memory the whole
-  graph needs while it is built, is not measured.
+- **Memory.** At the end the server held 0.44 GB of its own. The rest is files that the kernel keeps
+  in memory while there is room. Until that day it was 3.4 GB for three travel modes, which would not
+  have fitted for a larger graph (https://github.com/zig-utils/zig-routing/issues/303).
+- **Less memory than data.** The last row has 3 GB for 13 GB of graph and files. On the box it would
+  be 8 GB for up to 167 GB, so the share is much smaller again. A request reads only what lies along
+  its way, but how much that costs on gp3 is not measured.
+- **Size for North America and Europe.** The extracts are 19.6 GB and 35.8 GB. A graph is 1.8 to 2.1
+  times its extract, and the files for three travel modes are 0.93 times the extract in Germany.
+  That is 100 to 116 GB and about 51 GB. Further options, such as avoiding tolls, get files too, up to
+  a limit of 64 GB. Two of each need up to 360 GB.
+- **Build time.** 680 to 1,650 seconds for each GB of extract, more for a larger region, so 10 to
+  25 hours on four cores or longer. The files for Germany took 172 s on two cores. How much
+  sixteen cores save, and how much memory the whole graph needs while it is built, is not measured.
+- **Not merged yet.** The tables that fill matrices and isochrones
+  ([design](https://github.com/zig-utils/zig-routing/blob/feat/table-files/docs/design/matrix-cells.md))
+  wait in open pull requests.
 
 ### Valhalla, for comparison
 
@@ -136,7 +152,8 @@ Valhalla returned no route. They are not in the figures, and why was not looked 
 - **Build time.** 200 to 340 seconds for each GB of extract, so 3 to 5 hours for both.
 
 What this does not show: the whole graph is larger than the memory, so more of it is read from the
-disk than in these runs. The cold column is the nearest to that, on a runner's disk and not on gp3.
+disk than in these runs. The cold columns and the run with 3 GB are the nearest to that, on a
+runner's disk and not on gp3.
 Before the box takes traffic, the same measurement runs on it with the whole graph. If it misses the
 target there, North America and Europe are served from separate 8 GiB boxes. This holds for both
 engines. Matrices and isochrones have no target yet: they need one before they are sold with a
