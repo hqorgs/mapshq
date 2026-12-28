@@ -17,7 +17,7 @@ import { duckdbExec } from '../Data/duckdb'
 /** Rows between two writes of the report, so a run cut short still says what it found. */
 const WRITE_EVERY = 500
 
-async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<{ results: RecallAnswer[] | null, engineMs: number | null }> {
+async function ask(baseUrl: string, key: string, address: RecallAddress, withCountry: boolean): Promise<{ results: RecallAnswer[] | null, engineMs: number | null, degraded: boolean }> {
   const url = new URL('/v1/search', baseUrl)
   url.search = new URLSearchParams({ q: recallQuery(address), limit: '5', ...(withCountry ? { countries: address.country.toLowerCase() } : {}) }).toString()
   const get = (): Promise<Response> => fetch(url, { headers: { 'X-MapsHQ-Key': key }, signal: AbortSignal.timeout(15_000) })
@@ -33,10 +33,10 @@ async function ask(baseUrl: string, key: string, address: RecallAddress, withCou
   }
   // One search in ten thousand that runs into its time limit is a result, not the end of the run.
   if (response.status === 503)
-    return { results: null, engineMs: null }
+    return { results: null, engineMs: null, degraded: false }
   if (!response.ok)
     throw new Error(`"${recallQuery(address)}" answered ${response.status}: ${await response.text()}`)
-  return { results: (await response.json() as { results: RecallAnswer[] }).results, engineMs: engineMs(response.headers.get('Server-Timing')) }
+  return { results: (await response.json() as { results: RecallAnswer[] }).results, engineMs: engineMs(response.headers.get('Server-Timing')), degraded: response.headers.get('X-MapsHQ-Degraded') === '1' }
 }
 
 export default defineCommand((cli) => {
@@ -78,7 +78,7 @@ export default defineCommand((cli) => {
           const worldwide = await ask(stage.baseUrl, key, address, false)
           const verdict = asked.results ? judgeRecall(address, asked.results) : 'unanswered'
           const sameAddress = verdict !== 'house' && !!asked.results && sameAddressFar(address, asked.results)
-          rows.push({ ...address, verdict, worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', sameAddress, close: isClose(address, asked.results ?? []), got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs })
+          rows.push({ ...address, verdict, worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', sameAddress, close: isClose(address, asked.results ?? []), got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs, degraded: asked.degraded, degradedWorldwide: worldwide.degraded })
           if (rows.length % WRITE_EVERY === 0) {
             write()
             log.info(`${rows.length} of ${sample.length} addresses asked`)
