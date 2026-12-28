@@ -42,4 +42,20 @@ describe('tokenize', () => {
   it('records shapes', () => {
     expect(tokenize('221b sw1a 12 baker').tokens.map(t => t.shape)).toEqual(['alnum', 'alnum', 'number', 'word'])
   })
+
+  it('leaves out the flats that a register lists in brackets at the house number', () => {
+    const text = (q: string) => tokenize(q).tokens.map(t => t.text).join(' ')
+    expect(text('Calle Porfirio Díaz 104(204,304,404), 40030 Iguala')).toBe('calle porfirio diaz 104 40030 iguala')
+    expect(tokenize('Calle Porfirio Díaz 104(204,304,404), 40030 Iguala').segments).toBe(2)
+    expect(text('Cerrada Fray Pedro de Gante 1040(1040-1, 1040-2) 88240 Nuevo Laredo')).toBe('cerrada fray pedro de gante 1040 88240 nuevo laredo')
+    // While they are typed.
+    for (const typed of ['(204', '(204,', '(204, 30', '(204,304)'])
+      expect(text(`Calle Porfirio Díaz 104${typed}`)).toBe('calle porfirio diaz 104')
+    // Words in brackets are a part of the name, and so is a number after one.
+    expect(text('Kempten (Allgäu)')).toBe('kempten allgau')
+    expect(text('Ruta (40) Salta')).toBe('ruta 40 salta')
+    const began = performance.now()
+    tokenize(`1(1${' ,'.repeat(5000)}x`)
+    expect(performance.now() - began).toBeLessThan(500)
+  })
 })

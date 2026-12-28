@@ -20,6 +20,12 @@ const COMPOUND = /^(?:\d+[a-z]?(?:[/-]\d+[a-z]?)+|\d+[a-z]-[a-z]{1,4}|\d+[a-z]?-
 const SPACED_RANGE = /(?<=^|\s)(\d{1,4})([a-z]?)(?:\s+-\s+|\s*\u2013\s*)(\d{1,4}[a-z]?)(?=\s|$)/gi
 /** A slash typed with a space beside it: `481 /22`, `15/ 17` (#363). */
 const SPACED_SLASH = /(?<=(?:^|\s)\d{1,5}[a-z]?)(?:\s+\/\s*|\/\s+)(?=\d)/gi
+/**
+ * The flats of a house in brackets at its number, as Mexico's register of businesses
+ * lists them: `104(204,304,404)`, `1040(1040-1,1040-2)`. Their commas end no part of
+ * the address, and the house is the number before them. The last bracket may still be typed.
+ */
+const LISTED_FLATS = /(?<=(?:^|[\s,])\d{1,5}[a-z]?)\s?\(\d+[a-z]?(?:-\d+[a-z]?)*\s*(?:,\s*(?:\d+[a-z]?(?:-\d+[a-z]?)*\s*)?)*(?:\)|$)/gi
 /** The widest one: `5 - 1010 Wien` is a number and a postcode. */
 const MAX_SPACED_RANGE = 60
 
@@ -83,7 +89,7 @@ export function tokenize(raw: string): TokenizedQuery {
     lastCode === 32 || lastCode === 44 || lastCode === 9 || lastCode === 10 || lastCode === 13
     || (lastCode >= 0x80 && ENDS_IN_SEPARATOR.test(raw))
   )
-  const segments = raw.split(',')
+  const segments = (raw.includes('(') ? raw.replace(LISTED_FLATS, '') : raw).split(',')
   const tokens: Token[] = []
 
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
