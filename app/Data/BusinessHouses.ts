@@ -119,6 +119,9 @@ export interface BusinessHousesReport {
   registerHouses: number
   registerCompared: number
   registerAgreeing: number
+  /** Houses both businesses and the official list give, and how many of them lie within `AGREEING_M` of each other (#409). */
+  givenByBoth?: number
+  bothAgreeing?: number
   /** Numbers left out because their businesses lie apart. */
   apart: number
   builtAt: string
@@ -269,8 +272,14 @@ CREATE TEMP TABLE houses AS
   FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon
     FROM (SELECT placed.* FROM placed ANTI JOIN known USING (k) SEMI JOIN trusted USING (official) WHERE official OR NOT covered OR EXISTS (SELECT 1 FROM gaps WHERE ay = floor(placed.lat * 20) AND ax = floor(placed.lon * 20)) QUALIFY official = bool_or(official) OVER (PARTITION BY street_id, number)) WINDOW w AS (PARTITION BY street_id, number))
   GROUP BY street_id, number;
+-- The houses both give, whichever of them is taken: where no register has houses this is what tells whether the streets are the right ones (#409).
+CREATE TEMP TABLE both_give AS
+  SELECT ${metres('a.lat', 'a.lon', 'o.lat', 'o.lon')} AS off
+  FROM (SELECT street_id, number, median(lat) AS lat, median(lon) AS lon FROM placed WHERE NOT official GROUP BY 1, 2) a
+  JOIN (SELECT street_id, number, median(lat) AS lat, median(lon) AS lon FROM placed WHERE official GROUP BY 1, 2) o USING (street_id, number);
 COPY (SELECT (SELECT count(DISTINCT line) FROM b) AS read, (SELECT count(*) FROM placed) AS on_street, (SELECT count(*) FROM placed WHERE covered) AS covered,
   ${[false, true].map(official => `(SELECT count(*) FROM known JOIN placed USING (k) WHERE known.covered AND official = ${official}) AS ${official ? 'register_' : ''}compared, (SELECT count(*) FROM known JOIN placed USING (k) WHERE known.covered AND off <= ${AGREEING_M} AND official = ${official}) AS ${official ? 'register_' : ''}agreeing,`).join('\n  ')}
+  (SELECT count(*) FROM both_give) AS given_by_both, (SELECT count(*) FROM both_give WHERE off <= ${AGREEING_M}) AS both_agreeing,
   (SELECT count(*) FROM houses WHERE together) AS houses, (SELECT count(*) FROM houses WHERE together AND official) AS register_houses, (SELECT count(*) FROM houses WHERE together AND in_gap) AS gap_houses, (SELECT count(*) FROM gaps) AS gap_areas, (SELECT count(*) FROM houses WHERE NOT together) AS apart) TO ${quoteSql(input.counts)} (FORMAT json);
 COPY (
   SELECT street_id, number AS house_number, CAST(round(lat * 1e6) AS INTEGER) AS lat_e6, CAST(round(lon * 1e6) AS INTEGER) AS lng_e6, 'parcel' AS placement, ${input.registerSlug ? `CASE WHEN official THEN ${quoteSql(input.registerSlug)} ELSE ${quoteSql(input.slug)} END` : quoteSql(input.slug)} AS source
@@ -338,8 +347,8 @@ export async function buildBusinessHouses(options: { buildDir: string, country: 
   rmSync(tmp, { force: true })
   await duckdbExec(joinBusinessesSql({ staged, ...register ? { register: register.file, registerSlug: register.slug } : {}, addresses, streetOnly, matches, slug: inputs.slug, twoNumbers: country === 'CZ' || country === 'SK', ...extents ? { extents: extents.file } : {}, out: tmp, counts: countsFile }))
   renameSync(tmp, out)
-  const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, register_compared: number, register_agreeing: number, houses: number, register_houses: number, gap_houses: number, gap_areas: number, apart: number }
-  const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), registerCompared: Number(c.register_compared), registerAgreeing: Number(c.register_agreeing), houses: Number(c.houses), registerHouses: Number(c.register_houses), gapHouses: Number(c.gap_houses), gapAreas: Number(c.gap_areas), apart: Number(c.apart) }
+  const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, register_compared: number, register_agreeing: number, given_by_both: number, both_agreeing: number, houses: number, register_houses: number, gap_houses: number, gap_areas: number, apart: number }
+  const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), registerCompared: Number(c.register_compared), registerAgreeing: Number(c.register_agreeing), givenByBoth: Number(c.given_by_both), bothAgreeing: Number(c.both_agreeing), houses: Number(c.houses), registerHouses: Number(c.register_houses), gapHouses: Number(c.gap_houses), gapAreas: Number(c.gap_areas), apart: Number(c.apart) }
   const report: BusinessHousesReport = { ...inputs, ...counted, builtAt: new Date().toISOString() }
   writeFileSync(businessReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
   for (const file of [staged, matches, countsFile]) rmSync(file, { force: true })

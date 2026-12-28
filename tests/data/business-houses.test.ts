@@ -244,6 +244,8 @@ describe('business addresses as house numbers (#322)', () => {
     const options = { buildDir, country: 'GB', overtureRelease: '2026-12-16.0', places }
     const { report } = await buildBusinessHouses({ ...options, register: { file, slug: 'fsa-gb-food-hygiene', version: '2026-12-27' } })
     expect(report).toMatchObject({ read: 5, onStreet: 4, houses: 3, registerHouses: 2, registerSlug: 'fsa-gb-food-hygiene', registerVersion: '2026-12-27' })
+    // Number 83 is in both, 22 m apart (#409).
+    expect(report).toMatchObject({ compared: 0, registerCompared: 0, givenByBoth: 1, bothAgreeing: 1 })
     expect(await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT house_number, lat_e6, placement, source FROM read_parquet('${businessHousesFile(buildDir, 'GB')}') ORDER BY lat_e6`))).toEqual([
       { house_number: '7', lat_e6: 56270500, placement: 'parcel', source: 'overture-places-gb' },
       { house_number: '11', lat_e6: 56270600, placement: 'parcel', source: 'fsa-gb-food-hygiene' },
