@@ -221,6 +221,9 @@ export interface RecallRow extends RecallAddress {
   /** The time the street index took, by the answer's `Server-Timing`; null for an answer from the cache. */
   engineMs: number | null
   engineMsWorldwide: number | null
+  /** Part of the data could not be read in time, so a house may be missing from the answer. */
+  degraded?: boolean
+  degradedWorldwide?: boolean
 }
 
 /** Waits before a search the API could not answer is asked again. */
@@ -298,6 +301,7 @@ Addresses businesses give of themselves (Overture places), asked of \`/v1/search
 ${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.close, s.asked)} | ${percent(s.sameAddress, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
 
 Searches the API could not answer in three tries: ${rows.flatMap(r => [r.verdict, r.worldwide]).filter(v => v === 'unanswered').length} of ${rows.length * 2}.
+Answers given before all the data was read: ${rows.flatMap(r => [r.degraded, r.degradedWorldwide]).filter(Boolean).length}, ${rows.filter(r => r.degraded && r.verdict !== 'house').length} of them with the country and without the house.
 
 Time in the street index, one search after another, in milliseconds:
 

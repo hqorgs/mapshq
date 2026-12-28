@@ -135,6 +135,8 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
     expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 50.0% | 25.0% | 0.0% | 50.0% | 50.0% |')
     expect(recallMarkdown(rows, 'r1')).toContain('Same address, > 300 m')
     expect(recallMarkdown(rows, 'r1')).toContain('in three tries: 2 of 12.')
+    expect(recallMarkdown(rows, 'r1')).toContain('before all the data was read: 0, 0 of them')
+    expect(recallMarkdown(rows.map(row => ({ ...row, degraded: row.verdict === 'street' || row.verdict === 'house', degradedWorldwide: false })), 'r1')).toMatch(/before all the data was read: [1-9]\d*, [1-9]\d* of them with the country/)
     expect(recallMarkdown(rows, 'r1')).toContain('| With the country | 6 | 4.0 | 4.0 | 4.0 |\n| Without | 0 | n/a | n/a | n/a |')
   })
 
