@@ -591,14 +591,15 @@ itself is a region there. Where the addresses name no region, the postcode says 
 (`974` in La Réunion), so `rue de paris saint-denis réunion` finds the street too.
 
 `app/Data/StreetTowns.ts` compares the towns the release's street files name with the places. A town
-on at least five streets, with no place of that name within 20 km, is one of these:
+on at least five streets, with no place of that name within 20 km of any of them, is one of these:
 
 - **A place by a shorter or longer name.** Weiden in der Oberpfalz is Weiden, Tecámac is Tecámac de
   Felipe Villanueva. The place within 2 km of the town's middle gets the name on top of its own, or
   within 8 km if no street gives that place's own name.
 - **A place of its own,** mostly a merged municipality: Corigliano-Rossano, Chemillé-en-Anjou. It
   lies where most of its streets are, in its nearest neighbour's region, and counts two people per house.
-- **No town:** counties, `Unincorporated`, numbers, and a name one letter off a known one.
+- **No town:** counties and districts, `Unincorporated`, numbers, and a name one letter off a known one.
+- **The far side of a known one,** which the largest place of that name in the region answers for.
 
 ## Countries, regions and districts (#29)
 

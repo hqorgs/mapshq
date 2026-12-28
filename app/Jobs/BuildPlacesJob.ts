@@ -13,7 +13,7 @@ import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
 import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, parsePlaceDistricts } from '../Data/Divisions'
 import type { DivisionKind } from '../Data/Divisions'
 import { placeDocuments, placeId, placeLanguages, placesOf, sortById, toPlaceDocument, withVillages } from '../Data/Places'
-import { placesOfTowns, townCells, townsOfCells } from '../Data/StreetTowns'
+import { divisionsNamed, placesOfTowns, townCells, townsOfCells } from '../Data/StreetTowns'
 import { homeCountry, PARTS } from '../Data/Territories'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
@@ -76,10 +76,14 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   // The countries whose addresses are searched; elsewhere the towns are enough.
   const placeDistricts = parsePlaceDistricts(tables.cities)
   const municipal = new Map<number, string>()
+  // Britain's districts are third-level divisions.
+  const britishDistricts = new Set<string>()
   for (const country of payload.villages === false ? [] : [...inScope].filter(code => profileFor(homeCountry(code)) && sourceFor(code)).sort()) {
     const { places, districts, municipalities } = await countryPlaces(payload.cacheDir, country)
     villages.push(...places)
     for (const [id, code] of districts) placeDistricts.set(id, code)
+    if (country === 'GB')
+      for (const name of municipalities.values()) britishDistricts.add(name)
     if (TOLD_BY_THIRD.has(country))
       for (const [id, name] of municipalities) municipal.set(id, districtShown(name) ?? '')
   }
@@ -120,7 +124,12 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     counts.IE = (counts.IE ?? 0) + irish.places.length
     gazetteers.IE = [IRISH_PLACES_SOURCE]
   }
-  const streetTowns = payload.streetsDir ? placesOfTowns(townsOfCells(await townCells(payload.streetsDir)), places) : { added: [], named: [] }
+  const streetTowns = payload.streetsDir
+    ? placesOfTowns(townsOfCells(await townCells(payload.streetsDir)), places, divisionsNamed([
+        ...divisions.districts.filter(division => division.country === 'US' || division.country === 'GB'),
+        ...[...britishDistricts].map(name => ({ country: 'GB', name })),
+      ]))
+    : { added: [], named: [] }
   for (const doc of streetTowns.added) {
     places.push(doc)
     counts[doc.country] = (counts[doc.country] ?? 0) + 1
