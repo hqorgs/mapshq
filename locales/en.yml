@@ -235,7 +235,6 @@ home:
     hero_line_3: 'One open API.'
     hero_sub: 'Rooftop geocoding, sub-20ms typeahead, turn-by-turn routing, and global vector tiles behind one key.'
     coverage_pill: 'Coverage'
-    styleguide_link: 'Style guide'
     copy_install: 'Copy install command'
     copied: 'Copied to clipboard'
     pause_demo: 'Pause preview animation'

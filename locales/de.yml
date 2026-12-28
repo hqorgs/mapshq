@@ -235,7 +235,6 @@ home:
     hero_line_3: 'Eine offene API.'
     hero_sub: 'Gebäudegenaues Geocoding, Typeahead unter 20 ms, Routenführung und globale Vektorkacheln hinter einem Schlüssel.'
     coverage_pill: 'Abdeckung'
-    styleguide_link: 'Styleguide'
     copy_install: 'Installationsbefehl kopieren'
     copied: 'In die Zwischenablage kopiert'
     pause_demo: 'Vorschau-Animation pausieren'
