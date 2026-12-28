@@ -172,9 +172,9 @@ describe('staging schema (#21)', () => {
       return row!.hit
     }
     for (const [country, street] of [['FR', 'Impasse à nommer (coralita)'], ['FR', 'Voie sans nom 12'], ['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['FR', 'Non Renseigné'], ['FR', 'Non concerné'], ['FR', 'Inconnue'], ['ES', 'CALLE SIN NOMBRE'], ['ES', 'DESCONOCIDO DISEMINADOS'], ['FI', 'Tuntematon'], ['RS', 'NAZIV ULICE NIJE UPISAN'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
-      ['US', 'Unnamed Segment'], ['US', 'Unnamed Road 276 10'], ['US', 'UNNAMED UNNAMED'], ['US', 'Unnamed Road (2)'], ['US', 'South Unnamed Road'], ['US', 'Unnamed Road 4 Street'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY']] as const)
+      ['US', 'Unnamed Segment'], ['US', 'Unnamed Road 276 10'], ['US', 'UNNAMED UNNAMED'], ['US', 'Unnamed Road (2)'], ['US', 'South Unnamed Road'], ['US', 'Unnamed Road 4 Street'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY'], ['US', 'Unnamed Driveway'], ['US', '(Unnamed)'], ['US', 'Unnamed Road B'], ['US', 'Tbd Miller Road'], ['US', 'Unk'], ['US', 'To Be Named Lane'], ['US', 'Unknown Street Name']] as const)
       expect([street, await said(country, street)]).toEqual([street, true])
-    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['FR', 'Rue du Soldat Inconnu'], ['ES', 'CALLE SOLDADO DESCONOCIDO'], ['RS', 'Neznanog Junaka'], ['FR', 'Rue Nommée'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'],
+    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['FR', 'Rue du Soldat Inconnu'], ['ES', 'CALLE SOLDADO DESCONOCIDO'], ['RS', 'Neznanog Junaka'], ['FR', 'Rue Nommée'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'], ['US', 'Unknown Trail'], ['US', 'Unkefer Road'],
       ['US', 'Avenue S'], ['US', 'Boulevard'], ['US', 'Parkway'], ['US', 'Boulevard East'], ['US', 'South Street'], ['US', 'Street Road']] as const)
       expect([street, await said(country, street)]).toEqual([street, false])
   })
