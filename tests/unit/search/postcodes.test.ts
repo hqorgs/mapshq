@@ -263,6 +263,10 @@ describe('postcodes in suggest and retrieve', () => {
     // A full unit is not an area reading, and the countries asked rule others out.
     expect(areaPostcodeReadings('SW1A 2AA')).toEqual([])
     expect(areaPostcodeReadings('EH2', ['FR'])).toEqual([])
+    // The letters of another script are letters too: these name a street.
+    for (const [country, q] of [['GR', 'Μενελάου, 185 43 Πειραιάς'], ['GR', 'Μενελάου 18543'], ['CY', 'Λήδρας, 1011 Λευκωσία'], ['BG', 'Улица Мелник, 2820 Сандански'], ['RS', 'Кнеза Милоша, 11000'], ['CZ', 'Úžlabí, 100 00']] as const)
+      expect({ q, areas: areaPostcodeReadings(q, [country]) }).toEqual({ q, areas: [] })
+    expect(['185 43', 'GR-18543', 'Τ.Κ. 185 43', 'ΤΚ 18543'].map(q => areaPostcodeReadings(q, ['GR']).map(r => r.code))).toEqual([['18543'], ['18543'], ['18543'], ['18543']])
   })
 
   it('puts the area of a postcode and its town first, and the town where the index has no such area (#288)', async () => {
