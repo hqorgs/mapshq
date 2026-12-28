@@ -108,9 +108,12 @@ const croatianTown = (name: string): string =>
  */
 const NEW_YORK_CITY = '^(10[0-4]|11[1-4]|116)'
 
+/** The file writes McDonough, Georgia as `Mcdonough`. Hawaii's `Mcbh Kaneohe Bay` is a base's initials. */
+const americanTown = (name: string): string => `CASE WHEN regexp_matches(trim(${name}), '^Mc\\p{Ll}{3}') THEN 'Mc' || upper(substr(trim(${name}), 3, 1)) || substr(trim(${name}), 4) ELSE nullif(trim(${name}), '') END`
+
 /** Countries whose postcodes name a town their register does not. Canada's codes with a zero (`J0E`) are the countryside's, named after a region. */
 const POST_TOWN_COUNTRIES: Readonly<Record<string, PostTownCountry>> = {
-  US: { minCodes: 35_000, codeLength: 5, without: NEW_YORK_CITY, regionCodes: true, shown: true },
+  US: { minCodes: 35_000, codeLength: 5, without: NEW_YORK_CITY, regionCodes: true, shown: true, town: americanTown },
   CA: { minCodes: 1_400, codeLength: 3, codes: '^[A-Z][1-9][A-Z]$', regionCodes: true, shown: false, town: canadianTown },
   FI: { minCodes: 3_000, codeLength: 5, column: 'column07', shown: false, town: municipality },
   CH: { minCodes: 2_800, codeLength: 4, column: 'column07', shown: false, town: municipality },
