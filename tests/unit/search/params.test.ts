@@ -30,6 +30,9 @@ describe('request parameters (#57)', () => {
   it('proximity: lat,lng or the Gazetteer lat and lng pair', () => {
     expect(parse('proximity=38.8977,-77.0365').proximity).toEqual({ lat: 38.8977, lng: -77.0365 })
     expect(parse('lat=38.8977&lng=-77.0365').proximity).toEqual({ lat: 38.8977, lng: -77.0365 })
+    // Full IEEE 754 browser/GPS coordinates (13-17 fractional digits) are valid decimals.
+    expect(parse('lat=14.554710000000001&lng=121.02440000000001').proximity).toEqual({ lat: 14.554710000000001, lng: 121.02440000000001 })
+    expect(parse('proximity=38.897676300000004,-77.03652980000001').proximity).toEqual({ lat: 38.897676300000004, lng: -77.03652980000001 })
     refused('proximity=91,0', 'proximity')
     refused('proximity=1e1,2', 'proximity')
     refused('proximity=1,2,3', 'proximity')

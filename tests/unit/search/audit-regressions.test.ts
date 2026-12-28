@@ -184,5 +184,38 @@ describe('search and data audit regressions', () => {
 
     const rev = await reverse({ lat: 39.7817, lng: -89.6501 }, 3, { index, attribution: () => 'MapsHQ' }, { maxMeters: 25_000, language: 'en' })
     expect(rev.results).toHaveLength(1)
+
+    // Reverse hits backed by a TIGER-style range report interpolated confidence, never rooftop.
+    const revRange = await reverse(
+      { lat: 39.7817, lng: -89.6501 },
+      3,
+      {
+        index,
+        store: {
+          lookupReverseCells: async () => ({
+            status: 'ok' as const,
+            release: 'r1',
+            supported: true,
+            hits: [{
+              streetId: '100',
+              houseNumber: '44',
+              unit: null,
+              latE6: 39781700,
+              lngE6: -89650100,
+              postcode: '62701',
+              placement: 'range' as const,
+              source: 'us-tiger',
+              distanceMeters: 5,
+              shard: 'us',
+            }],
+          }),
+        },
+        attribution: () => 'MapsHQ',
+      },
+      { maxMeters: 25_000 },
+    )
+    expect(revRange.precision).toBe('address')
+    expect(revRange.results[0]!.properties.confidence).toBe('interpolated')
+    expect(revRange.results[0]!.properties.accuracy).toBe('range')
   })
 })

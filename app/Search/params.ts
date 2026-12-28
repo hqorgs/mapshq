@@ -63,7 +63,7 @@ type Getter = (name: string) => string | null | undefined
 /** Most public categories one request may filter on. */
 const MAX_CATEGORIES = 10
 
-const DECIMAL = /^-?\d{1,3}(?:\.\d{1,12})?$/
+const DECIMAL = /^-?\d{1,3}(?:\.\d{1,20})?$/
 /** BCP 47, as far as a display-name choice needs: language, then subtags. */
 const BCP47 = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i
 
