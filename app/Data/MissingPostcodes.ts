@@ -137,7 +137,10 @@ export const AREA_CONFIRMED = 0.9
 export const AREA_ASKED = 5
 /** One block side in so many is asked: every area still has hundreds. */
 const AREA_BLOCK_ONE_IN = 8
-/** What the areas must give back of the codes known where the blocks say nothing, which is the country and the edges. */
+/**
+ * What the areas must give back of the codes known where the blocks say nothing, which is the country and the edges
+ * of towns: 97.5% of 268,795 there (Overture 2026-12-16.0). 2.14 million addresses get theirs this way.
+ */
 export const AREA_RIGHT_SHARE = 0.97
 
 /** The outlines of a Census ZIP code area file as `(code, wkb)`, made once for each file. */

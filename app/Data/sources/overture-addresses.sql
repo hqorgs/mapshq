@@ -317,7 +317,8 @@ SELECT
       WHEN 'RT' THEN 'Ransart' WHEN 'RX' THEN 'Roux' WHEN 'GY' THEN 'Gilly' WHEN 'MT' THEN 'Montignies-sur-Sambre' END
     ELSE nullif(trim(postal_city), '') END AS postal_city,
   -- Finland's register writes `00000` where it knows no postcode.
-  nullif(regexp_replace(trim(postcode), '^0+$', ''), '') AS postcode,
+  -- American registers write `7510432`, `34461-`, `-7` and `TEXAS`, and Mexico's `ND`: five digits, and a ZIP code's four more (#407).
+  nullif(regexp_replace(CASE WHEN country IN ('US', 'MX') THEN regexp_extract(trim(postcode), '^\d{5}(-\d{4}$)?') ELSE trim(postcode) END, '^0+$', ''), '') AS postcode,
   CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
     WHEN country = 'CZ' AND nullif(trim(street), '') IS NULL
     THEN CASE WHEN lower(trim(postal_city)) <> lower(trim(address_levels[len(address_levels)].value)) THEN nullif(trim(postal_city), '') END

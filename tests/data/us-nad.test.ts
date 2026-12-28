@@ -94,7 +94,8 @@ const SAMPLE_NAD_CSV = [
     County: 'King',
     Inc_Muni: 'Seattle',
     Post_City: 'Seattle',
-    Zip_Code: '98101',
+    // Seven digits: the ZIP code is the first five (#407).
+    Zip_Code: '9810104',
     St_Name: 'Pine',
     St_PosTyp: 'St',
     Add_Number: '502',
