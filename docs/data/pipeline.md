@@ -537,6 +537,18 @@ Only the name shown changes: search ignores accents, and the street keeps its id
 `bun scripts/greek-accents.ts` makes the list from Overture's places (licence row S48, without
 Foursquare's records). Raise `CLUSTERING_VERSION` with a new list.
 
+## Portuguese street names (#413)
+
+The register leaves most small words out: `Avenida Liberdade`, `Rua Igreja`. `app/Data/PortugueseNames.ts`
+shows Avenida da Liberdade and Rua da Igreja, from a list of names that at least three businesses give
+and 60% of them write with the same words (`database/data/portuguese-names.json`). A word is only
+added; a name the register has another one in stays. A date gets its `de` without the list.
+Only the name shown changes: search leaves these words out in Portugal, and the street keeps its id.
+
+`bun scripts/portuguese-names.ts` makes the list from Overture's places (licence row S48, without
+Foursquare's records) and prints how well it does on areas it was not made from. Raise
+`CLUSTERING_VERSION` with a new list.
+
 ## Place names (#29, #149)
 
 GeoNames' main table names a place in English and lists its other names without saying which

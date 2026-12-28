@@ -29,6 +29,8 @@ const TOWNS = [
   code('14999', 'Another', 'NY'),
   // Queens is not shown by its post offices.
   code('11367', 'Flushing', 'NY'),
+  code('30253', 'Mcdonough', 'GA'),
+  code('96863', 'Mcbh Kaneohe Bay', 'HI'),
 ].join('\n')
 const APPROVED = new Set(['geonames-global'])
 
@@ -75,7 +77,9 @@ describe('US post towns (#314)', () => {
       { postcode: '08742', region: 'NJ', town: 'Point Pleasant Beach' },
       { postcode: '14226', region: 'NY', town: 'Buffalo' },
       { postcode: '22182', region: 'VA', town: 'Vienna' },
+      { postcode: '30253', region: 'GA', town: 'McDonough' },
       { postcode: '96860', region: 'HI', town: 'Jbphh' },
+      { postcode: '96863', region: 'HI', town: 'Mcbh Kaneohe Bay' },
     ])
     expect(await postTownsFile({ country: 'US', cacheDir, approved: APPROVED, fetch: fetched })).toBe(file!)
     expect(asked).toHaveLength(1)

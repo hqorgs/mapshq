@@ -27,7 +27,7 @@ import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
 import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
-import { dropNumberSign, joinNumberParts, streetsOwnNumber } from './numberParts'
+import { dropNumberSign, joinNumberParts, streetsOwnNumber, withoutCrossStreets } from './numberParts'
 import { tokenize } from './tokenize'
 import { splitFloor } from './floors'
 import { countryOfUnit, splitUnitAhead, splitUnitTail } from './unitTail'
@@ -520,6 +520,9 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
     const isAfterHouse = (house: number | undefined, i: number): boolean => house !== undefined
       && ((i === house + 1 && tokens[house]!.shape === 'compound' && tokens[house]!.text.includes('/'))
         || (profile.numberPosition === 'last' && profile.compoundSuffixes.length > 0 && house > firstIndex + 1 && endsInType(tokens[house - 1]!, profile)))
+    // The first part of Portugal's postcodes, which people write alone: `Rua Dom Afonso Henriques 57 4540, Arouca` (#411).
+    const isAreaCode = (house: number | undefined, i: number): boolean => house !== undefined && i === house + 1
+      && profile.numberPosition === 'last' && /^\d{4}$/.test(tokens[i]!.text) && !!profile.postcode.parts?.[0].test(tokens[i]!.text)
     const numberIn = (segment: number | undefined, from: number): number | undefined => {
       const own = streetsOwnNumber(tokens, from, profile)
       let found: number | undefined
@@ -529,7 +532,7 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
           return
         if (top(token) === 'word' || top(token) === 'streetType')
           seenWord = true
-        else if (seenWord && top(token) === 'number' && numberOf(token) && !isAfterHouse(found, i))
+        else if (seenWord && top(token) === 'number' && numberOf(token) && !isAfterHouse(found, i) && !isAreaCode(found, i))
           found = i
       })
       return found
@@ -967,7 +970,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
     out.push(spokenIn ? { ...h, spokenIn } : h)
   }
 
-  const { query: joined, unit } = withoutUnit(query, primary!.profile)
+  const { query: joined, unit } = withoutUnit(withoutCrossStreets(query, primary!.profile), primary!.profile)
   // Of `suite 100, 34th floor` the suite is the unit.
   const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail && !(tail.floor && h.unit?.value) ? { ...h, unit: { designator: tail.designator ?? '', value: tail.value }, unitText: tail.typed, ...(tail.floor ? { floor: true as const } : {}) } : h
   const classified = classify(joined, primary!.profile)

@@ -62,6 +62,7 @@ import type { Extent, PreviousStreetIds } from './PreviousStreets'
 import type { RoadExtents } from './sources/os-open-names'
 import type { StreetNames } from './StreetNames'
 import { greekStreet } from './GreekNames'
+import { portugueseStreet } from './PortugueseNames'
 import { IMPORTANCE_VERSION, streetImportance } from './Importance'
 import { streetMunicipalitiesFile } from './LocalityTable'
 import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingual'
@@ -71,6 +72,9 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 import { EXTENTS_SOURCE } from './sources/os-open-names'
+
+/** Puts back what a register leaves out of its street names, by country. */
+const AS_WRITTEN: Readonly<Record<string, (street: string) => string>> = { GR: greekStreet, CY: greekStreet, PT: portugueseStreet }
 
 /** Bump when documents or the Tier 2 input change for the same conflated input (7: other-language street names from `street_alt`, #26; 8: a street without a city shows its municipality, #22; 9: names half in capitals are recased, #236; 10: a numbered street has every spelling of its number, #239; 11: Czech and Slovak two-part house numbers, #241; 12: a street in one of a city's districts names the city, and Serbian names in capitals with a small `j` are recased, #242; 13: a Serbian street after a prince has both its names, #243; 14: Estonian and Lithuanian towns have the name people write, #246; 15: so do Paris, Lyon, Marseille and Berlin, #252; 16: two streets that cross are no longer merged for being named in two languages, #254; 17: streets in Brussels, the Helsinki region and South Tyrol have their names in both languages, #257; 18: a street in a London borough names London, #268; 19: a north-south street far from longitude 0 is no longer cut at each row of the grid, #272, streets no address names are listed beside the addresses, #270, St Charles is not also Street Charles, #266, and a street's importance counts the people of its town, not of the city its district is called after, #274; 20: a street registered as `ulica Marszałkowska` is named without its `ulica`, as other cities register theirs, #287; 21: a US street is not in a town called after its county, #290; 22: a street in Cancún and other Mexican cities is not shown under its municipality, #299, and `Plz` is Plaza in the United States; 23: a US street registered as `Xing` is also under Crossing, #301; 24: a US town is shown without its legal title, #304; 25: a US street in a county, township or borough is shown with its post town, #314, and German, Austrian and four other countries' towns without the register's additions, #316, and `CHURCH Street` and `Rue Simone VEIL` in normal case, #318; 26: a street in a former town of Toronto, Ottawa, Hamilton, Halifax, Sudbury, Chatham-Kent or Kawartha Lakes names that city, #324; 27: `P.le`, `C.da`, `Rbla.` and other short forms are stored as the full word, #329; 28: a Norwegian or Slovenian street is shown with its post office, #344; 29: `Mission Bl` is found as Mission Blvd too, #349, a US highway or county, township, private or forest road under each way its number is written, #362, #368, and streets in all of Finland's bilingual towns have both names, #364; 30: a word behind a dot is one of its own and a name without capitals gets them, #375, and a town is found without its apostrophe, #374; 31: a street with a part of town in brackets is found by its name alone, #378; 32: farm roads, and state roads under the state's full name, have their short forms, #384, and Greek names their accents, #386; 33: a street is found by the other names its businesses write, #391; 34: a Canadian highway, range road or concession under each way it is written, #399; 35: a street after a person by the short and the full name, #402; 36: a Spanish, French, Italian, Portuguese or Romanian road, and an American one named by its number alone, under each way it is written, a street with a village behind a comma by its name alone, and Vilvoorde's with the first name in front, #405; 37: London streets in the eight London postcode areas are shown in London while keeping their suburb and borough searchable, #412; 39: initials with dots stay in capitals, #375). */
 export const CLUSTERING_VERSION = 39
@@ -623,7 +627,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
     importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: population, name: name || foldText(dLocality), articles }),
     n_addr: Number(row.n_addr),
-    d_street: village ? displayCase(dLocality, profile?.languages) : profile?.languages.includes('el') ? greekStreet(shown) : shown,
+    d_street: village ? displayCase(dLocality, profile?.languages) : AS_WRITTEN[row.country]?.(shown) ?? shown,
     d_locality: displayCase(dLocality, profile?.languages),
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',

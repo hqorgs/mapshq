@@ -72,9 +72,10 @@ import { freshWriter } from './sink'
  * 12: Greek addresses take the postcode the businesses around them agree on, #387;
  * 13: a register's address wins over the same one of a business, #396;
  * 14: a Canadian county gives way to the town of the postcode, #316;
- * 15: a US address takes the ZIP code of the Census area it lies in, and a row without a region its neighbour's, #407).
+ * 15: a US address takes the ZIP code of the Census area it lies in, and a row without a region its neighbour's, #407;
+ * 16: `post_town` writes McDonough, not `Mcdonough`, #374).
  */
-export const CONFLATION_VERSION = 15
+export const CONFLATION_VERSION = 16
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75

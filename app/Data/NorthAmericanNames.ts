@@ -74,8 +74,8 @@ function town(col: 'locality' | 'postal_city'): string {
     ['(\\p{Lu})0(\\p{Lu}|$)', '\\1O\\2'],
     ['(\\p{Ll})0(\\p{Ll}|$)', '\\1o\\2'],
   ]
-  const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `CASE WHEN ${endsWithState(col)} THEN rtrim(left(trim(${col}), -3), ',. ') WHEN regexp_matches(${col}, '^Mc\\p{Ll}+$') THEN upper(${col}) ELSE trim(${col}) END`)
-  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt|cdp|area|unincorporated|boro)$|^mc\\p{L}+$|^o ?fallon$', 'i') OR (${endsWithState(col)}) THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
+  const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `CASE WHEN ${endsWithState(col)} THEN rtrim(left(trim(${col}), -3), ',. ') WHEN regexp_matches(${col}, '^Mc\\p{Ll}{3}') THEN upper(${col}) ELSE trim(${col}) END`)
+  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt|cdp|area|unincorporated|boro)$|^mc\\p{L}{3}|^o ?fallon$', 'i') OR (${endsWithState(col)}) THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
 }
 
 /** The columns of a staged row to replace, for `SELECT * REPLACE (…)`; empty for every other country. */
