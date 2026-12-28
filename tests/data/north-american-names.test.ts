@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { duckdbRows } from '../../app/Data/duckdb'
+import { SOURCE_MAPPINGS } from '../../app/Data/sources'
 import { classifiedSql } from '../../app/Data/Staging'
 
 const lit = (v: string | null): string => v === null ? 'NULL::VARCHAR' : `'${v.replaceAll('\'', '\'\'')}'`
@@ -32,6 +33,14 @@ describe('what American registers write into the wrong column (#307)', () => {
     const rows = streets.map(([street, region], i) => `(${i}, '5', ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false)`).join(', ')
     const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US')}) ORDER BY seq`))
     expect(out.map(row => row.street)).toEqual(streets.map(([, , street]) => street))
+  })
+
+  it('leaves out the blocks Carrollton in Texas lists among its houses (#430)', async () => {
+    const rows = [['Block Luna Road', 'TX', 'Carrollton'], ['Luna Road', 'TX', 'Carrollton'], ['Block Road', 'TX', 'Carrollton'], ['Block Island Road', 'CT', 'Branford']]
+      .map(([street, region, town], i) => `(${i}, '1200', ${lit(street!)}, NULL::VARCHAR, ${lit(town!)}, NULL::VARCHAR, ${lit(region!)}, -98.0, 40.0, false)`).join(', ')
+    const sql = classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US', SOURCE_MAPPINGS['us-nad']!.namelessStreets!.US)
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street, drop_reason FROM (${sql}) ORDER BY seq`))
+    expect(out.map(row => [row.street, row.drop_reason])).toEqual([['Unnamed Road', 'nameless_street'], ['Luna Road', null], ['Block Road', null], ['Block Island Road', null]])
   })
 
   it('joins a fraction or a letter to its number', async () => {

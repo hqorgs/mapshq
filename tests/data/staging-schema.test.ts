@@ -624,6 +624,18 @@ describe('staging schema (#21)', () => {
     expect(await read('MX', 'Chetumal', ['CALLE CEDR0', 'CALLE LAG0 DE CATEMACO', 'CALLE 10', 'CALLE GIRAS0LES'])).toEqual(['CALLE CEDRO', 'CALLE LAGO DE CATEMACO', 'CALLE 10', 'CALLE GIRASOLES'])
   })
 
+  it('takes the village, the postcode and the town off a street of Pontorson, and keeps the village (#430)', async () => {
+    const file = join(root, 'pontorson.parquet')
+    const streets = ['Le Haut Verdun - Vessey 50170 Pontorson', 'Rue de la Plaine - Pontorson -50170 Pontorson', 'Rue du Pont-Neuf 50170 Pontorson', 'Le Domaine de l’Est - Voie de la Croix Lorin 50170 Pontorson', 'Rue du 8 Mai 1945', 'Rue Couesnon - Bas']
+    await writeOverture(file, streets.map((street, i) => [`t${i}`, 'FR', street, '1', ['Pontorson'], 'fr/50/statewide', -1.51, 48.55]))
+    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'FR' })
+    const rows = await Array.fromAsync(duckdbRows<{ street: string, locality: string, postal_city: string | null }>(`SELECT street, locality, postal_city FROM (${sql}) ORDER BY source_id`))
+    expect(rows.map(row => [row.street, row.postal_city])).toEqual([
+      ['Le Haut Verdun', 'Vessey'], ['Rue de la Plaine', 'Pontorson'], ['Rue du Pont-Neuf', null], ['Le Domaine de l’Est - Voie de la Croix Lorin', null], ['Rue du 8 Mai 1945', null], ['Rue Couesnon - Bas', null],
+    ])
+    expect(new Set(rows.map(row => row.locality))).toEqual(new Set(['Pontorson']))
+  })
+
   it('takes house numbers out of a German street\'s name, and a type said twice out of others (#405)', async () => {
     const read = async (country: string, given: [string, string][]): Promise<(string | null)[][]> => {
       const file = join(root, `parted-${country}.parquet`)
@@ -640,7 +652,8 @@ describe('staging schema (#21)', () => {
       ['Weg 3-5', '12'], ['Straße 12', '12'], ['Heinrich-Heine-Straße', '7'], ['Straße des 17. Juni', '17'],
     ])
     expect(await read('PL', [['Plac Plac Wojska Polskiego', '1'], ['gen. gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])).toEqual([['Plac Wojska Polskiego', '1'], ['gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])
-    expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2']])
+    expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement Lotissement les Buissons', '3']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement les Buissons', '3']])
+    expect(await read('PT', [['Rua Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])).toEqual([['Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])
     expect(await read('RS', [['NAZIV ULICE NIJE UPISAN', '1'], ['KNEZA MILOŠA', '2']])).toEqual([[null, '1'], ['KNEZA MILOŠA', '2']])
   })
 

@@ -89,13 +89,18 @@ figure for the same region after the slash.
 - **No answer.** 4 of 296 routes found no way in each region, and 1 of 60 matrices in Germany was
   refused for its memory use, which is fixed since
   (https://github.com/zig-utils/zig-routing/issues/290).
-- **Matrices are from before the new tables.** The version measured above searched every pair. The
-  next one keeps tables between nested cells of streets, and on Denmark, with four threads, it fills
-  50x50 in 8 to 13 ms instead of 105 to 998, and 1000x1000 in 0.3 s
+- **The table's matrices and isochrones are from before the new tables.** The next version keeps
+  tables between nested cells of streets instead of searching every pair
   ([design and numbers](https://github.com/zig-utils/zig-routing/blob/feat/cells/docs/design/matrix-cells.md)).
-  Germany follows. Tables take memory for each set of options: 50 MB on Denmark.
-- **Isochrones are slower than Valhalla's in Germany**, 1.9 s against 0.8 s. The same tables are planned
-  for them (https://github.com/zig-utils/zig-routing/issues/262).
+  They are not merged yet. Tables take memory for each set of options: 50 MB on Denmark.
+- **Germany with the tables**, by car and without the server
+  ([run](https://github.com/zig-utils/zig-routing/actions/runs/52310024849), four threads): 25x25 in
+  14 to 122 ms, 50x50 in 89 to 178 ms, 200x200 in 1.65 s. MapsHQ sells at most 2,500 pairs per
+  request, which is 50x50. 1000x1000 takes 101 s, and why is still open
+  (https://github.com/zig-utils/zig-routing/issues/302).
+- **California with the tables**, through the server: matrices of 25x25 at a p95 of 570 ms instead of
+  2,374, and isochrones at 768 ms, where Valhalla took 1.9 s. Germany's isochrones, 1.9 s against
+  Valhalla's 0.8 s without the tables, are not measured with them yet.
 - **Memory.** At the end the server held 0.7 GB of its own at most and 6.4 GB of the graph.
 - **Size for North America and Europe.** The extracts are 19.6 GB and 35.8 GB, and a graph is 1.8 to 2.1
   times its extract. That is 100 to 116 GB, and the volume holds two.

@@ -314,8 +314,8 @@ const QUOTES = /["„“”«»]/g
 const DATED = /\p{L}(?:mbrie|arie|rtie|prilie|unie|ulie|ugust|ptembrie|ctombrie)$/iu
 
 export interface BusinessLine { street: string, number: string }
-/** A type and no name. */
-const TYPE_ALONE = /^(?:plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|road)$/iu
+/** A type and no name, `Strada .` and `Utca utca` too. */
+const TYPE_ALONE = /^(plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|road)(?:\s+\1)?[\s.]*$/iu
 
 interface ReadLine extends BusinessLine { line: string, town: string, key: string }
 
@@ -416,6 +416,9 @@ function readLine(country: string, text: string): BusinessLine | null {
     return null
   for (const [short, long] of rules.writtenOut) street = typeof long === 'string' ? street.replace(short, long) : street.replace(short, long)
   street = street.replace(/\s+/g, ' ').trim()
+  // The town twice before the street: `Budapest Budapest József körút` (#430).
+  if (country === 'HU')
+    street = street.replace(/^(\p{Lu}\p{L}+) \1 (?=\S+ \S)/u, '')
   if (country === 'BG') {
     street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1')
     // A name in Latin letters keeps them, its type too.

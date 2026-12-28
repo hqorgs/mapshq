@@ -58,4 +58,15 @@ describe('tokenize', () => {
     tokenize(`1(1${' ,'.repeat(5000)}x`)
     expect(performance.now() - began).toBeLessThan(500)
   })
+
+  it('reads a dash before a numbered street as the end of the house number', () => {
+    const text = (q: string) => tokenize(q).tokens.map(t => t.text).join(' ')
+    expect(text('618-10 Street, Calgary')).toBe('618 10 street calgary')
+    expect(text('618-10 Street NW Calgary')).toBe('618 10 street nw calgary')
+    expect(text('17115-100th Ave NW, Edmonton')).toBe('17115 100th ave nw edmonton')
+    expect(text('618-10 Street')).toBe('618 10 street')
+    // A range, a unit or a hyphened number before a street with a name of its own.
+    for (const typed of ['5-7 rue Principale, Gatineau', '5-7 avenue Foch', '1-3 Street Lane, Leeds', '5-7 St Georges Ave', '201-391 av Brochu', '37-06 75 St, Queens', '5-7 av E Zola', '5-7 st'])
+      expect(tokenize(typed).tokens[0].text).toBe(typed.split(' ')[0])
+  })
 })

@@ -58,6 +58,12 @@ describe('reading a business address (#323)', () => {
     ['RO', 'Bulevardul 1 Decembrie 1918', null],
     ['RO', 'DN72 km 9', null],
     ['RO', 'Bloc 7', null],
+    // A type and no name, and the town twice (#430).
+    ['RO', 'Strada . 12', null],
+    ['RO', 'Bulevardul . 3', null],
+    ['HU', 'Utca utca 4', null],
+    ['HU', 'Budapest Budapest József körút 12', 'József körút | 12'],
+    ['HU', 'Budapest Budapest utca 3', 'Budapest Budapest utca | 3'],
     ['BG', 'ул. "Тракия" №9', 'Улица Тракия | 9'],
     ['BG', 'Улица Тодор Александров 30', 'Улица Тодор Александров | 30'],
     ['BG', 'Tsar Boris III St 115', 'Ulitsa Tsar Boris III | 115'],
