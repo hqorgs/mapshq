@@ -358,12 +358,14 @@ export async function listCorrections(filters: {
   limit?: number
 } = {}): Promise<CorrectionView[]> {
   let query = db.selectFrom('corrections').selectAll()
-  if (filters.status && (CORRECTION_STATUSES as readonly string[]).includes(filters.status))
-    query = query.where('status', '=', filters.status)
+  const status = CORRECTION_STATUSES.find(known => known === filters.status)
+  if (status)
+    query = query.where('status', '=', status)
   if (filters.country && /^[A-Z]{2}$/.test(filters.country.toUpperCase()))
     query = query.where('country', '=', filters.country.toUpperCase())
-  if (filters.kind && (CORRECTION_KINDS as readonly string[]).includes(filters.kind))
-    query = query.where('kind', '=', filters.kind)
+  const kind = CORRECTION_KINDS.find(known => known === filters.kind)
+  if (kind)
+    query = query.where('kind', '=', kind)
   if (filters.flagged)
     query = query.where('flagged_abuse', '=', true)
   const limit = Math.min(200, Math.max(1, filters.limit ?? 100))

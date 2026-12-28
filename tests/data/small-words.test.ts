@@ -2,12 +2,15 @@ import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bu
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { DocumentRow } from '../../app/Data/Clustering'
 import { toDocument } from '../../app/Data/Clustering'
 import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { fullestSpelling, joinSmallWords, withoutSmallWords } from '../../app/Data/SmallWords'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { computeRedirects } from '../../app/Search/redirects'
+import type { StreetDocument } from '../../app/Search/StreetIndex'
 
 setDefaultTimeout(60_000)
 
@@ -80,5 +83,20 @@ describe('one street with and without its small words (#418)', () => {
     const doc = toDocument({ id: '1', country: 'PT', street: 'Rua Amoreiras', spellings: ['Rua Amoreiras', 'Rua das Amoreiras'], locality: 'Lamas', region: null, postcode: '2550-368', localities: ['Lamas'], postal_cities: null, districts: null, regions: null, postcodes: ['2550-368'], n_addr: 4, locality_addresses: 5, source: 'reg-pt', ...at })
     expect(doc.d_street).toBe('Rua das Amoreiras')
     expect([doc.name, ...doc.name_alt]).toEqual(expect.arrayContaining(['rua das amoreiras', 'rua amoreiras']))
+  })
+
+  it('leads the id of a spelling that is gone to the street it is part of', () => {
+    const base = { country: 'ES', locality: 'Lucena', region: null, postcode: '14900', localities: ['Lucena'], postal_cities: null, districts: null, regions: null, postcodes: ['14900'], locality_addresses: 90, source: 'reg-es' }
+    const whole = { lat: 37.41, lon: -4.485, min_lat: 37.408, min_lon: -4.487, max_lat: 37.412, max_lon: -4.483 }
+    // One house, on a hundredth of the street's ground.
+    const one = { lat: 37.4115, lon: -4.4835, min_lat: 37.4115, min_lon: -4.4835, max_lat: 37.4115, max_lon: -4.4835 }
+    const document = (row: Partial<DocumentRow>): StreetDocument => {
+      const { location: [lat, lng], bbox, ...doc } = toDocument({ ...base, ...whole, id: '1', street: 'Calle Parra', n_addr: 67, ...row })
+      return { id: doc.id, kind: 'street', name: doc.name, name_alt: doc.name_alt, locality: doc.locality, country: doc.country, importance: doc.importance, location: { lat, lng }, bbox }
+    }
+    const before = [document({}), document({ id: '2', street: 'Calle la Parra', n_addr: 1, ...one })]
+    const after = [document({ n_addr: 68, spellings: ['Calle Parra', 'Calle la Parra'] })]
+    const { redirects } = computeRedirects(before, after, new Map(), { today: '2026-12-28', tombstoneDays: 90 })
+    expect(redirects.get('2')?.successor).toBe('1')
   })
 })
