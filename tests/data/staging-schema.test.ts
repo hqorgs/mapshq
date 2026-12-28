@@ -598,6 +598,26 @@ describe('staging schema (#21)', () => {
     expect(await read('MX', 'Chetumal', ['CALLE CEDR0', 'CALLE LAG0 DE CATEMACO', 'CALLE 10', 'CALLE GIRAS0LES'])).toEqual(['CALLE CEDRO', 'CALLE LAGO DE CATEMACO', 'CALLE 10', 'CALLE GIRASOLES'])
   })
 
+  it('takes house numbers out of a German street\'s name, and a type said twice out of others (#405)', async () => {
+    const read = async (country: string, given: [string, string][]): Promise<(string | null)[][]> => {
+      const file = join(root, `parted-${country}.parquet`)
+      await writeOverture(file, given.map(([street, number], i) => [`t${String(i).padStart(2, '0')}`, country, street, number, ['X', 'Jade'], 'de/ni/statewide', 8.2, 53.3]))
+      const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country })
+      return (await Array.fromAsync(duckdbRows<{ street: string | null, number: string }>(`SELECT street, number FROM (${sql}) ORDER BY source_id`))).map(row => [row.street, row.number])
+    }
+    expect(await read('DE', [
+      ['Jader Straße (27-59,26-46)', '31a'], ['Stedinger Straße 1-59,63,65,69', '63'], ['Strückhauser Straße 67,69-109', '67'], ['Berner Straße (12a-33c)', '12a'], ['Rosenstraße 25/', '3'],
+      // Not one of its numbers, no range, and names of their own.
+      ['Weg 3-5', '12'], ['Straße 12', '12'], ['Heinrich-Heine-Straße', '7'], ['Straße des 17. Juni', '17'],
+    ])).toEqual([
+      ['Jader Straße', '31a'], ['Stedinger Straße', '63'], ['Strückhauser Straße', '67'], ['Berner Straße', '12a'], ['Rosenstraße', '25/3'],
+      ['Weg 3-5', '12'], ['Straße 12', '12'], ['Heinrich-Heine-Straße', '7'], ['Straße des 17. Juni', '17'],
+    ])
+    expect(await read('PL', [['Plac Plac Wojska Polskiego', '1'], ['gen. gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])).toEqual([['Plac Wojska Polskiego', '1'], ['gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])
+    expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2']])
+    expect(await read('RS', [['NAZIV ULICE NIJE UPISAN', '1'], ['KNEZA MILOŠA', '2']])).toEqual([[null, '1'], ['KNEZA MILOŠA', '2']])
+  })
+
   it('writes Spanish streets forwards, with one type or none', async () => {
     const file = join(root, 'spain.parquet')
     const streets: Array<[string, string, string, string | null, number?, number?]> = [

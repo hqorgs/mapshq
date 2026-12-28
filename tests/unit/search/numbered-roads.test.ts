@@ -86,4 +86,9 @@ describe('the names of a numbered road in the United States (#362)', () => {
     expect(canadian.name_alt).toEqual(expect.arrayContaining(['rte 22', 'on 22']))
     expect(canadian.name_alt).not.toContain('us 22')
   })
+
+  it('finds a road that is named by its number alone (#405)', () => {
+    expect(numberedRoadForms('84', 'FL')).toEqual(expect.arrayContaining(['hwy 84', 'state rd 84', 'state hwy 84', 'us hwy 84', 'county rd 84', 'fl 84']))
+    expect(numberedRoadForms('84th st', 'FL')).toEqual([])
+  })
 })
