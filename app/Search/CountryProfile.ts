@@ -10,6 +10,7 @@ import type { PostcodePattern } from '../Data/PostcodePatterns'
 import type { Language } from './profiles/languages'
 import { formatPostcode, isPostcode, POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { foldText, foldWords } from './normalize'
+import { otherTownNames } from './otherTownNames'
 import { flatAsWritten } from './portugueseFlats'
 import {
   COMPOUND_SUFFIXES,
@@ -228,7 +229,7 @@ export interface ProfileDefinition {
   regionNames?: Record<string, readonly string[]>
   /** See `CountryProfile.regionShortForms`. */
   regionShortForms?: Record<string, string>
-  /** See `CountryProfile.townNames`, here by the register's name. */
+  /** See `CountryProfile.townNames`, here by the register's name; before those of `otherTownNames`. */
   townNames?: Record<string, string[]>
   /** See `CountryProfile.blockStreets`. */
   blockStreets?: boolean
@@ -345,7 +346,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regionNames: def.regionNames ?? {},
     regionCodes,
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
-    townNames: new Map(Object.entries(def.townNames ?? {}).flatMap(([town, others]) => others.map(other => [foldText(other), foldText(town)] as const))),
+    townNames: new Map([...otherTownNames(def.code), ...Object.entries(def.townNames ?? {}).flatMap(([town, others]) => others.map(other => [foldText(other), foldText(town)] as const))]),
     blockStreets: def.blockStreets ?? false,
     streetPostcodeArea: def.streetPostcodeArea ?? false,
     openingTypes: new Map(Object.entries(def.openingTypes ?? {})),
