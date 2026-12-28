@@ -582,6 +582,24 @@ transliterations, so `münchen` finds Munich and `bruxelles` Brussels, and the p
 language is what an answer in that language shows. `buddy maps:sample` skips the download and uses
 the untagged names.
 
+## Towns overseas, and towns only addresses name (#419)
+
+GeoNames files Réunion, Martinique, Åland, Puerto Rico and others under a country code of their own,
+while their addresses are French, Finnish and American. `app/Data/Territories.ts` lists them: their
+towns and villages go to the country of the addresses, in a region of the part's name, and the part
+itself is a region there. Where the addresses name no region, the postcode says which streets lie in it
+(`974` in La Réunion), so `rue de paris saint-denis réunion` finds the street too.
+
+`app/Data/StreetTowns.ts` compares the towns the release's street files name with the places. A town
+on at least five streets, with no place of that name within 20 km, is one of these:
+
+- **A place by a shorter or longer name.** Weiden in der Oberpfalz is Weiden, Tecámac is Tecámac de
+  Felipe Villanueva. The place within 2 km of the town's middle gets the name on top of its own, or
+  within 8 km if no street gives that place's own name.
+- **A place of its own,** mostly a merged municipality: Corigliano-Rossano, Chemillé-en-Anjou. It
+  lies where most of its streets are, in its nearest neighbour's region, and counts two people per house.
+- **No town:** counties, `Unincorporated`, numbers, and a name one letter off a known one.
+
 ## Countries, regions and districts (#29)
 
 `app/Data/Divisions.ts` writes GeoNames' countries, first-level divisions (`admin1CodesASCII`) and
