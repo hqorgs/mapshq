@@ -170,6 +170,13 @@ export interface CountryProfile {
   readonly namedHouses: boolean
   /** Many streets are a type and a number, `Calle 60`: the number after the type is the street's, not a house's (#298). */
   readonly numberedStreets: boolean
+  /**
+   * Farthest two same-parity neighbours may stand apart and still estimate a
+   * missing house number between them, in metres (#416). Set only where at
+   * least 90% of held-out estimates landed within 300 m; defaults to 300 m
+   * (`DEFAULT_MAX_INTERPOLATION_GAP_METERS`). Ranges keep the base limit.
+   */
+  readonly maxInterpolationGapMeters?: number
 }
 
 /**
@@ -263,6 +270,8 @@ export interface ProfileDefinition {
   numberedStreets?: boolean
   /** See `CountryProfile.numberParts`. */
   numberParts?: 'point' | 'building' | 'none' | 'lot'
+  /** See `CountryProfile.maxInterpolationGapMeters`. */
+  maxInterpolationGapMeters?: number
 }
 
 export function defineProfile(def: ProfileDefinition): CountryProfile {
@@ -355,6 +364,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     namedHouses: def.namedHouses ?? false,
     numberedStreets: def.numberedStreets ?? false,
     ...(def.numberParts ? { numberParts: def.numberParts } : {}),
+    ...(def.maxInterpolationGapMeters !== undefined ? { maxInterpolationGapMeters: def.maxInterpolationGapMeters } : {}),
   }
 }
 

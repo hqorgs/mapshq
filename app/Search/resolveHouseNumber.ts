@@ -57,8 +57,10 @@ export interface ResolveInput {
   geometry?: readonly LatLng[] | null
   /** Street bounding box `[west, south, east, north]` (#146). */
   streetBbox?: readonly [number, number, number, number] | null
-  /** Neighbours further apart than this are not interpolated between. */
+  /** Base maximum gap for close neighbours and address ranges, in metres (default 300 m). */
   maxInterpolationGapMeters: number
+  /** Wider maximum gap for same-parity neighbours where a country's profile allows it (#416); tried only after a covering range. */
+  maxNeighbourGapMeters?: number
 }
 
 export interface Resolution {
@@ -238,8 +240,9 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     }
   }
 
-  // 5. Same-parity neighbours first, then covering range, following street centreline geometry when available (#146).
-  // Preserve legacy preference: when a range covers the number and there are no same-parity neighbours, range wins.
+  // 5. Same-parity neighbours within `maxInterpolationGapMeters`, then covering
+  //    range within `maxInterpolationGapMeters`, then same-parity neighbours up
+  //    to `maxNeighbourGapMeters` (#416), following street centreline geometry when available (#146).
   const interpolated = interpolateHouseNumber({
     number,
     below: match.below,
@@ -248,6 +251,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     geometry: input.geometry,
     streetBbox: input.streetBbox,
     maxGapMeters: input.maxInterpolationGapMeters,
+    ...(input.maxNeighbourGapMeters !== undefined ? { maxNeighbourGapMeters: input.maxNeighbourGapMeters } : {}),
   })
   if (interpolated) {
     return {
