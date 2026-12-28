@@ -39,4 +39,6 @@ export default defineProfile({
   numberPosition: 'last',
   template: '{street} {number} {unit}, {postcode} {city}',
   townName: name => name.endsWith(' m.') ? TOWNS[name.slice(0, -3)] ?? name : name,
+  // #416: 90.5-94.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })

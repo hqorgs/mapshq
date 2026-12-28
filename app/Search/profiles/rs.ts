@@ -28,4 +28,6 @@ export default defineProfile({
     districts: ['Donji Grad', 'Novi Grad', 'Stari Grad'],
     isTown: true,
   }],
+  // #416: 90.5-94.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })
