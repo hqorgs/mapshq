@@ -78,7 +78,7 @@ export const CLUSTERING_VERSION = 37
 /** Clusters of one street name farther apart than about this are separate documents. */
 export const SPLIT_KM = 1.5
 
-/** Regional shards of the Tier 1 import (four to six, #34). Every launch country is in exactly one. */
+/** Regional shards of the Tier 1 import (four to eight, #34, #406). Every launch country is in exactly one. */
 export const SHARDS: Readonly<Record<string, readonly string[]>> = {
   'na-us': ['US'],
   'na-other': ['CA', 'MX', 'GL'],
@@ -86,6 +86,7 @@ export const SHARDS: Readonly<Record<string, readonly string[]>> = {
   'eu-central': ['DE', 'AT', 'CH', 'LI', 'CZ', 'SK', 'PL', 'HU'],
   'eu-north': ['DK', 'NO', 'SE', 'FI', 'IS', 'FO', 'EE', 'LV', 'LT'],
   'eu-south': ['IT', 'SI', 'HR', 'RS', 'GR', 'RO', 'BG', 'CY', 'MT'],
+  'ap-sea': ['PH'],
 }
 
 export function shardOf(country: string): string {
