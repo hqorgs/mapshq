@@ -3,14 +3,14 @@
  * docs/data/tier2-format.md).
  *
  * Placement order when a typed house number has no exact address point:
- * 1. Same-parity neighbours (`below`, `above`) within `maxGapMeters`, projected
- *    onto the street's centreline polyline when available so curved streets stay
- *    on the road instead of cutting across a chord.
- * 2. Covering address range (`range`) within `maxGapMeters`, along the
- *    centreline (with optional left/right side offset) or linearly between the
- *    range's endpoints.
- * 3. Same-parity neighbours farther apart, up to `maxNeighbourGapMeters`, where the country's houses were
- *    measured to lie evenly enough for it (`CountryProfile.neighbourGap`, #416).
+ * 1. Same-parity neighbours (`below`, `above`) within `maxGapMeters` (default
+ *    300 m), projected onto the street's centreline polyline when available so
+ *    curved streets stay on the road instead of cutting across a chord.
+ * 2. Covering address range (`range`) within `maxGapMeters` (ranges keep the
+ *    base limit, #416), along the centreline (with optional left/right side
+ *    offset) or linearly between the range's endpoints.
+ * 3. Same-parity neighbours farther apart up to `maxNeighbourGapMeters`, where
+ *    a country's measured profile allows it (#416) and both have the same postcode.
  * 4. `null` (caller falls back to the street centroid).
  *
  * Guardrails:
@@ -43,9 +43,9 @@ export interface InterpolationInput {
   geometry?: readonly LatLng[] | null
   /** Street bounding box `[west, south, east, north]`; interpolated points never leave it. */
   streetBbox?: readonly [number, number, number, number] | null
-  /** Maximum gap between bracketing points or range endpoints, in metres. */
+  /** Maximum gap between close bracketing points or range endpoints, in metres. */
   maxGapMeters: number
-  /** The same between two houses where no range covers the number, when more than `maxGapMeters`. */
+  /** Wider maximum gap for same-parity neighbours where a country's profile allows it (#416); tried only after a covering range. */
   maxNeighbourGapMeters?: number
   /** Optional side of the street (for range records that carry a side). */
   side?: InterpolationSide
@@ -295,25 +295,45 @@ function including(bbox: Bbox, ...points: LatLng[]): Bbox {
 }
 
 /**
- * Interpolate a missing house number: same-parity neighbours first, then
- * covering range records, following street centreline geometry when available.
+ * Interpolate a missing house number: same-parity neighbours within
+ * `maxGapMeters` first, then covering range records within `maxGapMeters`,
+ * and only then same-parity neighbours up to `maxNeighbourGapMeters` (#416),
+ * following street centreline geometry when available.
  */
 export function interpolateHouseNumber(input: InterpolationInput): InterpolationResult | null {
   const { number, below, above, range, geometry, streetBbox, maxGapMeters } = input
   if (!Number.isInteger(number) || number <= 0)
     return null
+  const wideNeighbourGap = Math.max(maxGapMeters, input.maxNeighbourGapMeters ?? maxGapMeters)
   const sideSign = input.side === 'right' ? 1 : input.side === 'left' ? -1 : 0
   const sideOffset = sideSign * (input.sideOffsetMeters ?? 8)
   const hasGeom = Boolean(geometry && geometry.length >= 2)
   let sharedCum: number[] | undefined
-  /** Between two houses farther apart than `maxGapMeters`: used only where no range covers the number. */
-  let farNeighbours: InterpolationResult | null = null
 
   // 1. Same-parity neighbours on both sides, within `maxGapMeters` and same locality.
+  //    If farther than `maxGapMeters` but within `wideNeighbourGap`, keep as step 3
+  //    so a covering range within `maxGapMeters` wins first (#416).
+  let wideNeighbours: { a: LatLng, b: LatLng, paAlong: number, pbAlong: number } | undefined
   const crossLocality = Boolean(
     input.belowLocality && input.aboveLocality
     && input.belowLocality.trim().toLowerCase() !== input.aboveLocality.trim().toLowerCase(),
   )
+  const placeBetween = (a: LatLng, b: LatLng, paAlong: number, pbAlong: number): InterpolationResult => {
+    const t = (number - below!.number) / (above!.number - below!.number)
+    const placed = hasGeom
+      ? { location: pointAtDistanceWithCum(geometry!, sharedCum!, paAlong + (pbAlong - paAlong) * t, 0), usedGeometry: true }
+      : placeLinear(a, b, t, 0)
+    // The two houses bound the answer too: a street known by one point has businesses' houses beyond it (#322).
+    const location = streetBbox ? clampToBbox(placed.location, including(streetBbox, a, b)) : placed.location
+    return {
+      location,
+      confidence: 'interpolated',
+      accuracy: 'interpolated',
+      method: 'neighbours',
+      usedGeometry: placed.usedGeometry,
+      sources: sourcesOf(below!, above!),
+    }
+  }
   if (
     !crossLocality
     && below && above
@@ -337,30 +357,14 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
     else {
       gap = haversineMeters(a, b)
     }
-    if (gap <= Math.max(maxGapMeters, input.maxNeighbourGapMeters ?? 0)) {
-      const t = (number - below.number) / (above.number - below.number)
-      const placed = hasGeom
-        ? { location: pointAtDistanceWithCum(geometry!, sharedCum!, paAlong + (pbAlong - paAlong) * t, 0), usedGeometry: true }
-        : placeLinear(a, b, t, 0)
-      // The two houses bound the answer too: a street known by one point has businesses' houses beyond it (#322).
-      const location = streetBbox ? clampToBbox(placed.location, including(streetBbox, a, b)) : placed.location
-      const between: InterpolationResult = {
-        location,
-        confidence: 'interpolated',
-        accuracy: 'interpolated',
-        method: 'neighbours',
-        usedGeometry: placed.usedGeometry,
-        sources: sourcesOf(below, above),
-      }
-      if (gap <= maxGapMeters)
-        return between
-      // The farther limit was measured between houses of one postcode: across two it holds far less often.
-      if (below.postcode === above.postcode)
-        farNeighbours = between
-    }
+    if (gap <= maxGapMeters)
+      return placeBetween(a, b, paAlong, pbAlong)
+    // The wider limit was measured between houses of one postcode: across two it holds far less often.
+    if (gap <= wideNeighbourGap && below.postcode === above.postcode)
+      wideNeighbours = { a, b, paAlong, pbAlong }
   }
 
-  // 2. Covering TIGER / address range within `maxGapMeters`.
+  // 2. Covering TIGER / address range within `maxGapMeters` (ranges keep the base limit, #416).
   if (range?.range && range.range.end > range.number && number >= range.number && number <= range.range.end) {
     // The range's own ends bound the answer too: it is there for numbers beyond the street's known points.
     const parityOk = range.range.parity === 'all' || (range.range.parity === 'odd') === (number % 2 === 1)
@@ -410,6 +414,9 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
     }
   }
 
-  // 3. Neighbours farther apart.
-  return farNeighbours
+  // 3. Same-parity neighbours farther than `maxGapMeters`, up to `wideNeighbourGap` (#416).
+  if (wideNeighbours)
+    return placeBetween(wideNeighbours.a, wideNeighbours.b, wideNeighbours.paAlong, wideNeighbours.pbAlong)
+
+  return null
 }

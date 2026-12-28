@@ -14,7 +14,6 @@ export default defineProfile({
   name: 'Germany',
   languages: ['de'],
   numberPosition: 'last',
-  neighbourGap: { meters: 600, within300m: 94.4 },
   template: '{street} {number} {unit}, {postcode} {city}',
   blockStreets: true,
   cityRegions: CITY_STATES,
@@ -45,4 +44,6 @@ export default defineProfile({
     'München': ['Munich'],
     'Nürnberg': ['Nuremberg'],
   },
+  // #416: 90.5-94.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })

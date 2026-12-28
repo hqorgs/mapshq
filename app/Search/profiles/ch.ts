@@ -6,7 +6,6 @@ export default defineProfile({
   name: 'Switzerland',
   languages: ['de', 'fr', 'it'],
   numberPosition: 'last',
-  neighbourGap: { meters: 600, within300m: 94.6 },
   numberParts: 'point',
   template: '{street} {number} {unit}, {postcode} {city}',
   // The post's numbered delivery areas: `Lausanne 26`, `Laax GR 2`, `Root D4` (#316).
@@ -21,4 +20,6 @@ export default defineProfile({
     'Neuchâtel': ['Neuenburg'],
     Sion: ['Sitten'],
   },
+  // #416: 90.5-94.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })

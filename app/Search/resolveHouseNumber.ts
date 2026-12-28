@@ -22,8 +22,7 @@
  * | anything else                                 | `street`       | `centroid`     |
  *
  * A parcel centroid is never `rooftop`; interpolation never mixes parities
- * and never spans more than `maxInterpolationGapMeters`, or between two
- * houses the country's measured limit. The function is
+ * and never spans more than `maxInterpolationGapMeters`. The function is
  * pure: suggest, search and verify all call it, and so does the B5 bench.
  */
 
@@ -64,10 +63,10 @@ export interface ResolveInput {
   geometry?: readonly LatLng[] | null
   /** Street bounding box `[west, south, east, north]` (#146). */
   streetBbox?: readonly [number, number, number, number] | null
-  /** Neighbours, or a range's two ends, further apart than this are not interpolated between. */
+  /** Base maximum gap for close neighbours and address ranges, in metres (default 300 m). */
   maxInterpolationGapMeters: number
-  /** The same for neighbours alone, where the country's profile has a measured limit (`CountryProfile.neighbourGap`, #416). */
-  neighbourGapMeters?: number
+  /** Wider maximum gap for same-parity neighbours where a country's profile allows it (#416); tried only after a covering range. */
+  maxNeighbourGapMeters?: number
 }
 
 export interface Resolution {
@@ -256,8 +255,9 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     }
   }
 
-  // 5. Same-parity neighbours first, then covering range, following street centreline geometry when available (#146).
-  // Preserve legacy preference: when a range covers the number and there are no same-parity neighbours, range wins.
+  // 5. Same-parity neighbours within `maxInterpolationGapMeters`, then covering
+  //    range within `maxInterpolationGapMeters`, then same-parity neighbours up
+  //    to `maxNeighbourGapMeters` (#416), following street centreline geometry when available (#146).
   const interpolated = interpolateHouseNumber({
     number,
     below: match.below,
@@ -266,7 +266,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     geometry: input.geometry,
     streetBbox: input.streetBbox,
     maxGapMeters: input.maxInterpolationGapMeters,
-    maxNeighbourGapMeters: input.neighbourGapMeters,
+    ...(input.maxNeighbourGapMeters !== undefined ? { maxNeighbourGapMeters: input.maxNeighbourGapMeters } : {}),
   })
   if (interpolated) {
     return {

@@ -722,10 +722,7 @@ const mapshq = {
 
   /** House-number resolution (#50, `app/Search/resolveHouseNumber.ts`). */
   resolve: {
-    /**
-     * Same-parity neighbours, or a range's two ends, further apart than this are not interpolated between.
-     * Neighbours may be further apart in a country measured for it (`CountryProfile.neighbourGap`, #416).
-     */
+    /** Same-parity neighbours, or a range's two ends, further apart than this are not interpolated between. */
     maxInterpolationGapMeters: env.MAPS_RESOLVE_MAX_GAP_METERS ?? 300,
   },
 

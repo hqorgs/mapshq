@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Greece',
   languages: ['el'],
   numberPosition: 'last',
-  neighbourGap: { meters: 600, within300m: 92.0 },
   template: '{street} {number} {unit}, {postcode} {city}',
+  // #416: 90.6-94.9% within 300 m at 300-600 m (businesses).
+  maxInterpolationGapMeters: 600,
 })

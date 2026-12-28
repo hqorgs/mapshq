@@ -6,6 +6,7 @@ export default defineProfile({
   name: 'Sweden',
   languages: ['sv'],
   numberPosition: 'last',
-  neighbourGap: { meters: 1000, within300m: 90.6 },
   template: '{street} {number} {unit}, {postcode} {city}',
+  // #416: 96.8% within 300 m at 300-600 m, 90.6% at 600-1,000 m (businesses).
+  maxInterpolationGapMeters: 1000,
 })

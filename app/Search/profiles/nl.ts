@@ -6,7 +6,6 @@ export default defineProfile({
   name: 'Netherlands',
   languages: ['nl'],
   numberPosition: 'last',
-  neighbourGap: { meters: 600, within300m: 97.6 },
   template: '{street} {number} {unit}, {postcode} {city}',
   // The national address register writes 2A, 5-1, 101B-A and 113-BS.
   unitStyle: 'addition',
@@ -16,4 +15,6 @@ export default defineProfile({
     "'s-Gravenhage": ['Den Haag', 'The Hague'],
     "'s-Hertogenbosch": ['Den Bosch'],
   },
+  // #416: 95.3-97.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })

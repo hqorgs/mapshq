@@ -13,11 +13,10 @@ const rows = readFileSync(resolve('docs/benchmarks/interpolation.md'), 'utf8')
 describe('how far apart two neighbours may be (#416)', () => {
   it('is what was measured, in the profile as in the document', () => {
     expect(rows.length).toBe(34)
-    for (const { country, shares, meters, far } of rows) {
-      const gap = profileFor(country)!.neighbourGap
-      expect({ country, meters: gap?.meters ?? 300 }).toEqual({ country, meters })
-      if (gap)
-        expect({ country, within: gap.within300m }).toEqual({ country, within: far ?? Math.min(...shares) })
+    for (const { country, meters, far } of rows) {
+      expect({ country, meters: profileFor(country)!.maxInterpolationGapMeters ?? 300 }).toEqual({ country, meters })
+      if (meters === 1000)
+        expect(far).toBeGreaterThanOrEqual(90)
     }
   })
 
@@ -28,6 +27,6 @@ describe('how far apart two neighbours may be (#416)', () => {
 
   it('leaves a country nobody measured at the general limit', () => {
     for (const country of ['FO', 'LI', 'MT', 'SK', 'PH'])
-      expect(profileFor(country)?.neighbourGap).toBeUndefined()
+      expect(profileFor(country)?.maxInterpolationGapMeters).toBeUndefined()
   })
 })

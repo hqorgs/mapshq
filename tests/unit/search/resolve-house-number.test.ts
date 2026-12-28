@@ -1,11 +1,20 @@
 import type { Accuracy, Confidence } from '../../../app/Search/resolveHouseNumber'
+import type { StreetDocument } from '../../../app/Search/StreetIndex'
 import type { AddressInput, HouseNumberEntry, HouseNumberMatch, Placement } from '../../../app/Search/tier2/codec'
 import { describe, expect, it } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
+import { AddressStore } from '../../../app/Search/AddressStore'
+import { canonicalStreet } from '../../../app/Search/CountryProfile'
+import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import { PROFILE_COUNTRIES, profileFor } from '../../../app/Search/profiles'
 import { DEFAULT_MAX_INTERPOLATION_GAP_METERS, resolveHouseNumber } from '../../../app/Search/resolveHouseNumber'
+import { retrieve } from '../../../app/Search/retrieve'
+import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
+import { buildAddressStore } from '../../../app/Search/tier2/build'
 import { canonicalSuffix, decodeStreet, encodeStreet, findHouseNumber, fromDegrees, scanHouseNumber } from '../../../app/Search/tier2/codec'
+import { verifyAddress } from '../../../app/Search/verify'
 
 interface Row {
   query: string
@@ -172,5 +181,143 @@ describe('house-number resolution (#50)', () => {
     expect(canonicalSuffix('a')).not.toBe(canonicalSuffix('-1'))
     expect(canonicalSuffix('/3')).not.toBe(canonicalSuffix('-3'))
     expect(canonicalSuffix(' 1/2')).not.toBe(canonicalSuffix('/2'))
+  })
+
+  it('sets measured per-country neighbour interpolation limits in profiles (#416)', () => {
+    const gap1000 = ['SE', 'US']
+    const gap600 = ['BE', 'CA', 'CH', 'CY', 'DE', 'DK', 'EE', 'FI', 'FR', 'GB', 'GR', 'HR', 'HU', 'IT', 'LT', 'LU', 'LV', 'NL', 'NO', 'PL', 'RS']
+    expect(PROFILE_COUNTRIES.filter(cc => profileFor(cc)!.maxInterpolationGapMeters === 1000).sort()).toEqual(gap1000)
+    expect(PROFILE_COUNTRIES.filter(cc => profileFor(cc)!.maxInterpolationGapMeters === 600).sort()).toEqual(gap600)
+    for (const cc of PROFILE_COUNTRIES) {
+      if (!gap1000.includes(cc) && !gap600.includes(cc))
+        expect(profileFor(cc)!.maxInterpolationGapMeters, cc).toBeUndefined()
+    }
+  })
+
+  it('orders close neighbours, then ranges at 300 m, then wider country neighbours (#416)', () => {
+    // 1 degree of latitude is ~111,195 m: 200 m ≈ 1800 e6, 500 m ≈ 4500 e6, 800 m ≈ 7200 e6.
+    const closeBelow = e(10, 'rooftop', 0)
+    const closeAbove = e(20, 'rooftop', 1800) // ~200 m
+    const wideAbove = e(20, 'rooftop', 4500) // ~500 m
+    const farAbove = e(20, 'rooftop', 7200) // ~800 m
+    const closeRange = e(10, 'range', 200, { range: { end: 20, parity: 'even', endLatE6: 2200, endLngE6: 0 } }) // ~222 m
+    const wideRange = e(10, 'range', 0, { range: { end: 20, parity: 'even', endLatE6: 4500, endLngE6: 0 } }) // ~500 m
+
+    // 1. Neighbours within 300 m beat a covering range.
+    const close = resolveHouseNumber({ match: m({ below: closeBelow, above: closeAbove, range: closeRange }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 1000 })
+    expect([close.confidence, close.accuracy]).toEqual(['interpolated', 'interpolated'])
+
+    // 2. A covering range within 300 m beats neighbours farther than 300 m.
+    const rangeWins = resolveHouseNumber({ match: m({ below: closeBelow, above: wideAbove, range: closeRange }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 1000 })
+    expect([rangeWins.confidence, rangeWins.accuracy]).toEqual(['interpolated', 'range'])
+
+    // 3. Ranges keep their 300 m limit even when the country allows 1,000 m between neighbours.
+    const wideRangeAlone = resolveHouseNumber({ match: m({ range: wideRange }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 1000 })
+    expect([wideRangeAlone.confidence, wideRangeAlone.accuracy]).toEqual(['street', 'centroid'])
+
+    // 4. With no covering range <= 300 m, neighbours between 300 m and the country limit estimate the house.
+    const wideNeighbours = resolveHouseNumber({ match: m({ below: closeBelow, above: wideAbove, range: wideRange }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 600 })
+    expect([wideNeighbours.confidence, wideNeighbours.accuracy]).toEqual(['interpolated', 'interpolated'])
+    expect(wideNeighbours.location!.lat).toBeCloseTo(0.0018, 6)
+
+    // 5. At 800 m: 1,000 m country (US/SE) interpolates; 600 m country (DE) falls back to the street, at its nearest house (#417).
+    expect(resolveHouseNumber({ match: m({ below: closeBelow, above: farAbove }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 1000 }).accuracy).toBe('interpolated')
+    expect(resolveHouseNumber({ match: m({ below: closeBelow, above: farAbove }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 600 }).accuracy).toBe('nearest')
+  })
+
+  it('answers the same across suggest, search, retrieve and verify with per-country limits (#416)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapshq-gap-416-'))
+    let store: AddressStore | undefined
+    try {
+      const usLat = 38.8977
+      const usLng = -77.0365
+      const atLat = 48.2082
+      const atLng = 16.3738
+      // ~500 m between house 10 and house 20 on both streets.
+      const stepDeg = 500 / 111_320
+      await buildAddressStore([{
+        id: 1001n,
+        addresses: [
+          { houseNumber: '10', placement: 'rooftop', latE6: fromDegrees(usLat), lngE6: fromDegrees(usLng), postcode: '20500', source: 'us-nad', street: 'Rural Lane' },
+          { houseNumber: '20', placement: 'rooftop', latE6: fromDegrees(usLat + stepDeg), lngE6: fromDegrees(usLng), postcode: '20500', source: 'us-nad', street: 'Rural Lane' },
+        ],
+      }], { outDir: dir, shard: 'us', release: 'gap-416' })
+      await buildAddressStore([{
+        id: 2001n,
+        addresses: [
+          { houseNumber: '10', placement: 'rooftop', latE6: fromDegrees(atLat), lngE6: fromDegrees(atLng), postcode: '1010', source: 'at-reg', street: 'Dorfweg' },
+          { houseNumber: '20', placement: 'rooftop', latE6: fromDegrees(atLat + stepDeg), lngE6: fromDegrees(atLng), postcode: '1010', source: 'at-reg', street: 'Dorfweg' },
+        ],
+      }], { outDir: dir, shard: 'at', release: 'gap-416' })
+
+      const docs: StreetDocument[] = [
+        {
+          id: '1001',
+          kind: 'street',
+          name: canonicalStreet('Rural Lane', profileFor('US')!).name,
+          name_alt: [],
+          locality: ['washington'],
+          region: ['dc'],
+          postcodes: ['20500'],
+          country: 'US',
+          location: { lat: usLat, lng: usLng },
+          importance: 1000,
+          display: { street: 'Rural Lane', locality: 'Washington', region: 'DC', postcode: '20500' },
+          addresses: 2,
+          source: 'us-nad',
+        },
+        {
+          id: '2001',
+          kind: 'street',
+          name: canonicalStreet('Dorfweg', profileFor('AT')!).name,
+          name_alt: [],
+          locality: ['wien'],
+          region: [],
+          postcodes: ['1010'],
+          country: 'AT',
+          location: { lat: atLat, lng: atLng },
+          importance: 1000,
+          display: { street: 'Dorfweg', locality: 'Wien', postcode: '1010' },
+          addresses: 2,
+          source: 'at-reg',
+        },
+      ]
+      const index = new MemoryStreetIndex()
+      await index.createRelease('gap-416')
+      await index.import('gap-416', docs)
+      await index.activate('gap-416')
+      store = await AddressStore.open({ path: dir, workers: 1, timeoutMs: 5000 })
+      const deps = { index, store, release: 'gap-416', attribution: (s: readonly string[]) => s.join('; ') }
+      const cfg = { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 5_000, maxInterpolationGapMeters: 300 }
+
+      // US (1,000 m limit): 500 m gap interpolates identically across suggest, search, retrieve and verify.
+      const usSuggest = (await suggest({ q: '14 Rural Lane, Washington, DC 20500', params: { countries: ['US'], limit: 3 }, complete: false }, deps, cfg)).body.results[0]!
+      const usSearch = (await suggest({ q: '14 Rural Lane, Washington, DC 20500', params: { countries: ['US'], limit: 3 }, complete: true }, deps, cfg)).body.results[0]!
+      const usRetrieve = (await retrieve(usSuggest.id!, deps, { maxInterpolationGapMeters: 300 })).body.results[0]!
+      const usVerify = await verifyAddress({ line: '14 Rural Lane', city: 'Washington', region: 'DC', postalCode: '20500', country: 'US' }, deps, cfg)
+
+      expect(usSuggest.properties?.confidence).toBe('interpolated')
+      expect(usSearch.properties?.confidence).toBe('interpolated')
+      expect(usRetrieve.properties?.confidence).toBe('interpolated')
+      expect(usVerify.result?.confidence).toBe('interpolated')
+      expect(usSuggest.center.lat).toBeCloseTo(usLat + stepDeg * 0.4, 5)
+      expect(usSearch.center).toEqual(usSuggest.center)
+      expect(usRetrieve.center).toEqual(usSuggest.center)
+      expect(usVerify.result!.latitude).toBeCloseTo(usSuggest.center.lat, 5)
+      expect(usVerify.result!.longitude).toBeCloseTo(usSuggest.center.lng, 5)
+
+      // AT (300 m limit): 500 m gap stays street-level across suggest, search, and verify.
+      const atSuggest = (await suggest({ q: 'Dorfweg 14, 1010 Wien', params: { countries: ['AT'], limit: 3 }, complete: false }, deps, cfg)).body.results[0]!
+      const atSearch = (await suggest({ q: 'Dorfweg 14, 1010 Wien', params: { countries: ['AT'], limit: 3 }, complete: true }, deps, cfg)).body.results[0]!
+      const atVerify = await verifyAddress({ line: 'Dorfweg 14', city: 'Wien', postalCode: '1010', country: 'AT' }, deps, cfg)
+
+      expect(atSuggest.properties?.confidence).toBe('street')
+      expect(atSearch.properties?.confidence).toBe('street')
+      expect(atVerify.result?.confidence).toBe('street')
+    }
+    finally {
+      await store?.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

@@ -168,24 +168,15 @@ export interface CountryProfile {
   readonly numberParts?: 'point' | 'building' | 'none' | 'lot'
   /** Many houses have a name and no number, registered as the house number of a village without streets (`Query/namedHouse.ts`, #293). */
   readonly namedHouses: boolean
-  /**
-   * How far apart two houses may stand for the houses between them to be estimated, where that is more than
-   * `config.mapshq.resolve.maxInterpolationGapMeters` (#416).
-   */
-  readonly neighbourGap?: NeighbourGap
   /** Many streets are a type and a number, `Calle 60`: the number after the type is the street's, not a house's (#298). */
   readonly numberedStreets: boolean
-}
-
-/**
- * A measured limit: of the houses left out and estimated from two neighbours in the farthest band it allows (300 to
- * 600 m, or 600 to 1,000 m apart), `within300m` percent came within 300 m of where they are. The band is allowed from
- * 90% on, in the open register and among the houses known from businesses, and the lower of the two stands here.
- * Measured on Overture 2026-12-16.0 (docs/benchmarks/interpolation.md).
- */
-export interface NeighbourGap {
-  readonly meters: 600 | 1000
-  readonly within300m: number
+  /**
+   * Farthest two same-parity neighbours may stand apart and still estimate a
+   * missing house number between them, in metres (#416). Set only where at
+   * least 90% of held-out estimates landed within 300 m; defaults to 300 m
+   * (`DEFAULT_MAX_INTERPOLATION_GAP_METERS`). Ranges keep the base limit.
+   */
+  readonly maxInterpolationGapMeters?: number
 }
 
 /**
@@ -275,12 +266,12 @@ export interface ProfileDefinition {
   registryNumbers?: boolean
   /** See `CountryProfile.namedHouses`. */
   namedHouses?: boolean
-  /** See `CountryProfile.neighbourGap`. */
-  neighbourGap?: NeighbourGap
   /** See `CountryProfile.numberedStreets`. */
   numberedStreets?: boolean
   /** See `CountryProfile.numberParts`. */
   numberParts?: 'point' | 'building' | 'none' | 'lot'
+  /** See `CountryProfile.maxInterpolationGapMeters`. */
+  maxInterpolationGapMeters?: number
 }
 
 export function defineProfile(def: ProfileDefinition): CountryProfile {
@@ -371,9 +362,9 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     ...(def.unitStyle ? { unitStyle: def.unitStyle } : {}),
     registryNumbers: def.registryNumbers ?? false,
     namedHouses: def.namedHouses ?? false,
-    neighbourGap: def.neighbourGap,
     numberedStreets: def.numberedStreets ?? false,
     ...(def.numberParts ? { numberParts: def.numberParts } : {}),
+    ...(def.maxInterpolationGapMeters !== undefined ? { maxInterpolationGapMeters: def.maxInterpolationGapMeters } : {}),
   }
 }
 
