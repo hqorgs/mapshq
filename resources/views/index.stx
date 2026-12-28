@@ -663,7 +663,7 @@ const demoMessages = JSON.stringify(Object.fromEntries([
       </div>
       <div class="hb-final-actions">
         <a href="/features" class="rex-pill rex-pill--ghost">{{ tr.t('nav.features') }}</a>
-        <a href="/styleguide" class="rex-pill rex-pill--ghost">{{ tr.t('home.rex.styleguide_link') }}</a>
+        <a href="/docs" class="rex-pill rex-pill--ghost">{{ tr.t('nav.docs') }}</a>
         <a href="/register" class="rex-pill rex-pill--primary">
           <span>{{ tr.t('common.get_key') }}</span>
           <span class="rex-pill-disc" aria-hidden="true">

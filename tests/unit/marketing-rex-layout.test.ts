@@ -139,8 +139,10 @@ describe('Rex cinema-bento marketing homepage', () => {
     expect(html).toContain('name="home-faq"')
 
     // Preserved MapsHQ routes
-    for (const href of ['/features', '/coverage', '/styleguide', '/pricing', '/docs', '/register', '/compare/mapbox', '/compare/google'])
+    for (const href of ['/features', '/coverage', '/pricing', '/docs', '/register', '/compare/mapbox', '/compare/google'])
       expect(html, `missing link to ${href}`).toContain(`href="${href}"`)
+    // A development-only page answers 404 to everyone else (app/Middleware/DevelopmentOnly.ts).
+    expect(html).not.toContain('href="/styleguide')
 
     // Structured data includes Organization, SoftwareApplication, WebSite, and FAQPage
     const ldBlocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
