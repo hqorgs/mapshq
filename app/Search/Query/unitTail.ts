@@ -1,7 +1,7 @@
 /**
  * The flat written after the house number, where a country has its own way to
  * write one (#281): Denmark's floor and door (`50, 1. tv`), Spain's (`20, 3º B`,
- * Catalan `400 2n 1a`), Portugal's (`36, 1º Dto`), Finland's stairs and flat (`5 A 12`), Norway's unit
+ * Catalan `400 2n 1a`), a house on the plot in German (`18 Haus A`, `5 Hinterhaus`), Portugal's (`36, 1º Dto`), Finland's stairs and flat (`5 A 12`), Norway's unit
  * number (`5 H0101`). Without it the last
  * number of the line would be taken for the house's.
  */
@@ -37,6 +37,12 @@ const PORTUGUESE_LINK = /^(?:de|do|da|dos|das)$/
 /** Stands after the flat's number and is no part of it. */
 const LATVIAN_FLAT = /^(?:dz|dzivoklis|kab|kabinets)$/
 
+/** One of the houses or entrances of a German plot, with its letter or number: `18 (Haus A)`, `5 Aufgang 2`. */
+const GERMAN_PART = /^(?:haus|hs|gebaude|geb|aufgang|eingang)$/
+const GERMAN_PART_NAME = /^(?:\d{1,3}[a-z]?|[a-z]|[ivx]{1,4})$/
+/** Those that are called by where they stand. */
+const GERMAN_HOUSE = /^(?:hinterhaus|vorderhaus|gartenhaus|seitenflugel|quergebaude|hinterhof)$/
+
 /** How many tokens after the house number are its unit, 0 when none. */
 type TailReader = (house: Token, rest: readonly Token[]) => number
 
@@ -56,7 +62,21 @@ function portugueseFlat(rest: readonly Token[]): number {
   return PORTUGUESE_FLOOR.test(floor.text) && !goesOn ? 1 : 0
 }
 
+/** How many tokens name a part of a German plot, up to the end of their part of the address or a postcode. */
+function germanPart(house: Token, [part, name, after]: readonly Token[]): number {
+  if (!part || part.segment > house.segment + 1 || part.partial)
+    return 0
+  const ends = (last: Token, next: Token | undefined): boolean => next?.segment !== last.segment || /^\d{4,5}$/.test(next.text) || last.segment === house.segment
+  if (GERMAN_HOUSE.test(part.text))
+    return ends(part, name) ? 1 : 0
+  return GERMAN_PART.test(part.text) && name?.segment === part.segment && GERMAN_PART_NAME.test(name.text) && ends(name, after) ? 2 : 0
+}
+
 const READERS: Partial<Record<string, TailReader>> = {
+  DE: germanPart,
+  AT: germanPart,
+  CH: germanPart,
+  LI: germanPart,
   DK(_house, [floor, door, after]) {
     if (!floor)
       return 0

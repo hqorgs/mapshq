@@ -265,7 +265,45 @@ function withOpeningTypes(query: TokenizedQuery, profile: CountryProfile): Token
   return tokens.some((_, i) => typeAt(i)) ? { ...query, tokens: tokens.map((token, i) => ({ ...token, text: typeAt(i) ?? token.text })) } : query
 }
 
+/** A name with its number written to it: `Milana2`, `Hauptstraße5`. */
+const GLUED_NUMBER = /^([a-z]{4,})(\d{1,3}[a-z]?)$/
+/** Words before a number that is not the house's: `sector5`, `km12`, `block3`. */
+const NUMBERED_PART: ReadonlySet<string> = new Set(['bloc', 'blok', 'block', 'bloque', 'colonia', 'departementale', 'etapa', 'halle', 'haus', 'kilometro', 'local', 'lote', 'manzana', 'nacional', 'nationale', 'provinciale', 'quartier', 'seccion', 'sector', 'sektor', 'statale', 'zona', 'zone'])
+
+/**
+ * The query with the house number apart from the name it is written to: `Trg
+ * Kralja Milana2 Niš`. Only where no other number can be the house's, and
+ * where the number follows the street. `calle5` and `ruta5` are called so.
+ */
+function withNumberApart(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  if (profile.numberPosition !== 'last')
+    return query
+  const { tokens } = query
+  const at = tokens.findIndex(token => token.shape === 'alnum' && GLUED_NUMBER.test(token.text))
+  if (at < 0 || tokens.some((token, i) => i !== at && /^\d/.test(token.text) && !profile.postcode.full.test(token.text.replace('-', ''))))
+    return query
+  const token = tokens[at]!
+  const [, name, number] = GLUED_NUMBER.exec(token.text) as unknown as [string, string, string]
+  if (NUMBERED_PART.has(name) || profile.units.has(name) || profile.numberMarkers.has(name) || profile.streetTypes.has(name) || isRoadKind([name]))
+    return query
+  const digits = token.raw.length - number.length
+  return {
+    ...query,
+    tokens: tokens.toSpliced(at, 1, { ...token, text: name, raw: token.raw.slice(0, digits), shape: 'word', partial: false }, { ...token, text: number, raw: token.raw.slice(digits), shape: /[a-z]/.test(number) ? 'alnum' : 'number', opensName: undefined })
+      .map((token, index) => ({ ...token, index })),
+  }
+}
+
+/** The query with a flat's number whole where it has a point: the `1.71` of `4, lok 1.71`. */
+function withWholeUnits(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  const at = query.tokens.findIndex(({ piece, segment }, i) => !!piece && /^\d/.test(piece) && query.tokens[i - 1]?.segment === segment && profile.units.has(query.tokens[i - 1]!.text))
+  if (at < 0)
+    return query
+  const token = query.tokens[at]!
+  return { ...query, tokens: query.tokens.toSpliced(at, 2, { ...token, text: token.piece!, raw: token.piece!, shape: 'alnum', piece: undefined }).map((token, index) => ({ ...token, index })) }
+}
+
 /** The query without what an address of its country says beside the street and the town, and with its street's type. */
 export function tidied(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
-  return withOpeningTypes(withoutSector(withoutCrossStreets(query, profile), profile), profile)
+  return withOpeningTypes(withoutSector(withoutCrossStreets(withNumberApart(withWholeUnits(query, profile), profile), profile), profile), profile)
 }

@@ -1,6 +1,6 @@
 /**
  * Query tokenizer (#47). Pure: folds with the shared normalizer, keeps
- * commas as segment boundaries, keeps house-number and postcode compounds
+ * commas and semicolons as segment boundaries, keeps house-number and postcode compounds
  * (`12/3`, `12-14`, `00-950`, `L-1234`) whole, and records whether the last
  * token is still being typed.
  */
@@ -49,6 +49,8 @@ const LETTERED_NUMBER = /^\d{1,5}-[a-z]$/i
 const WORD_AFTER_COMPOUND = /(?<=^\d+[a-z]?-\d+[a-z]?)\.(?=\p{L}{2,}\.?$)/iu
 const ENDS_IN_SEPARATOR = /[\s,]$/u
 const WHITESPACE = /\s+/u
+/** What ends a part of an address: `Bulevar Mihajla Pupina 4; lok 1`. A pasted address may have a line for each. */
+const SEGMENT_END = /[,;\n]/
 
 function shapeOf(text: string): TokenShape {
   let hasDigit = false
@@ -92,10 +94,10 @@ export function tokenize(raw: string): TokenizedQuery {
   const len = raw.length
   const lastCode = len > 0 ? raw.charCodeAt(len - 1) : 0
   const endsWithSpace = len > 0 && (
-    lastCode === 32 || lastCode === 44 || lastCode === 9 || lastCode === 10 || lastCode === 13
+    lastCode === 32 || lastCode === 44 || lastCode === 59 || lastCode === 9 || lastCode === 10 || lastCode === 13
     || (lastCode >= 0x80 && ENDS_IN_SEPARATOR.test(raw))
   )
-  const segments = (raw.includes('(') ? raw.replace(LISTED_FLATS, '') : raw).replace(NUMBERED_STREET, ' ').split(',')
+  const segments = (raw.includes('(') ? raw.replace(LISTED_FLATS, '') : raw).replace(NUMBERED_STREET, ' ').split(SEGMENT_END)
   const tokens: Token[] = []
 
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {

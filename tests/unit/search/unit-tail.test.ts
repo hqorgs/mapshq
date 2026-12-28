@@ -29,6 +29,21 @@ describe('the flat after a house number', () => {
     expect(read('DK', 'Nørrebrogade 50, 2200 København N')).toEqual(['norrebro gata 2200 kobenhavn n', '50', null])
   })
 
+  it('is a house or an entrance on the plot in German (#440)', () => {
+    for (const q of ['Bahnhofstrasse 18 (Haus A), Huttwil', 'Bahnhofstrasse 18 Haus A, Huttwil', 'Bahnhofstrasse 18, Haus A, Huttwil'])
+      expect(read('CH', q)).toEqual(['bahnhof str huttwil', '18', 'haus a'])
+    expect(read('DE', 'Hauptstraße 5 Aufgang 2 10827 Berlin')).toEqual(['haupt str 10827 berlin', '5', 'aufgang 2'])
+    expect(read('AT', 'Hauptstraße 5 (Hinterhaus), Wien')).toEqual(['haupt str wien', '5', 'hinterhaus'])
+    // A town, and a word that is still being typed.
+    expect(read('AT', 'Dorf 18 Haus im Ennstal')).toEqual(['dorf haus im ennstal', '18', null])
+    expect(read('DE', 'Hauptstraße 5, Hinterhaus')[0]).toBe('haupt str hinterhaus')
+  })
+
+  it('is a shop in Serbia, behind a semicolon and with a point in it (#440)', () => {
+    expect(read('RS', 'Bulevar Mihajla Pupina 4; lok 1.71, Beograd')).toEqual(['blvd mihajla pupina beograd', '4', '1.71'])
+    expect(read('HR', 'Ilica 4 lok 2, Zagreb')).toEqual(['ilica zagreb', '4', '2'])
+  })
+
   it('is a number before the word for a flat in Latvia', () => {
     const joined = ['brivibas iela riga', '4-222']
     expect(read('LV', 'Brīvības iela 4-222.kab Rīga').slice(0, 2)).toEqual(joined)
