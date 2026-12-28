@@ -32,7 +32,11 @@
  * so that `190 Center St, New Braunfels 78130` answered another state's Center
  * Street (#362). There the Census says the ZIP code of each side of a block
  * that has house numbers (app/Data/TigerRanges.ts), and the `ASKED` nearest
- * within `BLOCK_M` have to agree.
+ * within `BLOCK_M` have to agree. In the country no three blocks are that near:
+ * 2.75 million addresses stayed without one, 350,000 of them without a town
+ * either. They take the ZIP code of the area they lie well inside, by the
+ * outlines the Census draws, where the codes known in that area confirm it
+ * (#407, `PostcodeFiles.areas`).
  *
  * This runs on the conflated rows, after the streets have their keys and the
  * duplicates are found, so no id depends on a code from here. As with the
@@ -95,6 +99,8 @@ export interface PostcodeFiles {
   within?: number
   /** The share of known postcodes to give back, where it is not `RIGHT_SHARE`. */
   rightShare?: number
+  /** `(code, wkb)` outlines of the codes, asked where the nearest say nothing. */
+  areas?: string
   /** Asks about one in so many squares whose addresses all have a postcode; every one when left out. */
   checkOneIn?: number
 }
@@ -112,15 +118,55 @@ export const BLOCK_RIGHT_SHARE = 0.98
 /** 118 million addresses have a ZIP code: asking about each would take the builder hours, and 2 million tell as much. */
 const BLOCK_CHECK_ONE_IN = 50
 
-/** The ZIP code and middle of every block side of the staged ranges, one per code and 50 metres; undefined without ranges, or in another country. */
-export async function blockPostcodes(country: string, ranges: string, out: string): Promise<PostcodeFiles | undefined> {
+/**
+ * An address on the edge of a ZIP code's area may well have the code across
+ * the road, so every point this far to its north, south, east and west has to
+ * lie in the area too. Of 975,578 US addresses with a code of their own
+ * (Overture 2026-12-16.0, TIGER 2026) 98.0% have that of the area they lie in,
+ * and 98.8% of those this far inside.
+ */
+const INSIDE_M = 150
+/**
+ * The areas are of 2020. ZIP codes split since are right for half their
+ * addresses or fewer (85142 beside Phoenix, 77803 in Bryan), and the codes
+ * known inside one tell: where this share of them is the area's, 99% of the
+ * addresses are right, and 95 to 99% in thinly settled country.
+ */
+export const AREA_CONFIRMED = 0.9
+/** Fewer known codes than this confirm nothing. */
+export const AREA_ASKED = 5
+/** One block side in so many is asked: every area still has hundreds. */
+const AREA_BLOCK_ONE_IN = 8
+/** What the areas must give back of the codes known where the blocks say nothing, which is the country and the edges. */
+export const AREA_RIGHT_SHARE = 0.97
+
+/** The outlines of a Census ZIP code area file as `(code, wkb)`, made once for each file. */
+export async function postcodeAreas(zip: string): Promise<string> {
+  const out = zip.replace(/\.zip$/, '.parquet')
+  if (existsSync(out))
+    return out
+  const partial = `${out}.${process.pid}`
+  try {
+    const shp = `${zip.replace(/^.*\//, '').replace(/\.zip$/, '')}.shp`
+    await duckdbExec(`INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
+COPY (SELECT ZCTA5CE20 AS code, ST_AsWKB(geom) AS wkb FROM ST_Read(${quoteSql(`/vsizip/${zip}/${shp}`)})) TO ${quoteSql(partial)} (FORMAT parquet, COMPRESSION zstd);`)
+    renameSync(partial, out)
+    return out
+  }
+  finally {
+    rmSync(partial, { force: true })
+  }
+}
+
+/** The ZIP code and middle of every block side of the staged ranges, one per code and 50 metres, beside the outlines of `areas`; undefined without ranges, or in another country. */
+export async function blockPostcodes(country: string, ranges: string, out: string, areas?: string): Promise<PostcodeFiles | undefined> {
   if (country !== 'US' || !existsSync(ranges))
     return undefined
   await duckdbExec(`COPY (
   SELECT DISTINCT zip AS code, round((start_lat_e6 + end_lat_e6) / 2e6 * 2000) / 2000 AS lat, round((start_lng_e6 + end_lng_e6) / 2e6 * 1400) / 1400 AS lon
   FROM read_parquet(${quoteSql(ranges)}) WHERE regexp_matches(zip, ${quoteSql(CODE)}) ORDER BY lat, lon, code
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`)
-  return { businesses: out, within: BLOCK_M, rightShare: BLOCK_RIGHT_SHARE, checkOneIn: BLOCK_CHECK_ONE_IN }
+  return { businesses: out, within: BLOCK_M, rightShare: BLOCK_RIGHT_SHARE, checkOneIn: BLOCK_CHECK_ONE_IN, ...areas ? { areas } : {} }
 }
 
 export interface PostcodeFilesOptions {
@@ -209,6 +255,10 @@ export interface FilledPostcodes {
   /** Of those filled, by the one code of their town, and by the businesses in a town without one. */
   byTown?: number
   byBusinesses?: number
+  /** Of those filled, by the area they lie in; and the rows with a code of the register that rule had an answer for, and how many it gave back. */
+  byArea?: number
+  areaChecked?: number
+  areaRight?: number
   /** Rows whose town has one code that businesses near them do not confirm, left without one. */
   disagreeing?: number
   /** Of those filled from a register's own postcode file, by its entry at that point, of that name, and by its three nearest (app/Data/RegisterPostcodes.ts). */
@@ -220,6 +270,36 @@ export interface FilledPostcodes {
 /** Whether the rule gives back the register's own codes often enough; with too few to compare, the other countries speak for it. */
 export const postcodesAgree = (counts: Pick<FilledPostcodes, 'checked' | 'right'>, share = RIGHT_SHARE): boolean =>
   counts.checked < CHECKED_AT_LEAST || counts.right / counts.checked >= share
+
+/**
+ * The statements that find the area of each square the nearest blocks say nothing of (`by_area`). Half of the squares
+ * with a code of their own confirm the areas together with the blocks, and the other half tell how often they are right.
+ */
+function byAreaSql(areas: string, blocks: string): string {
+  const own = `known > 0 AND regexp_matches(own, ${quoteSql(CODE)})`
+  const votes = 'hash(x, y) % 2 = 0'
+  const [north, east] = [INSIDE_M / 111_195, `${INSIDE_M} / (111195 * cos(radians(f.lat)))`]
+  return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
+CREATE TEMP TABLE outlines AS SELECT code, ST_GeomFromWKB(wkb) AS geom FROM read_parquet(${quoteSql(areas)});
+CREATE TEMP TABLE confirmed AS
+  SELECT o.code FROM (
+    SELECT code, lat, lon FROM read_parquet(${quoteSql(blocks)}) WHERE hash(lat, lon) % ${AREA_BLOCK_ONE_IN} = 0
+    UNION ALL SELECT own, lat, lon FROM spots WHERE ${own} AND ${votes}
+  ) v JOIN outlines o ON ST_Contains(o.geom, ST_Point(v.lon, v.lat))
+  GROUP BY o.code HAVING count(*) >= ${AREA_ASKED} AND count(*) FILTER (v.code = o.code) >= ${AREA_CONFIRMED} * count(*);
+CREATE TEMP TABLE trusted AS SELECT * FROM outlines SEMI JOIN confirmed USING (code);
+CREATE TEMP TABLE in_area AS
+  SELECT p.y, p.x, p.town, any_value(p.checking) AS checking, any_value(p.known) AS known, any_value(p.own) AS own, any_value(t.code) AS code
+  FROM (
+    SELECT f.y, f.x, f.town, f.known, f.own, ${own} AND NOT (${votes}) AS checking, ST_Point(f.lon + d.east * ${east}, f.lat + d.north * ${north}) AS point
+    FROM found f, (VALUES (0, 0), (0, 1), (0, -1), (1, 0), (-1, 0)) d(east, north)
+    WHERE f.code IS NULL AND (f.missing > 0 OR (${own} AND NOT (${votes})))
+  ) p JOIN trusted t ON ST_Contains(t.geom, p.point)
+  GROUP BY p.y, p.x, p.town HAVING count(*) = 5 AND count(DISTINCT t.code) = 1;
+CREATE TEMP TABLE by_area AS
+  SELECT y, x, town, code, checking, (SELECT coalesce(sum(known), 0) < ${CHECKED_AT_LEAST} OR sum(known) FILTER (code = own) >= ${AREA_RIGHT_SHARE} * sum(known) FROM in_area WHERE checking) AS used
+  FROM in_area`
+}
 
 /**
  * The statements that write `(y, x, town, code)` for each square of `rows` with a postcode by the rule, and the
@@ -247,11 +327,17 @@ CREATE TEMP TABLE found AS
   SELECT s.*, t.code AS town_code, b.near, CASE WHEN t.code IS NULL THEN if(len(b.near) = ${ASKED} AND list_unique(b.near) = 1, b.near[1], NULL)
     WHEN 2 * len(list_filter(b.near, lambda given: given = t.code)) > len(b.near) THEN t.code END AS code
   FROM spots s LEFT JOIN by_town t USING (y, x, town) LEFT JOIN by_shops b USING (y, x, town);
+${files.areas ? byAreaSql(files.areas, files.businesses) : 'CREATE TEMP TABLE by_area AS SELECT y, x, town, code, false AS checking, false AS used FROM found WHERE false'};
+CREATE TEMP TABLE answers AS
+  SELECT f.* EXCLUDE (code), coalesce(f.code, CASE WHEN a.used THEN a.code END) AS code, f.code AS near_code, a.code AS area_code, coalesce(a.checking, false) AS checking
+  FROM found f LEFT JOIN by_area a USING (y, x, town);
 COPY (SELECT coalesce(sum(missing), 0)::BIGINT AS missing, coalesce(sum(missing) FILTER (code IS NOT NULL), 0)::BIGINT AS filled,
-  coalesce(sum(missing) FILTER (code IS NOT NULL AND town_code IS NOT NULL), 0)::BIGINT AS by_town, coalesce(sum(missing) FILTER (code IS NOT NULL AND town_code IS NULL), 0)::BIGINT AS by_businesses,
-  coalesce(sum(missing) FILTER (code IS NULL AND town_code IS NOT NULL AND len(near) > 0), 0)::BIGINT AS disagreeing,
-  coalesce(sum(known) FILTER (code IS NOT NULL), 0)::BIGINT AS checked, coalesce(sum(known) FILTER (code = own), 0)::BIGINT AS right_ones FROM found) TO ${quoteSql(input.counts)} (FORMAT json);
-COPY (SELECT y, x, town, code FROM found WHERE code IS NOT NULL AND missing > 0 ORDER BY y, x, town) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
+  coalesce(sum(missing) FILTER (near_code IS NOT NULL AND town_code IS NOT NULL), 0)::BIGINT AS by_town, coalesce(sum(missing) FILTER (near_code IS NOT NULL AND town_code IS NULL), 0)::BIGINT AS by_businesses,
+  coalesce(sum(missing) FILTER (near_code IS NULL AND town_code IS NOT NULL AND len(near) > 0), 0)::BIGINT AS disagreeing,
+  coalesce(sum(known) FILTER (near_code IS NOT NULL), 0)::BIGINT AS checked, coalesce(sum(known) FILTER (near_code = own), 0)::BIGINT AS right_ones,
+  coalesce(sum(missing) FILTER (near_code IS NULL AND code IS NOT NULL), 0)::BIGINT AS by_area,
+  coalesce(sum(known) FILTER (checking), 0)::BIGINT AS area_checked, coalesce(sum(known) FILTER (checking AND area_code = own), 0)::BIGINT AS area_right FROM answers) TO ${quoteSql(input.counts)} (FORMAT json);
+COPY (SELECT y, x, town, code FROM answers WHERE code IS NOT NULL AND missing > 0 ORDER BY y, x, town) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
 }
 
 /** `rows` (a FROM clause) with the codes of `found` where a row has none. An equality only, as in `postTownRowsSql`: a row with a code has no key. */
@@ -265,9 +351,10 @@ export async function findMissingPostcodes(rows: string, files: PostcodeFiles, f
   const countsFile = `${found}.json`
   try {
     await duckdbExec(missingPostcodesSql({ rows, files, out: found, counts: countsFile }))
-    const c = await Bun.file(countsFile).json() as Record<'missing' | 'filled' | 'by_town' | 'by_businesses' | 'disagreeing' | 'checked' | 'right_ones', number>
-    const counts = { missing: Number(c.missing), filled: Number(c.filled), byTown: Number(c.by_town), byBusinesses: Number(c.by_businesses), disagreeing: Number(c.disagreeing), checked: Number(c.checked), right: Number(c.right_ones) }
-    return postcodesAgree(counts, files.rightShare) ? counts : { ...counts, filled: 0, byTown: 0, byBusinesses: 0 }
+    const c = await Bun.file(countsFile).json() as Record<'missing' | 'filled' | 'by_town' | 'by_businesses' | 'disagreeing' | 'checked' | 'right_ones' | 'by_area' | 'area_checked' | 'area_right', number>
+    const counts = { missing: Number(c.missing), filled: Number(c.filled), byTown: Number(c.by_town), byBusinesses: Number(c.by_businesses), disagreeing: Number(c.disagreeing), checked: Number(c.checked), right: Number(c.right_ones),
+      ...files.areas ? { byArea: Number(c.by_area), areaChecked: Number(c.area_checked), areaRight: Number(c.area_right) } : {} }
+    return postcodesAgree(counts, files.rightShare) ? counts : { ...counts, filled: 0, byTown: 0, byBusinesses: 0, ...files.areas ? { byArea: 0 } : {} }
   }
   finally {
     rmSync(countsFile, { force: true })

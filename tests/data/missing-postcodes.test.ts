@@ -1,11 +1,11 @@
 import type { StagingRow } from '../../app/Data/StagingSchema'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { conflateCountry, conflatedFile, streetKeysFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { BLOCK_RIGHT_SHARE, blockPostcodes, postcodeFiles, type PostcodeFiles, postcodesAgree } from '../../app/Data/MissingPostcodes'
+import { BLOCK_RIGHT_SHARE, blockPostcodes, postcodeAreas, postcodeFiles, type PostcodeFiles, postcodesAgree } from '../../app/Data/MissingPostcodes'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { zipBytes } from '../fixtures/ip'
@@ -186,6 +186,45 @@ describe('postcodes for registers without them (#348)', () => {
     expect(named.rows.map(r => r.id)).toEqual(lone.rows.map(r => r.id))
     expect(await blockPostcodes('PR', ranges, join(dir, 'other.parquet'))).toBeUndefined()
     expect(await blockPostcodes('US', join(dir, 'none.parquet'), join(dir, 'other.parquet'))).toBeUndefined()
+  })
+
+  it('takes the ZIP code of the Census area an address lies well inside, where the codes known there confirm it (#407)', async () => {
+    const name = 'tl_2026_us_zcta520'
+    const shapes = join(dir, `${name}-files`)
+    mkdirSync(shapes, { recursive: true })
+    /** Squares of 0.2 degrees side by side, from 100 degrees west: Miles, Rowena and Ballinger. */
+    const [miles, rowena, ballinger] = [-100, -99.8, -99.6]
+    const square = (zip: string, w: number): string => `('${zip}', ST_GeomFromText('POLYGON((${w} 31.4, ${w + 0.2} 31.4, ${w + 0.2} 31.6, ${w} 31.6, ${w} 31.4))'))`
+    await duckdbExec(`INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
+COPY (SELECT * FROM (VALUES ${[square('76861', miles), square('76875', rowena), square('76821', ballinger)].join(', ')}) t(ZCTA5CE20, geom)) TO '${join(shapes, `${name}.shp`)}' (FORMAT GDAL, DRIVER 'ESRI Shapefile');`)
+    const zip = join(dir, `${name}.zip`)
+    writeFileSync(zip, zipBytes(readdirSync(shapes).map(file => ({ name: file, bytes: new Uint8Array(readFileSync(join(shapes, file))) }))))
+    const areas = await postcodeAreas(zip)
+    expect(await postcodeAreas(zip)).toBe(areas)
+
+    // Block sides far from every house: Miles' have its code, Rowena's a newer one, and Ballinger has none.
+    const sides = [['76861', miles], ['76999', rowena]].flatMap(([code, w]) => Array.from({ length: 400 }, (_, i) => `('${code}', ${31.41 + Math.floor(i / 20) * 0.001}, ${Number(w) + 0.01 + (i % 20) * 0.001})`))
+    const businesses = join(dir, 'far-blocks.parquet')
+    await duckdbExec(`COPY (SELECT code, lat::DOUBLE AS lat, lon::DOUBLE AS lon FROM (VALUES ${sides.join(', ')}) t(code, lat, lon)) TO '${businesses}' (FORMAT parquet)`)
+    const towns = join(dir, 'area-towns.parquet')
+    await duckdbExec(`COPY (SELECT '76861' AS postcode, 'Miles' AS town, 'TX' AS region) TO '${towns}' (FORMAT parquet)`)
+    const houses: House[] = [
+      { street: 'FM 380', number: '1', town: null, lat: 31.55, lon: miles + 0.1 },
+      // 100 metres from the edge, in the area whose code was split, and in the one nothing is known of.
+      { street: 'FM 381', number: '1', town: null, lat: 31.5991, lon: miles + 0.1 },
+      { street: 'FM 382', number: '1', town: null, lat: 31.55, lon: rowena + 0.1 },
+      { street: 'FM 383', number: '1', town: null, lat: 31.55, lon: ballinger + 0.1 },
+      { street: 'FM 384', number: '1', town: 'Ballinger', lat: 31.55, lon: miles + 0.12, postcode: '76821' },
+    ]
+    const files: PostcodeFiles = { businesses, within: 200, rightShare: BLOCK_RIGHT_SHARE, checkOneIn: 1 }
+    const [before, after] = [await conflate('area-before', 'US', houses, files, towns), await conflate('area-after', 'US', houses, { ...files, areas }, towns)]
+    expect(before.rows.map(r => r.postcode)).toEqual([null, null, null, null, '76821'])
+    expect(after.rows.map(r => [r.street, r.postcode, r.post_town])).toEqual([
+      ['FM 380', '76861', 'Miles'], ['FM 381', null, null], ['FM 382', null, null], ['FM 383', null, null], ['FM 384', '76821', null],
+    ])
+    expect(after.rows.map(r => r.id)).toEqual(before.rows.map(r => r.id))
+    expect(after.report.postcodes).toMatchObject({ missing: 4, filled: 1, byArea: 1, byBusinesses: 0, checked: 0 })
+    expect(before.report.postcodes).not.toHaveProperty('byArea')
   })
 
   it('is not used where it gives back too few of the known codes', () => {

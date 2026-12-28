@@ -1,10 +1,11 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, reportProgress } from '../Data/BuildProgress'
 import { businessSourceRelease } from '../Data/BusinessHouses'
 import { assertNoBuildCollisions, conflateCountry } from '../Data/Conflation'
-import { blockPostcodes, POSTCODE_COUNTRIES, type PostcodeFiles, postcodeFiles } from '../Data/MissingPostcodes'
+import { blockPostcodes, POSTCODE_COUNTRIES, postcodeAreas, type PostcodeFiles, postcodeFiles } from '../Data/MissingPostcodes'
 import { attachSourceReleases } from '../Data/Orchestration'
 import { overturePlacesPath } from '../Data/Pois'
 import { postTownsFile } from '../Data/PostTowns'
@@ -12,6 +13,7 @@ import { settlementsOf } from '../Data/Settlements'
 import { POSTCODE_REGISTERS, type RegisterPostcodeFile, registerPostcodeFile } from '../Data/RegisterPostcodes'
 import { sourceTable } from '../Data/SourcePriority'
 import { stagedRangesFile, tigerDir } from '../Data/TigerRanges'
+import { fetchTigerLayer } from '../Data/TigerStaging'
 import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
 import { INGESTED_STATUSES } from './StageSourceJob'
@@ -71,7 +73,10 @@ export default new Job({
         postcodes = await postcodeFiles({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved, ...(businesses === null ? {} : { businesses: { places: overturePlacesPath(overtureRelease), release: overtureRelease } }) })
       }
       // The United States' ranges are staged before this step, for the streets no address names (#270).
-      postcodes ??= await blockPostcodes(country, stagedRangesFile(dir), join(tigerDir(dir), 'postcodes.parquet'))
+      if (country === 'US' && existsSync(stagedRangesFile(dir))) {
+        const { files: [areas] } = await fetchTigerLayer(build.id as number, 'ZCTA520')
+        postcodes ??= await blockPostcodes(country, stagedRangesFile(dir), join(tigerDir(dir), 'postcodes.parquet'), await postcodeAreas(areas!.path))
+      }
       const { report, skipped } = await conflateCountry({
         buildDir: dir,
         country,
@@ -85,8 +90,8 @@ export default new Job({
       await markStep(build, country, 'conflating', 'done')
       const pairs = report.pairs.slice(0, 10).map(p => `${p.kept} kept over ${p.removed}: ${p.rows.toLocaleString()}`).join('; ')
       if (report.postcodes) {
-        const { missing, filled, checked, right } = report.postcodes
-        log.info(`[job] ConflateCountryJob ${country}: ${filled.toLocaleString()} of ${missing.toLocaleString()} rows without a postcode given one${checked ? `; the rule gives back ${(100 * right / checked).toFixed(2)}% of ${checked.toLocaleString()} known ones` : ''}`)
+        const { missing, filled, checked, right, byArea = 0, areaChecked = 0, areaRight = 0 } = report.postcodes
+        log.info(`[job] ConflateCountryJob ${country}: ${filled.toLocaleString()} of ${missing.toLocaleString()} rows without a postcode given one${checked ? `; the rule gives back ${(100 * right / checked).toFixed(2)}% of ${checked.toLocaleString()} known ones` : ''}${areaChecked ? `; ${byArea.toLocaleString()} by the area they lie in, which gives back ${(100 * areaRight / areaChecked).toFixed(2)}% of ${areaChecked.toLocaleString()}` : ''}`)
       }
       log.info(`[job] ConflateCountryJob ${country}${skipped ? ' (already conflated, skipped)' : ''}: ${report.rowsIn.toLocaleString()} rows, ${report.duplicatesRemoved.toLocaleString()} duplicates removed (${(report.duplicateRate * 100).toFixed(2)}%), ${report.ambiguous.toLocaleString()} ambiguous kept, ${report.addresses.toLocaleString()} addresses${report.streetOnly ? ` and ${report.streetOnly.toLocaleString()} street-only rows` : ''} on ${report.streets.toLocaleString()} streets; ${streets.toLocaleString()} street ids in the build, no collision${pairs ? `; ${pairs}` : ''}`)
     }
