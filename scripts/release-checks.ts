@@ -479,6 +479,18 @@ const checks: Check[] = [
   // A villa's name behind the street: the plain street answers.
   [435, 'rua josé régio casa da courela 2890-314', 'pt', /^Rua José R[eé]gio, 2890-314/],
   [436, '4600 beechwood st bakersfield ca', 'us', /^4600 Beechwood St(reet)?, Bakersfield/],
+  // The word in full, where the register shortens it.
+  [438, 'československé armády břeclav', 'cz', /^(Čs\.|Československé) armády, .*Břeclav/],
+  [438, 'slovenského národného povstania trebišov', 'sk', /^(Slov\. Nár\.|Slovenského národného) Povstania, .*Trebišov/i],
+  [438, 'kardynała stefana wyszyńskiego krosno', 'pl', /^(kard\.|Kardynała) Stefana Wyszyńskiego, .*Krosno/i],
+  [438, 'улица генерал гурко бусманци', 'bg', /^Улица (Ген\.|Генерал) Гурко, .*Бусманци/i],
+  [438, 'μεγάλου αλεξάνδρου αθήνα', 'gr', /^(Μεγ\.|Μεγάλου) Αλεξάνδρου, .*Αθήνα/],
+  [438, 'ελευθερίου βενιζέλου βόλος', 'gr', /^(Ελ\.|Ελευθερίου) Βενιζέλου, .*Βόλος/],
+  [438, 'meester kesperweg ridderkerk', 'nl', /^(Mr\.|Meester) Kesperweg, .*Ridderkerk/],
+  [438, 'krišjāņa barona iela rēzekne', 'lv', /^(Kr\.|Krišjāņa) Barona iela, .*Rēzekne/],
+  [438, 'borgo santissima annunziata pontremoli', 'it', /^Borgo (Ss\.|Santissima) Annunziata, .*Pontremoli/],
+  [438, 'avenida alcalde manuel platas varela arteixo', 'es', /^Avenida (Alc\.|Alcalde) Manuel Platas Varela, .*Arteixo/],
+  [438, 'calle 5 de febrero ciudad juárez', 'mx', /^Calle 5 de Feb(\.|rero), .*Ciudad Juárez/],
   // The street, not the area of its postcode: their letters were left out of the reading as a postcode.
   [288, 'Μενελάου, 185 43 Πειραιάς', 'gr', /^Μενελάου, 185 43/],
   [288, 'Улица Мелник, 2820 Сандански', 'bg', /Мелник, 2820/],
