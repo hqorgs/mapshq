@@ -47,7 +47,7 @@ def iso(n):
         else: out.append(ms)
     return out, bad
 def memory():
-    i = subprocess.check_output(['docker', 'inspect', '-f', '{{.Id}}', 'v'], text=True).strip()
+    i = subprocess.check_output(['docker', 'inspect', '-f', '{{.Id}}', 'valhalla'], text=True).strip()
     s = dict(l.split() for l in open(f'/sys/fs/cgroup/system.slice/docker-{i}.scope/memory.stat'))
     return ' '.join(f'{k} {int(s[k])/1e9:.2f} GB' for k in ['anon', 'file', 'active_file'])
 def line(name, v, bad, extra=''): print(f'| {region} | {name} | {len(v)} | {bad} | {pct(v,.5):.0f} | {pct(v,.95):.0f} | {extra} |', flush=True)
