@@ -96,11 +96,11 @@ describe('street clustering (#34)', () => {
     expect(clusterCells([{ cx, cy, n: 1 }, { cx: above - 3, cy: cy + 1, n: 1 }])).toHaveLength(2)
   })
 
-  it('puts every launch country in exactly one of four to six shards', () => {
+  it('puts every launch country in exactly one of four to eight shards', () => {
     const all = Object.values(SHARDS).flat()
     expect(new Set(all).size).toBe(all.length)
     expect(Object.keys(SHARDS).length).toBeGreaterThanOrEqual(4)
-    expect(Object.keys(SHARDS).length).toBeLessThanOrEqual(6)
+    expect(Object.keys(SHARDS).length).toBeLessThanOrEqual(8)
     expect(shardOf('FR')).toBe('eu-west')
   })
 

@@ -12,7 +12,7 @@ const POINTS: Record<string, [number, number]> = {
   LT: [54.69, 25.28], LU: [49.61, 6.13], LV: [56.95, 24.1], NL: [52.37, 4.9], NO: [59.91, 10.75],
   PL: [52.23, 21.01], PT: [38.72, -9.14], RS: [44.8, 20.47], SI: [46.05, 14.5], SK: [48.15, 17.11],
   GB: [51.5, -0.12], IE: [53.35, -6.26], SE: [59.33, 18.07], HU: [47.5, 19.04], RO: [44.43, 26.1], GR: [37.98, 23.73],
-  BG: [42.7, 23.32], CY: [35.17, 33.36], MT: [35.9, 14.51],
+  BG: [42.7, 23.32], CY: [35.17, 33.36], MT: [35.9, 14.51], PH: [14.5995, 120.9842],
 }
 
 describe('countriesNear', () => {
@@ -53,5 +53,23 @@ describe('countryAt', () => {
   it('returns null at sea and for invalid points', () => {
     expect(countryAt({ lat: 40, lng: -40 })).toBeNull()
     expect(countryAt({ lat: Number.NaN, lng: 0 })).toBeNull()
+  })
+
+  it('resolves major Philippine cities across Luzon, Visayas and Mindanao to PH (#406)', () => {
+    const cities: Array<[string, number, number]> = [
+      ['Manila', 14.5995, 120.9842],
+      ['Makati', 14.5547, 121.0244],
+      ['BGC Taguig', 14.5515, 121.0510],
+      ['Quezon City', 14.6760, 121.0437],
+      ['Pasig', 14.5764, 121.0851],
+      ['Baguio', 16.4023, 120.5960],
+      ['Cebu City', 10.3157, 123.8854],
+      ['Iloilo City', 10.7202, 122.5621],
+      ['Puerto Princesa', 9.7392, 118.7353],
+      ['Davao City', 7.1907, 125.4553],
+      ['Cagayan de Oro', 8.4542, 124.6319],
+    ]
+    for (const [city, lat, lng] of cities)
+      expect([city, countryAt({ lat, lng })]).toEqual([city, 'PH'])
   })
 })
