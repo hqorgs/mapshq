@@ -123,6 +123,20 @@ describe('ranking (#51)', () => {
     expect(order('none', 'exact')).toBe('damstraat')
   })
 
+  it('puts a street of that name before one that has it as another name, with a letter wrong too (#411)', () => {
+    const street = (id: string, name: string, shown: string, alt: string[], importance: number, numberHit: Resolution['numberHit'] = 'exact'): RankCandidate =>
+      ({ hit: hit(id, 1, { name, name_alt: alt, country: 'SI', locality: ['ljubljana'], display: { street: shown, locality: 'Ljubljana' }, importance }), resolution: res(numberHit, '4') })
+    const marka = street('marka', 'ulica marka slajmerja', 'Ulica Marka Šlajmerja', ['slajmerjeva ul', 'slajmerjeva ulica'], 523_382)
+    const own = (numberHit?: Resolution['numberHit']) => street('own', 'slajmerjeva ul', 'Šlajmerjeva ulica', ['slajmerjeva ulica'], 470_000, numberHit)
+    const first = (queryText: string, candidates: RankCandidate[]): string => rank(candidates, { hasNumber: true, hasProximity: false, queryText, limit: 5 })[0]!.hit.document.id
+    for (const q of ['4 slajmerjeva ulica ljubljana', '4 slkjmerjeva ulica ljubljana', '4 slajmerjeva ulica ljuwbljana'])
+      expect([q, first(q, [marka, own()])]).toEqual([q, 'own'])
+    // Unless only the other has the number.
+    expect(first('4 slkjmerjeva ulica ljubljana', [marka, own('none')])).toBe('marka')
+    // A name typed right is not put after one that is a letter away.
+    expect(first('4 slajmerjeva ulica ljubljana', [marka, street('near', 'slajmarjeva ul', 'Šlajmarjeva ulica', [], 400_000)])).toBe('marka')
+  })
+
   it('puts the typed one of a Place and a Plaza first, unless only the other has the number (#300)', () => {
     const street = (type: string, importance: number, numberHit: Resolution['numberHit'], country = 'US'): RankCandidate =>
       ({ hit: hit(type, 0.9, { name: 'franklin pl', name_alt: [`franklin ${type.toLowerCase()}`], country, locality: ['omaha'], display: { street: `Franklin ${type}`, locality: 'Omaha' }, importance }), resolution: res(numberHit, '12') })
