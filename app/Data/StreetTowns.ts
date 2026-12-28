@@ -39,11 +39,18 @@ const SAME_SPOT_M = 2_000
 /** And one a little further off, where no street gives that place's own name. */
 const NEAR_M = 8_000
 
-/** A place at a town's middle whose own name no street gives is the town, if its importance is at most this much lower: Den Haag is 's-Gravenhage. */
+/** A larger place of the same name, this near, is what its outlying streets are named after: Selfoss gives its name to farms 60 km off. */
+const SAME_NAME_M = 100_000
+
+/**
+ * A city's middle holds one city: Den Haag is 's-Gravenhage. So a place there that no street names is it, if about as
+ * large or larger. A smaller town is not told by where it is: Rotnes is a village of Nittedal, no other name for it.
+ */
+const CITY_PEOPLE = 100_000
 const AS_LARGE = 20_000
 
 /** Two villages, not one by two names: `Great Bradley` and `Bradley`, `Stary Dybów` and `Dybów`. */
-const APART = /^(?:great|little|new|old|north|south|east|west|upper|lower|gross|klein|neu|alt|ober|unter|nieder|nord|sud|sor|ost|vest|ovre|nedre|norra|sodra|ostra|vastra|now[aey]|star[aeiy]|wielk[aei]|mal[aeiy]|gorn[aey]|doln[aey]|donj[aei]|gornj[aei]|velik[aei]) | (?:now[aey]|star[aey]|gorn[aey]|doln[aey]|donj[aei]|gornj[aei])$/
+const APART = /^(?:great|little|high|low|new|old|north|south|east|west|upper|lower|gross|klein|neu|alt|ober|unter|nieder|nord|sud|sor|ost|vest|ovre|nedre|norra|sodra|ostra|vastra|now[aey]|star[aeiy]|wielk[aei]|mal[aeiy]|gorn[aey]|doln[aey]|donj[aei]|gornj[aei]|velik[aei]) | (?:now[aey]|star[aey]|gorn[aey]|doln[aey]|donj[aei]|gornj[aei])$/
 
 /** What a register adds to a town's own name. */
 const KIND_AFTER = / (?:city|town|borough|boro|village|plt|plantation|cdp)$/
@@ -176,7 +183,7 @@ class PlacesNear {
   }
 }
 
-const OF_A_DIVISION = /^(?:the )?(?:(?:royal|metropolitan|london) )?(?:city|borough|county)(?: and (?:county|city|borough))? of (?:the )?| (?:county|parish|(?:city and )?borough|district|census area|municipality)$/g
+const OF_A_DIVISION = /^(?:the |sir )?(?:(?:royal|metropolitan|london) )?(?:(?:city|borough|county|district)(?: and (?:county|city|borough))? of (?:the )?)?| (?:county(?: borough)?|parish|(?:city and )?borough|district|census area|municipality|council)$/g
 
 /**
  * Whether a town's name is a county's or district's: Britain's street register gives
@@ -188,7 +195,15 @@ export function divisionsNamed(divisions: Iterable<{ country: string, code?: str
   const keyOf = (country: string, region: string, name: string): string => `${country}|${country === 'US' ? region : ''}|${bare(name)}`
   const known = new Set<string>()
   for (const { country, code, name } of divisions) known.add(keyOf(country, code?.split('.')[1] ?? '', name))
-  return (country, region, name) => known.has(keyOf(country, region, name))
+  return (country, region, name) => {
+    if (country !== 'GB')
+      return known.has(keyOf(country, region, name))
+    // `Sir Benfro - Pembrokeshire`; `East Suffolk` is part of a county, and `Folkestone and Hythe` two towns.
+    return / and /.test(foldText(name)) || name.split(/ [-/] /).some((one) => {
+      const own = bare(one)
+      return known.has(keyOf(country, region, own)) || known.has(keyOf(country, region, own.replace(/^(?:north|south|east|west|mid) /, '')))
+    })
+  }
 }
 
 export interface StreetTownsResult {
@@ -276,7 +291,9 @@ export function placesOfTowns(
     // The far side of a city, or of a Mexican municipality, whose name the city has too.
     const region = near[0]?.doc.d_region
     const importance = importanceOf(town)
-    if (forms.some(form => (byName.get(`${town.country}|${form}`) ?? []).some(doc => doc.d_region === region && doc.importance >= importance)))
+    const farSide = (doc: StreetImportDocument): boolean => doc.importance >= importance
+      && (doc.d_region === region || haversineMeters(town, { lat: doc.location[0], lng: doc.location[1] }) <= SAME_NAME_M)
+    if (forms.some(form => (byName.get(`${town.country}|${form}`) ?? []).some(farSide)))
       continue
     // A slip of a known one's name.
     if (near.some(({ doc }) => namesOf(doc).some(other => other.length > 4 && oneLetterOff(other, forms[0]!))))
@@ -293,7 +310,9 @@ export function placesOfTowns(
           best = { doc, length }
       }
     }
-    const same = best?.doc ?? near.find(({ doc, meters }) => meters <= SAME_SPOT_M * 1.5 && !ownStreets.has(doc) && doc.importance >= importance - AS_LARGE)?.doc
+    const same = best?.doc ?? (peopleIn(town) >= CITY_PEOPLE
+      ? near.find(({ doc, meters }) => meters <= SAME_SPOT_M * 1.5 && !ownStreets.has(doc) && doc.importance >= importance - AS_LARGE)?.doc
+      : undefined)
     if (same) {
       alsoCalled(town, forms, same)
       continue

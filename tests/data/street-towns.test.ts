@@ -62,12 +62,22 @@ describe('a town no place is called (#419)', () => {
     // No street of these is within 20 km, but the city is larger than they are, and in the same province.
     const far = town('Cork', 'IE', 51.7, -8.9, { streets: 9, houses: 10 })
     expect(placesOfTowns([suburbs, far], [houston, cork, place('Clonakilty', 'IE', 51.62, -8.88, 'Munster')])).toEqual({ added: [], named: [] })
+    // Iceland's farms are filed under a town 60 km off, some in the next region.
+    const farms = town('Selfoss', 'IS', 64.3, -20.2, { streets: 6, houses: 0 })
+    expect(placesOfTowns([farms], [place('Selfoss', 'IS', 63.933, -21, 'South', 8_000), place('Reykholt', 'IS', 64.18, -20.44, 'West')])).toEqual({ added: [], named: [] })
   })
 
   it('is no county or district, which answers for itself', () => {
     const isDivision = divisionsNamed([{ country: 'US', code: 'US.NE.153', name: 'Sarpy County' }, { country: 'GB', name: 'East Devon District' }, { country: 'GB', code: 'GB.ENG.C3', name: 'Derby' }])
     const { added } = placesOfTowns([town('Sarpy', 'US', 41.1, -96.1, { region: 'NE' }), town('Sarpy', 'US', 45.9, -107.1, { region: 'MT' }), town('East Devon', 'GB', 50.75, -3.2), town('City of Derby', 'GB', 52.92, -1.47)], [], isDivision)
     expect(added.map(d => d.location[0])).toEqual([45.9])
+  })
+
+  it('is no British county by its Welsh name, its half or its two towns', () => {
+    const isDivision = divisionsNamed(['Pembrokeshire', 'Sir Powys', 'Vale of Glamorgan', 'The Scottish Borders', 'Torfaen County Borough', 'District of Rutland', 'Suffolk'].map(name => ({ country: 'GB', name })))
+    const counties = ['Sir Benfro - Pembrokeshire', 'Powys', 'Bro Morgannwg - the Vale of Glamorgan', 'Scottish Borders', 'Torfaen', 'Rutland', 'East Suffolk', 'Folkestone and Hythe']
+    expect(counties.filter(name => !isDivision('GB', '', name))).toEqual([])
+    expect(['Perton', 'Cogry / Kilbride', 'West Ardsley'].filter(name => isDivision('GB', '', name))).toEqual([])
   })
 
   it('is a known town by a register’s word behind it, or in the genitive', () => {
@@ -81,6 +91,13 @@ describe('a town no place is called (#419)', () => {
     const { added, named } = placesOfTowns([town('\'s-Gravenhage', 'NL', 52.075, 4.3, { streets: 3_115, houses: 317_714 })], [place('Den Haag', 'NL', 52.0767, 4.2986, 'South Holland', 474_000), place('Zorgvliet', 'NL', 52.09, 4.29)])
     expect(added).toEqual([])
     expect(named.map(n => n.place.d_street)).toEqual(['Den Haag'])
+  })
+
+  it('is not the village at its middle that has a name of its own', () => {
+    const rotnes = place('Rotnes', 'NO', 60.06, 10.87, 'Akershus', 9_000)
+    const { added, named } = placesOfTowns([town('Nittedal', 'NO', 60.061, 10.871)], [rotnes])
+    expect(named).toEqual([])
+    expect(added.map(d => d.d_street)).toEqual(['Nittedal'])
   })
 
   it('is not the old village next to the new one', () => {
