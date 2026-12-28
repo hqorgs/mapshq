@@ -66,13 +66,14 @@ export function missingPlacesSql(rows: string, out: string, column: PlaceColumn 
 CREATE TEMP TABLE around AS
   SELECT m.*, y.y, ${cellX('m.lon', 'y.y')} + dx.v AS x
   FROM missing m, LATERAL (SELECT ${cellY('m.lat')} + dy.v AS y FROM (VALUES (-1), (0), (1)) dy(v)) y, (VALUES (-1), (0), (1)) dx(v);
+-- By the cell alone; the joins below ask for the region. A semi join on anything but equalities compares every row with every other.
 CREATE TEMP TABLE lenders AS
   SELECT n.* FROM (
     SELECT *, ${cellX('lon', 'y')} AS x FROM (
       SELECT coalesce(s.region, '') AS region, lower(coalesce(s.street, '')) AS street, ${lent('s', column)} AS place, s.lat, s.lon, ${cellY('s.lat')} AS y
       FROM ${rows} s WHERE ${lent('s', column)} IS NOT NULL
     )
-  ) n SEMI JOIN (SELECT DISTINCT region, y, x FROM around) a ON a.y = n.y AND a.x = n.x AND a.region IN (n.region, '');
+  ) n SEMI JOIN around a ON a.y = n.y AND a.x = n.x;
 -- Under its own region, and under none for the points that name none.
 CREATE TEMP TABLE named AS
   SELECT *, region AS in_region FROM lenders
