@@ -23,6 +23,8 @@ interface Rules {
   forms: ReadonlyMap<string, string>
   /** The kind of street a register leaves out. */
   silent?: ReadonlySet<string>
+  /** Registers put the family name first (`Via Capelli Carlo`): the order of the words says nothing. */
+  anyOrder?: boolean
 }
 
 const words = (text: string): Set<string> => new Set(text.split(' '))
@@ -31,6 +33,14 @@ const forms = (lines: readonly string[]): Map<string, string> => new Map(lines.f
   const [form, shortened] = line.split(': ') as [string, string]
   return shortened.split(' ').map(word => [word, form] as const)
 }))
+
+/** Italy's numbers in a name, as words: `Via Venti Settembre`, `Corso Umberto Primo`; the place in the line is the number. */
+const ITALIAN_NUMBERS = [
+  'primo', 'due secondo', 'tre terzo', 'quattro quarto', 'cinque quinto', 'sei sesto', 'sette settimo', 'otto ottavo', 'nove nono', 'dieci decimo',
+  'undici undicesimo', 'dodici dodicesimo', 'tredici tredicesimo', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove', 'venti ventesimo',
+  'ventuno', 'ventidue', 'ventitre ventitreesimo', 'ventiquattro', 'venticinque', 'ventisei', 'ventisette', 'ventotto', 'ventinove', 'trenta', 'trentuno',
+].map((word, i) => `${i + 1}: ${word}`)
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi', 'xvii', 'xviii', 'xix', 'xx', 'xxi', 'xxii', 'xxiii', 'xxiv', 'xxv', 'xxvi', 'xxvii', 'xxviii', 'xxix', 'xxx', 'xxxi'].map((word, i) => `${i + 1}: ${word}`)
 
 const SPANISH: Rules = {
   dropped: words('de del la las los el lo l d les els dels en y e i a o as os da do das dos na dr dra doctor doctora don dona ing ingeniero prof profesor profesora lic licenciado'),
@@ -52,21 +62,23 @@ const RULES: Readonly<Record<string, Rules>> = {
     ]),
   },
   IT: {
-    dropped: words('di de del della delle dei degli dell dello d da dal dalla la il lo le l i gli e ed dott dottor dottore ing ingegnere prof professor professore don'),
+    dropped: words('di de del della delle dei degli dell dello d da dal dalla la il lo le l gli e ed dott dottor dottore ing ingegnere prof professor professore don'),
     forms: forms([
-      'via: v', 'localita: loc', 'santa: sta', 'san: s sant santo', 'generale: gen', 'capitano: cap', 'colonnello: col', 'monsignor: mons', 'cardinale: card cardinal', 'maresciallo: mar', 'fratelli: flli',
+      ...ITALIAN_NUMBERS, ...ROMAN, 'localita: loc', 'santa: sta', 'san: s sant santo', 'generale: gen', 'capitano: cap', 'colonnello: col', 'monsignor: mons', 'cardinale: card cardinal', 'maresciallo: mar', 'fratelli: flli',
     ]),
+    anyOrder: true,
   },
-  RS: { dropped: words('dr doktora prof profesora'), forms: forms(['svetog: sv', 'kralja: kr', 'kneza: kn', 'generala: gen', 'vojvode: vojv']), silent: words('ul ulica') },
+  // `Kralja Petra I` is the register's `Kralja Petra Prvog`; `i` is also the word for and.
+  RS: { dropped: words('dr doktora prof profesora i prvog'), forms: forms(['svetog: sv', 'kralja: kr', 'kneza: kn', 'generala: gen', 'vojvode: vojv']), silent: words('ul ulica') },
   HR: { dropped: words('dr doktora prof profesora'), forms: forms(['svetog: sv svetoga', 'kralja: kr', 'kneza: kn', 'generala: gen', 'setaliste: set', 'obala: ob']), silent: words('ul ulica') },
 }
 
-/** Two folded words that are one kind of street: `V.le Roma`, `P.zza Garibaldi`. */
-const PAIRS: ReadonlyMap<string, string> = new Map([
-  ['v le', 'viale'], ['c so', 'corso'], ['p za', 'piazza'], ['p zza', 'piazza'], ['p le', 'piazzale'], ['l go', 'largo'], ['c da', 'contrada'],
+/** How Italians shorten the kind of street a name opens with: `V. Aurelia`, `V.le Roma`, `P.zza Garibaldi`. */
+const ITALIAN_KINDS: ReadonlyMap<string, string> = new Map([
+  ['v', 'via'], ['v le', 'viale'], ['c so', 'corso'], ['p za', 'piazza'], ['p zza', 'piazza'], ['p le', 'piazzale'], ['l go', 'largo'], ['c da', 'contrada'],
 ])
 /** What stands between a street's name and its number. */
-const BEFORE_NUMBER = words('n nr num numero nro')
+const BEFORE_NUMBER = words('n nr num numero nro br broj bb')
 
 /** Kinds of street by profile, as the canonical text has them. */
 const kinds = new WeakMap<CountryProfile, ReadonlySet<string>>()
@@ -90,9 +102,9 @@ export function looseStreetKey(country: string, street: string): string {
   // `Via F.lli Cervi` is Fratelli Cervi's.
   let read = canonical.replace(/\bf lli\b/, 'fratelli').split(' ').filter(Boolean)
   if (country.toUpperCase() === 'IT') {
-    const pair = PAIRS.get(read.slice(0, 2).join(' '))
-    if (pair)
-      read = [...canonicalText(pair, profile).split(' '), ...read.slice(2)]
+    const length = [2, 1].find(n => ITALIAN_KINDS.has(read.slice(0, n).join(' ')))
+    if (length && read.length > length)
+      read = [...canonicalText(ITALIAN_KINDS.get(read.slice(0, length).join(' '))!, profile).split(' '), ...read.slice(length)]
   }
   while (read.length > 1 && BEFORE_NUMBER.has(read.at(-1)!)) read.pop()
   read = read.map(word => rules.forms.get(word) ?? word)
@@ -109,5 +121,5 @@ export function looseStreetKey(country: string, street: string): string {
   // `Calle A` and `Calle D` keep the only letter they have, and a kind alone is no street.
   if (!name.length)
     return rest.length ? read.join(' ') : opens ? '' : canonical
-  return [...opens ? [first] : [], ...name].join(' ')
+  return [...opens ? [first] : [], ...rules.anyOrder ? name.toSorted() : name].join(' ')
 }

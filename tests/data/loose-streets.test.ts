@@ -24,7 +24,16 @@ describe('the key businesses and registers are joined by (#408)', () => {
     ['IT', 'Via F.lli Cervi', 'Via Fratelli Cervi'],
     ['IT', 'Via dell\'Industria', 'Via Industria'],
     ['RS', 'Ul. Kneza Miloša', 'Кнеза Милоша'],
+    ['IT', 'V. Aurelia', 'Via Aurelia'],
+    ['IT', 'Via Carlo Capelli', 'VIA CAPELLI CARLO'],
+    ['IT', 'Corso Umberto I', 'Corso Umberto Primo'],
+    ['IT', 'Via XX Settembre', 'Via Venti Settembre'],
+    ['IT', 'Piazza 11 Settembre', 'Piazza Undici Settembre'],
+    ['IT', 'Via Papa Giovanni XXIII', 'Via Papa Giovanni Ventitreesimo'],
     ['RS', 'Ulica Svetog Save', 'Sv. Save'],
+    ['RS', 'Kralja Petra I', 'Kralja Petra Prvog'],
+    ['RS', 'Улица Братства и јединства', 'Братства јединства'],
+    ['RS', 'Mirijevski venac br.', 'Mirijevski venac'],
     ['HR', 'Ul. Stjepana Radića', 'Stjepana Radića'],
   ])('%s: %s is %s', (country, business, register) => {
     expect(looseStreetKey(country, business)).toBe(looseStreetKey(country, register))
@@ -36,6 +45,7 @@ describe('the key businesses and registers are joined by (#408)', () => {
     ['ES', 'Calle A', 'Calle D'],
     ['ES', 'Calle San Juan', 'Calle Santa Juana'],
     ['IT', 'Via Roma', 'Viale Roma'],
+    ['IT', 'Via XX Settembre', 'Via IV Novembre'],
     ['DE', 'Am Markt', 'Markt'],
   ])('%s: %s is not %s', (country, one, other) => {
     expect(looseStreetKey(country, one)).not.toBe(looseStreetKey(country, other))
