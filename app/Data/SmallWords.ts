@@ -8,10 +8,6 @@
  * Two such names in one town are one street where most of the lesser one's
  * houses stand beside the other's, in the same postcode area. It goes by the
  * spelling with the most addresses, so its id stays, and is found by both.
- *
- * Portugal's register also writes the name of a villa, a farm or an annex
- * behind the street, with the street's own number apart (#435): `Rua 5 de
- * Outubro Casa das Hortências`, number 6. Those houses belong to the street.
  */
 
 import { foldText } from '../Search/normalize'
@@ -28,13 +24,6 @@ const SMALL: Readonly<Record<string, ReadonlySet<string>>> = {
 const KIND_IN_SPANISH: Readonly<Record<string, string>> = {
   avinguda: 'avenida', carrer: 'calle', placa: 'plaza', passeig: 'paseo', passatge: 'pasaje', cami: 'camino', travessia: 'travesia', rua: 'calle', praza: 'plaza', estrada: 'carretera',
 }
-
-/** What a name behind a Portuguese street starts with when it is a house's, also as misread from a form. */
-const HOUSE = words('casa casas casinha quinta guinta ouinta quintinha casal casalinho vila villa villas vivenda moradia moradias solar chalet herdade familia anexo fraccao cci cxp cx caixa sn')
-/** Those that say so by themselves; `Rua Nova Vila` may be the street's name. */
-const HOUSE_ALONE = words('casa vivenda moradia chalet anexo cci cxp sn')
-/** A name with more addresses is an estate with numbers of its own. */
-const HOUSE_ADDRESSES = 3
 
 /** Whether the registers of `country` write one street in two ways. */
 export const writesTwoWays = (country: string): boolean => country in SMALL
@@ -60,10 +49,6 @@ function beside(spot: string, spots: ReadonlySet<string>): boolean {
   return [-1, 0, 1].some(dy => [-1, 0, 1].some(dx => spots.has(`${area}|${Number(y) + dy}|${Number(x) + dx}`)))
 }
 
-/** Whether most of the houses on `spots` stand beside the `others`. */
-const standBeside = (spots: ReadonlySet<string>, others: ReadonlySet<string>): boolean =>
-  spots.size > 0 && [...spots].filter(spot => beside(spot, others)).length * 2 >= spots.size
-
 /**
  * A folded name without its small words. The first word is the kind of street
  * and the last may be the name itself (`Andador E`, `Rua do O`), so both stay,
@@ -86,19 +71,6 @@ export function withoutSmallWords(name: string, country: string): string {
   }).join(' ')
 }
 
-/** What the street may be in a folded Portuguese name with a house's behind it, the shortest first. */
-export function withoutHouseName(name: string): string[] {
-  const all = name.split(' ')
-  return all.flatMap((word, i) => {
-    // `Rua Quinta da Casa Nova`: the small word belongs to what comes after it.
-    if (i < 2 || !HOUSE.has(word) || SMALL.PT!.has(all[i - 1]!))
-      return []
-    if (i === all.length - 1 ? !HOUSE_ALONE.has(word) : (word === 'cx' || word === 'caixa') && all[i + 1] !== 'postal')
-      return []
-    return [all.slice(0, i).join(' ')]
-  })
-}
-
 export interface RegisteredName {
   /** Folded, as it would key the street. */
   name: string
@@ -107,46 +79,32 @@ export interface RegisteredName {
   spots: readonly string[]
 }
 
-interface Known { addresses: number, spots: Set<string> }
-
 /** The name each of a town's `names` goes by, for those that go by another's. */
 export function joinSmallWords(names: readonly RegisteredName[], country: string): Map<string, string> {
   const joined = new Map<string, string>()
   if (!SMALL[country])
     return joined
-  const known = new Map<string, Known>()
+  const known = new Map<string, { addresses: number, spots: Set<string> }>()
   for (const { name, addresses, spots } of names) {
     const entry = known.get(name) ?? { addresses: 0, spots: new Set() }
     entry.addresses += addresses
     for (const spot of spots) entry.spots.add(spot)
     known.set(name, entry)
   }
-  /** The names that go by themselves, the largest first, by their key. */
-  const streets = new Map<string, Array<[string, Known]>>()
-  for (const [key, group] of Map.groupBy(known, ([name]) => withoutSmallWords(name, country))) {
+  for (const group of Map.groupBy(known, ([name]) => withoutSmallWords(name, country)).values()) {
+    if (group.length < 2)
+      continue
     const leaders: typeof group = []
     for (const entry of group.sort(([a, x], [b, y]) => y.addresses - x.addresses || (a < b ? -1 : 1))) {
-      const leader = leaders.find(([, other]) => standBeside(entry[1].spots, other.spots))
+      const { spots } = entry[1]
+      const leader = leaders.find(([, other]) => spots.size > 0 && [...spots].filter(spot => beside(spot, other.spots)).length * 2 >= spots.size)
       if (leader)
         joined.set(entry[0], leader[0])
       else
         leaders.push(entry)
     }
-    streets.set(key, leaders)
   }
-  if (country !== 'PT')
-    return joined
-  const houses = new Map<string, string>()
-  for (const [name, { addresses, spots }] of [...streets.values()].flat()) {
-    const street = (addresses <= HOUSE_ADDRESSES ? withoutHouseName(name) : [])
-      .flatMap(plain => streets.get(withoutSmallWords(plain, country)) ?? [])
-      .find(([, other]) => other.addresses > addresses && standBeside(spots, other.spots))
-    if (street)
-      houses.set(name, street[0])
-  }
-  // `Rua X Casa 5 Anexo` goes by Rua X, and not by a house on it.
-  const street = (name: string): string => houses.has(name) ? street(houses.get(name)!) : name
-  return new Map([...joined, ...houses].map(([name, leader]) => [name, street(leader)]))
+  return joined
 }
 
 /**

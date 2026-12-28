@@ -142,11 +142,9 @@ export function checkOvertureSchemaVersion(metadata: Readonly<Record<string, str
  * Some lost the names and kept the types: 10,354 of the 14,104 addresses of Freeborn County, Minnesota, are on
  * `Avenue` or `Street East`, and 15,000 in Colorado on `Rd` (#307). A `Boulevard` or `Parkway` can be a name.
  * Kern County, California, has the town in the street's place: `, KERN COUNTY`.
- * `Unnamed Driveway`, `Tbd Miller Road` and `Unk` are none either (#302). `Unknown Soldier Road` is a name.
  */
-export const US_NAMELESS_STREET = '^((NORTH|SOUTH|EAST|WEST|N|S|E|W) )?(UNNAMED|UNKNOWN|NOT YET NAMED|NOT NAMED)( (ROAD|RD|STREET|ST|DRIVE|DR|LANE|LN|AVENUE|AVE|COURT|CT|SEGMENT|UNNAMED|\\(?\\d[\\d -]*\\)?))*$|^UNASSIGNED( |$)|^[,(]'
+const US_NAMELESS_STREET = '^((NORTH|SOUTH|EAST|WEST|N|S|E|W) )?(UNNAMED|UNKNOWN|NOT YET NAMED|NOT NAMED)( (ROAD|RD|STREET|ST|DRIVE|DR|LANE|LN|AVENUE|AVE|COURT|CT|SEGMENT|UNNAMED|\\(?\\d[\\d -]*\\)?))*$|^UNASSIGNED( |$)|^[,(]'
   + '|^(AVENUE|AVE|STREET|ST|ROAD|RD|DRIVE|DR|LANE|LN|PLACE|PL|CIRCLE|CIR|COURT|CT|WAY)$|^(AVENUE|STREET|ROAD|DRIVE) (NORTH|SOUTH|EAST|WEST)(EAST|WEST)?$'
-  + '|^((NORTH|SOUTH|EAST|WEST|N|S|E|W) )?\\(?UNNAMED\\b|^(TBD|UNK|TO BE NAMED)\\b|^UNKNOWN (STREET )?NAME$'
 
 export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
   'overture-addresses': {

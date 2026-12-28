@@ -65,21 +65,15 @@ const MAP_REFERENCE = /\(?\s*\b(?:LOCAL\s*NO\s*\/\s*MAP\s*REF|MAP\s*REF|LOT(?:\s
 const LOTS = /^(?:\d+[A-Z]*(?:[./]\d*[A-Z]*)+|\d+[A-Z]{2,3})\s+(?=\S*\p{L}{2})/iu
 /** A note on the property (`(Gr Fl) Fitzwilliam Square`), and the other street of a corner (`Woodstock Street/Barrack Street`). */
 const NOTE = /\([^)]*\)|(?<=\p{L}{3})\s*\/\s*\p{L}.*$/gu
-/** A note with a comma in it, which would otherwise be cut in two: `(Gr Flr, Rear)`. */
-const LONG_NOTE = /\((?![^)]*\bLOCAL\b)[^(),;]*[,;][^()]*\)/gi
-/** The end of a note begun on another line: `Flr) Leeson Street Upper` (#430). */
-const NOTE_END = /^[^()]*\)\s*/
-/** What else stands before a street: `Fl Main Street`, `Gr.fl. New Antrim Street`, `(Inc. Pt. Main Street`. `Shop Street` and `Front Street` are names. */
-const NOTE_BEFORE = /^(\d{1,4}\s?[A-Z]?\s+)?\(?(?:(?:inc|pt)\.\s*)*(?:(?:(?:gr|grd|ground|first|second|top|\d(?:st|nd|rd))\b\.?\s*)?(?:fl|flr|floor)\b\.?\s*(?:(?:front|rear)\s+)?(?:shop\s+(?=\S+\s+\S))?|known\s+locally\s+as\s+|local\s+(?=\S+\s+\S))?/i
 const COUNTY = /^(?:co|county)\b\.?\s*\p{L}+$|\s+(?:co|county)\b\.?\s*\p{L}+$/iu
 
 /** The street, house number and places of one property's address lines; null when no line names a street. */
 export function readValuationAddress(row: ValuationRow): ValuationAddress | null {
   const parts = [row.Address1, row.Address2, row.Address3, row.Address4, row.Address5]
-    .flatMap(line => (line ?? '').replace(LONG_NOTE, ' ').replace(/\s+/g, ' ').trim().replace(/^!(?=[A-Z]?\s)/, '1').split(/[,;]/)).map(part => part.trim().replace(/\.$/, '')).filter(Boolean)
+    .flatMap(line => (line ?? '').replace(/\s+/g, ' ').split(/[,;]/)).map(part => part.trim().replace(/\.$/, '')).filter(Boolean)
   for (const [i, part] of parts.entries()) {
     const local = LOCAL_NUMBER.exec(part)?.[1]
-    const line = part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(/\s+/g, ' ').trim().replace(NOTE_END, '').replace(NOTE_BEFORE, '$1')
+    const line = part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(/\s+/g, ' ').trim()
     const lots = LOTS.exec(line)?.[0]
     const name = lots ? line.slice(lots.length) : line
     const numbered = local ? `${local} ${name.replace(/^\d+\s?[A-Z]?\s+/i, '')}` : lots ? `1 ${name}` : /^\d{1,4}\s?[A-Z]?$/i.test(name) && parts[i + 1] ? `${name} ${parts[i + 1]}` : name

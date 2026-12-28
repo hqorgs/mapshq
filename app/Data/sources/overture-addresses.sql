@@ -125,19 +125,13 @@ WITH source AS (
         WHEN court.name <> '' THEN court.name
         WHEN parted.name <> '' AND regexp_extract(trim(number), '^\d+')::INTEGER BETWEEN list_min(part_numbers) AND list_max(part_numbers) THEN parted.name
         WHEN country = 'RS' AND trim(street) ILIKE 'naziv ulice nije upisan' THEN NULL
-        -- `Vuorlahdentie rak 2`: a building of the plot, 205 streets (#430).
-        WHEN country = 'FI' AND nullif(trim(number), '') IS NOT NULL AND regexp_matches(trim(street), '\p{L}{4,} rak\.? ?\d+$', 'i') THEN regexp_replace(trim(street), ' rak\.? ?\d+$', '', 'i')
-        WHEN village.name <> '' THEN CASE WHEN regexp_matches(village.part, '^(rue|voie|route|chemin|allée|impasse|place|avenue|résidence|lotissement|hameau)\b', 'i') THEN village.name || ' - ' || village.part ELSE village.name END
-        WHEN country IN ('PL', 'FR', 'IT', 'PT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|lotissement|square|passage|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione|rua|avenida|travessa|largo|praceta|praça|bairro|beco|estrada)$', 'i')
+        WHEN country IN ('PL', 'FR', 'IT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione)$', 'i')
           AND lower(split_part(trim(street), ' ', 1)) = lower(split_part(trim(street), ' ', 2)) AND split_part(trim(street), ' ', 3) <> ''
         THEN substr(trim(street), length(split_part(trim(street), ' ', 1)) + 2)
         ELSE street END AS street,
       CASE WHEN fi_house THEN replace(fi.house, ' ', '') WHEN court.name <> '' THEN court.house || '/' || trim(number) ELSE number END AS number),
     CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
   FROM (SELECT *, CASE WHEN country = 'FI' THEN regexp_extract(trim(street), '^(\D*\p{L}{4,}) (\d{1,4} ?[A-Za-z]?)$', ['name', 'house']) END AS fi,
-    -- Pontorson writes the village, the postcode and the town behind the street: `Le Haut Verdun - Vessey 50170 Pontorson` (#430).
-    CASE WHEN country = 'FR' AND regexp_matches(street, ' -?\d{5} \p{L}') AND ends_with(lower(trim(street)), ' ' || lower(trim(address_levels[len(address_levels)].value)))
-      THEN regexp_extract(trim(street), '^(\S.*?)(?: - (\p{Lu}[\p{L}''’]*(?:[ -][\p{L}''’]+)*))? -?\d{5} \p{L}\D*$', ['name', 'part']) END AS village,
     coalesce(country = 'FI' AND struct_extract(fi, 'house') <> '' AND (coalesce(trim(number), '') = '' OR lower(replace(number, ' ', '')) = lower(replace(struct_extract(fi, 'house'), ' ', ''))), false) AS fi_house,
     CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route,
     CASE WHEN country = 'DE' AND regexp_matches(trim(number), '^\d') THEN regexp_extract(trim(street), '^(.*\p{L}\.?) (\d+[a-z]?)/$', ['name', 'house']) END AS court,
@@ -266,13 +260,6 @@ WITH source AS (
   -- `AZ AZINHAGA FONTINHA`, `SIT SITIO DOS JOIOS`: the code repeats the word after it.
   SELECT * REPLACE (CASE WHEN len(pt) > 2 AND (length(pt[1]) BETWEEN 2 AND 6) AND length(pt[2]) >= length(pt[1]) AND strip_accents(pt[2]) = strip_accents(MAP {'R': 'RUA', 'AV': 'AVENIDA', 'TV': 'TRAVESSA', 'PCT': 'PRACETA', 'ESTR': 'ESTRADA', 'LG': 'LARGO', 'URB': 'URBANIZAÇÃO', 'BR': 'BAIRRO', 'CAM': 'CAMINHO', 'SIT': 'SÍTIO', 'SITIO': 'SÍTIO', 'PC': 'PRAÇA', 'BC': 'BECO', 'QTA': 'QUINTA', 'CC': 'CALÇADA', 'MTE': 'MONTE', 'AL': 'ALAMEDA', 'CSL': 'CASAL', 'VR': 'VEREDA', 'CAN': 'CANADA', 'LOTEAM': 'LOTEAMENTO', 'AZ': 'AZINHAGA', 'IMP': 'IMPASSE', 'ALDT': 'ALDEAMENTO', 'VLA': 'VIELA', 'LAD': 'LADEIRA', 'PTO': 'PÁTIO', 'RAMP': 'RAMPA', 'CPO': 'CAMPO', 'VL': 'VILA', 'ESCNH': 'ESCADINHAS', 'ZN': 'ZONA', 'HRD': 'HERDADE', 'QLHA': 'QUELHA', 'ROT': 'ROTUNDA', 'ESC': 'ESCADAS', 'PQ': 'PARQUE', 'JRD': 'JARDIM', 'TERR': 'TERREIRO', 'LEV': 'LEVADA', 'PTE': 'PONTE', 'ENT': 'ENTRADA', 'CCNH': 'CALÇADINHA', 'ARRM': 'ARRUAMENTO', 'VAR': 'VARIANTE', 'RAM': 'RAMAL', 'CRC': 'CIRCULAR'}[pt[1]]) THEN pt[2:] ELSE pt END AS pt)
   FROM portuguese
-), unlettered AS (
-  -- `R IGREJA A` with the number `A`, `ESTR S SOFIA P` with `P9`: the number's letters again (#435). `ZN A` and `AV D JOÃO I` are called so.
-  SELECT * REPLACE (CASE WHEN len(pt) > 2 AND regexp_matches(pt[len(pt)], '^\p{L}{1,4}$') AND regexp_extract(upper(trim(number)), '^(\p{L}+)[ .-]*\d*$', 1) = upper(pt[len(pt)])
-        AND NOT list_contains(['ZN', 'ZONA', 'SETOR', 'SECTOR', 'R', 'RUA', 'LT', 'LOTE', 'BLOCO', 'LETRA', 'ANDADOR', 'DESIGNACAO', 'DESIGNAÇÃO', 'NOME'], upper(pt[len(pt) - 1]))
-        AND NOT (regexp_matches(pt[len(pt)], '^[IVX]+$') AND regexp_matches(upper(pt[len(pt) - 1]), '^(JO[AÃ]O|PEDRO|CARLOS|LU[IÍ]S|MANUEL|AFONSO|HENRIQUE|FERNANDO|SANCHO|PIO|PAULO)$'))
-      THEN pt[:len(pt) - 1] ELSE pt END AS pt)
-  FROM once
 ), in_words AS (
   SELECT *, CASE WHEN pt IS NOT NULL THEN array_to_string(list_transform(pt, lambda word, i: CASE
       WHEN i = len(pt) THEN word
@@ -284,7 +271,7 @@ WITH source AS (
       WHEN word = 'D' AND list_contains(['MARIA', 'LEONOR', 'AMÉLIA', 'AMELIA', 'FILIPA', 'INÊS', 'INES', 'MAFALDA', 'ESTEFÂNIA', 'ESTEFANIA', 'CATARINA', 'TERESA', 'BRITES', 'ISABEL', 'LUÍSA', 'LUISA', 'ANA', 'GLÓRIA', 'GLORIA', 'JOANA', 'BEATRIZ', 'FRANCISCA', 'DELFINA', 'BRANCA', 'CONSTANÇA', 'CONSTANCA', 'URRACA'], pt[i + 1]) THEN 'DONA'
       WHEN i = 1 THEN coalesce(MAP {'R': 'RUA', 'AV': 'AVENIDA', 'TV': 'TRAVESSA', 'PCT': 'PRACETA', 'ESTR': 'ESTRADA', 'LG': 'LARGO', 'URB': 'URBANIZAÇÃO', 'BR': 'BAIRRO', 'CAM': 'CAMINHO', 'SIT': 'SÍTIO', 'SITIO': 'SÍTIO', 'PC': 'PRAÇA', 'BC': 'BECO', 'QTA': 'QUINTA', 'CC': 'CALÇADA', 'MTE': 'MONTE', 'AL': 'ALAMEDA', 'CSL': 'CASAL', 'VR': 'VEREDA', 'CAN': 'CANADA', 'LOTEAM': 'LOTEAMENTO', 'AZ': 'AZINHAGA', 'IMP': 'IMPASSE', 'ALDT': 'ALDEAMENTO', 'VLA': 'VIELA', 'LAD': 'LADEIRA', 'PTO': 'PÁTIO', 'RAMP': 'RAMPA', 'CPO': 'CAMPO', 'VL': 'VILA', 'ESCNH': 'ESCADINHAS', 'ZN': 'ZONA', 'HRD': 'HERDADE', 'QLHA': 'QUELHA', 'ROT': 'ROTUNDA', 'ESC': 'ESCADAS', 'PQ': 'PARQUE', 'JRD': 'JARDIM', 'TERR': 'TERREIRO', 'LEV': 'LEVADA', 'PTE': 'PONTE', 'ENT': 'ENTRADA', 'CCNH': 'CALÇADINHA', 'ARRM': 'ARRUAMENTO', 'VAR': 'VARIANTE', 'RAM': 'RAMAL', 'CRC': 'CIRCULAR'}[word], word)
       ELSE coalesce(MAP {'DR': 'DOUTOR', 'DRA': 'DOUTORA', 'PROF': 'PROFESSOR', 'ENG': 'ENGENHEIRO', 'GEN': 'GENERAL', 'INF': 'INFANTE', 'CAP': 'CAPITÃO', 'CMDT': 'COMANDANTE', 'ALM': 'ALMIRANTE', 'FR': 'FREI', 'COR': 'CORONEL', 'CONS': 'CONSELHEIRO', 'TEN': 'TENENTE', 'VISC': 'VISCONDE', 'MQ': 'MARQUÊS', 'DQ': 'DUQUE', 'ARQ': 'ARQUITETO', 'PE': 'PADRE', 'BRIG': 'BRIGADEIRO', 'COMEND': 'COMENDADOR', 'CONG': 'CÓNEGO', 'PRESID': 'PRESIDENTE', 'SARG': 'SARGENTO', 'ALF': 'ALFERES', 'MAJ': 'MAJOR', 'MONS': 'MONSENHOR', 'EMB': 'EMBAIXADOR', 'STA': 'SANTA', 'STO': 'SANTO', 'NSA': 'NOSSA', 'SRA': 'SENHORA', 'SR': 'SENHOR', 'QTA': 'QUINTA', 'BR': 'BAIRRO', 'URB': 'URBANIZAÇÃO'}[word], word) END), ' ') END AS pt_street
-  FROM unlettered
+  FROM once
 ), mexican AS (
   SELECT *, CASE WHEN country = 'MX'
     THEN str_split(regexp_replace(regexp_replace(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '^(\S+ \p{L}{1,4}\.)(\p{L}{2})', '\1 \2'), '\s+', ' ', 'g'), ' ') END AS mx
@@ -328,7 +315,6 @@ SELECT
       WHEN 'CH' THEN 'Charleroi' WHEN 'ML' THEN 'Marcinelle' WHEN 'CT' THEN 'Couillet' WHEN 'DY' THEN 'Dampremy' WHEN 'MP' THEN 'Marchienne-au-Pont'
       WHEN 'MS' THEN 'Monceau-sur-Sambre' WHEN 'MM' THEN 'Mont-sur-Marchienne' WHEN 'JT' THEN 'Jumet' WHEN 'GS' THEN 'Gosselies' WHEN 'LT' THEN 'Lodelinsart'
       WHEN 'RT' THEN 'Ransart' WHEN 'RX' THEN 'Roux' WHEN 'GY' THEN 'Gilly' WHEN 'MT' THEN 'Montignies-sur-Sambre' END
-    WHEN village.part <> '' AND NOT regexp_matches(village.part, '^(rue|voie|route|chemin|allée|impasse|place|avenue|résidence|lotissement|hameau)\b', 'i') THEN village.part
     ELSE nullif(trim(postal_city), '') END AS postal_city,
   -- Finland's register writes `00000` where it knows no postcode.
   -- American registers write `7510432`, `34461-`, `-7` and `TEXAS`, and Mexico's `ND`: five digits, and a ZIP code's four more (#407).

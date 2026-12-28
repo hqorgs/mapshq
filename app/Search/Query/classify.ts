@@ -155,9 +155,6 @@ function addWordCandidates(token: Token, profile: CountryProfile, out: Candidate
   }
 }
 
-/** `n° 5`, `№ 5`: a sign in every language, where `N 10` may be a road. */
-const NUMBER_SIGN = /^(?:n[°º˚]\.?|№)$/i
-
 /** Candidates for one token on its own. */
 function single(token: Token, profile: CountryProfile): Candidate[] {
   if (token.shape === 'sign')
@@ -172,7 +169,7 @@ function single(token: Token, profile: CountryProfile): Candidate[] {
   if (token.shape === 'word') {
     if (profile.units.has(token.text))
       out.push({ class: 'unit', confidence: token.partial ? 0.3 : 0.7, role: 'designator' })
-    if (profile.numberMarkers.has(token.text) || NUMBER_SIGN.test(token.raw))
+    if (profile.numberMarkers.has(token.text))
       out.push({ class: 'number', confidence: 0.4, role: 'marker' })
   }
   addWordCandidates(token, profile, out)
@@ -252,9 +249,6 @@ function isHyphenedLetter(a: Token, b: Token, c: Token | undefined, before: read
   return c?.segment !== a.segment && !!words.length && !profile.streetTypes.has(words.at(-1)!) && !isRoadKind(words) && !isCanadianRoadKind(words)
 }
 
-/** Two letters a register gives one house, next to each other and no word of their own. */
-const LETTER_PAIR = /^(?:ab|bc)$/
-
 /** Join a house number and its suffix written apart (`12 a`, `12 bis`, `12 1/2`). */
 function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, before: readonly ClassifiedToken[], profile: CountryProfile): ClassifiedToken | undefined {
   if (!b || a.shape !== 'number' || a.segment !== b.segment || (a.text.length > 1 && a.text.startsWith('0')))
@@ -269,10 +263,7 @@ function joinHouseNumber(a: Token, b: Token | undefined, c: Token | undefined, b
   // The `'s` of `'s-Hertogenbosch` opens the town's name.
   const letter = b.shape === 'word' && !b.opensName && LETTER.test(b.text) && !profile.streetTypes.has(b.text) && !profile.units.has(b.text)
     && (profile.numberPosition === 'last' || isHyphenedLetter(a, b, c, before, profile) || (a.index === 0 && isLetterOfNumber(b.text, c?.segment === a.segment ? c : undefined, profile)))
-  // `62 AB`: a house over two numbers of its own. Written out, before a comma, the postcode or the end.
-  const pair = b.shape === 'word' && !b.partial && LETTER_PAIR.test(b.text) && profile.numberPosition === 'last' && !profile.regionCodes.has(b.text)
-    && !profile.streetTypes.has(b.text) && !profile.units.has(b.text) && (!c || c.segment !== b.segment || c.shape === 'number')
-  if (!fraction && !suffixWord && !letter && !pair)
+  if (!fraction && !suffixWord && !letter)
     return undefined
   const houseNumber: HouseNumber = {
     number: a.text,

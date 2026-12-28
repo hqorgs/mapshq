@@ -8,7 +8,6 @@ export default defineProfile({
   numberPosition: 'last',
   numberParts: 'lot',
   numberedStreets: true,
-  neighbourhoods: true,
   template: '{street} {number} {unit}, {postcode} {city}, {state}',
   openingTypes: { c: 'calle' },
   registerType: 'calle',
@@ -67,12 +66,6 @@ export default defineProfile({
     tlax: 'tlaxcala',
     yuc: 'yucatan',
     zac: 'zacatecas',
-  },
-  // The capital with its country or its old name (#429). `mexico` alone is the country or its state.
-  regionPhrases: {
-    df: ['distrito federal', 'd f', 'mexico df', 'mexico d f', 'mexico distrito federal'],
-    cdmx: ['mexico cdmx', 'mexico city'],
-    qroo: ['q roo'],
   },
   // The last six keep the municipality's name, which people use as well (`Apodaca`, `Ciudad Apodaca`).
   // The register gives the municipality, which these cities do not share a name with. Boxes: where the

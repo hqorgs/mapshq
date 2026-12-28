@@ -319,24 +319,17 @@ export const UNIT_DESIGNATORS: Partial<Record<Language, readonly string[]>> = {
 /** Words written before a house number (`Str. Lipscani nr. 5`, `Calle Mayor nº 3`). */
 export const NUMBER_MARKERS: Partial<Record<Language, readonly string[]>> = {
   en: ['no'],
-  // Not `n`, which is a national road (`N 10`).
-  fr: ['no', 'nr', 'numero'],
-  de: ['nr', 'hausnr', 'hausnummer'],
-  nl: ['nr', 'nummer', 'huisnummer'],
-  es: ['no', 'nr', 'num', 'numero', 'n'],
-  ca: ['nr', 'num', 'n'],
+  es: ['no', 'num', 'numero', 'n'],
+  ca: ['num', 'n'],
   gl: ['no', 'n'],
   // `CCI 103`: the box of a rural round, which has the house's number.
-  pt: ['no', 'nr', 'n', 'num', 'numero', 'cci'],
-  it: ['n', 'nr', 'numero', 'civico'],
+  pt: ['no', 'n', 'num', 'numero', 'cci'],
+  it: ['n', 'numero', 'civico'],
   ro: ['nr', 'numarul', 'numar'],
   hr: ['br', 'broj'],
   sr: ['br', 'broj'],
   pl: ['nr'],
   hu: ['szam'],
-  da: ['nr'],
-  sv: ['nr'],
-  no: ['nr'],
   cs: ['c'],
   sk: ['c'],
   sl: ['st'],

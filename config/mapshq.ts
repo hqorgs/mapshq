@@ -765,7 +765,7 @@ const mapshq = {
     /** The same for the European cities' own address registers (#385). */
     euCitiesVersion: env.MAPS_EU_CITIES_VERSION ?? '2026-12-27',
     /** The same for Ireland's valuation list, its streets and houses (#381, app/Data/IrishValuation.ts). */
-    irishValuationVersion: env.MAPS_IE_VALUATION_VERSION ?? '2026-12-28',
+    irishValuationVersion: env.MAPS_IE_VALUATION_VERSION ?? '2026-12-27',
     /**
      * The week (`YYYY-MM-DD`) of Bavaria's landscape model its streets are
      * staged from (#25). The state serves only the latest, new every Sunday; the

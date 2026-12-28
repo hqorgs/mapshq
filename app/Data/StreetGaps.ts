@@ -51,7 +51,7 @@ import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { municipalName, placeAreasSql } from './LocalityTable'
 import { freshWriter } from './sink'
-import { SourceMappingError, US_NAMELESS_STREET } from './sources'
+import { SourceMappingError } from './sources'
 import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { supersededSources } from './SourcePriority'
 import { quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
@@ -79,8 +79,6 @@ export const TIGER_STREETS_MAPPING: SourceMapping = {
   s3: false,
   inputColumns: { tlid: 'VARCHAR', street: 'VARCHAR', street_alt: 'VARCHAR', state: 'VARCHAR', place: 'VARCHAR', zip: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
   sourceSlugs: country => country.toUpperCase() === 'US' ? [{ pattern: TIGER_SOURCE_SLUG, slug: TIGER_SOURCE_SLUG }] : [],
-  // The Census also has the roads of a plan by its phase: `Proposed Timberlake A`.
-  namelessStreets: { US: `${US_NAMELESS_STREET}|^PROPOSED ` },
   checkSchemaVersion: (metadata) => {
     const version = metadata[VERSION_KEY]
     if (!version)

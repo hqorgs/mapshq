@@ -296,7 +296,7 @@ const NUMBER_CLOSE = String.raw`\d{1,4}(?:\p{L}(?!\p{L})|\s(?![NSEW]\b)[A-Z](?!\
 /** What may follow the number: a floor, staircase, block or flat, or the postcode and town. */
 const AFTER_NUMBER = String.raw`(?:\s*[,;/(&+].*|\s*[-–]\s?(?:\d|\p{L}(?!\p{L})).*|\s*[-–]$|\s+(?:[IVX]+\.|(?:fszt?|em|emelet|ép|üzlet|et|etaj|ap|bl|bloc|sc|parter|вх|ет|ап|офис|бл)(?!\p{L})|\d{3}\s?\d{2}\s\p{L}).*)`
 /** `Storgatan 12 B`, `Fő u. 5-7.`, `Str. Unirii nr. 4, bl. 2`, `ул. Тракия №9`. A name may end in a year: `Bulevardul 1 Decembrie 1918 112`. */
-const NUMBER_LAST = new RegExp(String.raw`^([^,;]*?(?:[^\d,;\s]|\s(?:18|19|20)\d\d))[\s,]*?(?:[\s,]+|(?<=\.)|(?=№))(?:(?:nr|no|n|№|szám|номер|num[aă]r(?:ul)?)\.?\s?)?(${NUMBER})\.?${AFTER_NUMBER}?$`, 'iu')
+const NUMBER_LAST = new RegExp(String.raw`^([^,;]*?(?:[^\d,;\s]|\s(?:18|19|20)\d\d))[\s,]*?(?:[\s,]+|(?<=\.)|(?=№))(?:(?:nr|no|n|№|szám|номер)\.?\s?)?(${NUMBER})\.?${AFTER_NUMBER}?$`, 'iu')
 /** `21, Snickarvägen`, `37 ул. Битоля`: written the other way round. */
 const NUMBER_BEFORE = new RegExp(String.raw`^(${NUMBER_CLOSE})(?:\s?[-–/]\s?\d{1,4}\p{L}?)?,?\s+([^\d,;]*\p{L}[^\d,;]*)$`, 'iu')
 /** `Unit 3, 12a High Street, Naas`: the number and name after a comma or at the start. */
@@ -314,8 +314,8 @@ const QUOTES = /["„“”«»]/g
 const DATED = /\p{L}(?:mbrie|arie|rtie|prilie|unie|ulie|ugust|ptembrie|ctombrie)$/iu
 
 export interface BusinessLine { street: string, number: string }
-/** A type and no name, `Strada .` and `Utca utca` too. */
-const TYPE_ALONE = /^(plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|road)(?:\s+\1)?[\s.]*$/iu
+/** A type and no name. */
+const TYPE_ALONE = /^(?:plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|road)$/iu
 
 interface ReadLine extends BusinessLine { line: string, town: string, key: string }
 
@@ -411,17 +411,11 @@ function readLine(country: string, text: string): BusinessLine | null {
   }
   if (!street || !number || number.startsWith('0') || (rules.townAfter && Number.parseInt(number) > 999))
     return null
-  street = street.replace(/[\s.,№-]*(?:\b(?:nr|no|num[aă]r(?:ul)?)\b\.?)?[\s,№-]*$/iu, end => end.startsWith('.') ? '.' : '').trim()
+  street = street.replace(/[\s.,№-]*(?:\b(?:nr|no)\b\.?)?[\s,№-]*$/iu, end => end.startsWith('.') ? '.' : '').trim()
   if (/^(?:18|19|20)\d\d$/.test(number) && DATED.test(street))
     return null
   for (const [short, long] of rules.writtenOut) street = typeof long === 'string' ? street.replace(short, long) : street.replace(short, long)
   street = street.replace(/\s+/g, ' ').trim()
-  // The town twice before the street: `Budapest Budapest József körút` (#430).
-  if (country === 'HU')
-    street = street.replace(/^(\p{Lu}\p{L}+) \1 (?=\S+ \S)/u, '')
-  // Its kind again behind the name, often in English: `Șoseaua Colentina Street` (#430).
-  if (country === 'RO')
-    street = street.replace(/^((?:strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)\s\S.*?)\s(?:street|str\.?|st\.?)$/iu, '$1')
   if (country === 'BG') {
     street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1')
     // A name in Latin letters keeps them, its type too.

@@ -80,9 +80,6 @@ const EDGES: Edge[] = [
   [6, 'Co Rd 210', '1', '99', '89104', '-115.3000 36.2000, -115.3000 36.2010'],
   // Not covered: the only address of that name is 40 km away. Outside every place.
   [7, 'Elm St', '1', '99', '89105', '-115.6000 36.5000, -115.6000 36.5010'],
-  // Not covered either, and no names of a street (#302).
-  [9, 'Unnamed Driveway', '1', '99', '89105', '-115.6100 36.5000, -115.6100 36.5010'],
-  [10, 'Proposed Timberlake A', '1', '99', '89105', '-115.6200 36.5000, -115.6200 36.5010'],
   // Not covered: nearly the same name, but a kilometre off.
   [8, 'W Hardee Ave', '1', '99', '89101', '-115.1500 36.1600, -115.1500 36.1606'],
 ]
@@ -151,8 +148,8 @@ describe('a county with streets no address names (#270)', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
   it('finds the edges of streets no address names, and leaves out the ones an address covers', () => {
-    expect([...gaps.keys()].sort()).toEqual(['1', '10', '2', '3', '7', '8', '9'])
-    expect(report).toMatchObject({ vintage: '2026', edges: 10, covered: 3, gaps: 7, placed: 4 })
+    expect([...gaps.keys()].sort()).toEqual(['1', '2', '3', '7', '8'])
+    expect(report).toMatchObject({ vintage: '2026', edges: 8, covered: 3, gaps: 5, placed: 4 })
   })
 
   it('names a street by what people call it, with its road number beside it', () => {
@@ -165,8 +162,7 @@ describe('a county with streets no address names (#270)', () => {
     expect(gaps.get('7')!.place).toBeNull()
   })
 
-  it('stages them as rows without a number, and none for what is no name', () => {
-    expect(staged.dropped.nameless_street).toBe(2)
+  it('stages them as rows without a number', () => {
     expect(staged).toMatchObject({ mapping: 'tiger-streets', version: '2026', schemaVersion: '2026', rowsStaged: 5, sources: { 'tiger-us': 5 } })
   })
 
@@ -190,7 +186,7 @@ describe('a county with streets no address names (#270)', () => {
     expect(streetOf.get('3')).toBe(id('Boulder Rd'))
     expect(streetOf.get('7')).toBe(id('Elm St'))
     expect(streetOf.get('4')).toBe(docs.find(doc => doc.postcodes.includes('89102') && doc.n_addr > 0 && /^5/.test(doc.d_street))!.id)
-    expect(ranges.join!.states).toEqual({ NV: { joinable: 10, joined: 6, joinRate: 0.6 } })
+    expect(ranges.join!.states).toEqual({ NV: { joinable: 8, joined: 6, joinRate: 0.75 } })
     expect(ranges.join!.streetOnlySha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
@@ -231,7 +227,7 @@ describe('a county with streets no address names (#270)', () => {
   })
 
   it('keeps gaps found from the same inputs, and finds them again when the addresses change', async () => {
-    expect(await currentStreetGaps(root, '2026')).toMatchObject({ gaps: 7 })
+    expect(await currentStreetGaps(root, '2026')).toMatchObject({ gaps: 5 })
     expect(await currentStreetGaps(root, '2027')).toBeNull()
     const again = mkdtempSync(join(tmpdir(), 'mapshq-gaps-again-'))
     try {
@@ -243,7 +239,7 @@ describe('a county with streets no address names (#270)', () => {
       expect(await currentStreetGaps(again, '2026')).not.toBeNull()
       await writeAddresses(again, [...ADDRESSES, ['a6', 'Las Vegas', '89101', 'Fremont Street', '110', 36.17, -115.1395]])
       expect(await currentStreetGaps(again, '2026')).toBeNull()
-      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 5 })
+      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 3, covered: 5 })
       expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
     }
     finally {
@@ -253,7 +249,7 @@ describe('a county with streets no address names (#270)', () => {
 
   it('stages nothing while the source is not cleared for ingest', async () => {
     const report = await stageStreetGaps({ buildDir: root, vintage: '2026', changed: true, blockedSlugs: ['tiger-us'] })
-    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 7 } })
+    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 5 } })
   })
 
   it('looks every edge\'s street up, instead of comparing it with every street of the country', async () => {

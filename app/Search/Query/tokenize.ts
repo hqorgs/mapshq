@@ -26,12 +26,6 @@ const SPACED_SLASH = /(?<=(?:^|\s)\d{1,5}[a-z]?)(?:\s+\/\s*|\/\s+)(?=\d)/gi
  * the address, and the house is the number before them. The last bracket may still be typed.
  */
 const LISTED_FLATS = /(?<=(?:^|[\s,])\d{1,5}[a-z]?)\s?\(\d+[a-z]?(?:-\d+[a-z]?)*\s*(?:,\s*(?:\d+[a-z]?(?:-\d+[a-z]?)*\s*)?)*(?:\)|$)/gi
-/**
- * The dash of `618-10 Street NW`: house 618 on 10 Street, as western Canada writes it. A street
- * type that ends the part of the address, or that only a quarter of the city follows, has the
- * number before it for its name. `5-7 Street Lane` and `5-7 avenue Foch` have one of their own.
- */
-const NUMBERED_STREET = /(?<=(?:^|[\s,])\d{1,6}[a-z]?)-(?=\d{1,3}[a-z]?(?:st|nd|rd|th)?\s+(?:street\s*$|(?:street|st|avenue|ave|av)\b\.?(?:\s*,|\s+[ns][ew]\b)))/gi
 /** The widest one: `5 - 1010 Wien` is a number and a postcode. */
 const MAX_SPACED_RANGE = 60
 
@@ -95,7 +89,7 @@ export function tokenize(raw: string): TokenizedQuery {
     lastCode === 32 || lastCode === 44 || lastCode === 9 || lastCode === 10 || lastCode === 13
     || (lastCode >= 0x80 && ENDS_IN_SEPARATOR.test(raw))
   )
-  const segments = (raw.includes('(') ? raw.replace(LISTED_FLATS, '') : raw).replace(NUMBERED_STREET, ' ').split(',')
+  const segments = (raw.includes('(') ? raw.replace(LISTED_FLATS, '') : raw).split(',')
   const tokens: Token[] = []
 
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {

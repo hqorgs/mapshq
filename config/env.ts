@@ -717,7 +717,7 @@ const envSchema = defineEnv({
   // The snapshot (YYYY-MM-DD) of Ireland's valuation list (#381).
   MAPS_IE_VALUATION_VERSION: {
     validation: schema.string(),
-    default: '2026-12-28',
+    default: '2026-12-27',
   },
 
   // The week (YYYY-MM-DD) of Bavaria's landscape model for its streets (#25).

@@ -172,9 +172,9 @@ describe('staging schema (#21)', () => {
       return row!.hit
     }
     for (const [country, street] of [['FR', 'Impasse à nommer (coralita)'], ['FR', 'Voie sans nom 12'], ['PT', 'R Sem Nome'], ['PT', 'SEM NOME'], ['PT', 'SEM DESIGNACAO CCI'], ['FR', 'Non Renseigné'], ['FR', 'Non concerné'], ['FR', 'Inconnue'], ['ES', 'CALLE SIN NOMBRE'], ['ES', 'DESCONOCIDO DISEMINADOS'], ['FI', 'Tuntematon'], ['RS', 'NAZIV ULICE NIJE UPISAN'], ['US', 'Unnamed Road'], ['US', 'UNKNOWN'], ['US', 'Not Yet Named'], ['US', 'Unassigned 463118001 St'],
-      ['US', 'Unnamed Segment'], ['US', 'Unnamed Road 276 10'], ['US', 'UNNAMED UNNAMED'], ['US', 'Unnamed Road (2)'], ['US', 'South Unnamed Road'], ['US', 'Unnamed Road 4 Street'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY'], ['US', 'Unnamed Driveway'], ['US', '(Unnamed)'], ['US', 'Unnamed Road B'], ['US', 'Tbd Miller Road'], ['US', 'Unk'], ['US', 'To Be Named Lane'], ['US', 'Unknown Street Name']] as const)
+      ['US', 'Unnamed Segment'], ['US', 'Unnamed Road 276 10'], ['US', 'UNNAMED UNNAMED'], ['US', 'Unnamed Road (2)'], ['US', 'South Unnamed Road'], ['US', 'Unnamed Road 4 Street'], ['US', 'Avenue'], ['US', 'Rd'], ['US', 'Street East'], ['US', ', KERN COUNTY']] as const)
       expect([street, await said(country, street)]).toEqual([street, true])
-    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['FR', 'Rue du Soldat Inconnu'], ['ES', 'CALLE SOLDADO DESCONOCIDO'], ['RS', 'Neznanog Junaka'], ['FR', 'Rue Nommée'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'], ['US', 'Unknown Trail'], ['US', 'Unkefer Road'],
+    for (const [country, street] of [['FR', 'Rue Sans Nom'], ['FR', 'Rue du Soldat Inconnu'], ['ES', 'CALLE SOLDADO DESCONOCIDO'], ['RS', 'Neznanog Junaka'], ['FR', 'Rue Nommée'], ['IT', 'Via None'], ['FI', 'Tuntemattoman Sotilaan tie'], ['MX', 'CALLE NO ME OLVIDES'], ['PT', 'R Nome de Deus'], ['US', 'No Name Road'], ['US', 'Unknown Soldier Road'],
       ['US', 'Avenue S'], ['US', 'Boulevard'], ['US', 'Parkway'], ['US', 'Boulevard East'], ['US', 'South Street'], ['US', 'Street Road']] as const)
       expect([street, await said(country, street)]).toEqual([street, false])
   })
@@ -624,18 +624,6 @@ describe('staging schema (#21)', () => {
     expect(await read('MX', 'Chetumal', ['CALLE CEDR0', 'CALLE LAG0 DE CATEMACO', 'CALLE 10', 'CALLE GIRAS0LES'])).toEqual(['CALLE CEDRO', 'CALLE LAGO DE CATEMACO', 'CALLE 10', 'CALLE GIRASOLES'])
   })
 
-  it('takes the village, the postcode and the town off a street of Pontorson, and keeps the village (#430)', async () => {
-    const file = join(root, 'pontorson.parquet')
-    const streets = ['Le Haut Verdun - Vessey 50170 Pontorson', 'Rue de la Plaine - Pontorson -50170 Pontorson', 'Rue du Pont-Neuf 50170 Pontorson', 'Le Domaine de l’Est - Voie de la Croix Lorin 50170 Pontorson', 'Rue du 8 Mai 1945', 'Rue Couesnon - Bas']
-    await writeOverture(file, streets.map((street, i) => [`t${i}`, 'FR', street, '1', ['Pontorson'], 'fr/50/statewide', -1.51, 48.55]))
-    const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'FR' })
-    const rows = await Array.fromAsync(duckdbRows<{ street: string, locality: string, postal_city: string | null }>(`SELECT street, locality, postal_city FROM (${sql}) ORDER BY source_id`))
-    expect(rows.map(row => [row.street, row.postal_city])).toEqual([
-      ['Le Haut Verdun', 'Vessey'], ['Rue de la Plaine', 'Pontorson'], ['Rue du Pont-Neuf', null], ['Le Domaine de l’Est - Voie de la Croix Lorin', null], ['Rue du 8 Mai 1945', null], ['Rue Couesnon - Bas', null],
-    ])
-    expect(new Set(rows.map(row => row.locality))).toEqual(new Set(['Pontorson']))
-  })
-
   it('takes house numbers out of a German street\'s name, and a type said twice out of others (#405)', async () => {
     const read = async (country: string, given: [string, string][]): Promise<(string | null)[][]> => {
       const file = join(root, `parted-${country}.parquet`)
@@ -652,17 +640,7 @@ describe('staging schema (#21)', () => {
       ['Weg 3-5', '12'], ['Straße 12', '12'], ['Heinrich-Heine-Straße', '7'], ['Straße des 17. Juni', '17'],
     ])
     expect(await read('PL', [['Plac Plac Wojska Polskiego', '1'], ['gen. gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])).toEqual([['Plac Wojska Polskiego', '1'], ['gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])
-    expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement Lotissement les Buissons', '3']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement les Buissons', '3']])
-    expect(await read('PT', [['Rua Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])).toEqual([['Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])
-    expect(await read('FI', [['Vuorlahdentie rak 2', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])).toEqual([['Vuorlahdentie', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])
-    // The letters of the house number again (#435), and streets that are called by a letter.
-    expect(await read('PT', [
-      ['R IGREJA A', 'A'], ['ESTR S SOFIA P', 'P9'], ['VR VICENTES CCI', 'CCI 72'],
-      ['ZN A', 'A'], ['ZN INDUSTRIAL ZONA B', 'B2'], ['AV D JOÃO I', 'I'], ['R IGREJA A', '4'], ['R IGREJA A', 'B'],
-    ])).toEqual([
-      ['RUA IGREJA', 'A'], ['ESTRADA SANTA SOFIA', 'P9'], ['VEREDA VICENTES', '72'],
-      ['ZONA A', 'A'], ['ZONA INDUSTRIAL ZONA B', 'B2'], ['AVENIDA DOM JOÃO I', 'I'], ['RUA IGREJA A', '4'], ['RUA IGREJA A', 'B'],
-    ])
+    expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2']])
     expect(await read('RS', [['NAZIV ULICE NIJE UPISAN', '1'], ['KNEZA MILOŠA', '2']])).toEqual([[null, '1'], ['KNEZA MILOŠA', '2']])
   })
 
