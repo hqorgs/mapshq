@@ -10,6 +10,7 @@ import type { CountryProfile } from '../Search/CountryProfile'
 import { nameForms } from '../Search/CountryProfile'
 import { profileFor } from '../Search/profiles'
 import { foldedAlternates } from './Places'
+import { homeCountry } from './Territories'
 
 /** A place names a street's locality only this near it: 12 German towns are called Neustadt. */
 export const POPULATION_RADIUS_KM = 30
@@ -29,7 +30,7 @@ export class LocalityPopulations {
     this.#profile = profile
     const hasher = new Bun.CryptoHasher('sha256')
     for (const place of places) {
-      if (place.country !== this.#country || !/^PPL/.test(place.feature) || !(place.population > 0))
+      if (homeCountry(place.country) !== this.#country || !/^PPL/.test(place.feature) || !(place.population > 0))
         continue
       const entry = { lat: place.lat, lng: place.lng, population: place.population }
       const names = new Set([...nameForms(place.name, profile), ...foldedAlternates(place)])

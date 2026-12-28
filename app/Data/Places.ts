@@ -31,6 +31,7 @@ import { placeImportance } from './Importance'
 import { attachPlaceLanguageNames } from './Multilingual'
 import { tellApart } from './SameNames'
 import { streetIdOfKey } from './StreetKey'
+import { homeCountry, partNames, PARTS } from './Territories'
 
 /** Alternate names kept per place. */
 export const MAX_ALTERNATES = 12
@@ -120,13 +121,13 @@ export function toPlaceDocument(
 
 /** The languages whose names a country's places keep: its own and English. */
 export function placeLanguages(country: string): string[] {
-  return [...new Set([...(profileFor(country)?.languages ?? []), 'en'])]
+  return [...new Set([...(profileFor(homeCountry(country))?.languages ?? []), 'en'])]
 }
 
-/** The populated places of `countries` (`['*']` for every country). */
+/** The populated places of `countries` with their overseas parts (`['*']` for every country). */
 export function placesOf(places: readonly GeoNamesPlace[], countries: readonly string[]): GeoNamesPlace[] {
   const wanted = new Set(countries.map(c => c.toUpperCase()))
-  return places.filter(p => (wanted.has('*') || wanted.has(p.country)) && /^[A-Z]{2}$/.test(p.country) && /^PPL/.test(p.feature))
+  return places.filter(p => (wanted.has('*') || wanted.has(homeCountry(p.country))) && /^[A-Z]{2}$/.test(p.country) && /^PPL/.test(p.feature))
 }
 
 /** Two records of one name nearer than this are one place. */
@@ -199,14 +200,18 @@ export function placeDocuments(
   for (const place of placesOf(places, countries)) {
     const source = sourceFor(place.country)
     if (!source) continue
-    const doc = toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, names?.get(place.id), countyOf(place))
+    // Saint-Denis de la Réunion is found where its streets are, in France (#419).
+    const part = PARTS[place.country]
+    const doc = part
+      ? toPlaceDocument({ ...place, country: part.country }, part.name, source, names?.get(place.id), { names: partNames(part).slice(1) })
+      : toPlaceDocument(place, admin1.get(`${place.country}.${place.admin1}`), source, names?.get(place.id), countyOf(place))
     if (!doc.name || seen.has(doc.id)) continue
     seen.add(doc.id)
     documents.push(doc)
     const district = districtOf(place)
     if (district) districts.set(doc.id, district)
-    counts[place.country] = (counts[place.country] ?? 0) + 1
-    sourcesByCountry[place.country] = source
+    counts[doc.country] = (counts[doc.country] ?? 0) + 1
+    sourcesByCountry[doc.country] = source
   }
   const toldApart = tellApart(documents, id => districts.get(id))
   sortById(documents)

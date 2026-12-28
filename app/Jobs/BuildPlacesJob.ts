@@ -13,6 +13,8 @@ import { downloadAlternateNames, readPlaceNames } from '../Data/PlaceNames'
 import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, parsePlaceDistricts } from '../Data/Divisions'
 import type { DivisionKind } from '../Data/Divisions'
 import { placeDocuments, placeId, placeLanguages, placesOf, sortById, toPlaceDocument, withVillages } from '../Data/Places'
+import { placesOfTowns, townCells, townsOfCells } from '../Data/StreetTowns'
+import { homeCountry, PARTS } from '../Data/Territories'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
 import CountryCoverage from '../Models/CountryCoverage'
@@ -34,6 +36,8 @@ export interface BuildPlacesPayload {
   villages?: boolean
   /** The build whose `CountryCoverage` rows get each country's place count (#128); none when absent. */
   indexBuildId?: number
+  /** The release's street files, whose towns are places too (#419); none when absent. */
+  streetsDir?: string
 }
 
 export interface PlacesReport {
@@ -48,6 +52,8 @@ export interface PlacesReport {
   gazetteers: Record<string, string[]>
   /** Places shown with their district, since another has the same name and region (#377). */
   toldApart: number
+  /** Towns only the streets name (#419): places of their own, and names given to a place that was there. */
+  streetTowns: { added: number, named: number }
   sha256: string
   builtAt: string
 }
@@ -65,12 +71,12 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const cities = parseGeoNamesCities(tables.cities)
   const wanted = placesOf(cities, payload.countries)
   const inScope = new Set(wanted.map(place => place.country))
-  const sourceFor = (country: string): string | undefined => geonamesSourceFor(country, approved)
+  const sourceFor = (country: string): string | undefined => geonamesSourceFor(homeCountry(country), approved)
   const villages: typeof wanted = []
   // The countries whose addresses are searched; elsewhere the towns are enough.
   const placeDistricts = parsePlaceDistricts(tables.cities)
   const municipal = new Map<number, string>()
-  for (const country of payload.villages === false ? [] : [...inScope].filter(code => profileFor(code) && sourceFor(code)).sort()) {
+  for (const country of payload.villages === false ? [] : [...inScope].filter(code => profileFor(homeCountry(code)) && sourceFor(code)).sort()) {
     const { places, districts, municipalities } = await countryPlaces(payload.cacheDir, country)
     villages.push(...places)
     for (const [id, code] of districts) placeDistricts.set(id, code)
@@ -80,7 +86,7 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   const settled = withVillages(wanted, villages)
   const divisions = {
     countries: parseCountries(tables.countries ?? '').filter(d => inScope.has(d.country)),
-    regions: parseDivisions(tables.admin1 ?? '', 'region').filter(d => inScope.has(d.country)),
+    regions: parseDivisions(tables.admin1 ?? '', 'region').filter(d => inScope.has(d.country) && !PARTS[d.country]),
     districts: parseDivisions(await downloadAdmin2(payload.cacheDir), 'district').filter(d => inScope.has(d.country)),
   }
   const named = [...settled, ...divisions.countries, ...divisions.regions, ...divisions.districts]
@@ -96,7 +102,7 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     names!.set(id, { display: known?.display ?? {}, names: [...new Set([...(known?.names ?? []), ...also])] })
   }
   const counties = new Map(divisions.districts.map(district => [district.code, countyOf(district, names?.get(district.id))]))
-  const districtNames = new Map(divisions.districts.map(district => [district.code, districtName(district.name, names?.get(district.id), profileFor(district.country)?.languages[0])]))
+  const districtNames = new Map(divisions.districts.map(district => [district.code, districtName(district.name, names?.get(district.id), profileFor(homeCountry(district.country))?.languages[0])]))
   const { documents: places, counts, sourcesByCountry, toldApart } = placeDocuments(
     settled,
     parseGeoNamesAdmin1(tables.admin1 ?? ''),
@@ -114,6 +120,11 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     counts.IE = (counts.IE ?? 0) + irish.places.length
     gazetteers.IE = [IRISH_PLACES_SOURCE]
   }
+  const streetTowns = payload.streetsDir ? placesOfTowns(townsOfCells(await townCells(payload.streetsDir)), places) : { added: [], named: [] }
+  for (const doc of streetTowns.added) {
+    places.push(doc)
+    counts[doc.country] = (counts[doc.country] ?? 0) + 1
+  }
   const importance = new Map(places.map(doc => [doc.id, doc.importance]))
   const { documents: above, counts: divisionCounts } = divisionDocuments({
     ...divisions,
@@ -128,7 +139,7 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
   mkdirSync(payload.outDir, { recursive: true })
   const file = join(payload.outDir, 'places.jsonl.zst')
   const { sha256 } = await writeZstdLines((async function* () { for (const d of documents) yield JSON.stringify(d) })(), file)
-  const report: PlacesReport = { dataset, file, places: documents.length, counts, divisions: divisionCounts, sourcesByCountry, gazetteers, toldApart, sha256, builtAt: new Date().toISOString() }
+  const report: PlacesReport = { dataset, file, places: documents.length, counts, divisions: divisionCounts, sourcesByCountry, gazetteers, toldApart, streetTowns: { added: streetTowns.added.length, named: streetTowns.named.length }, sha256, builtAt: new Date().toISOString() }
   writeFileSync(join(payload.outDir, 'places.report.json'), `${JSON.stringify(report, null, 2)}\n`)
   if (payload.indexBuildId !== undefined)
     await recordPlaceCoverage(payload.indexBuildId, report.counts, report.sourcesByCountry, report.gazetteers)
