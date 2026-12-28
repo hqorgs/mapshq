@@ -138,6 +138,10 @@ describe('reading a business address (#323)', () => {
     expect(usualSpelling(new Map([['Calea Galati', 60], ['Calea Galați', 40]]))).toBe('Calea Galați')
     expect(usualSpelling(new Map([['Strada Unirii', 60], ['Strada Unirîi', 1]]))).toBe('Strada Unirii')
     expect(usualSpelling(new Map([['Ulitsa Pirin', 9], ['Улица Пирин', 1]]))).toBe('Улица Пирин')
+    // Not where the alphabet is another country's (#421).
+    expect(usualSpelling(new Map([['Bulevardul Republicii', 9], ['Булевардул Републичий', 8]]), 'RO')).toBe('Bulevardul Republicii')
+    expect(usualSpelling(new Map([['Piata Unirii', 9], ['Piața Unirii', 4], ['Пиаца Унирий', 9]]), 'RO')).toBe('Piața Unirii')
+    expect(usualSpelling(new Map([['Атласгатан', 2]]), 'SE')).toBe('Атласгатан')
   })
 
   it('gives a name without its word for a street the one it has elsewhere', () => {
@@ -199,6 +203,8 @@ describe('streets from business addresses (#323)', () => {
     ['MT', '100 Triq il-Kbira', 'Mosta', 'MST4000', 35.9092, 14.425],
     // A town given as its own street, and a village that has no others.
     ...['Morii', 'Turnului', 'Ocnei', 'Avram Iancu', 'Cetății', 'Tribunei', 'Dealului', 'Lungă', 'Viilor', 'Rusciorului', 'Hipodromului', 'Semaforului', 'Rahovei', 'Livezii', 'Fagului', 'Teilor', 'Zorilor', 'Gării', 'Frigoriferului', 'Oțelarilor', 'Măgheranului', 'Dorobanților'].map((name, n): Place => ['RO', `Strada ${name} 4`, 'Sibiu', '550001', 45.79 + n / 1000, 24.15]),
+    // Two that write the town in Cyrillic, as a few do in every Romanian city (#421).
+    ['RO', 'Strada Turnului 4', 'Сибиу', '550001', 45.791, 24.151], ['RO', 'Strada Turnului 6', 'Сибиу', '550001', 45.7911, 24.151],
     ...[3, 5, 7, 9, 11].map((n): Place => ['RO', `Sibiu ${n}`, 'Sibiu', '550001', 45.79 + n / 1000, 24.151]),
     ...[510, 512, 514, 516, 518].map((n): Place => ['RO', `Moisei ${n}`, 'Moisei', '437195', 47.65 + n / 100_000, 24.54]),
     // Businesses of sixteen streets on one point: a geocoder gave up there (#392).
@@ -232,6 +238,7 @@ describe('streets from business addresses (#323)', () => {
     expect(of('MT').length).toBeGreaterThan(1)
     const romanian = new Set(rows.filter(r => r.country === 'RO').map(r => `${r.street}, ${r.locality}`))
     expect(romanian).toContain('Strada Turnului, Sibiu')
+    expect([...romanian].filter(name => /\p{Script=Cyrillic}/u.test(name))).toEqual([])
     expect(romanian).toContain('Moisei, Moisei')
     expect(romanian).not.toContain('Sibiu, Sibiu')
     expect(rows.filter(r => r.country === 'CY').map(r => [r.street, r.street_alt, r.locality, r.postal_city].join(' | '))).toContain('Λεωφόρος Αρχιεπισκόπου Μακαρίου Γ | Arch. Makarios III Avenue | Λεμεσός | Limassol')

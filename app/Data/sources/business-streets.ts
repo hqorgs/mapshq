@@ -283,6 +283,8 @@ export function businessStreetRules(country: string): SourceRule[] {
 const CYRILLIC = /\p{Script=Cyrillic}/u
 /** The alphabet of the street sign, where people also write in Latin letters. */
 const OWN_ALPHABET = /[\p{Script=Cyrillic}\p{Script=Greek}]/u
+/** The countries it is their own of. In the others a few businesses write Arad as `Арад` (#421). */
+const WITH_OWN_ALPHABET = ['BG', 'CY', 'GR']
 
 const profileOf = (country: string) => profileFor(country) ?? (country === 'PH' ? phProfile : undefined)!
 const matchKey = (country: string, street: string): string => RULES[country]!.streetKey?.(street) ?? canonicalText(street, profileOf(country))
@@ -513,11 +515,15 @@ export function namesForInitials(counts: ReadonlyMap<string, number>): Map<strin
 /**
  * The spelling to show of one name: the commonest in the country, but one with its accents, or in
  * the country's own alphabet, when at least a quarter as many write it so. Many leave them out, none adds them.
+ * Where the alphabet is not the country's, a name in it is shown only when nobody writes it otherwise.
  */
-export function usualSpelling(counts: ReadonlyMap<string, number>): string {
-  const names = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+export function usualSpelling(counts: ReadonlyMap<string, number>, country = 'BG'): string {
+  const own = WITH_OWN_ALPHABET.includes(country)
+  const all = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+  const latin = own ? [] : all.filter(([name]) => !OWN_ALPHABET.test(name))
+  const names = latin.length ? latin : all
   const full = names.find(([name, n]) => /[^\x20-\x7E]/.test(name) && n * 4 >= names[0]![1])
-  return (names.find(([name]) => OWN_ALPHABET.test(name)) ?? full ?? names[0]!)[0]
+  return ((own ? names.find(([name]) => OWN_ALPHABET.test(name)) : undefined) ?? full ?? names[0]!)[0]
 }
 
 /** The commonest spelling in Latin letters, or null. */
@@ -550,6 +556,7 @@ export function namesWithType(counts: ReadonlyMap<string, number>, hasType: (key
 /** The statements that turn read lines and towns into one row per house. */
 function housesSql(input: { raw: string, lines: string, towns: string, out: string, version: string }): string {
   const metres = (a: string, b: string): string => `(111320 * sqrt(pow(${a}lat - ${b}lat, 2) + pow((${a}lon - ${b}lon) * cos(radians(${a}lat)), 2)))`
+  const ownAlphabet = `(country IN (${WITH_OWN_ALPHABET.map(quoteSql).join(', ')}))`
   const point = 'round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x'
   return `
 CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR'});
@@ -572,13 +579,13 @@ CREATE TEMP TABLE same_town AS
       (s.shared >= ${OTHER_NAME.postcodes} AND own.spread >= big.spread * ${OTHER_NAME.spread} AND ${metres('own.mid_', 'big.mid_')} <= big.spread)
       OR (big.n >= own.n * ${MISSPELT_TIMES} AND length(own.town_key) > 5 AND damerau_levenshtein(own.town_key, big.town_key) = 1)) THEN s.main ELSE s.town_key END AS main
   FROM spelled s JOIN sizes own USING (country, town_key) JOIN sizes big ON big.country = s.country AND big.town_key = s.main;
-CREATE TEMP TABLE town_names AS SELECT country, town_key, coalesce(mode(town ORDER BY town) FILTER (WHERE regexp_matches(town, '[\\p{Cyrillic}\\p{Greek}]')), mode(town ORDER BY town)) AS shown, mode(latin ORDER BY latin) AS latin FROM b GROUP BY ALL;
+CREATE TEMP TABLE town_names AS SELECT country, town_key, coalesce(mode(town ORDER BY town) FILTER (WHERE regexp_matches(town, '[\\p{Cyrillic}\\p{Greek}]') = ${ownAlphabet}), mode(town ORDER BY town)) AS shown, mode(latin ORDER BY latin) AS latin FROM b GROUP BY ALL;
 CREATE TEMP TABLE placed AS
   SELECT b.*, coalesce(s.main, b.town_key) AS main, median(b.lat) OVER w AS town_lat, median(b.lon) OVER w AS town_lon
   FROM b LEFT JOIN same_town s USING (country, town_key) WINDOW w AS (PARTITION BY b.country, coalesce(s.main, b.town_key));
 CREATE TEMP TABLE kept AS SELECT * FROM placed WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
 CREATE TEMP TABLE named AS
-  SELECT country, main, street_key, bool_or(says_street) AS says, coalesce(mode(street ORDER BY street) FILTER (WHERE regexp_matches(street, '[\\p{Cyrillic}\\p{Greek}]')), mode(street ORDER BY street)) AS street, mode(street_alt ORDER BY street_alt) AS street_alt
+  SELECT country, main, street_key, bool_or(says_street) AS says, coalesce(mode(street ORDER BY street) FILTER (WHERE regexp_matches(street, '[\\p{Cyrillic}\\p{Greek}]') = ${ownAlphabet}), mode(street ORDER BY street)) AS street, mode(street_alt ORDER BY street_alt) AS street_alt
   FROM kept GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
 CREATE TEMP TABLE streets AS SELECT * FROM named QUALIFY says OR street_key <> main OR count(*) OVER (PARTITION BY country, main) <= ${TOWN_STREETS};
 CREATE TEMP TABLE houses AS
@@ -665,7 +672,7 @@ export async function prepareBusinessStreets(options: PrepareBusinessStreetsOpti
         for (const { line, town, street, number, key } of list) {
           const known = full.get(key)
           const spellings = names.get(`${country} ${known ?? key}`)!
-          const spelled = usualSpelling(spellings)
+          const spelled = usualSpelling(spellings, country)
           lineWriter.write(`${JSON.stringify({ country, line, town, street: spelled, number, street_key: known ?? key, says_street: namesStreet(country, spelled), street_alt: country === 'BG' ? bulgarianInLatin(spelled) : OWN_ALPHABET.test(spelled) ? latinSpelling(spellings) : null })}\n`)
         }
       }
