@@ -18,8 +18,8 @@ licence, the row says so and the source is blocked until someone does.
 |---|---|---|
 | Approved | 10 | May be ingested and served. No conditions beyond normal good practice (a courtesy credit). |
 | Approved with conditions | 68 | May be ingested and served if the listed conditions are implemented (attribution text and placement, disclaimers, pass-through terms). |
-| Blocked | 11 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
-| Needs counsel | 2 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01) or publisher terms await verification; a lawyer must review before launch. |
+| Blocked | 12 | Must not be ingested. Either the terms are incompatible with a paid API, no licence could be found, or the terms could not be read. |
+| Needs counsel | 1 | The owner has decided to proceed (OSM gap layer, decision 2026-12-01), but a lawyer must review the ODbL isolation boundary before launch. |
 
 Headline decisions:
 
@@ -222,7 +222,7 @@ licence, in `sources`.
 |---|---|---|---|---|---|---|
 | S90 | Philippine Statistics Authority (PSA), Philippine Standard Geographic Code (PSGC): official 10-digit codes and names for Regions, Provinces, Highly Urbanized Cities, Cities/Municipalities and Barangays | Philippine Government work, not subject to copyright (Republic Act No. 8293, § 176.1). Proposed `LicenseRef-PHGov-PD` | Courtesy credit "Philippine Statistics Authority (PSA), PSGC" in response, `/v1/attribution` and docs | Yes: public-domain statutory classification | Yes, unrestricted | Approved with conditions |
 | S91 | PhilGIS open geospatial administrative and barangay datasets (derived from PSA and NAMRIA public government data) | `CC-BY-4.0` / open public attribution requested by PhilGIS | "PhilGIS (philgis.org), PSA/NAMRIA" in response, `/v1/attribution` and docs | Yes | Yes, credit travels | Approved with conditions |
-| S92 | OpenAddresses Philippines (`ph/*` municipal and regional open address layers, distributed via OpenAddresses under S35) | Per-publisher licence (`LicenseRef-OpenAddresses-PH`); share-alike and OSM-derived layers excluded from conflation per S35 | Per publisher once pinned with SHA-256; courtesy credit "OpenAddresses Philippines contributors" | Pending per-publisher review before pinning archive SHA-256 | Pending per-publisher review | Needs counsel (pin reviewed non-share-alike PH publisher files before enabling ingestion) |
+| S92 | OpenAddresses Philippines (`ph/*` municipal and regional open address layers, distributed via OpenAddresses under S35) | Per-publisher licence (`LicenseRef-OpenAddresses-PH`); share-alike and OSM-derived layers excluded from conflation per S35 | Per publisher once pinned with SHA-256; courtesy credit "OpenAddresses Philippines contributors" | Pending per-publisher review before pinning archive SHA-256 | Pending per-publisher review | Blocked (pin reviewed non-share-alike PH publisher files before enabling ingestion) |
 
 ## OpenStreetMap and the share-alike question
 

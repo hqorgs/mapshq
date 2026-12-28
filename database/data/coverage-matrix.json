@@ -2663,7 +2663,9 @@
       ]
     },
     {
-      "blockedSources": [],
+      "blockedSources": [
+        "openaddresses-ph"
+      ],
       "place": {
         "sources": [
           "geonames-ph",
@@ -2678,8 +2680,7 @@
       "address": {
         "sources": [
           "overture-business-ph",
-          "osm-ph",
-          "openaddresses-ph"
+          "osm-ph"
         ]
       },
       "street": {
@@ -2720,7 +2721,6 @@
       "licences": [
         "CC-BY-4.0",
         "CDLA-Permissive-2.0",
-        "LicenseRef-OpenAddresses-PH",
         "LicenseRef-PHGov-PD",
         "ODbL-1.0"
       ],
@@ -2729,8 +2729,7 @@
         "S31",
         "S48",
         "S90",
-        "S91",
-        "S92"
+        "S91"
       ]
     }
   ],
@@ -5765,7 +5764,7 @@
       "provider": "openaddresses",
       "tier": "address",
       "licenceRow": "S92",
-      "status": "pending",
+      "status": "blocked",
       "licenseSpdx": "LicenseRef-OpenAddresses-PH",
       "licenseName": "OpenAddresses Philippines publisher terms (per-source S35 review)",
       "licenseUrl": "https://openaddresses.io/",
