@@ -161,7 +161,7 @@ export interface CountryProfile {
   /**
    * A part some house numbers of the country have (`Query/numberParts.ts`, #292): `point` for
    * a secondary building (`4.1`), `building` for one of several (`2 k-1`), `none` for an
-   * address without a number (`s/n`), `lot` for a block and lot in its place (`Mz 5 Lote 9`, #294).
+   * address without a number (`s/n`), `lot` for a block and lot in its place (`Mz 5 Lote 9`, #294) or no number.
    */
   readonly numberParts?: 'point' | 'building' | 'none' | 'lot'
   /** Many houses have a name and no number, registered as the house number of a village without streets (`Query/namedHouse.ts`, #293). */
@@ -648,9 +648,9 @@ export function isHouseName(number: string, profile: CountryProfile): boolean {
   return profile.namedHouses && /^\P{N}/u.test(number) && /\p{L}{3}/u.test(number)
 }
 
-/** A house number as people write it: Spain registers `S-N` where they write `s/n` (#292). */
+/** A house number as people write it: Spain registers `S-N` and Mexico `SN` where they write `s/n` (#292). */
 export function writtenNumber(number: string, profile: CountryProfile): string {
-  return profile.numberParts === 'none' && /^s[/-]?n$/i.test(number) ? 's/n' : number
+  return (profile.numberParts === 'none' || profile.numberParts === 'lot') && /^s[/-]?n$/i.test(number) ? 's/n' : number
 }
 
 export function formatAddress(parts: AddressParts, profile: CountryProfile): string {

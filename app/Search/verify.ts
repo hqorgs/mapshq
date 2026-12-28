@@ -439,9 +439,9 @@ async function verifyByKey(input: VerifyAddressInput, country: string, deps: Sug
   return answer(unique(candidates.filter(c => c.resolution.numberHit === 'interpolated')))
 }
 
-/** A line folded for comparing, a letter joined to its number: `10a`, `10 A` and `10-A` are one address, `5-1` and `51` are not. */
+/** A line folded for comparing, a letter joined to its number: `10a`, `10 A` and `10-A` are one address, `5-1` and `51` are not. Nor is `SN` a correction of `s/n`. */
 function foldLine(line: string): string {
-  return foldText(line).replace(/(\d) +(?=[a-z])/g, '$1')
+  return foldText(line).replace(/(\d) +(?=[a-z])/g, '$1').replace(/ (?:sn|s[ei][mn] numero)$/, ' s n')
 }
 
 export function assessDeliverability(input: VerifyAddressInput, result: VerifiedAddress | null): DeliverabilityReport {

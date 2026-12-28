@@ -722,10 +722,11 @@ function searchTyped(houseNumber: string, search: (target: Target) => HouseNumbe
  * `_1/2`; a compound second number keeps its separator (`-14`, `/3`) so it
  * never collides with a letter suffix. Toronto's `624.0 A` is 624A (#292).
  * A verbatim value is folded as names are: `Vecstārasti` is found by `vecstarasti` (#293).
+ * No number is `S-N` in Spain's register and `SN` in Mexico's.
  */
 export function canonicalSuffix(suffix: string): string {
   if (suffix.startsWith(VERBATIM))
-    return VERBATIM + (lotForm(foldText(suffix.slice(1))) || suffix.slice(1).toLowerCase())
+    return VERBATIM + (lotForm(foldText(suffix.slice(1)).replace(/^sn$/, 's n')) || suffix.slice(1).toLowerCase())
   const s = suffix.normalize('NFKC').toLowerCase().replace(/^\.0(?=\s)/, '')
   let m = /^[\s.\-/]*(\p{L}+)\.?$/u.exec(s)
   if (m)

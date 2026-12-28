@@ -1,7 +1,8 @@
 /**
  * House numbers with a part of their own (#292): the secondary buildings of
  * Switzerland (`4.1`), the building of a Latvian number (`2 k-1`, korpuss) and
- * the Spanish address without a number (`s/n`, sin número). The fold takes
+ * the Spanish address without a number (`s/n`, sin número), which Mexico and
+ * Portugal (sem número) write as well. The fold takes
  * them apart, and the last part alone would be taken for the house's number:
  * `Enkura iela 2 k-1` answered number 1. In Mexico and Portugal a house may
  * have a block and a lot instead (`Mz 5 Lote 9`, #294), and in Portugal a
@@ -41,7 +42,15 @@ export function isVerbatimNumber(text: string): boolean {
 
 /** The folded words a joined number may be typed as: `4 1` for `4.1`, `s n` for `s/n`. */
 export function numberWords(number: string): string[][] {
-  return (number === NO_NUMBER ? ['s n', 'sn', 'sin numero'] : [foldText(number)]).map(form => form.split(' '))
+  return (number === NO_NUMBER ? ['s n', 'sn', 'sin numero', 'sem numero'] : [foldText(number)]).map(form => form.split(' '))
+}
+
+/** How many tokens from `at` say that the house has no number: `s/n`, `sn`, `sin número` or `sem número`. */
+function noNumberAt(tokens: readonly Token[], at: number): { length: number, text: string } | undefined {
+  const token = tokens[at]!
+  if ((token.text === 'sin' || token.text === 'sem') && tokens[at + 1]?.text === 'numero')
+    return { length: 2, text: NO_NUMBER }
+  return token.text === 'sn' ? { length: 1, text: NO_NUMBER } : token.piece?.startsWith('s') ? { length: 2, text: NO_NUMBER } : undefined
 }
 
 /** How many tokens from `at` are one house number, and that number; undefined when they are not. */
@@ -54,14 +63,18 @@ function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile)
     case 'point':
       return token.piece && /^\d/.test(token.piece) ? { length: 2, text: token.piece } : undefined
     case 'none':
-      if (token.text === 'sin' && tokens[at + 1]?.text === 'numero')
-        return { length: 2, text: NO_NUMBER }
-      return token.text === 'sn' ? { length: 1, text: NO_NUMBER } : token.piece?.startsWith('s') ? { length: 2, text: NO_NUMBER } : undefined
+      return noNumberAt(tokens, at)
     case 'lot':
       for (let length = Math.min(4, tokens.length - at); length > 0; length--) {
         const text = tokens.slice(at, at + length).map(next => next.text).join(' ')
         if (LOT.test(text))
           return { length, text: lotForm(text) }
+      }
+      // `SN, MZ 5 LOTE 9` is that lot.
+      if (!tokens.slice(at + 1).some((_, i) => LOT.test(tokens.slice(at + 1 + i, at + 3 + i).map(next => next.text).join(' ')))) {
+        const none = noNumberAt(tokens, at)
+        if (none)
+          return none
       }
       // Behind a number it is a part of that house (`unitTail.ts`), and before one a part of the street's name.
       if (profile.code !== 'PT' || tokens.slice(0, at).some(before => /^\d/.test(before.text)))
