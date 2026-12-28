@@ -435,6 +435,12 @@ const checks: Check[] = [
   [402, 'Ul. Antuna Gustava Matoša 18 Split', 'hr', /Mato\S* 18\b.*Split/i],
   [402, 'Strossmayerova 167 Osijek', 'hr', /Strossmayer\S* 167\b.*Osijek/i],
   [402, 'Ulica Marka Marulića 1 Split', 'hr', /Maruli\S* 1\b.*Split/i],
+  [405, 'N340 Conil de la Frontera', 'es', /\b340\b.*Conil/i],
+  [405, 'Estrada Nacional 125 Faro', 'pt', /\b125\b.*Faro/i],
+  [405, 'Bergstraße Sankt Martin an der Raab', 'at', /Bergstraße.*Sankt Martin an der Raab/i],
+  [405, 'Herman Teirlinckstraat 13 Vilvoorde', 'be', /^Herman Teirlinckstraat 13\b.*Vilvoorde/i],
+  [405, 'Jader Straße 27 Jade', 'de', /^Jader Straße 27\b/i],
+  [405, 'Rosenstraße 25/3 Lübeck', 'de', /^Rosenstraße 25\/3\b.*Lübeck/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [
