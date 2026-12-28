@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, isClose, judgeRecall, recallMarkdown, recallQuery, recallSampleSql, sameAddressFar, summarizeRecall } from '../../app/Data/bench/recall'
+import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, isClose, judgeRecall, judgeReverse, recallMarkdown, recallQuery, recallSampleSql, reverseHasHouse, reverseMarkdown, sameAddressFar, summarizeRecall } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
@@ -16,7 +16,7 @@ function heldOut(name: string): string {
       return `${name}${i}`
   }
 }
-const answer = (number: string | null, lat: number, lng: number, placeType = 'address', extra: { street?: string | null, postcode?: string | null } = {}): RecallAnswer =>
+const answer = (number: string | null, lat: number, lng: number, placeType = 'address', extra: { street?: string | null, postcode?: string | null, city?: string | null } = {}): RecallAnswer =>
   ({ text: 'x', center: { lat, lng }, placeType, properties: { house_number: number, ...extra } })
 
 describe('real addresses found (#319)', () => {
@@ -138,6 +138,34 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
     expect(recallMarkdown(rows, 'r1')).toContain('before all the data was read: 0, 0 of them')
     expect(recallMarkdown(rows.map(row => ({ ...row, degraded: row.verdict === 'street' || row.verdict === 'house', degradedWorldwide: false })), 'r1')).toMatch(/before all the data was read: [1-9]\d*, [1-9]\d* of them with the country/)
     expect(recallMarkdown(rows, 'r1')).toContain('| With the country | 6 | 4.0 | 4.0 | 4.0 |\n| Without | 0 | n/a | n/a | n/a |')
+  })
+
+  it('judges the first address at a business\'s own position (#441)', () => {
+    const at = (number: string | null, street: string | null, postcode: string | null = null, city: string | null = null): RecallAnswer => answer(number, 52.5163, 13.3802, 'address', { street, postcode, city })
+    expect(judgeReverse(address(), [at('77', 'Unter den Linden')])).toBe('house')
+    expect(judgeReverse(address(), [at('75', 'Unter den Linden'), at('77', 'Unter den Linden')])).toBe('street')
+    expect(judgeReverse(address(), [at(null, 'Unter den Linden')])).toBe('street')
+    // The number alone is not the house: it stands on another street.
+    expect(judgeReverse(address(), [at('77', 'Wilhelmstraße', '10117')])).toBe('town')
+    expect(judgeReverse(address(), [at('4', 'Wilhelmstraße', null, 'BERLIN')])).toBe('town')
+    expect(judgeReverse(address(), [at('4', 'Hauptstraße', '14467', 'Potsdam')])).toBe('other')
+    expect(judgeReverse(address({ postcode: null }), [at('4', 'Hauptstraße')])).toBe('other')
+    expect(judgeReverse(address(), [])).toBe('none')
+    expect(reverseHasHouse(address(), [at('75', 'Unter den Linden'), at('77', 'Unter den Linden')])).toBe(true)
+    expect(reverseHasHouse(address(), [at('75', 'Unter den Linden'), at('77', 'Wilhelmstraße')])).toBe(false)
+  })
+
+  it('lists reverse lookups by country, fewest right streets first (#441)', () => {
+    const row = (country: string, reverse: RecallRow['reverse'], reverseAmong = false, number: string | null = null): RecallRow => ({ ...address({ country, number }), verdict: 'house', worldwide: 'house', got: null, gotWorldwide: null, engineMs: null, engineMsWorldwide: null, reverse, reverseAmong })
+    const table = reverseMarkdown([row('DE', 'house', true, '77'), row('DE', 'street', true), row('MX', 'town', false, '5'), row('MX', 'street', false, '5'), row('MX', 'unanswered'), row('MX', 'other')])
+    const lines = table.split('\n').filter(line => /^\| (?:MX|DE|All) /.test(line))
+    expect(lines).toEqual([
+      '| MX | 4 | 0.0% | 0.0% | 25.0% | 50.0% | 50.0% |',
+      '| DE | 2 | 50.0% | 100.0% | 100.0% | 100.0% | 100.0% |',
+      '| All | 6 | 16.7% | 33.3% | 50.0% | 66.7% | 66.7% |',
+    ])
+    // A report of an older run, which asked for none, stays as it was.
+    expect(reverseMarkdown([row('DE', undefined)])).toBe('')
   })
 
   it('asks again after a 503, and after a 429 as long as it says, three times in all', () => {

@@ -54,11 +54,14 @@ export interface RecallAnswer {
   text: string
   center: { lat: number, lng: number }
   placeType?: string
-  properties?: { type?: string, house_number?: string | null, street?: string | null, postcode?: string | null }
+  properties?: { type?: string, house_number?: string | null, street?: string | null, postcode?: string | null, city?: string | null }
 }
 
 /** `house`: found. `street`: its street, not the house. `other`: only answers elsewhere or of another kind. `none`: no answer. */
 export type RecallVerdict = 'house' | 'street' | 'other' | 'none'
+
+/** What a point answers first: the business's `house`, another house of its `street`, only the right `town`, `other`, or `none`. */
+export type ReverseVerdict = 'house' | 'street' | 'town' | 'other' | 'none'
 
 const digits = (text: string): string[] => text.match(/\d+/g) ?? []
 /** A number with an optional trailing letter (`13B`, `13 B`), for checking whether two house numbers conflict on suffix. */
@@ -207,7 +210,33 @@ COPY (SELECT country, line, town, postcode, region, round(lat, 6) AS lat, round(
   FROM sample LEFT JOIN found USING (k) ORDER BY k) TO ${quoteSql(options.out)} (FORMAT json);`
 }
 
+const isHouse = (address: RecallAddress, { properties }: RecallAnswer): boolean => sameHouseNumber(address.line, properties?.house_number) && onStreet(address, properties?.street)
+const onStreet = ({ country, line }: RecallAddress, street: string | null | undefined): boolean => dataHasHouse({ country, line, street: street ?? null, number: 'any' })
+
+/** How well the first address at the business's own position is the one it gives (#441). */
+export function judgeReverse(address: RecallAddress, answers: readonly RecallAnswer[]): ReverseVerdict {
+  const first = answers[0]
+  if (!first)
+    return 'none'
+  if (isHouse(address, first))
+    return 'house'
+  if (onStreet(address, first.properties?.street))
+    return 'street'
+  const profile = profileFor(address.country)
+  const fold = (town: string): string => profile ? canonicalText(town, profile) : town.toLowerCase()
+  return samePostcode(address.country, address.postcode, first.properties?.postcode) || fold(first.properties?.city ?? '') === fold(address.town) ? 'town' : 'other'
+}
+
+/** Whether the business's house is among the addresses at its position. */
+export function reverseHasHouse(address: RecallAddress, answers: readonly RecallAnswer[]): boolean {
+  return answers.some(answer => isHouse(address, answer))
+}
+
 export interface RecallRow extends RecallAddress {
+  /** What `/v1/reverse` says at the business's position (#441), and its first answer. */
+  reverse?: ReverseVerdict | 'unanswered'
+  reverseAmong?: boolean
+  gotReverse?: string | null
   verdict: RecallVerdict | 'unanswered'
   /** The same address asked without saying which country it is in. */
   worldwide: RecallVerdict | 'unanswered'
@@ -288,6 +317,27 @@ export function summarizeRecall(rows: readonly RecallRow[]): RecallSummary[] {
   return [...by.values()].sort((a, b) => a.house / a.asked - b.house / b.asked)
 }
 
+/** The table of `/v1/reverse`, the country with the fewest right streets first; empty when none was asked. */
+export function reverseMarkdown(rows: readonly RecallRow[]): string {
+  const asked = rows.filter(row => row.reverse)
+  if (!asked.length)
+    return ''
+  const by = Map.groupBy(asked, row => row.country)
+  const right = (list: readonly RecallRow[], ...verdicts: Array<RecallRow['reverse']>): number => list.filter(row => verdicts.includes(row.reverse)).length
+  const known = (list: readonly RecallRow[]): RecallRow[] => list.filter(row => dataHasHouse(row))
+  const line = (name: string, list: readonly RecallRow[]): string => `| ${name} | ${list.length} | ${percent(right(list, 'house'), list.length)} | ${percent(list.filter(row => row.reverseAmong).length, list.length)} | ${percent(right(list, 'house', 'street'), list.length)} | ${percent(right(list, 'house', 'street', 'town'), list.length)} | ${percent(right(known(list), 'house', 'street'), known(list).length)} |`
+  return `
+## The address at a point
+
+The same businesses' positions, asked of \`/v1/reverse\`. A position is where the business says it is, often inside its building or at its entrance on another street, so no service gets every one.
+
+| Country | Asked | First answer is the house | The house is among five | First answer is on the street | Right town or postcode | On the street, where the open data has the house |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+${[...by].sort(([, a], [, b]) => right(a, 'house', 'street') / a.length - right(b, 'house', 'street') / b.length).map(([country, list]) => line(country, list)).join('\n')}
+${line('All', asked)}
+`
+}
+
 const percent = (part: number, whole: number): string => whole ? `${(100 * part / whole).toFixed(1)}%` : 'n/a'
 
 export function recallMarkdown(rows: readonly RecallRow[], release: string): string {
@@ -309,5 +359,5 @@ Time in the street index, one search after another, in milliseconds:
 | --- | ---: | ---: | ---: | ---: |
 | With the country ${engineTimes(rows.map(r => r.engineMs))}
 | Without ${engineTimes(rows.map(r => r.engineMsWorldwide))}
-`
+${reverseMarkdown(rows)}`
 }
