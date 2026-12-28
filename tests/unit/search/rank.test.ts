@@ -462,6 +462,13 @@ describe('a big city typed by its name (#248)', () => {
   const street = (id: string, name: string, locality: string) => hit(id, 1, { name, name_alt: [], locality: [locality], display: { street: name, locality }, importance: 560_000 })
   const order = (queryText: string, hits: StreetHit[]) => rank(hits.map(h => ({ hit: h })), { hasNumber: false, hasProximity: false, queryText, limit: 5 }).map(r => r.hit.document.id)
 
+  it('offers a village with its region begun before a street of its name in a town of that region (#413)', () => {
+    const mertola = hit('mertola', 0.8, { kind: 'place', name: 'mertola', name_alt: [], region: ['beja', 'mertola'], country: 'PT', locality: ['mertola'], display: { street: 'Mértola', locality: 'Mértola' }, importance: 380_000 })
+    const rua = hit('rua', 1, { name: 'rua mertola', name_alt: [], region: [], country: 'PT', locality: ['santa clara de louredo', 'beja'], display: { street: 'Rua Mértola', locality: 'Santa Clara de Louredo' }, importance: 400_000 })
+    expect(order('mertola be', [rua, mertola])).toEqual(['mertola', 'rua'])
+    expect(order('rua mertola be', [mertola, rua])[0]).toBe('rua')
+  })
+
   it('offers the city before the streets named after it', () => {
     const streets = [street('parker', 'london', 'parker'), street('road', 'london rd', 'salem')]
     for (const q of ['london', 'londres', 'london england'])

@@ -951,6 +951,9 @@ describe('suggest pipeline (#53)', () => {
     await index.activate('people')
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['SI'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect((await find('šlajmerjeva ulica ljubljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
+    // With a letter wrong in the street or in the town, too (#411).
+    expect((await find('šlkjmerjeva ulica ljubljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
+    expect((await find('šlajmerjeva ulica ljuwbljana')).slice(0, 2)).toEqual(['mhq:street:7702', 'mhq:street:7701'])
     // Where no street is called so, the other name finds it.
     expect((await find('šlajmerjeva ulica celje'))[0]).toBe('mhq:street:7703')
     expect((await find('ulica marka šlajmerja ljubljana'))[0]).toBe('mhq:street:7701')
