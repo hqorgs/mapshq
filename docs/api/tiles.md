@@ -136,3 +136,23 @@ from the Worker, not from MapsHQ.
 The token needs **Account Analytics: Read** on the Worker's account. One token with both that and
 Workers KV Storage: Edit serves the key store and usage. Without an account and token nothing is
 collected.
+
+## Hosted styles
+
+`GET /v1/styles/{spec}` serves MapsHQ's built-in Mapbox/MapLibre GL Style Spec v8 documents
+(`light.json`, `dark.json`, and immutable versioned URLs such as `light@1.json`). Source URLs
+pointing to `tiles.mapshq.org` carry your publishable key automatically.
+
+- Multi-value OpenStreetMap labels separated by semicolons (for example `América do Sul;América del Sur`)
+  render only their first value.
+- Pass `language=<BCP 47 tag>` to localize map labels to a visitor's language. The style prefers
+  `name:<lang>` and `name_<lang>` from the OpenMapTiles vector tiles, then `name:latin` for
+  Latin-script languages, and falls back to the local `name`.
+
+```bash
+curl -H "X-MapsHQ-Key: $MAPSHQ_PK" \
+  "https://api.mapshq.org/v1/styles/light.json?language=de"
+```
+
+Pass `language` on custom styles (`GET /v1/styles/{owner}/{spec}?language=de`) the same way.
+Malformed language tags return `400 invalid_parameter`.
