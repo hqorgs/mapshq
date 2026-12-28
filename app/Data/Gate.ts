@@ -36,7 +36,7 @@ import { AddressStore } from '../Search/AddressStore'
 import { loadBigTowns } from '../Search/BigTowns'
 import { evaluateGolden, expandRows, judgeGolden } from '../Search/golden'
 import { goldenRowsFor } from '../Search/goldenSearch'
-import { readStreetIdCounts } from '../Search/redirects'
+import { openRedirects, readStreetIdCounts, REDIRECTS_FILE } from '../Search/redirects'
 import { loadRelease } from '../Search/release'
 import { suggestConfig } from '../Search/runtime'
 import { suggest } from '../Search/suggest'
@@ -266,9 +266,30 @@ export async function withReleaseSearch<T>(index: StreetIndex, release: string, 
   }
 }
 
+/**
+ * The rows with each id as this release has it. A row keeps the id its street had when it was drawn; one whose
+ * name was corrected since (`Calle Callejón Durango`) has another, and the API leads the old id there.
+ */
+function withCurrentIds(rows: GoldenRow[], dir: string): GoldenRow[] {
+  const file = join(dir, REDIRECTS_FILE)
+  if (!existsSync(file))
+    return rows
+  const redirects = openRedirects(file)
+  const current = (id: string): string => id.replace(/^(mhq:[a-z]+:)(\d+)/, (whole, kind: string, key: string) => {
+    const successor = redirects.get(key)
+    return successor ? `${kind}${successor}` : whole
+  })
+  try {
+    return rows.map(row => ({ ...row, ...row.expectId ? { expectId: current(row.expectId) } : {}, ...row.expectIds ? { expectIds: row.expectIds.map(current) } : {} }))
+  }
+  finally {
+    redirects.close()
+  }
+}
+
 /** The golden rows of `countries`, and the countries that have none. */
-function goldenRows(input: Pick<GoldenGateInput, 'countries' | 'goldenDir'>): { rows: GoldenRow[], countriesWithoutQueries: string[] } {
-  const rows = input.countries.flatMap(c => goldenRowsFor(c, input.goldenDir))
+function goldenRows(input: Pick<GoldenGateInput, 'countries' | 'goldenDir' | 'dir'>): { rows: GoldenRow[], countriesWithoutQueries: string[] } {
+  const rows = withCurrentIds(input.countries.flatMap(c => goldenRowsFor(c, input.goldenDir)), input.dir)
   return { rows, countriesWithoutQueries: input.countries.filter(c => !rows.some(r => r.country?.toUpperCase() === c)) }
 }
 

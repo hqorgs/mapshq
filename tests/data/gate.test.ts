@@ -175,6 +175,28 @@ describe('release gate: golden queries and the verdict (#40)', () => {
     expect(report.golden!.reports[0]!.byClass.clean).toMatchObject({ rows: 1, recallAt1: 1 })
   })
 
+  it('takes the street an old id leads to for the one a query was drawn with', async () => {
+    const own = join(root, 'moved')
+    mkdirSync(own, { recursive: true })
+    const asked = async (expectId: string) => {
+      writeFileSync(join(own, 'de.jsonl'), `${JSON.stringify({ q: 'hauptstraße 12 berlin', class: 'clean', country: 'DE', expectId })}\n`)
+      const report = await runGate({ dir, manifest: await manifestOf(), previous: null, expected: ['DE'], counts: THRESHOLDS, golden: { index: new MemoryStreetIndex(), thresholds: { clean: 0.95, typo: 0 }, goldenDir: own } })
+      return report.golden!.reports[0]!
+    }
+    const before = await asked('mhq:address:999:12')
+    expect(before.byClass.clean).toMatchObject({ recallAt1: 0 })
+    const street = before.failures[0]!.got![0]!.id!.split(':')[2]!
+    const file = writeRedirects(dir, new Map([['999', { successor: street, since: '2026-12-28' }]]), { release: 'now', previous: 'before' })
+    try {
+      expect((await asked('mhq:address:999:12')).byClass.clean).toMatchObject({ recallAt1: 1 })
+      expect((await asked('mhq:address:998:12')).byClass.clean).toMatchObject({ recallAt1: 0 })
+    }
+    finally {
+      rmSync(file, { force: true })
+      rmSync(own, { recursive: true, force: true })
+    }
+  })
+
   it('blocks a release whose golden queries miss, and says which', async () => {
     writeFileSync(join(golden, 'de.jsonl'), `${JSON.stringify({ q: 'hauptstraße 12 berlin', class: 'clean', country: 'DE', expectText: 'Hauptstraße 12' })}\n${JSON.stringify({ q: 'unter den linden 1 berlin', class: 'clean', country: 'DE', expectText: 'Unter den Linden 1' })}\n`)
     const report = await runGate({
