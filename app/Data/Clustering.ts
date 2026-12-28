@@ -69,6 +69,7 @@ import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingua
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
 import { shownTown } from './PostTowns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
+import { accentedStreet } from './StreetAccents'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { freshWriter } from './sink'
 import { EXTENTS_SOURCE } from './sources/os-open-names'
@@ -627,7 +628,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     bbox: [round6(row.min_lon), round6(row.min_lat), round6(row.max_lon), round6(row.max_lat)],
     importance: streetImportance({ addresses: Number(row.n_addr), localityAddresses: Number(row.locality_addresses), localityPopulation: population, name: name || foldText(dLocality), articles }),
     n_addr: Number(row.n_addr),
-    d_street: village ? displayCase(dLocality, profile?.languages) : AS_WRITTEN[row.country]?.(shown) ?? shown,
+    d_street: village ? displayCase(dLocality, profile?.languages) : accentedStreet(AS_WRITTEN[row.country]?.(shown) ?? shown, row.country, row.postcode),
     d_locality: displayCase(dLocality, profile?.languages),
     d_region: row.region ?? '',
     d_postcode: row.postcode ?? '',
