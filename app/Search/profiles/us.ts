@@ -38,6 +38,8 @@ export default defineProfile({
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   unitMark: '#',
   districtIsPlace: false,
+  // #416: 95.8% within 300 m at 300-600 m, 90.3% at 600-1,000 m (registers).
+  maxInterpolationGapMeters: 1000,
   townName,
   words: NORTH_AMERICAN_DIRECTIONALS,
   shortEndings: new Map([...[...US_TYPES_AFTER].filter(([form]) => !WORDS_TOO.has(form)), ...US_TYPES_IN_REGISTERS]),

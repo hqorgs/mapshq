@@ -11,4 +11,6 @@ export default defineProfile({
   townNames: {
     Luxembourg: ['Luxemburg', 'Lëtzebuerg'],
   },
+  // #416: 98.6-98.9% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })

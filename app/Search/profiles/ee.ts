@@ -22,5 +22,7 @@ export default defineProfile({
   template: '{street} {number} {unit}, {postcode} {city}',
   // The Land and Spatial Development Board's address handbook, 18.7: `Lai tn 12-21`.
   unitStyle: 'flat',
+  // #416: 98.6-98.9% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
   townName,
 })
