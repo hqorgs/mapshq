@@ -2,10 +2,10 @@
  * Numbers inside a street's name (#279).
  *
  * Streets are named after dates (`3 Maja`, `Via IV Novembre`, `Rue du 8 Mai
- * 1945`) and, in Italy, after kings and popes with a number (`Corso Vittorio
- * Emanuele II`). Such a number is never the house's, and registers do not
- * agree on how to write it: Milan has `Vittorio Emanuele Secondo`, Udine
- * `Vittorio Emanuele II`.
+ * 1945`) and after kings and popes with a number (`Corso Vittorio Emanuele
+ * II`). Such a number is never the house's, and registers do not agree on how
+ * to write it: Milan has `Vittorio Emanuele Secondo`, Udine `Vittorio Emanuele
+ * II`, and Serbia `Kralja Petra Prvog` for what people write `Kralja Petra I`.
  */
 
 import type { CountryProfile } from './CountryProfile'
@@ -36,12 +36,19 @@ const MONTHS: Partial<Record<Language, string>> = {
 const MONTH_LINKS: ReadonlySet<string> = new Set(['de', 'di', 'd'])
 
 interface NumeralStyle {
-  /** 1 to 31 as a day is written out, folded. */
-  days: readonly string[]
-  /** How a day that is written out is written otherwise. */
-  otherwise: (n: number) => string
-  /** First names of kings and popes that take a number, and that number written out from 1. */
-  rulers?: { names: ReadonlySet<string>, ordinals: readonly string[] }
+  /** Days that registers write out. */
+  dates?: {
+    /** 1 to 31 as a day is written out, folded. */
+    days: readonly string[]
+    /** How a day that is written out is written otherwise. */
+    otherwise: (n: number) => string
+  }
+  /**
+   * Names of kings and popes that take a number, as a street has them, and that
+   * number written out from 1. Where `i` is also the word for `and`, it is a
+   * number only after one of the `titles`: `Petra i Pavla` are two saints.
+   */
+  rulers?: { names: ReadonlySet<string>, ordinals: readonly string[], titles?: ReadonlySet<string> }
 }
 
 const ROMAN: ReadonlyArray<readonly [number, string]> = [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]
@@ -60,23 +67,36 @@ export function romanOf(n: number): string {
 const LARGEST = 31
 const ROMAN_NUMBERS: ReadonlyMap<string, number> = new Map(Array.from({ length: LARGEST }, (_, i) => [romanOf(i + 1), i + 1]))
 
+/** Kings, princes, tsars and popes of Serbia and Croatia, in the case a street has them. */
+const SOUTH_SLAVIC_RULERS: NumeralStyle['rulers'] = {
+  names: new Set('aleksandra kresimira milana mihaila pavla petra stefana'.split(' ')),
+  ordinals: 'prvog drugog treceg cetvrtog petog sestog'.split(' '),
+  titles: new Set('kralja kneza knjaza cara pape'.split(' ')),
+}
+
 const STYLES: Partial<Record<Language, NumeralStyle>> = {
   it: {
-    days: 'primo due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove venti ventuno ventidue ventitre ventiquattro venticinque ventisei ventisette ventotto ventinove trenta trentuno'.split(' '),
-    otherwise: romanOf,
+    dates: { days: 'primo due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove venti ventuno ventidue ventitre ventiquattro venticinque ventisei ventisette ventotto ventinove trenta trentuno'.split(' '), otherwise: romanOf },
     rulers: {
       names: new Set('alessandro amedeo benedetto bonifacio carlo clemente emanuele federico ferdinando giovanni giulio gregorio innocenzo leone martino paolo pio sisto umberto urbano'.split(' ')),
       ordinals: 'primo secondo terzo quarto quinto sesto settimo ottavo nono decimo undicesimo dodicesimo tredicesimo quattordicesimo quindicesimo sedicesimo diciassettesimo diciottesimo diciannovesimo ventesimo ventunesimo ventiduesimo ventitreesimo'.split(' '),
     },
   },
   fr: {
-    days: ['premier', ...'deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize'.split(' '), 'dix sept', 'dix huit', 'dix neuf', 'vingt', 'vingt et un', 'vingt deux', 'vingt trois', 'vingt quatre', 'vingt cinq', 'vingt six', 'vingt sept', 'vingt huit', 'vingt neuf', 'trente', 'trente et un'],
-    otherwise: n => n === 1 ? '1er' : String(n),
+    dates: { days: ['premier', ...'deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize'.split(' '), 'dix sept', 'dix huit', 'dix neuf', 'vingt', 'vingt et un', 'vingt deux', 'vingt trois', 'vingt quatre', 'vingt cinq', 'vingt six', 'vingt sept', 'vingt huit', 'vingt neuf', 'trente', 'trente et un'], otherwise: n => n === 1 ? '1er' : String(n) },
   },
   es: {
-    days: ['primero', ...'dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta'.split(' '), 'treinta y uno'],
-    otherwise: String,
+    dates: { days: ['primero', ...'dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta'.split(' '), 'treinta y uno'], otherwise: String },
+    rulers: {
+      names: new Set('alfonso carlos enrique felipe fernando jaime juan pablo pedro pio sancho'.split(' ')),
+      // After ten, people say the plain number: Alfonso Doce.
+      ordinals: 'primero segundo tercero cuarto quinto sexto septimo octavo noveno decimo once doce trece'.split(' '),
+    },
   },
+  pt: { rulers: { names: new Set('afonso carlos fernando joao jose luis manuel paulo pedro pio sancho'.split(' ')), ordinals: 'primeiro segundo terceiro quarto quinto sexto setimo oitavo nono decimo'.split(' ') } },
+  pl: { rulers: { names: new Set('jana kazimierza pawla wladyslawa zygmunta'.split(' ')), ordinals: 'pierwszego drugiego trzeciego czwartego'.split(' ') } },
+  hr: { rulers: SOUTH_SLAVIC_RULERS },
+  sr: { rulers: SOUTH_SLAVIC_RULERS },
 }
 
 /** Most words a written-out day has (`vingt et un`). */
@@ -111,7 +131,7 @@ export function isDateNumber(words: readonly string[], at: number, profile: Coun
   if (!/^(?:1[89]\d\d|20[0-2]\d)$/.test(words[at] ?? '') || !isMonth(words[at - 1], profile))
     return false
   const day = words[MONTH_LINKS.has(words[at - 2] ?? '') ? at - 3 : at - 2]
-  return dayOf(day) !== undefined || profile.languages.some(language => STYLES[language]?.days.some(spelled => spelled.split(' ').at(-1) === day))
+  return dayOf(day) !== undefined || profile.languages.some(language => STYLES[language]?.dates?.days.some(spelled => spelled.split(' ').at(-1) === day))
 }
 
 /**
@@ -127,21 +147,22 @@ export function otherNumeral(text: string, profile: CountryProfile): string | un
     if (!style)
       continue
     for (let i = 1; i < words.length; i++) {
-      if (monthsOf(language).has(words[i]!)) {
+      const { dates } = style
+      if (dates && monthsOf(language).has(words[i]!)) {
         const end = MONTH_LINKS.has(words[i - 1]!) ? i - 1 : i
         const n = dayOf(words[end - 1])
         if (n !== undefined)
-          return replaced(end - 1, 1, style.days[n - 1]!)
+          return replaced(end - 1, 1, dates.days[n - 1]!)
         // The longest first: `vingt deux` is not `deux`.
         for (let length = Math.min(LONGEST_DAY, end); length > 0; length--) {
-          const day = style.days.indexOf(words.slice(end - length, end).join(' '))
+          const day = dates.days.indexOf(words.slice(end - length, end).join(' '))
           if (day >= 0)
-            return replaced(end - length, length, style.otherwise(day + 1))
+            return replaced(end - length, length, dates.otherwise(day + 1))
         }
       }
       if (style.rulers?.names.has(words[i - 1]!)) {
-        const { ordinals } = style.rulers
-        const n = dayOf(words[i])
+        const { ordinals, titles } = style.rulers
+        const n = words[i] === 'i' && titles && !titles.has(words[i - 2] ?? '') ? undefined : dayOf(words[i])
         if (n !== undefined && ordinals[n - 1])
           return replaced(i, 1, ordinals[n - 1]!)
         const spelled = ordinals.indexOf(words[i]!)

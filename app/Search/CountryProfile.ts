@@ -10,6 +10,7 @@ import type { PostcodePattern } from '../Data/PostcodePatterns'
 import type { Language } from './profiles/languages'
 import { formatPostcode, isPostcode, POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { foldText, foldWords } from './normalize'
+import { flatAsWritten } from './portugueseFlats'
 import {
   COMPOUND_SUFFIXES,
   GLUED_SHORT_FORMS,
@@ -54,7 +55,8 @@ export interface CountryProfile {
   /**
    * The same for forms that mean something else in a query (`wy` is Wyoming
    * there): read only where they close the name of a street in the index,
-   * also before a compass word (#349).
+   * also before a compass word (#349), and in a query that names its state
+   * after them.
    */
   readonly nameEndings: ReadonlyMap<string, string>
   /** Street-type forms written glued to the name, longest first. */
@@ -579,8 +581,9 @@ export function hasUnitDesignator(unit: string, profile: CountryProfile): boolea
  * - `comma`: a floor and door after a comma as they are (`18, 4º C`), a letter apart (`20 D`).
  * - `floor`: floor and door after a comma (`50, 1. tv`, `50, st.`).
  * - `box`: after the word for a box in the street's language (`16 bte 3`, `2 bus 3`).
+ * - `side`: a Portuguese floor and side after a comma (`36, 3º Esq`), a letter apart.
  */
-export type UnitStyle = 'addition' | 'letter' | 'slash' | 'comma' | 'flat' | 'floor' | 'box'
+export type UnitStyle = 'addition' | 'letter' | 'slash' | 'comma' | 'flat' | 'floor' | 'box' | 'side'
 
 /**
  * A unit the register does not know, as it was typed but for its letter case,
@@ -606,7 +609,7 @@ function writtenWithUnit(parts: AddressParts, profile: CountryProfile): string |
   const number = parts.number?.trim()
   const unit = parts.unit?.trim()
   // A floor is no part of the number, `Hauptstraße 5, 3. OG`; Denmark and Spain have a form of their own.
-  if (number && unit && profile.numberPosition === 'last' && profile.unitStyle !== 'floor' && profile.unitStyle !== 'comma' && FLOOR.test(unit))
+  if (number && unit && profile.numberPosition === 'last' && profile.unitStyle !== 'floor' && profile.unitStyle !== 'comma' && profile.unitStyle !== 'side' && FLOOR.test(unit))
     return `${number}, ${unit}`
   if (!profile.unitStyle || !number || !unit)
     return null
@@ -623,6 +626,8 @@ function writtenWithUnit(parts: AddressParts, profile: CountryProfile): string |
       return /\d/.test(unit) ? `${number}, ${unit}` : null
     case 'flat':
       return /^\p{L}?\d\S*$/u.test(unit) ? `${number}-${unit}` : null
+    case 'side':
+      return /^\p{L}$/u.test(unit) ? null : `${number}, ${flatAsWritten(unit)}`
     case 'floor': {
       const [, floor, door] = /^(kl|k\d|st|\d{1,2})(?: (\S+))?$/i.exec(unit.replace('.', '')) ?? []
       return `${number}, ${(floor ? `${floor}. ${door ?? ''}`.trim() : unit).toLowerCase()}`

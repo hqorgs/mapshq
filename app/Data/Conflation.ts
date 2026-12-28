@@ -46,7 +46,7 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { municipalitySourceOf } from './LocalityTable'
 import { findMissingPlaces, placedRowsSql, type PlaceColumn } from './MissingPlaces'
 import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type PostcodeFiles } from './MissingPostcodes'
-import { keyTownSql, postTownRowsSql, showsPostTown, townOfFilledCodeSql } from './PostTowns'
+import { codeTownsSql, keyTownSql, namesCounties, postTownRowsSql, showsPostTown, townOfFilledCodeSql } from './PostTowns'
 import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
 import { type Settlement, writeSettlementTowns } from './Settlements'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
@@ -70,9 +70,10 @@ import { freshWriter } from './sink'
  * and Estonia's from its register's own file, #348; `post_town` is the municipality in Portugal and Croatia too, #357;
  * 11: a US address without any town takes that of the ZIP code found for it, #314;
  * 12: Greek addresses take the postcode the businesses around them agree on, #387;
- * 13: a register's address wins over the same one of a business, #396).
+ * 13: a register's address wins over the same one of a business, #396;
+ * 14: a Canadian county gives way to the town of the postcode, #316).
  */
-export const CONFLATION_VERSION = 13
+export const CONFLATION_VERSION = 14
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -93,14 +94,14 @@ export function stagedGlob(buildDir: string, country: string): string {
 /** A neighbour lends its post town where that is what an address is written with, else its municipality. */
 const placeColumn = (country: string, postTowns?: string): PlaceColumn => postTowns && showsPostTown(country) ? 'post_town' : 'locality'
 
-/** What fills in a row's town: `places` found for rows that name none (#242), as the column `lent`, the `postTowns` of postcodes (#314) and the `settlementTowns` of settlements (#357). */
-export interface TownFiles { places?: string, lent?: PlaceColumn, postTowns?: string, settlementTowns?: string }
+/** What fills in a row's town: `places` found for rows that name none (#242), as the column `lent`, the `postTowns` of postcodes (#314) and the `settlementTowns` of settlements (#357) and the `codeTowns` of a county's postcodes (#316). */
+export interface TownFiles { places?: string, lent?: PlaceColumn, postTowns?: string, settlementTowns?: string, codeTowns?: string }
 
 /** The staged rows conflation reads: every file, without the `superseded` sources, with the towns filled in. */
-export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, lent = 'locality', postTowns, settlementTowns }: TownFiles = {}): string {
+export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, lent = 'locality', postTowns, settlementTowns, codeTowns }: TownFiles = {}): string {
   const files = `read_parquet(${quoteSql(staged)})`
   const rows = superseded.length ? `(SELECT * FROM ${files} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : files
-  const placed = postTownRowsSql(rows, postTowns, settlementTowns)
+  const placed = postTownRowsSql(rows, postTowns, settlementTowns, codeTowns)
   return places ? placedRowsSql(placed, places, lent) : placed
 }
 
@@ -286,6 +287,17 @@ ${CONFLATED_ORDER}
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
 }
 
+/**
+ * Every staged row is in the conflated file once: a duplicate is marked and not left out, and each
+ * join finds one match at most. One that found more once gave the United States 126 million rows too
+ * many, unnoticed for hours of the build.
+ */
+export async function assertEveryRowOnce(country: string, file: string, staged: number): Promise<void> {
+  const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM read_parquet(${quoteSql(file)})`))
+  if (Number(row!.n) !== staged)
+    throw new Error(`${country}: ${staged} rows were staged and ${row!.n} conflated; a join lost rows or repeated them`)
+}
+
 export interface PairCount { kept: string, removed: string, rows: number }
 
 export interface ConflateReport {
@@ -368,6 +380,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   const keyText = join(dir, 'street-keys.tmp.ndjson')
   const placesFile = join(dir, 'places.tmp.parquet')
   const settlementsFile = join(dir, 'settlements.tmp.parquet')
+  const codeTownsFile = join(dir, 'code-towns.tmp.parquet')
   const postcodesFound = join(dir, 'postcodes.tmp.parquet')
   const filledTmp = `${out}.filled.tmp`
 
@@ -394,7 +407,9 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     // A country with municipality polygons (#29) reads the place from them at clustering, which is exact, but not its post town.
     missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns }), placesFile, placeColumn(country, postTowns))
     settlementTowns = options.settlements && await writeSettlementTowns(country, stagedRowsSql(staged, copies), options.settlements, settlementsFile)
-    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns, settlementTowns: settlementTowns ? settlementsFile : undefined }
+    if (postTowns && namesCounties(country))
+      await duckdbExec(codeTownsSql(stagedRowsSql(staged, copies), codeTownsFile))
+    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns, settlementTowns: settlementTowns ? settlementsFile : undefined, codeTowns: existsSync(codeTownsFile) ? codeTownsFile : undefined }
 
     await progress(5, `${country}: listing street keys`)
     await duckdbExec(`${keyTuplesSql(staged, keys, order[0]!, copies, towns)};`)
@@ -472,11 +487,12 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
         renameSync(filledTmp, tmp)
       }
     }
+    await assertEveryRowOnce(country, tmp, order.reduce((sum, slug) => sum + Number(perSource.find(s => s.slug === slug)!.rows), 0))
     renameSync(keysTmp, keysOut)
     renameSync(tmp, out)
   }
   finally {
-    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, settlementsFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
+    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, settlementsFile, codeTownsFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
   }
 
   await progress(85, `${country}: counting`)

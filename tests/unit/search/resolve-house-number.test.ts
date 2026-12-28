@@ -81,6 +81,16 @@ describe('house-number resolution (#50)', () => {
     expect(resolveHouseNumber({ match: m({ sameNumber: [house] }), houseNumber: '5a', hasUnit: true, maxInterpolationGapMeters: 300 }).unit).toBeUndefined()
   })
 
+  it('takes a number inside a run for its building (#321)', () => {
+    const run = e(98, 'rooftop', 5, { suffix: '-100', houseNumber: '98-100' })
+    const inside = resolve(m({ below: run, above: e(120, 'rooftop', 1000) }), '100')
+    expect([inside.houseNumber, inside.confidence, inside.accuracy, inside.location!.lat]).toEqual(['100', 'interpolated', 'rooftop', 5 / 1e6])
+    // Behind the run, in a long one, and where the hyphen is a flat's, it is a neighbour like any other.
+    expect(resolve(m({ below: run, above: e(120, 'rooftop', 1000) }), '102').accuracy).toBe('interpolated')
+    expect(resolve(m({ below: e(37, 'rooftop', 5, { suffix: '-99', houseNumber: '37-99' }), above: e(41, 'rooftop', 1000) }), '39').accuracy).toBe('interpolated')
+    expect(resolveHouseNumber({ match: m({ below: run, above: e(120, 'rooftop', 1000) }), houseNumber: '100', hyphenedFlats: true, maxInterpolationGapMeters: 300 }).accuracy).toBe('interpolated')
+  })
+
   it('interpolates linearly by number between same-parity neighbours', () => {
     const r = resolve(m({ below: e(10, 'rooftop', 0), above: e(20, 'rooftop', 1000) }), '14')
     expect(r.numberHit).toBe('interpolated')

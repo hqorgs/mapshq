@@ -4,8 +4,6 @@ import { config } from '@stacksjs/config'
 import { getTraceId } from '@stacksjs/router'
 import Style from '../../Models/Style'
 import StyleVersion from '../../Models/StyleVersion'
-import { documentedParams } from '../../Search/paramDocs'
-import { parseLanguage } from '../../Search/params'
 import { ApiError, problemResponse, problemResponses } from '../../Support/ApiError'
 import { personalizeStyleDocument, styleContentHash } from '../../Tiles/styles'
 
@@ -21,12 +19,10 @@ export default new Action({
   description: 'Serve a published team-owned custom map style',
   method: 'GET',
 
-  validations: documentedParams('language'),
-
   responses: {
     200: { description: 'Mapbox GL Style Spec v8 JSON document' },
     304: { description: 'Not Modified' },
-    ...problemResponses('invalid_parameter', 'not_found', 'internal_error'),
+    ...problemResponses('not_found', 'internal_error'),
   },
 
   async handle(request) {
@@ -69,7 +65,6 @@ export default new Action({
         key: embedKey,
         glyphsUrl: styleCfg.glyphsUrl || undefined,
         spriteUrl: styleCfg.spriteUrl || undefined,
-        language: parseLanguage(name => request.get(name) as string | null | undefined),
       })
       const body = JSON.stringify(personalized, null, 2)
       const etag = `"${styleContentHash(body).slice(0, 16)}"`

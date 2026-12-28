@@ -14,7 +14,6 @@
  */
 
 import type { ShowcaseScene } from '../data/products'
-import { pageLanguage } from '../functions/pageLanguage'
 
 type MapModule = typeof import('ts-maps')
 type TsMap = InstanceType<MapModule['Map']>
@@ -211,7 +210,6 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
     const basemap = () => maps.styles.mapshq({
       key: options.apiKey,
       theme: dark() ? 'dark' : 'light',
-      language: pageLanguage(),
       ...(options.tiles ? { baseUrl: options.tiles } : {}),
     })
     // The halo round the globe, the space behind it and the sky over a
@@ -239,7 +237,6 @@ export function mountShowcaseMap(el: ShowcaseMapElements, options: ShowcaseMapOp
       zoomControl: false,
       cooperativeGestures: true,
       projection: 'globe',
-      locale: pageLanguage(),
       style: basemap(),
     } as ConstructorParameters<MapModule['Map']>[1])
     maps.control.navigation().addTo(map)

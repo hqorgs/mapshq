@@ -49,7 +49,7 @@ header:
 footer:
   tagline: 'Adress-Autovervollständigung und Geocoding für Nordamerika und Europa.'
 home:
-  description: 'MapsHQ ist eine Kartenplattform für Nordamerika und Europa: Vektorkacheln und gehostete Stile, Adress-Autovervollständigung und Geocoding, Routing und Standortdaten, gebaut auf offenen Daten, mit kostenlosem Tarif.'
+  description: 'Kartenplattform für Nordamerika und Europa: Karten und Stile, Adress-Autovervollständigung, Geocoding und Routing auf offenen Daten. Mit kostenlosem Tarif.'
   hero:
     subscribed: 'Danke. In Ihrem Posteingang liegt eine E-Mail, mit der Sie Ihr Abonnement bestätigen; bis dahin senden wir nichts.'
     eyebrow: 'Die Kartenplattform auf offenen Daten'
@@ -232,7 +232,7 @@ home:
 pricing:
   stacks_bundle: 'Du nutzt Stacks? Kombiniere mindestens zwei kostenpflichtige HQ-Apps und spare 12 Monate lang 20 % auf die monatlichen Grundgebühren.'
   title: 'Preise'
-  description: 'MapsHQ-Tarife und -Preise: ein kostenloser Tarif, dann Pro und Business mit größeren Kontingenten und Mehrverbrauch je 1.000. Abgerechnet pro Typeahead-Sitzung und pro Anfrage.'
+  description: 'MapsHQ-Preise: kostenlos starten, dann Pro und Business mit größeren Kontingenten. Abgerechnet pro Typeahead-Sitzung und pro Anfrage.'
   eyebrow: 'Preise'
   heading: 'Bezahlen Sie pro Sitzung, nicht pro Tastendruck'
   intro: 'Starten Sie kostenlos. Alle Vorschläge, die jemand beim Eintippen einer Adresse sieht, zählen als eine Sitzung, jeder andere Aufruf als eine Anfrage.'
@@ -895,7 +895,7 @@ feature_pages:
       name: 'Gehostete Stile'
       tagline: 'Helle und dunkle Grundkarten, per Namen ladbar.'
       body: 'Wählen Sie einen gehosteten Stil und laden Sie ihn per Namen: Ebenen, Schriften und Symbole kommen mit. Alle Stile folgen demselben Schema, der Wechsel von hell zu dunkel ist eine Zeile.'
-      point_1: 'Helle und dunkle Stile, beschriftet in der gewünschten Sprache'
+      point_1: 'Helle und dunkle Stile, versioniert und aktuell'
       point_2: 'Schriften und Sprites neben dem Stil gehostet'
       point_3: 'Alle Stile in der Themengalerie ansehen'
     static_maps:

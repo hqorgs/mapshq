@@ -15,7 +15,7 @@
  * | exact number + suffix, parcel centroid        | `interpolated` | `parcel`       |
  * | suffix that is a unit of the plain number      | as an exact hit | that point's placement |
  * | suffix the data lacks, the plain number found | `interpolated` | that point's placement |
- * | the number only with another suffix, or as the start of a run | `interpolated` | that point's placement |
+ * | the number only with another suffix, or in a run (`98-100`) | `interpolated` | that point's placement |
  * | a TIGER-style range covering the number       | `interpolated` | `range`        |
  * | same-parity neighbours within the gap         | `interpolated` | `interpolated` |
  * | anything else                                 | `street`       | `centroid`     |
@@ -137,6 +137,8 @@ function unitOfSuffix(match: HouseNumberMatch, suffix: string, hyphenedFlats = f
 
 /** Most numbers a run of houses spans (`26 - 28`). */
 const MAX_RUN = 50
+/** The same for a number inside the run: a longer one says too little about where it is. */
+const MAX_RUN_INSIDE = 20
 
 /**
  * The house of the number typed that the street has only written another way
@@ -153,6 +155,12 @@ function writtenOtherwise(match: HouseNumberMatch, number: number, suffix: strin
   }
   const houses = match.sameNumber.filter(e => e.suffix !== '' && isThere(e)).sort((a, b) => a.suffix.localeCompare(b.suffix, 'en', { numeric: true }))
   return best(typed === undefined ? [] : houses.filter(e => second(e.suffix) === typed)) ?? best(houses)
+}
+
+/** The building whose run of numbers has the one typed: 100 is in `98-100` (#321). */
+function runWith(entry: HouseNumberEntry | undefined, number: number): HouseNumberEntry | undefined {
+  const end = Number(/^-(\d+)$/.exec(canonicalSuffix(entry?.suffix ?? ''))?.[1])
+  return entry && number <= end && end - entry.number <= MAX_RUN_INSIDE ? entry : undefined
 }
 
 export function resolveHouseNumber(input: ResolveInput): Resolution {
@@ -216,8 +224,8 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     }
   }
 
-  // 4. The number with another suffix, or as the start of a run.
-  const other = match.target ? undefined : writtenOtherwise(match, number, suffix)
+  // 4. The number with another suffix, or in a run.
+  const other = match.target ? undefined : writtenOtherwise(match, number, suffix) ?? (suffix || input.hyphenedFlats ? undefined : runWith(match.below, number))
   if (other) {
     return {
       confidence: 'interpolated',

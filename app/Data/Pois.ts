@@ -307,8 +307,9 @@ export const LOST_POSTCODE_PLACES = 100
  * one point in Kansas (release 2026-12-16.0). So a point where places name
  * `LOST_POINT_STREETS` different streets, and most of them no single one, is
  * none of theirs. Streets are told apart by how they begin, as one mall is
- * written in many ways. A name behind the house number keeps its digits: the
- * hospital at `525 E 68th St # Starr` and `# Mb103` is on one street.
+ * written in many ways. A name behind the house number keeps its digits and
+ * loses its unit: the hospital at `525 E 68th St # Starr` and `# Mb103` is on
+ * one street, as is the one at `4150 V St # 2100`.
  *
  * In that release 36,504 places from all over Germany also carry the town and
  * postcode of Groß-Umstadt, which had 737 a month before. Two thirds share
@@ -320,10 +321,11 @@ export const LOST_POSTCODE_PLACES = 100
  */
 export function misplacedPoisSql(rows: string): string {
   const point = 'round(lat * 100000)::BIGINT AS y, round(lng * 100000)::BIGINT AS x'
+  const unit = `'^(.+?)\\s+(?:#|(?:ste|suite|rm|room|fl|floor|unit|apt|bldg|dept)\\b).*$'`
   const behindNumber = `'^\\d+[a-z]?(?:[-/]\\d+[a-z]?)*[ ,]+'`
   return `WITH taken AS NOT MATERIALIZED (SELECT *, ${point} FROM (${rows})),
 crowded AS (SELECT y, x FROM taken GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS}),
-lines AS MATERIALIZED (SELECT y, x, country, postcode, strip_accents(lower(trim(street_line))) AS line FROM taken JOIN crowded USING (y, x)),
+lines AS MATERIALIZED (SELECT y, x, country, postcode, regexp_replace(strip_accents(lower(trim(street_line))), ${unit}, '\\1') AS line FROM taken JOIN crowded USING (y, x)),
 begun AS (
   SELECT y, x, left(CASE WHEN regexp_matches(line, ${behindNumber}) THEN regexp_replace(regexp_replace(line, ${behindNumber}, ''), '[^\\p{L}\\d]+', '', 'g')
     ELSE regexp_replace(line, '[^\\p{L}]+', '', 'g') END, 6) AS street

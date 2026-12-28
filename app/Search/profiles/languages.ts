@@ -316,7 +316,8 @@ export const NUMBER_MARKERS: Partial<Record<Language, readonly string[]>> = {
   es: ['no', 'num', 'numero', 'n'],
   ca: ['num', 'n'],
   gl: ['no', 'n'],
-  pt: ['no', 'n'],
+  // `CCI 103`: the box of a rural round, which has the house's number.
+  pt: ['no', 'n', 'num', 'numero', 'cci'],
   it: ['n', 'numero', 'civico'],
   ro: ['nr', 'numarul'],
   pl: ['nr'],

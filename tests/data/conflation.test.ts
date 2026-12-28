@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { assertNoBuildCollisions, BuildIdCollisionError, conflateCountry, conflatedFile, joinSpellings, streetKeysFile } from '../../app/Data/Conflation'
@@ -58,6 +58,19 @@ describe('conflation (#33)', () => {
     await writeStaged(join(root, 'b'))
   })
   afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it('fails when a join repeats a row, and leaves no file behind', async () => {
+    const dir = join(root, 'repeated')
+    const stage = join(dir, 'stage', 'country=US')
+    mkdirSync(stage, { recursive: true })
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ('nad-us', 'n1', 'US', 'NY', NULL::VARCHAR, 'Albion', NULL::VARCHAR, '14411', 'Main Street', '1', NULL::VARCHAR, 43.2::DOUBLE, -78.2::DOUBLE, 'rooftop', false, NULL::VARCHAR)) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
+    const twice = join(dir, 'towns.parquet')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ('14411', 'NY', 'Albion'), ('14411', 'NY', 'Carlton')) t(postcode, region, town)) TO '${twice}' (FORMAT parquet)`)
+    const sources = sourceTable([{ slug: 'nad-us', provider: 'nad' }])
+    await expect(conflateCountry({ buildDir: dir, country: 'US', sources, postTowns: twice })).rejects.toThrow('US: 1 rows were staged and 2 conflated')
+    expect(existsSync(conflatedFile(dir, 'US'))).toBe(false)
+    expect((await conflateCountry({ buildDir: dir, country: 'US', sources })).report).toMatchObject({ rowsIn: 1, addresses: 1 })
+  })
 
   it('collapses duplicates by priority, keeps far pairs as ambiguous, and reports per pair', async () => {
     const { report } = await conflateCountry({ buildDir: join(root, 'a'), country: 'FR', sources: SOURCES })

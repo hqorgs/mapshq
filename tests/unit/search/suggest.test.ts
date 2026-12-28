@@ -113,13 +113,14 @@ describe('suggest pipeline (#53)', () => {
       return [body.results[0]?.id, body.results[0]?.placeType, searches]
     }
     // The town, and then the street under another type there (#311).
-    expect(await find('andrassy ut 60 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 3])
+    // The last is for house 60 of a village called Budapest (#403).
+    expect(await find('andrassy ut 60 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 4])
     // A postcode the index does not have, and the town alone.
     expect(await find('1051 budapest', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
-    expect(await find('1051 budapest andrassy ut 60', ['HU'])).toEqual(['mhq:place:1', 'place', 1])
+    expect(await find('1051 budapest andrassy ut 60', ['HU'])).toEqual(['mhq:place:1', 'place', 2])
     expect(await find('nowhere', ['HU'])).toEqual([undefined, undefined, 1])
     // Once more for a Grafton of another type in Dublin (#371).
-    expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 4])
+    expect(await find('grafton street 20 dublin', ['IE'])).toEqual(['mhq:place:2', 'place', 5])
     expect((await find('grafton street dublin, ireland'))[0]).toBe('mhq:place:2')
     // Without the comma too: only without its last word does a street in Texas match.
     expect((await find('grafton street dublin ireland'))[0]).toBe('mhq:place:2')
@@ -147,8 +148,8 @@ describe('suggest pipeline (#53)', () => {
       const { body } = await suggest({ q, params: params() }, { index: counted, store: null, attribution }, CONFIG)
       return [body.results.map(r => r.id).join(), searches]
     }
-    expect(await find('marienplatz 1 münchen')).toEqual(['mhq:place:2', 4])
-    expect(await find('marienplatz 1 munich')).toEqual(['mhq:place:2', 4])
+    expect(await find('marienplatz 1 münchen')).toEqual(['mhq:place:2', 5])
+    expect(await find('marienplatz 1 munich')).toEqual(['mhq:place:2', 5])
     // No town of exactly that name: what was found stays.
     expect((await find('marienplatz 1 munichen'))[0]).toBe('mhq:street:1')
     expect((await find('marienplatz 1 xyzzy'))[0]).toBe('mhq:street:1')
@@ -384,8 +385,8 @@ describe('suggest pipeline (#53)', () => {
       doc('9501', 'place', 'US', 'milwaukee', 'Milwaukee', 950_000),
       doc('9502', 'place', 'IT', 'milano', 'Milano', 900_000),
       doc('9503', 'street', 'IT', 'via pontida', 'Milano', 500_000),
-      // Has every word typed, by its region.
-      { ...doc('9504', 'street', 'IT', 'via pontida', 'Legnano', 600_000), region: ['milanese'] },
+      // Has every word typed, by the end of its town's name.
+      doc('9504', 'street', 'IT', 'via pontida', 'San Giuliano Milanese', 600_000),
       doc('9505', 'street', 'IT', 'via di monte tarpeo', 'Roma', 500_000),
       doc('9506', 'place', 'IT', 'roma', 'Roma', 940_000),
       doc('9509', 'street', 'LV', 'roberta hirsa iela', 'Riga', 500_000),
@@ -736,6 +737,36 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('state highway 35 s port lavaca', 'US'))[0]).toBe('mhq:street:9302')
     expect((await find('trg nikole šubića zrinskog zagreb', 'HR'))[0]).toBe('mhq:street:9305')
     expect((await find('trg nikole šubića zrinskog split', 'HR'))[0]).toBe('mhq:street:9307')
+  })
+
+  it('n main st quakertown pa: no street of another state, but the town or a street around it (#400)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, name: string, town: string, region: string, location = { lat: 35, lng: -90 }) => {
+      const { name: own, alt } = canonicalStreet(name, profileFor('US')!)
+      return { ...base, id, name: own, name_alt: alt, country: 'US', locality: [foldText(town)], region: [region.toLowerCase()], postcodes: [], importance: 900, location, display: { street: name, locality: town, region } }
+    }
+    const place = (id: string, name: string, region: string, location: { lat: number, lng: number }) => ({ ...base, id, kind: 'place' as const, name: foldText(name), name_alt: [], country: 'US', locality: [foldText(name)], region: [foldText(region)], postcodes: [], importance: 500, location, display: { locality: name, region } })
+    const index = new MemoryStreetIndex()
+    await index.createRelease('states')
+    await index.import('states', [
+      street('9501', 'North Main Street', 'Logan', 'UT'), street('9502', 'North Broad Street', 'New Orleans', 'LA'),
+      street('9503', 'Old Bethlehem Pike', 'Lower Gwynedd Township', 'PA', { lat: 40.19, lng: -75.25 }), street('9504', 'Butler Avenue', 'Lower Gwynedd Township', 'PA', { lat: 40.17, lng: -75.23 }),
+      street('9505', 'Butler Avenue', 'Fresno', 'CA'), street('9506', 'Evergreen Wy', 'Manteca', 'CA'), street('9507', 'Evergreen Way', 'Everett', 'WA'),
+      place('9511', 'Quakertown', 'Pennsylvania', { lat: 40.44, lng: -75.34 }), place('9512', 'Quakertown', 'New Jersey', { lat: 40.56, lng: -74.94 }),
+      place('9513', 'Ambler', 'Pennsylvania', { lat: 40.15, lng: -75.22 }), place('9514', 'Philadelphia', 'Mississippi', { lat: 32.77, lng: -89.11 }),
+    ])
+    await index.activate('states')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['US'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect(await find('n main st quakertown pa')).toEqual(['mhq:place:9511'])
+    expect(await find('12 n main st quakertown pa 18951')).toEqual(['mhq:place:9511'])
+    // The register has it 28 km away, which is another town's, and Ambler's post office delivers to the township.
+    expect(await find('2360 n old bethlehem pike quakertown pa')).toEqual(['mhq:place:9511'])
+    expect(await find('butler ave ambler pa')).toEqual(['mhq:street:9504'])
+    expect((await find('n old bethlehem pike pa'))[0]).toBe('mhq:street:9503')
+    // Without the town in that state, what was found is all there is.
+    expect((await find('n broad st philadelphia pa'))[0]).toBe('mhq:street:9502')
+    // `wy` is Wyoming, but not before another state.
+    expect((await find('evergreen wy everett wa'))[0]).toBe('mhq:street:9507')
   })
 
   it('high st: asks nothing where only houses are wanted and no number is typed (#343)', async () => {
@@ -1138,6 +1169,11 @@ describe('suggest pipeline (#53)', () => {
     // English streets are not searched by the first letter of their first word.
     expect(otherNames('spring hill rd boise', 'US')).toEqual([])
     expect(otherNames('calle maria merida', 'ES')).toEqual([])
+    // Two first names, from the registers' own (#402), and a river and a harbour that are called like one.
+    expect(otherNames('ul antuna gustava matosa split', 'HR').at(-1)).toMatchObject({ text: 'ul matosa split', family: ['matosa'], without: 2 })
+    expect(otherNames('bulevar mihajla pupina beograd', 'RS').at(-1)!.text).toBe('bulevar pupina beograd')
+    expect(otherNames('obala save zagreb', 'HR')).toEqual([])
+    expect(otherNames('cesta luke koper', 'SI')).toEqual([])
     // Nor is the town before the street.
     expect(otherNames('1010 wien mariahilfer str', 'AT')).toEqual([])
     const asNamed = (words: string, name: string, country: string) => firstNamesAsNamed(words.split(' '), name, country).map(form => form.join(' '))

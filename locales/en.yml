@@ -49,7 +49,7 @@ header:
 footer:
   tagline: 'Address autocomplete and geocoding for North America and Europe.'
 home:
-  description: 'MapsHQ is a maps platform for North America and Europe: vector tiles and hosted styles, address autocomplete and geocoding, routing and location data, built on open data, with a free plan.'
+  description: 'A maps platform for North America and Europe: vector tiles, map styles, address autocomplete, geocoding and routing on open data, with a free plan.'
   hero:
     subscribed: 'Thanks. Check your inbox for an email asking you to confirm your subscription; nothing is sent until you do.'
     eyebrow: 'The maps platform on open data'
@@ -895,7 +895,7 @@ feature_pages:
       name: 'Hosted styles'
       tagline: 'Light and dark basemaps, ready to load by name.'
       body: 'Pick a hosted style and load it by name: the layers, fonts and icons it needs come with it. Every style follows the same schema, so switching from light to dark is one line.'
-      point_1: 'Light and dark styles, labelled in the language you ask for'
+      point_1: 'Light and dark styles, versioned and kept current'
       point_2: 'Fonts and sprites hosted beside the style'
       point_3: 'Browse them all in the theme gallery'
     static_maps:

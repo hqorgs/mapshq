@@ -8,6 +8,7 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Token, TokenizedQuery } from './types'
+import { flatForm } from '../portugueseFlats'
 
 export interface UnitTail {
   query: TokenizedQuery
@@ -24,8 +25,11 @@ const SPANISH_FLOOR = /^(?:\d{1,2}(?:o|a|n|r|t|er)|bajo|bjs?|baixos|atico|atic|e
 const SPANISH_SIDE = /^(?:izqd?a?|izquierda|dcha?|derecha|esq|dta|ctro|centro)$/
 
 /** A Portuguese floor and side, written together or apart: `1º Dto`, `R/C`, `2º Frente`, `3ºD`, `2 Esq` (#351). */
-const PORTUGUESE_SIDE = 'dto|dt|drt|dir|direito|esq|esqo|esquerdo|fte|frt|frente|tras'
+const PORTUGUESE_SIDE = 'dto|dt|drt|dir|direito|esq|esqo|esquerdo|ft|fte|frt|frente|tras|traseiras|centro'
 const PORTUGUESE_FLOOR = new RegExp(`^(?:(?:\\d{1,2}o|rc|cv|cave)(?:${PORTUGUESE_SIDE}|andar|[a-h])?|\\d{1,2}(?:${PORTUGUESE_SIDE}|andar))$`)
+const PORTUGUESE_END = /^(?:ft|fte|frt|frente|tras|traseiras)$/
+/** A house, block or entrance of a plot: `12 casa 3`, `5 bloco 2`, `9 c09` (#321). */
+const PORTUGUESE_PART = /^(?:casa|bloco|bl|entrada|ent|edificio|ed|loja|lj|hab|fracao)$/
 const PORTUGUESE_LINK = /^(?:de|do|da|dos|das)$/
 
 /** Stands after the flat's number and is no part of it. */
@@ -33,6 +37,22 @@ const LATVIAN_FLAT = /^(?:dz|dzivoklis|kab|kabinets)$/
 
 /** How many tokens after the house number are its unit, 0 when none. */
 type TailReader = (house: Token, rest: readonly Token[]) => number
+
+/** How many tokens are a Portuguese floor and side. */
+function portugueseFlat(rest: readonly Token[]): number {
+  const [floor, side, after] = rest
+  if (!floor)
+    return 0
+  // `3 ESQ FT`, `3º Esq Frente`: the side, and which end of the house.
+  if (side && after && side.segment === after.segment && PORTUGUESE_END.test(after.text) && PORTUGUESE_FLOOR.test(floor.text + side.text))
+    return 3
+  // The side may have a comma before it, and is typed out: the `e` of `1º e` may begin Évora.
+  if (side && side.segment <= floor.segment + 1 && !(side.partial && side.text.length < 3) && PORTUGUESE_FLOOR.test(floor.text + side.text) && !(side.segment !== floor.segment && after?.segment === side.segment))
+    return 2
+  // `36 1º de Maio` is a street.
+  const goesOn = side?.segment === floor.segment && PORTUGUESE_LINK.test(side.text)
+  return PORTUGUESE_FLOOR.test(floor.text) && !goesOn ? 1 : 0
+}
 
 const READERS: Partial<Record<string, TailReader>> = {
   DK(_house, [floor, door, after]) {
@@ -63,16 +83,12 @@ const READERS: Partial<Record<string, TailReader>> = {
       return 0
     return stairs + (side || (beside && /^(?:[a-z]|\d{1,2}[ao]?)$/.test(beside.text)) ? 2 : 1)
   },
-  PT(_house, rest) {
-    const [floor, side, after] = rest
-    if (!floor)
-      return 0
-    // The side may have a comma before it, and is typed out: the `e` of `1º e` may begin Évora.
-    if (side && side.segment <= floor.segment + 1 && !(side.partial && side.text.length < 3) && PORTUGUESE_FLOOR.test(floor.text + side.text) && !(side.segment !== floor.segment && after?.segment === side.segment))
-      return 2
-    // `36 1º de Maio` is a street.
-    const goesOn = side?.segment === floor.segment && PORTUGUESE_LINK.test(side.text)
-    return PORTUGUESE_FLOOR.test(floor.text) && !goesOn ? 1 : 0
+  PT(house, rest) {
+    const [word, number] = rest
+    const part = word?.segment === house.segment && /^[a-h]\d{1,3}$/.test(word.text)
+      ? 1
+      : word && number?.segment === word.segment && PORTUGUESE_PART.test(word.text) && /^\d{1,3}[a-z]?$/.test(number.text) ? 2 : 0
+    return part + portugueseFlat(rest.slice(part))
   },
   // The flat after a building: `2 k-1-5`, `2 k-1 - 5` (#292). Or before the word for one: `4, 222. kab.`.
   LV(house, [flat, word]) {
@@ -147,11 +163,12 @@ export function splitUnitTail(query: TokenizedQuery, profile: CountryProfile): U
     return { query }
   const { tokens } = query
   for (let i = 1; i < tokens.length; i++) {
-    const length = isHouse(tokens, i) ? reader(tokens[i]!, tokens.slice(i + 1)) : 0
+    const length = isHouse(tokens, i) || (profile.code === 'PT' && /^\d{1,4}-\d{1,4}$/.test(tokens[i]!.text) && tokens[i - 1]!.shape === 'word') ? reader(tokens[i]!, tokens.slice(i + 1)) : 0
     if (!length)
       continue
     const taken = tokens.slice(i + 1, i + 1 + length).filter(token => profile.code !== 'LV' || !LATVIAN_FLAT.test(token.text))
-    const unit = { value: taken.map(token => token.text).join(' '), typed: taken.map(token => token.raw).join(' ') }
+    const value = taken.map(token => token.text).join(' ')
+    const unit = { value: profile.code === 'PT' ? flatForm(value) : value, typed: taken.map(token => token.raw).join(' ') }
     // The `l` of `36 1º l` begins the town, now that it is next to the number.
     const left = tokens.toSpliced(i + 1, length).map((token, index) => ({ ...token, index, ...(index === i + 1 && token.shape === 'word' ? { opensName: true } : {}) }))
     return { query: { ...query, tokens: left }, unit }

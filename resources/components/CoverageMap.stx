@@ -18,7 +18,6 @@ export const colors = Object.fromEntries(Object.entries(LEVELS).map(([level, inf
 
 <script client>
 import 'ts-maps/styles.css'
-import { pageLanguage } from '~/resources/functions/pageLanguage'
 import type { Map as MapView } from 'ts-maps'
 
 interface FeatureProps {
@@ -68,7 +67,6 @@ onMount(async () => {
     ...(baseUrl ? { baseUrl } : {}),
     ...(key ? { key } : {}),
     theme: colorMode.isDark ? 'dark' : 'light',
-    language: pageLanguage(),
   })
   map = new MapClass(container, {
     center: [22, 10],
@@ -79,7 +77,6 @@ onMount(async () => {
     zoomControl: false,
     theme: colorMode.isDark ? 'dark' : 'light',
     style: basemap(),
-    locale: pageLanguage(),
   } as any)
   control.navigation({ position: 'bottomright' }).addTo(map)
   stopTheme = colorMode.subscribe(() => {

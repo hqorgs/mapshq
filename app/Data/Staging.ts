@@ -43,9 +43,10 @@ import { readBackSql } from './WrongLetters'
  * 15: a Mexican street by its own type, not as a `CALLE AVENIDA`, #352, no postcode of zeros only,
  * no street name twice in two counties of California, #353, a Mexican street's second name as its other name, #354, and no American town called `COUNTY` or `03`, nor a county for the town of the mail, #366;
  * 16: no American town called by a post office's building, a code or with its state behind it, #374,
- * and no German street called a made-up number or by its district's letters, #375).
+ * and no German street called a made-up number or by its district's letters, #375;
+ * 17: a Portuguese house, block or entrance out of the number, and `98 100` as one building's, #321).
  */
-export const STAGING_VERSION = 16
+export const STAGING_VERSION = 17
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

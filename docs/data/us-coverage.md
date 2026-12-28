@@ -179,6 +179,18 @@ Read on 2026-12-27 and left out as well:
 - **Shreveport**, LA: no address points and no licence found. The [city's GIS page](https://www.shreveportla.gov/2776)
   has a disclaimer only, and its [road file](https://www.arcgis.com/sharing/rest/content/items/ac58e71bcbab490ca183c91aee80364f?f=json)
   is "for viewing only".
+- **Columbia**, SC: Richland County offers its GIS data "for purchase subject to a data licensing agreement"
+  ([county GIS page](https://www.richlandcountysc.gov/Property-Business/Mapping-and-Records/Geographic-Information-Systems)).
+- **Warren** and **Sterling Heights**, MI: Macomb County's open data portal has eight datasets, no address points among
+  them, and its [parcels](https://www.arcgis.com/sharing/rest/content/items/e073e8402b3544628d684719c5cd79d1?f=json)
+  state no licence. SEMCOG's buildings with addresses (above) cover both cities.
+- **Lafayette**, LA: the city-parish government publishes 117,021
+  [address points](https://www.arcgis.com/sharing/rest/content/items/168fed59d2134c6b90313769ea94af4a?f=json) with no
+  licence. Its [disclaimer](https://www.lafayettela.gov/business-development/maps-and-gis/disclaimer/) rules out any
+  warranty and says nothing about reuse, so it needs the city's written answer.
+
+With these, the terms of the 25 largest cities without houses are on record. Counted again on 2026-12-27 with Puerto
+Rico, which the register does not cover at all: 165 of 1,742 cities.
 
 ### Rows that name only a state
 

@@ -7,7 +7,7 @@
 import { comparison, lastVerified, mapshqPlans, usd } from '~/resources/data/compare'
 
 const pageTitle = 'MapsHQ vs Google Places'
-const pageDescription = 'MapsHQ and Google Places Autocomplete compared: session pricing at three volumes, features, coverage, storage terms and use with non-Google maps. Every Google figure is dated and sourced.'
+const pageDescription = 'MapsHQ and Google Places Autocomplete compared: session pricing at three volumes, features, coverage and storage terms. Every figure is dated and sourced.'
 const canonicalPath = '/compare/google'
 
 const page = comparison('google')

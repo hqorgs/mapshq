@@ -27,7 +27,6 @@ export const apiKey = $props.apiKey || $props['api-key'] || ''
 
 <script client>
 import 'ts-maps/styles.css'
-import { pageLanguage } from '~/resources/functions/pageLanguage'
 import type { layerGroup, Map as MapView } from 'ts-maps'
 
 type TsMaps = typeof import('ts-maps')
@@ -71,8 +70,8 @@ async function build(): Promise<void> {
   const baseUrl = container.dataset.tiles || undefined
   const key = container.dataset.key || undefined
   const theme = () => colorMode.isDark ? 'dark' as const : 'light' as const
-  const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), ...(key ? { key } : {}), theme: theme(), language: pageLanguage() })
-  map = new loaded.Map(container, { center: [45, -40], zoom: 2, theme: theme(), style: basemap(), locale: pageLanguage() })
+  const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), ...(key ? { key } : {}), theme: theme() })
+  map = new loaded.Map(container, { center: [45, -40], zoom: 2, theme: theme(), style: basemap() })
   stopTheme = colorMode.subscribe(() => {
     map?.setTheme(theme())
     map?.setStyle(basemap())

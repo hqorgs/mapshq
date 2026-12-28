@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { createApiKey } from '@stacksjs/auth'
 import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
-import { normalizeVectorStyleLayers, styles as tsMapsStyles } from 'ts-maps'
+import { normalizeVectorStyleLayers } from 'ts-maps'
 import { flushUsage } from '../../app/Billing/meter'
 import { buildAndPersistBuiltinStyles, validateStyleDocument } from '../../app/Tiles/styles'
 import { freshBillingState } from '../fixtures/billing'
@@ -88,14 +88,6 @@ describe('hosted map styles (#162)', () => {
       expect(verRes.status).toBe(200)
       expect(verRes.headers.get('cache-control')).toContain('immutable')
     }
-
-    // Labels in the language asked for (#404); a tag that is none is refused.
-    const german = await http.get('/v1/styles/light.json?language=de', { headers: { 'X-MapsHQ-Key': secretKey } })
-    expect(german.status).toBe(200)
-    const labels = (await german.json() as { layers: Array<{ layout?: Record<string, unknown> }> }).layers.map(layer => layer.layout?.['text-field']).filter(Boolean)
-    expect(labels.length).toBeGreaterThan(4)
-    expect(labels).toEqual(labels.map(() => tsMapsStyles.labelName('de')))
-    expect((await http.get('/v1/styles/light.json?language=!', { headers: { 'X-MapsHQ-Key': secretKey } })).status).toBe(400)
 
     // Hybrid is gated and answers 404 until imagery is decided (#167).
     const hybridRes = await http.get('/v1/styles/hybrid.json', { headers: { 'X-MapsHQ-Key': secretKey } })

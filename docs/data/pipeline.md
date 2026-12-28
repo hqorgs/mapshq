@@ -479,6 +479,11 @@ People type these addresses, so they are cleaned first:
   `Gladstonos Street` and `Gladstonos` in one town are one street.
 - In Cyprus and Malta many write the town after the street without a comma (`187, High Street
   Hamrun`); it is dropped when it is the business's own town.
+- A town keeps the number in its name (`1 Decembrie`) and loses what people add to it (`com. Slobozia`,
+  `Girne Belediyesi`). A Romanian county is no town. Letters read in the wrong encoding are read back.
+- The town need not be one GeoNames knows. Measured on 2026-12-16.0, 96 to 99.8% of the houses lie
+  within 20 km of a place of that name. Most of the rest are real: the municipalities Järfälla and
+  Tyresö, or an Irish post town that serves half a county. The rule would lose 4,582 houses in Sweden alone.
 - A business more than 40 km from the middle of its town, one on a point that is where a geocoder
   gave up (ten different streets at it, #392), and a number whose businesses lie apart, are left out.
 

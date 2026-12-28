@@ -123,6 +123,8 @@ describe('seo (#129)', () => {
         const h = heads.get(path)!
         expect(h.title.length, path).toBeGreaterThan(5)
         expect(h.description.length, path).toBeGreaterThan(40)
+        // Search engines cut off what is longer.
+        expect(h.description.length, path).toBeLessThanOrEqual(165)
         expect(h.canonical, path).toBe(`https://mapshq.org${path}`)
         expect(h.image, path).toMatch(/^https:\/\/mapshq\.org\//)
       }
