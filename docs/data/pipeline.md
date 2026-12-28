@@ -113,7 +113,7 @@ Production builds on a rented builder machine (#38), never on the serving host: 
 | Stage (#21, #22) | `StageSourceJob` | a source release | `stage/country=CC/<mapping>.parquet` | [staging-schema.md](staging-schema.md) |
 | Street gaps (#270) | `StageStreetGapsJob` | the staged addresses, TIGER/Line ADDRFEAT and PLACE (US only) | `tiger/country=US/street-gaps.parquet`, `stage/country=US/tiger-streets.parquet` | `app/Data/StreetGaps.ts`; part of the stage step, see [Streets without addresses](#streets-without-addresses-270) |
 | Streets only businesses name (#389, #390) | `StageStreetGapsJob` | the staged addresses, and INEGI's business directory (MX) or the Overture places theme (CA, ES, IT, PT) | `unlisted-streets/country=CC/streets.parquet`, `stage/country=CC/unlisted-streets.parquet` | `app/Data/UnlistedStreets.ts`; part of the stage step |
-| Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet` | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
+| Conflate (#33) | `ConflateCountryJob` | `stage/country=CC/*.parquet`, TIGER/Line ZCTA520 (US only) | `conflate/country=CC/addresses.parquet`, `street-keys.parquet` | `app/Data/Conflation.ts`, `app/Data/SourcePriority.ts` |
 | Localities (#29) | `BuildLocalitiesJob` | the conflated addresses, the country's municipality source | `localities/country=CC/street-municipalities.parquet` | `app/Data/LocalityTable.ts`; see [Localities](#localities-29) |
 | Other names (#391) | `ClusterStreetsJob` | the conflated addresses, the Overture places theme | `other-names/country=CC/names.parquet` | `app/Data/OtherNames.ts`; see [Other names of a street](#other-names-of-a-street-391) |
 | Cluster (#34) | `ClusterStreetsJob` | the conflated addresses, the streets' other names | `cluster/country=CC/streets.jsonl.zst`, `addresses/country=CC.parquet` (Tier 2 input), `addresses/country=CC.streets.parquet` (streets without addresses) | `app/Data/Clustering.ts`, `app/Data/StreetDocument.ts`, `app/Data/Importance.ts` |
@@ -183,7 +183,9 @@ The release's manifest, the release gate and publication to the artifacts bucket
 - **Places.** A row with no locality, postal city or postcode takes the place of the nearest row that
   has one: on the same street within 250 m, else on any street within 500 m
   (`app/Data/MissingPlaces.ts`, #242). 112,924 Serbian rows name none, and tried on rows that do, the
-  neighbour's place is the right one for 99.7%. The report's `placeless` counts them. The United
+  neighbour's place is the right one for 99.7%. The neighbour has to be of the same region, but a row
+  that names no region either asks any and takes its region too (9,852 in Canada, #407). The report's
+  `placeless` counts them. The United
   States uses its municipality polygons instead.
 - **Spellings.** Statistics Canada writes `Dunlop ST W` and the city `Dunlop Street West`. The second
   takes the key of the first, the country's larger source, so a street is there once (`joinSpellings`,
@@ -201,6 +203,12 @@ The release's manifest, the release gate and publication to the artifacts bucket
   (`app/Data/RegisterPostcodes.ts`). A register's own code stays. The report's
   `postcodes` counts them, and says how often the rule gives back a code the register does have: a
   country where that is under 99% takes none.
+  In the United States the three nearest Census block sides within 200 m have to agree (#362). Where they do not,
+  or are farther off, the address takes the ZIP code of the Census area it lies at least 150 m inside
+  (TIGER/Line ZCTA520, #407), if at least 90% of the codes known in that area are the area's own: many areas of
+  2020 have been split since. An address without any town then takes the town of that ZIP code. `byArea`,
+  `areaChecked` and `areaRight` count this rule apart, and it is left out where under 97% of the codes known
+  away from the blocks are given back.
 - **Copies.** A source that only republishes another staged one is left out first, and the report's
   `superseded` counts its rows: Overture's `overture-us-nad` where the direct `nad-us` is staged (#23).
 - **Duplicates.** Same `(cut, country, postcode or folded locality, folded street, number, unit)`

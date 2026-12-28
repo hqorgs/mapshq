@@ -15,6 +15,10 @@
  * one is as large as a county (#331), and a country with municipality
  * polygons cleared for search (app/Data/LocalityTable.ts) uses those instead.
  *
+ * A record that names no region either asks the nearest of any region, and
+ * takes that along: 9,852 houses of Canada's register say neither province nor
+ * town (`609 Main St` in St Isidore de Bellevue, Saskatchewan).
+ *
  * The US has such polygons, but not for every house, and shows the town of the
  * post (#314): there a record takes its neighbour's post town and never its ZIP
  * code. Tried on US streets with a ZIP code of their own, the neighbour within
@@ -52,7 +56,7 @@ const lent = (row: string, column: PlaceColumn): string =>
   column === 'locality' ? `coalesce(${row}.locality, ${row}.postal_city)` : `coalesce(${row}.postal_city, ${row}.post_town)`
 
 /**
- * The DuckDB statements that write `(region, street, lat, lon, place)` for
+ * The DuckDB statements that write `(region, street, lat, lon, place, in_region)` for
  * each point of `rows` (a FROM clause) that names no place and has a
  * neighbour that does.
  */
@@ -62,35 +66,39 @@ export function missingPlacesSql(rows: string, out: string, column: PlaceColumn 
 CREATE TEMP TABLE around AS
   SELECT m.*, y.y, ${cellX('m.lon', 'y.y')} + dx.v AS x
   FROM missing m, LATERAL (SELECT ${cellY('m.lat')} + dy.v AS y FROM (VALUES (-1), (0), (1)) dy(v)) y, (VALUES (-1), (0), (1)) dx(v);
-CREATE TEMP TABLE named AS
+CREATE TEMP TABLE lenders AS
   SELECT n.* FROM (
     SELECT *, ${cellX('lon', 'y')} AS x FROM (
       SELECT coalesce(s.region, '') AS region, lower(coalesce(s.street, '')) AS street, ${lent('s', column)} AS place, s.lat, s.lon, ${cellY('s.lat')} AS y
       FROM ${rows} s WHERE ${lent('s', column)} IS NOT NULL
     )
-  ) n SEMI JOIN around a ON a.region = n.region AND a.y = n.y AND a.x = n.x;
+  ) n SEMI JOIN (SELECT DISTINCT region, y, x FROM around) a ON a.y = n.y AND a.x = n.x AND a.region IN (n.region, '');
+-- Under its own region, and under none for the points that name none.
+CREATE TEMP TABLE named AS
+  SELECT *, region AS in_region FROM lenders
+  UNION ALL SELECT * REPLACE ('' AS region), region AS in_region FROM lenders WHERE region <> '' AND EXISTS (SELECT 1 FROM missing WHERE region = '');
 -- One point per place and 50 m or so: whichever street is nearest, the place is what counts.
 CREATE TEMP TABLE spots AS
-  SELECT DISTINCT region, place, y, x, round(lat * 2000) / 2000 AS lat, round(lon * 2000) / 2000 AS lon FROM named;
+  SELECT DISTINCT region, in_region, place, y, x, round(lat * 2000) / 2000 AS lat, round(lon * 2000) / 2000 AS lon FROM named;
 CREATE TEMP TABLE same_street AS
-  SELECT a.region, a.street, a.lat, a.lon, min({'d': round(${METERS('n', 'a')}), 'place': n.place}) AS best
+  SELECT a.region, a.street, a.lat, a.lon, min({'d': round(${METERS('n', 'a')}), 'place': n.place, 'in_region': n.in_region}) AS best
   FROM around a JOIN named n ON n.region = a.region AND n.y = a.y AND n.x = a.x AND n.street = lower(a.street)
   WHERE a.street <> '' AND ${METERS('n', 'a')} <= ${SAME_STREET_M}
   GROUP BY ALL;
 CREATE TEMP TABLE any_street AS
-  SELECT a.region, a.street, a.lat, a.lon, min({'d': round(${METERS('n', 'a')}), 'place': n.place}) AS best
+  SELECT a.region, a.street, a.lat, a.lon, min({'d': round(${METERS('n', 'a')}), 'place': n.place, 'in_region': n.in_region}) AS best
   FROM (SELECT * FROM around ANTI JOIN same_street USING (region, street, lat, lon)) a JOIN spots n ON n.region = a.region AND n.y = a.y AND n.x = a.x
   WHERE ${METERS('n', 'a')} <= ${ANY_STREET_M}
   GROUP BY ALL;
 COPY (
-  SELECT region, street, lat, lon, best.place AS place FROM (SELECT * FROM same_street UNION ALL SELECT * FROM any_street)
+  SELECT region, street, lat, lon, best.place AS place, nullif(best.in_region, '') AS in_region FROM (SELECT * FROM same_street UNION ALL SELECT * FROM any_street)
   ORDER BY region, street, lat, lon
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd);`
 }
 
 /** `rows` with the places `missingPlacesSql` wrote to `places` filled in. Equalities only, as in `postTownRowsSql`: a row with a place has no key. */
 export function placedRowsSql(rows: string, places: string, column: PlaceColumn = 'locality'): string {
-  return `(SELECT s.* REPLACE (coalesce(s.${column}, p.place) AS ${column}) FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(places)}) p
+  return `(SELECT s.* REPLACE (coalesce(s.${column}, p.place) AS ${column}, coalesce(s.region, p.in_region) AS region) FROM ${rows} s LEFT JOIN read_parquet(${quoteSql(places)}) p
     ON p.region = CASE WHEN ${placeless('s')} THEN coalesce(s.region, '') END AND p.street = coalesce(s.street, '') AND p.lat = s.lat AND p.lon = s.lon)`
 }
 
