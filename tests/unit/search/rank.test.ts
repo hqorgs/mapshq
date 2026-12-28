@@ -20,6 +20,20 @@ describe('ranking (#51)', () => {
     expect(agreementOf(words, garibaldi('Legnano', ['legnano', 'milano']))).toBe(0.75)
   })
 
+  it('knows a misspelled town at the end, for a little less than one spelled right (#411)', () => {
+    const street = (q: string, name: string, own: string, locality: string[], country = 'IT') => agreementOf(q.split(' '), { name, locality, display: { locality: own }, country, kind: 'street' })
+    // Legnano is in the province of Milano.
+    for (const town of ['milaon', 'milino', 'miano']) {
+      expect(street(`via pontida ${town}`, 'via pontida', 'Milano', ['milano'])).toBe(0.925)
+      expect(street(`via pontida ${town}`, 'via pontida', 'Legnano', ['legnano', 'milano'])).toBe(0.5)
+    }
+    expect(street('via pontida miano', 'via pontida', 'Miano', ['miano'])).toBe(1)
+    // The street typed right comes before the town typed right.
+    expect(street('calle allende caauhtemoc', 'calle allende', 'Cuauhtémoc', ['cuauhtemoc'], 'MX')).toBeGreaterThan(street('calle allende caauhtemoc', 'calle cuauhtemoc', 'Allende', ['allende'], 'MX'))
+    // Neither a street's own last word nor a short word is a town misspelled.
+    expect([street('via milani', 'via milani', 'Milano', ['milano']), street('via roma ro', 'via roma', 'Rho', ['rho'])]).toEqual([0.95, 0.5])
+  })
+
   it('counts London for a street filed under one of its boroughs (#268)', () => {
     const london = (id: string, name: string, town: string, importance: number): RankCandidate =>
       ({ hit: hit(id, 0.9, { name, country: 'GB', locality: [town.toLowerCase()], region: ['london'], display: { locality: town }, importance }) })

@@ -425,6 +425,23 @@ function namedWithoutSite(words: readonly string[], town: string, names: readonl
   })
 }
 
+/**
+ * What a misspelled town counts for, as a part of what it would count for
+ * spelled right. A little more than a misspelled street (`MISSPELLED`): of
+ * `calle allende caauhtemoc` the street is typed right, so it is Calle Allende
+ * in Cuauhtémoc before Calle Cuauhtémoc in Allende.
+ */
+const MISSPELLED_TOWN = 0.85
+
+/** Whether the query ends in the town's name with a letter wrong: `via pontida milaon`. */
+function endsInMisspelt(words: readonly string[], town: string): boolean {
+  const count = town.split(' ').length
+  if (words.length <= count || town.length < MIN_MISSPELLED)
+    return false
+  const typed = words.slice(-count).join(' ')
+  return typed.length >= MIN_MISSPELLED && !/\d/.test(typed) && editDistance(typed, town, 1) === 1
+}
+
 /** What a street agrees with the query at least when the query names both it and its own town (`agreementOf`). */
 const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
 
@@ -439,6 +456,7 @@ const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
  * names only another locality it lists (a postal city, the municipality).
  * The word being typed is not the start of a town when it already ends the
  * street's name: the `st` of "10 downing st" is not Stockton (#266).
+ * A town misspelled at the end of the query counts for less (`MISSPELLED_TOWN`).
  * What only says where the town lies may be left out (`namedWithoutSite`):
  * `berliner str frankfurt` is in Frankfurt am Main as much as in Frankfurt (Oder).
  * A region that is one city counts as the town of every street in it: Oxford
@@ -489,6 +507,8 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
     score += 0.5
   else if (localities.some(l => l !== own && named(l)))
     score += 0.25
+  else if (own && doc.kind !== 'place' && !nameEndsQuery && endsInMisspelt(words, own))
+    score += MISSPELLED_TOWN * 0.5
   return isWholeName(words, names, doc) ? Math.max(score, WHOLE_NAME) : score
 }
 
