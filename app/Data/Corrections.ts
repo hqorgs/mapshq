@@ -350,6 +350,14 @@ export async function submitCorrection(
   return toCorrectionView(created)
 }
 
+function isCorrectionStatus(value: string): value is CorrectionStatus {
+  return (CORRECTION_STATUSES as readonly string[]).includes(value)
+}
+
+function isCorrectionKind(value: string): value is CorrectionKind {
+  return (CORRECTION_KINDS as readonly string[]).includes(value)
+}
+
 export async function listCorrections(filters: {
   status?: string
   country?: string
@@ -358,11 +366,11 @@ export async function listCorrections(filters: {
   limit?: number
 } = {}): Promise<CorrectionView[]> {
   let query = db.selectFrom('corrections').selectAll()
-  if (filters.status && (CORRECTION_STATUSES as readonly string[]).includes(filters.status))
+  if (filters.status && isCorrectionStatus(filters.status))
     query = query.where('status', '=', filters.status)
   if (filters.country && /^[A-Z]{2}$/.test(filters.country.toUpperCase()))
     query = query.where('country', '=', filters.country.toUpperCase())
-  if (filters.kind && (CORRECTION_KINDS as readonly string[]).includes(filters.kind))
+  if (filters.kind && isCorrectionKind(filters.kind))
     query = query.where('kind', '=', filters.kind)
   if (filters.flagged)
     query = query.where('flagged_abuse', '=', true)
