@@ -24,6 +24,16 @@ describe('what American registers write into the wrong column (#307)', () => {
     expect((await cleaned('FR', [['1', 'chemin de fabre a gavet *', 'X'], ['1', 'Cole Ave,', 'X'], ['1', 'Rue du Pourquoi Pas ?', 'X']])).map(row => row[1])).toEqual(['chemin de fabre a gavet', 'Cole Ave', 'Rue du Pourquoi Pas ?'])
   })
 
+  it('takes the kind of unit from before a street of Missouri (#428)', async () => {
+    const streets: Array<[string, region: string, string]> = [
+      ['APT ROLLINS Road', 'MO', 'ROLLINS Road'], ['STE South MAIN Street', 'MO', 'South MAIN Street'], ['Trlr East BROADWAY', 'MO', 'East BROADWAY'], ['BLDG I-70 DRIVE NORTHWEST', 'MO', 'I-70 DRIVE NORTHWEST'],
+      ['Ste Genevieve Avenue', 'MO', 'Ste Genevieve Avenue'], ['Unit Road', 'MO', 'Unit Road'], ['Aptos Hill Road', 'MO', 'Aptos Hill Road'], ['Suite Life Circle', 'VA', 'Suite Life Circle'], ['RM SERVICE ROAD', 'TX', 'RM SERVICE ROAD'],
+    ]
+    const rows = streets.map(([street, region], i) => `(${i}, '5', ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false)`).join(', ')
+    const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired)`, 'US')}) ORDER BY seq`))
+    expect(out.map(row => row.street)).toEqual(streets.map(([, , street]) => street))
+  })
+
   it('joins a fraction or a letter to its number', async () => {
     expect((await cleaned('US', [['520 -1/2', 'Main St', 'X'], ['13759 -A', 'Main St', 'X'], ['721-781', 'Main St', 'X']])).map(row => row[0])).toEqual(['520 1/2', '13759 A', '721-781'])
   })
