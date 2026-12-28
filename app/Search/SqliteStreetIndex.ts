@@ -365,6 +365,11 @@ export class SqliteStreetIndex implements StreetIndex {
   private filterExpr(h: StreetHypothesis): string | null {
     const parts: string[] = []
     if (h.kinds?.length) parts.push(filterOf(h.kinds.map(filterTerm.kind)))
+    if (h.town !== undefined) {
+      parts.push(filterOf([filterTerm.kind('street')]))
+      for (const word of tokenize(h.town))
+        parts.push(`locality : ${quoted(ftsToken(word))}`)
+    }
     if (h.countries?.length) parts.push(filterOf(h.countries.map(filterTerm.country)))
     if (h.categories?.length) parts.push(filterOf(h.categories.map(filterTerm.category)))
     if (h.bbox) {
@@ -504,6 +509,21 @@ export class SqliteStreetIndex implements StreetIndex {
     const db = this.requireActive()
     options.signal?.throwIfAborted()
     return ids.map(id => db.byId(id)).filter((d): d is StreetDocument => !!d)
+  }
+
+  async largestTowns(countries: readonly string[], limit: number): Promise<StreetDocument[]> {
+    const db = this.requireActive()
+    if (limit <= 0 || !countries.length)
+      return []
+    const cache = new Map<number, CachedDoc>()
+    const place = filterOf([filterTerm.kind('place')])
+    const out: StreetDocument[] = []
+    for (const country of countries) {
+      const rowids = db.match(`${place} AND ${filterOf([filterTerm.country(country)])}`, limit)
+      for (const { doc } of db.docs(rowids, cache))
+        out.push(doc)
+    }
+    return out
   }
 
   async nearest(query: NearestQuery, options: SearchOptions = {}): Promise<StreetHit[]> {
