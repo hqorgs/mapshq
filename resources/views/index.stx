@@ -158,7 +158,7 @@ const demoMessages = JSON.stringify(Object.fromEntries([
             <div class="hero-pane-body">
               @foreach(heroScene.leftLines as line)
                 @if(line.kind === 'prompt')
-                  <div class="term-row">
+                  <div class="term-row term-line" style="--delay: {{ line.delay }};">
                     <span class="term-prompt-mark" aria-hidden="true">$</span>
                     <span class="term-type" style="--delay: {{ line.delay }}; --steps: {{ line.steps }};">{!! line.html !!}</span>
                   </div>

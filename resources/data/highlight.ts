@@ -110,7 +110,7 @@ export function highlightCli(source: string): string {
       if (/^\s*#/.test(line))
         return `<span class="tok-com">${escapeHtml(line)}</span>`
 
-      const tokenPattern = /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|--?[A-Za-z0-9-]+|\$[A-Za-z_][A-Za-z0-9_]*|\b(?:curl|bun|bunx|npx|npm|pnpm|git|export|mapshq|jq)\b|\\$|\|)/g
+      const tokenPattern = /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|--?[A-Za-z0-9-]+|\$[A-Za-z_][A-Za-z0-9_]*|(?<![./-])\b(?:curl|bun|bunx|npx|npm|pnpm|git|export|mapshq|jq)\b(?![./-])|\\$|\|)/g
       let out = ''
       let lastIndex = 0
 

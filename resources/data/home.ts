@@ -281,38 +281,38 @@ export interface HeroScene {
 }
 
 const HERO_LEFT_RAW: Array<{ kind: HeroLine['kind'], text: string, delay: string, mode: 'cli' | 'ts' | 'plain' }> = [
-  { kind: 'prompt', text: 'curl api.mapshq.org/v1/suggest?q=1600+penn', delay: '0.2s', mode: 'cli' },
-  { kind: 'ok', text: '200 OK · 11ms · tier1+tier2 · rooftop', delay: '1.3s', mode: 'plain' },
-  { kind: 'info', text: '1600 Pennsylvania Ave NW, DC 20500', delay: '1.8s', mode: 'plain' },
-  { kind: 'prompt', text: `geocode('1600 Pennsylvania Ave NW')`, delay: '2.5s', mode: 'ts' },
-  { kind: 'ok', text: 'lat 38.8977 · lng -77.0365 · rel 0.97', delay: '3.6s', mode: 'plain' },
-  { kind: 'prompt', text: `route([origin, unionStation], 'drive')`, delay: '4.3s', mode: 'ts' },
-  { kind: 'ok', text: '2.9 km · 7 min · 4 steps · GeoJSON', delay: '5.4s', mode: 'plain' },
-  { kind: 'prompt', text: `styles.mapshq({ theme: 'dark', key })`, delay: '6.0s', mode: 'ts' },
-  { kind: 'dim', text: 'tiles.mapshq.org · 9ms · z15 vector', delay: '7.0s', mode: 'plain' },
-  { kind: 'badge', text: 'Ready: search + route + tiles live', delay: '7.6s', mode: 'plain' },
+  { kind: 'prompt', text: 'curl api.mapshq.org/v1/suggest?q=1600+penn', delay: '0.15s', mode: 'cli' },
+  { kind: 'ok', text: '200 OK · 11ms · tier1+tier2 · rooftop', delay: '0.85s', mode: 'plain' },
+  { kind: 'info', text: '1600 Pennsylvania Ave NW, DC 20500', delay: '1.15s', mode: 'plain' },
+  { kind: 'prompt', text: `geocode('1600 Pennsylvania Ave NW')`, delay: '1.5s', mode: 'ts' },
+  { kind: 'ok', text: 'lat 38.8977 · lng -77.0365 · rel 0.97', delay: '2.2s', mode: 'plain' },
+  { kind: 'prompt', text: `route([origin, unionStation], 'drive')`, delay: '2.6s', mode: 'ts' },
+  { kind: 'ok', text: '2.9 km · 7 min · 4 steps · GeoJSON', delay: '3.3s', mode: 'plain' },
+  { kind: 'prompt', text: `styles.mapshq({ theme: 'dark', key })`, delay: '3.65s', mode: 'ts' },
+  { kind: 'dim', text: 'tiles.mapshq.org · 9ms · z15 vector', delay: '4.25s', mode: 'plain' },
+  { kind: 'badge', text: 'Ready: search + route + tiles live', delay: '4.55s', mode: 'plain' },
 ]
 
 const HERO_GEOJSON_RAW: Array<{ text: string, delay: string }> = [
-  { text: '{"type":"Feature",', delay: '1.5s' },
-  { text: ' "geometry":{', delay: '1.9s' },
-  { text: '  "type":"Point",', delay: '2.3s' },
-  { text: '  "coordinates":[', delay: '3.2s' },
-  { text: '   -77.0365, 38.8977]},', delay: '3.6s' },
-  { text: ' "properties":{', delay: '4.5s' },
-  { text: '  "confidence":"rooftop",', delay: '5.0s' },
-  { text: '  "route_min":7,', delay: '5.5s' },
-  { text: '  "distance_km":2.9}}', delay: '5.9s' },
+  { text: '{"type":"Feature",', delay: '0.95s' },
+  { text: ' "geometry":{', delay: '1.2s' },
+  { text: '  "type":"Point",', delay: '1.45s' },
+  { text: '  "coordinates":[', delay: '1.9s' },
+  { text: '   -77.0365, 38.8977]},', delay: '2.25s' },
+  { text: ' "properties":{', delay: '2.85s' },
+  { text: '  "confidence":"rooftop",', delay: '3.15s' },
+  { text: '  "route_min":7,', delay: '3.45s' },
+  { text: '  "distance_km":2.9}}', delay: '3.75s' },
 ]
 
 const HERO_TILES_RAW: Array<{ text: string, delay: string }> = [
-  { text: 'GET /v1/suggest       11ms', delay: '1.4s' },
-  { text: 'GET /v1/search        14ms', delay: '3.5s' },
-  { text: 'GET /v1/directions    18ms', delay: '5.3s' },
-  { text: 'GET /v1/styles/dark    9ms', delay: '6.6s' },
-  { text: 'z15/9370/12534.mvt     6ms', delay: '7.0s' },
-  { text: 'Server-Timing: tier1=2.1ms', delay: '7.4s' },
-  { text: 'release: 2026-12 open-data', delay: '7.8s' },
+  { text: 'GET /v1/suggest       11ms', delay: '0.9s' },
+  { text: 'GET /v1/search        14ms', delay: '2.15s' },
+  { text: 'GET /v1/directions    18ms', delay: '3.25s' },
+  { text: 'GET /v1/styles/dark    9ms', delay: '3.95s' },
+  { text: 'z15/9370/12534.mvt     6ms', delay: '4.2s' },
+  { text: 'Server-Timing: tier1=2.1ms', delay: '4.45s' },
+  { text: 'release: 2026-12 open-data', delay: '4.7s' },
 ]
 
 export function heroSceneFor(tr: Translator): HeroScene {
@@ -351,19 +351,19 @@ export function heroSceneFor(tr: Translator): HeroScene {
         icon: 'i-hugeicons-arrow-turn-forward',
         instruction: tr.t('home.rex.phone_step_1'),
         distance: '350 m',
-        delay: '2.9s',
+        delay: '1.2s',
       },
       {
         icon: 'i-hugeicons-arrow-up-02',
         instruction: tr.t('home.rex.phone_step_2'),
         distance: '1.8 km',
-        delay: '4.7s',
+        delay: '2.0s',
       },
       {
         icon: 'i-hugeicons-location-check-01',
         instruction: tr.t('home.rex.phone_step_3'),
         distance: '2.9 km',
-        delay: '6.4s',
+        delay: '2.8s',
       },
     ],
   }
@@ -390,43 +390,60 @@ const TAB_SNIPPETS = {
 
 const geocoder = new GazetteerGeocoder({
   baseUrl: 'https://api.mapshq.org/v1',
-  headers: { 'X-MapsHQ-Key': process.env.MAPSHQ_KEY! },
+  headers: { 'X-MapsHQ-Key': key },
 })
 
-const [hit] = await geocoder.search('1600 Pennsylvania Ave NW', {
-  country: 'US',
-  limit: 1,
-})`,
+const [hit] = await geocoder.search(
+  '1600 Pennsylvania Ave NW',
+  { country: 'US', limit: 1 },
+)`,
     response: `{
   "results": [
     {
-      "text": "1600 Pennsylvania Avenue NW, Washington, DC 20500",
+      "text": "1600 Pennsylvania Ave NW, DC 20500",
       "center": { "lat": 38.8977, "lng": -77.0365 },
       "placeType": "address",
-      "properties": { "confidence": "rooftop", "source": "us-nad" }
+      "properties": {
+        "confidence": "rooftop",
+        "source": "us-nad"
+      }
     }
   ]
 }`,
   },
   autocomplete: {
-    code: `curl 'https://api.mapshq.org/v1/suggest?q=1600+penn&limit=5&session_token=3f0c2a9e' \\
+    code: `curl -G 'https://api.mapshq.org/v1/suggest' \\
+  --data-urlencode 'q=1600 penn' \\
+  -d 'limit=5' -d 'session_token=3f0c2a9e' \\
   -H 'X-MapsHQ-Key: mapshq_pk_...'
 
-# Complete the billed session on selection:
-curl 'https://api.mapshq.org/v1/retrieve/mhq:address:123456:1600?session_token=3f0c2a9e' \\
+# Complete the session on selection:
+curl 'https://api.mapshq.org/v1/retrieve/mhq:addr:1600' \\
   -H 'X-MapsHQ-Key: mapshq_pk_...'`,
     response: `{
-  "session": { "token": "3f0c2a9e", "billed": "1 session" },
-  "serverTiming": "parse=0.4, tier1=2.1, tier2=4.2, rank=1.8",
+  "session": {
+    "token": "3f0c2a9e",
+    "billed": "1 session"
+  },
+  "serverTiming": "parse=0.4, tier1=2.1, tier2=4.2",
   "results": [
-    { "text": "1600 Pennsylvania Avenue NW, Washington, DC 20500", "relevance": 0.97 }
+    {
+      "text": "1600 Pennsylvania Ave NW, DC 20500",
+      "relevance": 0.97
+    }
   ]
 }`,
   },
   routing: {
-    code: `const res = await fetch(
-  'https://api.mapshq.org/v1/directions?origin=-77.0365,38.8977&destination=-77.0063,38.8971&profile=driving',
-  { headers: { 'X-MapsHQ-Key': process.env.MAPSHQ_KEY! } },
+    code: `const params = new URLSearchParams({
+  origin: '-77.0365,38.8977',
+  destination: '-77.0063,38.8971',
+  profile: 'driving',
+})
+
+const res = await fetch(
+  \`https://api.mapshq.org/v1/directions?\${params}\`,
+  { headers: { 'X-MapsHQ-Key': key } },
 )
 const route = await res.json()`,
     response: `{
@@ -434,7 +451,13 @@ const route = await res.json()`,
     {
       "distanceMeters": 2910,
       "durationSeconds": 420,
-      "geometry": { "type": "LineString", "coordinates": [[-77.0365, 38.8977], [-77.0063, 38.8971]] }
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-77.0365, 38.8977],
+          [-77.0063, 38.8971]
+        ]
+      }
     }
   ]
 }`,
@@ -445,29 +468,37 @@ const route = await res.json()`,
 const map = new Map('map', {
   center: [38.8977, -77.0365],
   zoom: 15,
-  style: styles.mapshq({ key: 'mapshq_pk_...', theme: 'dark' }),
+  style: styles.mapshq({
+    key: 'mapshq_pk_...',
+    theme: 'dark',
+  }),
 })`,
     response: `{
   "tilejson": "3.0.0",
-  "tiles": ["https://tiles.mapshq.org/v1/{z}/{x}/{y}.mvt"],
-  "glyphs": "https://api.mapshq.org/v1/fonts/{fontstack}/{range}.pbf",
+  "tiles": [
+    "https://tiles.mapshq.org/v1/{z}/{x}/{y}.mvt"
+  ],
+  "glyphs": "https://api.mapshq.org/v1/fonts/{font}/{range}.pbf",
   "minzoom": 0,
   "maxzoom": 15
 }`,
   },
   coverage: {
-    code: `curl 'https://api.mapshq.org/v1/reverse?lat=52.5170&lng=13.3889' \\
+    code: `curl 'https://api.mapshq.org/v1/reverse?lat=52.517&lng=13.389' \\
   -H 'X-MapsHQ-Key: mapshq_pk_...'
 
-# Check country-level open data status:
-curl 'https://api.mapshq.org/v1/boundaries?lat=52.5170&lng=13.3889' \\
+# Inspect administrative boundaries at a point:
+curl 'https://api.mapshq.org/v1/boundaries?lat=52.517&lng=13.389' \\
   -H 'X-MapsHQ-Key: mapshq_pk_...'`,
     response: `{
   "results": [
     {
-      "text": "Unter den Linden 1, 10117 Berlin, Germany",
+      "text": "Unter den Linden 1, 10117 Berlin",
       "placeType": "address",
-      "properties": { "country_code": "de", "confidence": "rooftop" }
+      "properties": {
+        "country_code": "de",
+        "confidence": "rooftop"
+      }
     }
   ]
 }`,

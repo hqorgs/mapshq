@@ -793,12 +793,12 @@ body[data-home-bento='true'] #main {
 .phone-route-stroke {
   stroke-dasharray: 220;
   stroke-dashoffset: 220;
-  animation: hb-route-draw 2.4s cubic-bezier(0.22, 1, 0.36, 1) 4.1s both;
+  animation: hb-route-draw 1.8s cubic-bezier(0.22, 1, 0.36, 1) 1.35s both;
 }
 
 .phone-pin-pulse {
   transform-origin: center;
-  animation: hb-pin-fade 0.5s ease 3.6s both;
+  animation: hb-pin-fade 0.45s ease 1.1s both;
 }
 
 .phone-steps {
@@ -889,9 +889,9 @@ body[data-home-bento='true'] #main {
   display: inline-block;
   clip-path: inset(0 100% 0 0);
   animation-name: hb-type;
-  animation-duration: 0.95s;
+  animation-duration: 0.65s;
   animation-timing-function: steps(var(--steps, 32), end);
-  animation-delay: var(--delay, 0.2s);
+  animation-delay: var(--delay, 0.15s);
   animation-fill-mode: forwards;
 }
 
@@ -1409,6 +1409,11 @@ body[data-home-bento='true'] #main {
   .home-hero-grid {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+
+  /* The sticky site-header already shows the MapsHQ mark on mobile viewports. */
+  .hero-brand {
+    display: none;
   }
 
   .hero-card--desktop {
