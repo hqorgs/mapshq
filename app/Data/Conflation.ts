@@ -287,6 +287,17 @@ ${CONFLATED_ORDER}
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
 }
 
+/**
+ * Every staged row is in the conflated file once: a duplicate is marked and not left out, and each
+ * join finds one match at most. One that found more once gave the United States 126 million rows too
+ * many, unnoticed for hours of the build.
+ */
+export async function assertEveryRowOnce(country: string, file: string, staged: number): Promise<void> {
+  const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM read_parquet(${quoteSql(file)})`))
+  if (Number(row!.n) !== staged)
+    throw new Error(`${country}: ${staged} rows were staged and ${row!.n} conflated; a join lost rows or repeated them`)
+}
+
 export interface PairCount { kept: string, removed: string, rows: number }
 
 export interface ConflateReport {
@@ -476,6 +487,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
         renameSync(filledTmp, tmp)
       }
     }
+    await assertEveryRowOnce(country, tmp, order.reduce((sum, slug) => sum + Number(perSource.find(s => s.slug === slug)!.rows), 0))
     renameSync(keysTmp, keysOut)
     renameSync(tmp, out)
   }
