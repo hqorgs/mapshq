@@ -125,6 +125,8 @@ WITH source AS (
         WHEN court.name <> '' THEN court.name
         WHEN parted.name <> '' AND regexp_extract(trim(number), '^\d+')::INTEGER BETWEEN list_min(part_numbers) AND list_max(part_numbers) THEN parted.name
         WHEN country = 'RS' AND trim(street) ILIKE 'naziv ulice nije upisan' THEN NULL
+        -- `Vuorlahdentie rak 2`: a building of the plot, 205 streets (#430).
+        WHEN country = 'FI' AND nullif(trim(number), '') IS NOT NULL AND regexp_matches(trim(street), '\p{L}{4,} rak\.? ?\d+$', 'i') THEN regexp_replace(trim(street), ' rak\.? ?\d+$', '', 'i')
         WHEN village.name <> '' THEN CASE WHEN regexp_matches(village.part, '^(rue|voie|route|chemin|allée|impasse|place|avenue|résidence|lotissement|hameau)\b', 'i') THEN village.name || ' - ' || village.part ELSE village.name END
         WHEN country IN ('PL', 'FR', 'IT', 'PT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|lotissement|square|passage|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione|rua|avenida|travessa|largo|praceta|praça|bairro|beco|estrada)$', 'i')
           AND lower(split_part(trim(street), ' ', 1)) = lower(split_part(trim(street), ' ', 2)) AND split_part(trim(street), ' ', 3) <> ''
