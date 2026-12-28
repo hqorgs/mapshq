@@ -196,7 +196,9 @@ The release's manifest, the release gate and publication to the artifacts bucket
 - **Missing postcodes.** Italy's and Serbia's registers give no postcode, and half of Germany's none
   either. Last of all, when keys and duplicates are settled, such an address takes the one code its town
   has in GeoNames' postal file, if most of its three nearest businesses give the same one. In a town with
-  several codes all three have to agree, and in Greece, which has no such file, everywhere (#387). Every other address stays without one
+  several codes all three have to agree, and in Greece, which has no such file, everywhere (#387). A code GeoNames does not list for a
+  town is one of it all the same when ten of its businesses give it, and a tenth of them all: half of
+  Bitterfeld-Wolfen lies in 06749 (#378). Every other address stays without one
   (`app/Data/MissingPostcodes.ts`, #348). Estonia's codes are of single streets and houses, and its
   register publishes them in a file of their own: an address takes the code of the entry it stands on,
   of the one with its name in its village, or the one its three nearest entries share

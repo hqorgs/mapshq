@@ -26,7 +26,7 @@ function idOf(name: string, held = false): string {
 }
 
 interface House { street: string, number: string, town: string | null, lat: number, lon: number, postcode?: string }
-interface Shop { code: string, lat: number, lon: number, dataset?: string, held?: boolean }
+interface Shop { code: string, town?: string, lat: number, lon: number, dataset?: string, held?: boolean }
 
 describe('postcodes for registers without them (#348)', () => {
   let dir = ''
@@ -42,7 +42,7 @@ describe('postcodes for registers without them (#348)', () => {
     mkdirSync(cacheDir, { recursive: true })
     const places = join(dir, name, 'places.parquet')
     const rows = shops.map((shop, i) => `(${[
-      `'${idOf(`${name}${i}-`, shop.held)}'`, `[{'postcode': '${shop.code}', 'country': '${country}'}]`, `[{'dataset': '${shop.dataset ?? 'meta'}'}]`,
+      `'${idOf(`${name}${i}-`, shop.held)}'`, `[{'postcode': '${shop.code}', 'locality': ${lit(shop.town ?? null)}, 'country': '${country}'}]`, `[{'dataset': '${shop.dataset ?? 'meta'}'}]`,
       `{'xmin': ${shop.lon}::DOUBLE, 'xmax': ${shop.lon}::DOUBLE, 'ymin': ${shop.lat}::DOUBLE, 'ymax': ${shop.lat}::DOUBLE}`,
     ].join(', ')})`)
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${rows.join(', ')}) t(id, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
@@ -103,6 +103,25 @@ describe('postcodes for registers without them (#348)', () => {
     expect(after.keys).toEqual(before.keys)
     expect(before.report.postcodes).toBeUndefined()
     expect(after.report.postcodes).toEqual({ missing: 8, filled: 3, byTown: 2, byBusinesses: 1, disagreeing: 2, checked: 1, right: 0 })
+  })
+
+  it('takes a code the list lacks for one of the town\'s, where enough of its businesses give it (#378)', async () => {
+    const codes = [code('DE', '06731', 'Bitterfeld-Wolfen', 51.62, 12.32), code('DE', '06749', 'Bitterfeld', 51.62, 12.33)]
+    const houses: House[] = [
+      { street: 'Saarstraße', number: '16', town: 'Bitterfeld-Wolfen, Stadt', lat: 51.62, lon: 12.33 },
+      { street: 'Thalheimer Straße', number: '1', town: 'Bitterfeld-Wolfen, Stadt', lat: 51.66, lon: 12.3 },
+    ]
+    const filled = async (name: string, elsewhere: number): Promise<Array<string | null>> => {
+      const town = 'Bitterfeld-Wolfen'
+      const shops: Shop[] = [
+        ...around(51.62, 12.33, ['06749', '06749', '06749']).map(shop => ({ ...shop, town })), ...around(51.66, 12.3, ['06731', '06731', '06731']).map(shop => ({ ...shop, town })),
+        ...Array.from({ length: elsewhere }, (_, i) => ({ code: '06749', town, lat: 51.63 + i * 0.001, lon: 12.36 })),
+      ]
+      return (await conflate(name, 'DE', houses, await files(name, 'DE', codes, shops))).rows.map(row => row.postcode)
+    }
+    expect(await filled('said', 7)).toEqual(['06749', '06731'])
+    // Nine places with that code could be the next town's.
+    expect(await filled('hardly-said', 6)).toEqual([null, '06731'])
   })
 
   it('leaves out Foursquare\'s records, those of the accuracy run, and a code far from its town', async () => {
