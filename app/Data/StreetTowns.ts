@@ -276,7 +276,7 @@ export function placesOfTowns(
   }
   for (const { town, forms } of unknown) {
     // One of the towns just added, in another region's spelling.
-    if (called(town, forms).length || isDivision(town.country, town.region, forms[0]!))
+    if (called(town, forms).length || isDivision(town.country, town.region, town.town))
       continue
     const near = index.near(town.country, town)
     // `St George City` is St. George, and `Trušelių k.` Trušeliai.
