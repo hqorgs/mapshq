@@ -123,6 +123,15 @@ describe('the key businesses and registers are joined by (#408)', () => {
     ['EE', 'Pikk', 'Pikk tänav'],
     ['EE', 'J. Vilmsi tn', 'Jüri Vilmsi tänav'],
     ['EE', 'C. R. Jakobsoni tn', 'Carl Robert Jakobsoni tn'],
+    ['PH', 'Kalye Mabini', 'Mabini Street'],
+    ['PH', 'Calle Mabini', 'A. Mabini St'],
+    ['PH', 'Gen. Luna St', 'General Luna Street'],
+    ['PH', 'Sto. Niño St', 'Santo Niño Street'],
+    ['PH', 'Sta. Rosa St', 'Santa Rosa Street'],
+    ['PH', 'J.P. Rizal Ave', 'Jose Rizal Avenue'],
+    ['PH', 'Sen. Gil Puyat Ave', 'Gil Puyat Avenue'],
+    ['PH', 'Dr. A. Santos Ave', 'Santos Avenue'],
+    ['PH', '5th Avenue', '5 Ave'],
   ])('%s: %s is %s', (country, business, register) => {
     expect(looseStreetKey(country, business)).toBe(looseStreetKey(country, register))
   })
@@ -165,6 +174,11 @@ describe('the key businesses and registers are joined by (#408)', () => {
     ['MT', 'Triq il-Kavetta', 'Triq il-Mullet'],
     ['EE', 'Pikk tn', 'Pikk tee'],
     ['EE', 'Suur-Karja', 'Väike-Karja'],
+    ['PH', 'Ayala Avenue', 'Ayala Street'],
+    ['PH', '5th Avenue', '6th Avenue'],
+    ['PH', 'North Avenue', 'South Avenue'],
+    ['PH', 'A Street', 'B Street'],
+    ['PH', 'San Pedro St', 'Santa Cruz St'],
   ])('%s: %s is not %s', (country, one, other) => {
     expect(looseStreetKey(country, one)).not.toBe(looseStreetKey(country, other))
   })

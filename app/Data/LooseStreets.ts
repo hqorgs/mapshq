@@ -221,6 +221,15 @@ const RULES: Readonly<Record<string, Rules>> = {
     forms: forms(['san: st saint santa santu']),
     reads: street => street.replace(/\s+(?:street|str|st)\.?$/i, ''),
   },
+  // English, Tagalog and Spanish side by side: `Kalye Mabini` is Mabini Street, `Gen. Luna St` General Luna Street (#406).
+  PH: {
+    dropped: words('de del dela la las los el ng sa cor general president senator governor colonel captain doctor dr dra engr engineer atty attorney fr sr jr'),
+    forms: forms(['st: kalye calle', 'north: n', 'south: s', 'east: e', 'west: w']),
+    anyOrder: 'all',
+    reads: street => street.replace(/(\p{L})['’`]s\b/giu, (_, last: string) => /s/i.test(last) ? last : `${last}s`),
+    spells: word => word.replace(/^(\d+)(?:st|nd|rd|th)$/, '$1'),
+    firstNames: new Set(),
+  },
 }
 
 /** How Italians shorten the kind of street a name opens with: `V. Aurelia`, `V.le Roma`, `P.zza Garibaldi`. */

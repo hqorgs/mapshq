@@ -458,6 +458,11 @@ const checks: Check[] = [
   [374, 'maple avenue vienna va', 'us', /^Maple Ave[^,]*, Vienna\b(?! Town)/],
   [413, 'avenida da liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
   [413, 'avenida liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
+  [363, 'Via Carlo Alberto 133 Canicattì', 'it', /^Viale Carlo Alberto 133, 92024 Canicattì/i],
+  [406, 'ayala avenue makati', 'ph', /Ayala Ave.*Makati/i],
+  [406, 'quezon avenue quezon city', 'ph', /Quezon Ave.*Quezon City/i],
+  [406, 'osmeña boulevard cebu city', 'ph', /Osme[nñ]a Blvd.*Cebu/i],
+  [406, 'j.p. laurel avenue davao city', 'ph', /Laurel Ave.*Davao/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [
