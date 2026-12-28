@@ -917,6 +917,40 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('85653 aying'))[0]).toBe('mhq:place:9302')
   })
 
+  describe('streets by another name (#411)', () => {
+    const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, region: string[], postcodes: string[] = []) => {
+      const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region, postcodes, importance: 400_000, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const first = async (documents: ReturnType<typeof doc>[], q: string, country: string) => {
+      const index = new MemoryStreetIndex()
+      await index.createRelease('named')
+      await index.import('named', documents)
+      await index.activate('named')
+      return (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    }
+
+    it('finds the first of May at the postcode typed, however the register writes the day', async () => {
+      const days = ['Rua 1 de Maio', 'Rua 1º de Maio', 'Rua Primeiro de Maio']
+      for (const own of days) {
+        for (const elsewhere of days) {
+          const documents = [doc('1', 'street', 'PT', own, 'Rio de Moinhos', ['evora'], ['7150321']), ...['Lisboa', 'Porto', 'Braga', 'Faro', 'Sintra', 'Loures'].map((town, i) => doc(`2${i}`, 'street', 'PT', elsewhere, town, [], [`130047${i}`]))]
+          for (const typed of days)
+            expect([own, elsewhere, typed, await first(documents, `${typed}, 7150-321`, 'PT')]).toEqual([own, elsewhere, typed, 'mhq:street:1'])
+        }
+      }
+    })
+
+    it('puts a street without a type before the hamlet of the same name in its town', async () => {
+      const documents = [doc('1', 'place', 'LI', 'Runkels', 'Runkels', ['triesen']), doc('2', 'street', 'LI', 'Runkels', 'Triesen', ['oberland'], ['9495']), doc('3', 'street', 'LI', 'Landstrasse', 'Triesen', ['oberland'], ['9495'])]
+      expect(await first(documents, 'Runkels, Triesen', 'LI')).toBe('mhq:street:2')
+      expect(await first(documents, 'Landstrasse, Triesen', 'LI')).toBe('mhq:street:3')
+      // Without a street there, the hamlet is meant.
+      expect(await first(documents.filter(({ id }) => id !== '2'), 'Runkels, Triesen', 'LI')).toBe('mhq:place:1')
+    })
+  })
+
   it('portimão fa: a place and the first letters of its region before the streets that have both words (#411)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, region: string[], importance = kind === 'place' ? 400_000 : 500_000) => {

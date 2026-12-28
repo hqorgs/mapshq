@@ -887,8 +887,13 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   // The town begun or misspelt, where none is called what was typed.
   const meant = isPlaceName || hasNumber ? undefined : townMeant(queryText, words, candidates, unfinished)
   const isTop = (doc: StreetHit['document']): boolean => isBeforeRegion(doc) || !!meant?.fits(doc)
+  // `runkels triesen` is the street Runkels in Triesen before the part of Triesen around it: Liechtenstein's streets have no type (#411).
+  const isStreetAndTown = candidates.some((candidate) => {
+    const { kind, name, locality } = candidate.hit.document
+    return kind === 'street' && locality.some(town => town !== name && queryText === `${name} ${town}`)
+  })
   /** Whether a place is all the query says, with its region begun or not: `mertola be` is Mértola in Beja, not Rua Mértola in a village there (#413). */
-  const isAllOfPlace = (doc: StreetHit['document']): boolean => !!meant?.fits(doc) || isTownTyped(doc) || (!isPlaceName && isBeforeRegion(doc))
+  const isAllOfPlace = (doc: StreetHit['document']): boolean => !!meant?.fits(doc) || isTownTyped(doc) || (!isPlaceName && !isStreetAndTown && isBeforeRegion(doc))
   const towns = isPlaceName || meant ? candidates.map(({ hit }) => hit.document).filter(isTop) : []
   const townNames = meant ? [...new Set(towns.flatMap(allNames))] : [queryText]
   /**
