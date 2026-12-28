@@ -55,7 +55,7 @@ import { HELD_OUT } from './bench/recall'
 import { profileFor } from '../Search/profiles'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
-import { looseStreetKey } from './LooseStreets'
+import { looseAmericanKey, looseStreetKey } from './LooseStreets'
 import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
 import { assertCountry, quoteSql, sha256File } from './Staging'
@@ -142,7 +142,7 @@ const NUMBER_FIRST = String.raw`(?i)(?:^|[,;] ?)(\d{1,6}(?: ?(?:bis|ter|quater)\
 /** `Hauptstraße 12 a`, `Via Roma, 12`, `Calle Mayor nº 5, bajo`, `Straße des 17. Juni 135`, `Av. 29 de Agosto 20 Lj 4`: the number after it. Portugal's ground floor, `3 r/c`, is cut off before. */
 const NUMBER_LAST = String.raw`(?i)^([^,;]*?[^\d,;\s])[\s,]+(?:nr\.? ?|n[.\x{b0}\x{ba}o]{0,2} ?)?(\d{1,5}(?: ?[a-z]\b)?)\.?(?:\s*[,;/(\-\x{2013}&+].*|[ ](?:(?:lj|loja|lote|lt|sl|sala|bloco|bloque|bl|piso|andar|local|bajos?|planta|puerta|pta|interno|int|scala|esc|esq|dto|apto?|nave|oficina|cave|lokal|lok)\b|[eya] \d).*)?$`
 /** What follows the street in North America: `Main St Ste 400`, `5th Ave # 12`. */
-const UNIT_AFTER = String.raw`(?i)[ ](?:#|(?:ste|suite|unit|apt|fl|floor|rm|room|bldg|building|lot|spc|space|trlr)\b).*$`
+const UNIT_AFTER = String.raw`(?i)[ ](?:#|(?:ste|suite|unit|apt|fl|floor|rm|room|bldg|building|lot|spc|space|trlr)\b|(?:office|pmb|un|bureau|bur) ?#?\d).*$`
 
 /**
  * Writes the number, street and point of every business of `country` with both.
@@ -253,8 +253,10 @@ export function readBusinessReport(buildDir: string, country: string): BusinessH
 
 /** The match key of a street name in `country`: the search's own fold, so both sources' spellings meet. */
 function streetMatcher(country: string): (street: string) => string {
-  if (country === 'US')
-    return usStreetMatcher()
+  if (country === 'US') {
+    const key = usStreetMatcher()
+    return street => looseAmericanKey(key(street))
+  }
   return street => looseStreetKey(country, street)
 }
 
