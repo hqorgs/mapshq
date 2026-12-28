@@ -11,7 +11,9 @@
  */
 
 import type { StreetDocument } from '../../Search/StreetIndex'
+import { canonicalText, placeNameForms } from '../../Search/CountryProfile'
 import { foldText } from '../../Search/normalize'
+import phProfile from '../../Search/profiles/ph'
 import { streetIdOfKey } from '../StreetKey'
 
 export const PSGC_SOURCE_SLUG = 'psgc-ph'
@@ -77,6 +79,22 @@ export const PH_REGIONS: readonly PsgcRegion[] = [
 
 const REGION_BY_CODE = new Map(PH_REGIONS.map(r => [r.code, r]))
 
+/** Folded city name -> everyday aliases from `phProfile.townNames` (`quezon city` -> `['qc']`, `makati` -> `['makati city']`). */
+const PH_CITY_ALIASES: ReadonlyMap<string, readonly string[]> = (() => {
+  const byCity = new Map<string, Set<string>>()
+  const link = (a: string, b: string): void => {
+    if (!a || !b || a === b) return
+    let set = byCity.get(a)
+    if (!set) byCity.set(a, set = new Set())
+    set.add(b)
+  }
+  for (const [alias, canonical] of phProfile.townNames) {
+    link(canonical, alias)
+    link(alias, canonical)
+  }
+  return new Map([...byCity.entries()].map(([k, v]) => [k, [...v]]))
+})()
+
 /** All 17 local government units of Metro Manila (NCR) with primary PSGC prefixes and postcodes. */
 export const NCR_LGUS: ReadonlyArray<{ psgcPrefix: string, name: string, aliases: readonly string[], postcode: string, lat: number, lng: number }> = [
   { psgcPrefix: '13806', name: 'Manila', aliases: ['City of Manila', 'Maynila'], postcode: '1000', lat: 14.5995, lng: 120.9842 },
@@ -141,7 +159,7 @@ export function normalizeBarangayName(raw: string): { bare: string, display: str
   const cleaned = raw
     .trim()
     .replace(/^(?:barangay|brgy\.?|bgy\.?)\s+/i, '')
-    .replace(/\bPob\.?(?=\s|$)/gi, 'Poblacion')
+    .replace(/\bPob\.?(?=$|[\s),;/])/gi, 'Poblacion')
     .replace(/\s+/g, ' ')
     .trim()
   return {
@@ -201,24 +219,37 @@ export function psgcBarangayDocument(unit: PsgcUnit, source = PSGC_SOURCE_SLUG):
   const foldedBare = foldText(bare)
   if (!foldedBare)
     return null
+  // Canonicalize PSA abbreviations (`Sta. Cruz` -> `santa cruz`, `Sto. Niño` -> `santo nino`)
+  // so barangay docs match queries canonicalized by `phProfile`.
+  const canonicalBare = canonicalText(bare, phProfile) || foldedBare
   const city = unit.city ?? ''
   const province = unit.province ?? ''
   const key = `PH|${foldText(province)}|${foldText(city)}|brgy ${foldedBare}|${unit.code}`
+  const canonicalName = `brgy ${canonicalBare}`
   const nameAlt = new Set<string>([
+    canonicalBare,
+    `barangay ${canonicalBare}`,
+    `bgy ${canonicalBare}`,
     foldedBare,
     `barangay ${foldedBare}`,
     `bgy ${foldedBare}`,
     `brgy ${foldedBare}`,
   ])
-  if (foldedBare.startsWith('poblacion')) {
-    nameAlt.add(foldedBare.replace(/^poblacion/, 'pob'))
-    nameAlt.add(`brgy ${foldedBare.replace(/^poblacion/, 'pob')}`)
-    nameAlt.add(`bgy ${foldedBare.replace(/^poblacion/, 'pob')}`)
+  if (canonicalBare.startsWith('poblacion')) {
+    nameAlt.add(canonicalBare.replace(/^poblacion/, 'pob'))
+    nameAlt.add(`brgy ${canonicalBare.replace(/^poblacion/, 'pob')}`)
+    nameAlt.add(`bgy ${canonicalBare.replace(/^poblacion/, 'pob')}`)
   }
-  const canonicalName = `brgy ${foldedBare}`
   nameAlt.delete(canonicalName)
-  const locality = [foldText(city), canonicalName, foldedBare].filter(Boolean)
-  const region = [foldText(province), unit.region ? foldText(unit.region) : ''].filter(Boolean)
+  const foldedCity = foldText(city)
+  const cityForms = city ? [...placeNameForms(city, phProfile), ...(PH_CITY_ALIASES.get(foldedCity) ?? [])] : []
+  const locality = [foldedCity, ...cityForms, canonicalName, canonicalBare, foldedBare].filter(Boolean)
+  const regionEntry = REGION_BY_CODE.get(unit.regionCode)
+  const region = [
+    foldText(province),
+    unit.region ? foldText(unit.region) : '',
+    ...(regionEntry ? [foldText(regionEntry.name), ...regionEntry.aliases.map(foldText)] : []),
+  ].filter(Boolean)
   return {
     id: streetIdOfKey(key).toString(),
     kind: 'place',

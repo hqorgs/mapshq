@@ -90,7 +90,11 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
   it('disambiguates identical barangay names across Makati, Cebu City, Davao City, and Bohol', async () => {
     const cases: Array<[string, string]> = [
       ['Brgy. Poblacion, Makati', 'Brgy. Poblacion, Makati'],
+      ['Brgy. Poblacion, Makati City', 'Brgy. Poblacion, Makati'],
       ['Bgy. Pob., Makati, NCR', 'Brgy. Poblacion, Makati'],
+      ['Brgy. Loyola Heights, QC', 'Brgy. Loyola Heights, Quezon City'],
+      ['Brgy. Sta. Cruz, Manila', 'Brgy. Sta. Cruz, Manila'],
+      ['Brgy. Santa Cruz, Manila', 'Brgy. Sta. Cruz, Manila'],
       ['Barangay Poblacion, Cebu City', 'Brgy. Poblacion, Cebu City'],
       ['Brgy. Poblacion, Davao City', 'Brgy. Poblacion, Davao City'],
       ['Brgy. Poblacion, Tagbilaran, Bohol', 'Brgy. Poblacion, Tagbilaran'],

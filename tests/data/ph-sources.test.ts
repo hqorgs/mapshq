@@ -38,6 +38,7 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
 
   it('normalizes barangay names and builds disambiguated Tier 1 barangay documents', () => {
     expect(normalizeBarangayName('Barangay Pob.')).toEqual({ bare: 'Poblacion', display: 'Brgy. Poblacion' })
+    expect(normalizeBarangayName('San Jose (Pob.)')).toEqual({ bare: 'San Jose (Poblacion)', display: 'Brgy. San Jose (Poblacion)' })
     expect(normalizeBarangayName('Brgy. San Lorenzo')).toEqual({ bare: 'San Lorenzo', display: 'Brgy. San Lorenzo' })
     expect(normalizeBarangayName('Bgy. BF Homes')).toEqual({ bare: 'BF Homes', display: 'Brgy. BF Homes' })
 
@@ -74,8 +75,26 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(docMakati.name_alt).toContain('barangay poblacion')
     expect(docMakati.name_alt).toContain('bgy poblacion')
     expect(docMakati.name_alt).toContain('brgy pob')
+    expect(docMakati.locality).toContain('makati city')
+    expect(docCebu.locality).toContain('cebu')
+    expect(docCebu.region).toContain('central visayas')
     expect(docMakati.display).toMatchObject({ locality: 'Brgy. Poblacion', district: 'Makati', region: 'Metro Manila', postcode: '1210' })
     expect(docCebu.display).toMatchObject({ locality: 'Brgy. Poblacion', district: 'Cebu City', region: 'Cebu', postcode: '6000' })
+
+    // PSA `Sta.` / `Sto.` barangay abbreviations canonicalize to match PH query forms and keep raw forms in `name_alt`.
+    const staCruz = psgcBarangayDocument(parsePsgcRow({
+      code: '1381300099',
+      name: 'Barangay Sta. Cruz',
+      geographicLevel: 'Bgy',
+      city: 'Quezon City',
+      postcode: '1104',
+      lat: 14.6295,
+      lng: 121.0226,
+      population: 15_000,
+    })!)!
+    expect(staCruz.name).toBe('brgy santa cruz')
+    expect(staCruz.name_alt).toEqual(expect.arrayContaining(['santa cruz', 'brgy sta cruz', 'sta cruz']))
+    expect(staCruz.locality).toEqual(expect.arrayContaining(['quezon city', 'qc']))
   })
 
   it('parses Overture PH business street lines and normalizes Philippine city aliases', () => {
