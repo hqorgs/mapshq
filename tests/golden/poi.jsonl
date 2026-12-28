@@ -79,3 +79,6 @@
 {"q":"kolossi castle","class":"clean","country":"CY","countries":["CY"],"types":["poi"],"expectText":"Kolossi Castle","maxRank":3}
 {"q":"upper barrakka gardens","class":"clean","country":"MT","countries":["MT"],"types":["poi"],"expectText":"Upper Barrakka Garden","maxRank":3}
 {"q":"fort st elmo","class":"clean","country":"MT","countries":["MT"],"types":["poi"],"expectText":"Fort St Elmo","maxRank":3}
+{"q":"rizal park","class":"clean","country":"PH","countries":["PH"],"types":["poi"],"expectText":"Rizal Park","maxRank":3}
+{"q":"intramuros","class":"clean","country":"PH","countries":["PH"],"types":["poi"],"expectText":"Intramuros","maxRank":3}
+{"q":"magellans cross","class":"clean","country":"PH","countries":["PH"],"types":["poi"],"expectText":"Magellan's Cross","maxRank":3}
