@@ -123,6 +123,7 @@ describe('a direction or a type the register leaves out (#371)', () => {
     expect(at('virgo willis tx', '77318')).toEqual([])
     expect(at('virgo dr willis tx', undefined)).toEqual(['virgo willis tx'])
     expect(at('virgo dr tx', undefined)).toEqual([])
+    expect(at('state hwy 32 ste genevieve', '22006')).toEqual([])
     expect(at('rue de la paix paris', '75002', 'FR')).toEqual([])
     const { lacks } = otherTypes(['n', 'main', 'st', 'salem'], '97301', 'US')[0]!
     const southeast = otherTypes(['pennsylvania', 'st', 'se', 'washington'], undefined, 'US')[0]!

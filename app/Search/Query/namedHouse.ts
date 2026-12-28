@@ -81,7 +81,7 @@ export function villageHouses(words: readonly string[], reading: Hypothesis): Hy
   if (!reading.houseNumber?.number || words.length < 2)
     return []
   const tails = Array.from({ length: Math.min(MAX_VILLAGE_WORDS, words.length - 1) }, (_, n) => words.slice(-n - 1).join(' ')).toReversed()
-  return [...new Set([...wholeTowns(words, reading.country), ...tails])].map(village => ({
+  return [...new Set([...wholeTowns(words, reading.country), ...tails])].filter(village => !/^\d/.test(village)).map(village => ({
     ...reading,
     reason: 'village-house' as const,
     words: [village, ...(reading.postcodeWord ? [reading.postcodeWord] : [])].join(' '),

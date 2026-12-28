@@ -724,5 +724,12 @@ export function placeNameForms(raw: string, profile: CountryProfile | undefined)
     if (i === words.length - 1 || !profile.streetTypes.has(word)) return word
     return [...profile.words].find(([long, short]) => short === word && long !== word)?.[0] ?? word
   }).join(' ')
-  return written === folded ? nameForms(raw, profile) : [...new Set([...nameForms(written, profile), folded])]
+  const base = written === folded ? nameForms(raw, profile) : [...new Set([...nameForms(written, profile), folded])]
+  // `Sainte Genevieve` and `Sault Ste. Marie` are written with both `Ste` and `Sainte` in English (#411).
+  if (profile.languages.includes('en') && words.length > 1) {
+    const swapped = words.map((word, i) => i < words.length - 1 ? (word === 'sainte' ? 'ste' : word === 'ste' ? 'sainte' : word) : word).join(' ')
+    if (swapped !== folded)
+      return [...new Set([...base, swapped])]
+  }
+  return base
 }

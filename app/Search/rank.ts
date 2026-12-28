@@ -471,6 +471,9 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   if (doc.kind === 'place') {
     if (names.some(n => nameInQuery(words, n)))
       return 1
+    // `Ste Genevieve` names Sainte Genevieve as much as the word written out does (#411).
+    if (doc.country && names.some(n => nameInQuery(spelledAsNamed(words, n, doc.country!) ?? [], n)))
+      return 1
     // One word of several: `salir do poro` is Salir do Porto before Salir de Matos.
     if (names.some(n => n.includes(' ') && nameInQuery(spelledAs(words, n) ?? [], n)))
       return MISSPELLED
@@ -501,6 +504,7 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   const ends = (text: string): boolean => names.some(n => text === n || text.endsWith(` ${n}`))
   const nameEndsQuery = ends(words.join(' ')) || ends(indexSpelling(words, doc.country).join(' '))
   const named = (town: string): boolean => phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
+    || (!!doc.country && phraseInQuery(spelledAsNamed(words, town, doc.country) ?? [], town, nameEndsQuery ? words.length : 0))
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]

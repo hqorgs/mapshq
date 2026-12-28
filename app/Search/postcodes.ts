@@ -14,7 +14,7 @@ import type { ResultCandidate } from './format'
 import type { GeocodingResult } from './types'
 import type { LatLng, StreetDocument, StreetIndex } from './StreetIndex'
 import { canonicalPostcode, postcodeArea, postcodeId, postcodeLevel } from '../Data/Postcodes'
-import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
+import { compactPostcode, POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
@@ -44,7 +44,8 @@ export interface PostcodeInput {
   unit: boolean
 }
 
-const alnum = (raw: string): string => raw.replace(/[^0-9a-z]/gi, '').toLowerCase()
+/** Only the letters and digits, of every script: without the Greek ones, `Μενελάου, 185 43 Πειραιάς` is the postcode 18543. */
+const alnum = compactPostcode
 
 /**
  * How `raw` reads as a postcode of `country`: a full code (a unit where the

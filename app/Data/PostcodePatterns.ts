@@ -153,9 +153,9 @@ export const POSTCODE_PATTERNS: Readonly<Record<string, PostcodePattern>> = {
   SE: digits(5, { first: '[1-9]', split: 3, prefixes: ['s', 'se'], example: '111 52' }),
   HU: digits(4, { first: '[1-9]', prefixes: ['h', 'hu'], example: '1061' }),
   RO: digits(6, { prefixes: ['ro'], example: '030031' }),
-  GR: digits(5, { first: '[1-8]', split: 3, prefixes: ['gr'], example: '106 71' }),
+  GR: digits(5, { first: '[1-8]', split: 3, prefixes: ['gr', 'tk'], example: '106 71' }),
   BG: digits(4, { first: '[1-9]', prefixes: ['bg'], example: '1000' }),
-  CY: digits(4, { first: '[1-9]', prefixes: ['cy'], example: '1010' }),
+  CY: digits(4, { first: '[1-9]', prefixes: ['cy', 'tk'], example: '1010' }),
   MT: {
     full: /^[a-z]{3}\d{4}$/,
     // Three letters alone are the start of a town as often as of a code.

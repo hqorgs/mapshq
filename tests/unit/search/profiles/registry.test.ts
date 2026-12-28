@@ -17,6 +17,9 @@ describe('the spellings of a town\'s name (#266)', () => {
     expect(placeNameForms('St Charles', us)).toEqual(['st charles', 'saint charles'])
     expect(placeNameForms('Port St Lucie', us)).toEqual(['port st lucie', 'port saint lucie'])
     expect(placeNameForms('Dr Phillips', us)).toEqual(['dr phillips', 'doctor phillips'])
+    expect(placeNameForms('Sainte Genevieve', us)).toEqual(['sainte genevieve', 'ste genevieve'])
+    expect(placeNameForms('Ste. Genevieve', us)).toEqual(['ste genevieve', 'sainte genevieve'])
+    expect(placeNameForms('Sault Ste. Marie', us)).toEqual(['sault ste marie', 'sault sainte marie'])
   })
 
   it('leads with the form a search asks for, however the town is written', () => {
