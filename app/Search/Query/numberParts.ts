@@ -88,7 +88,8 @@ function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile)
         return undefined
       }
       for (let length = Math.min(4, tokens.length - at); length > 0; length--) {
-        const text = tokens.slice(at, at + length).map(next => next.text).join(' ')
+        // `Mz-49 Lt-409` has the same words.
+        const text = tokens.slice(at, at + length).map(next => next.text.replace(/^([a-z]+)-(?=\d)/, '$1 ')).join(' ')
         if (LOT.test(text))
           return { length, text: lotForm(text) }
       }
@@ -169,6 +170,32 @@ export function dropNumberSign(query: TokenizedQuery, profile: CountryProfile): 
   if (texts.some((text, i) => /^\d/.test(text) && i !== own && !isDateNumber(texts, i, profile)))
     return query
   return { ...query, tokens: tokens.toSpliced(at, 1).map((token, index) => ({ ...token, index })) }
+}
+
+/** `N2676`, `W156N8480`, `G-4127`: the numbers of Wisconsin's counties, by the distance from their lines, and of Genesee County in Michigan. */
+const GRID_NUMBER = /^(?:[nsew]\d{2,5}(?:[nsew]\d{2,5})?|g-?\d{4,5})$/
+
+/** Whether a token that opens an American address is a number with its compass letter in front (#411), and a street follows. */
+export function isGridNumber(text: string, next: string | undefined): boolean {
+  return GRID_NUMBER.test(text) && !!next && /^[a-z]{2,}$|^\d+(?:st|nd|rd|th)$/.test(next)
+}
+
+/** `entre Calle 25 y 27`, `esquina con Hidalgo`: the streets a Mexican address lies between. */
+const CROSS_STREET = /^(?:entre|entrecalles|esq|esquina)$/
+
+/** The query without the part that names the cross streets, where the street and its number stand before it (#411). */
+export function withoutCrossStreets(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  if (profile.code !== 'MX')
+    return query
+  const { tokens } = query
+  const at = tokens.findIndex((token, i) => i > 1 && CROSS_STREET.test(token.text))
+  if (at < 0 || !tokens.slice(1, at).some(({ text }) => /^\d/.test(text)))
+    return query
+  const { segment } = tokens[at]!
+  // The town has to follow: a line that ends here may still be about the corner.
+  if (tokens.at(-1)!.segment === segment)
+    return query
+  return { ...query, tokens: tokens.filter((token, i) => i < at || token.segment !== segment).map((token, index) => ({ ...token, index })) }
 }
 
 /** Such a number in a line as typed (`Enkura iela 2 k-1`), or undefined. */

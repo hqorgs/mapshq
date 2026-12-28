@@ -13,7 +13,7 @@ import type { Candidate, ClassifiedQuery, ClassifiedToken, HouseNumber, Token, T
 import { canonicalSingleWord, pairType } from '../CountryProfile'
 import { foldText } from '../normalize'
 import { linkWordsOf, STREET_TYPES } from '../profiles/languages'
-import { isVerbatimNumber } from './numberParts'
+import { isGridNumber, isVerbatimNumber } from './numberParts'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
 const LETTER = /^[a-z]$/
@@ -288,8 +288,18 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
     out.push(singleClassified(token, single(token, profile)))
   }
 
-  if (profile.code === 'US')
+  if (profile.code === 'US') {
     readRanchRoads(out, profile)
+    const [first, second] = out
+    if (first && first.segment === second?.segment && isGridNumber(first.text, second.text))
+      first.candidates.unshift({ class: 'number', confidence: 0.95, houseNumber: { number: '', suffix: first.text } })
+    // `Ste Genevieve` and `Sault Ste Marie` are towns; a suite has a number or a letter (#411).
+    out.forEach((token, i) => {
+      const next = out[i + 1]
+      if (token.text === 'ste' && next && next.segment === token.segment && next.shape === 'word' && next.text.length > 1)
+        token.candidates.splice(0, token.candidates.length, { class: 'word', confidence: 0.9, value: token.text })
+    })
+  }
 
   // Context: a postcode after the house number or at the start of a later segment
   // (`Rue de la Loi 16, 1000 Bruxelles`), the value after a unit designator, and the

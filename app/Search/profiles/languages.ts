@@ -290,7 +290,7 @@ export const UNIT_DESIGNATORS: Partial<Record<Language, readonly string[]>> = {
   de: ['wohnung', 'whg', 'top', 'stiege', 'tur'],
   nl: ['bus', 'bs'],
   it: ['int', 'interno', 'scala', 'sc', 'piano'],
-  es: ['piso', 'puerta', 'pta', 'esc', 'escalera', 'planta', 'depto', 'dpto', 'departamento', 'int', 'interior', 'local'],
+  es: ['piso', 'puerta', 'pta', 'esc', 'escalera', 'planta', 'depto', 'dpto', 'departamento', 'int', 'interior', 'local', 'loc'],
   ca: ['pis', 'porta', 'esc'],
   gl: ['piso', 'porta'],
   pt: ['andar', 'esq', 'dto', 'frente', 'fte', 'sala', 'apto'],
@@ -325,7 +325,9 @@ export const NUMBER_MARKERS: Partial<Record<Language, readonly string[]>> = {
   // `CCI 103`: the box of a rural round, which has the house's number.
   pt: ['no', 'n', 'num', 'numero', 'cci'],
   it: ['n', 'numero', 'civico'],
-  ro: ['nr', 'numarul'],
+  ro: ['nr', 'numarul', 'numar'],
+  hr: ['br', 'broj'],
+  sr: ['br', 'broj'],
   pl: ['nr'],
   hu: ['szam'],
   cs: ['c'],
@@ -340,6 +342,7 @@ export const NUMBER_SUFFIXES: Partial<Record<Language, readonly string[]>> = {
   it: ['bis', 'ter'],
   es: ['bis', 'dup'],
   pt: ['bis'],
+  ro: ['bis'],
 }
 
 /** The small words inside a street's name that people leave out, by language, folded (`d'` is `d`). */

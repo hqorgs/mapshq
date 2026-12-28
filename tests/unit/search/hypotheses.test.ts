@@ -440,7 +440,7 @@ describe('query-side canonicalization', () => {
     expect(read('Av. Miguel Bombarda 119a, 2745-175 Sintra')).toEqual(['PT', 'ave miguel bombarda 2745175 sintra', '119', 'PT', 0])
     // Greek and Serbian letters tell the language, and so the side the number is on.
     expect(read('Ερμού 10, 105 63 Αθήνα').slice(0, 3)).toEqual(['GR', 'ermou 10563 athina', '10'])
-    expect(read('1300 kaplara br 10, 31210 Пожега').slice(0, 3)).toEqual(['RS', '1300 kaplara br 31210 pozega', '10'])
+    expect(read('1300 kaplara br 10, 31210 Пожега').slice(0, 3)).toEqual(['RS', '1300 kaplara 31210 pozega', '10'])
     // Numbers of an American address are no postcode, and the country asked for stays.
     for (const q of ['31-10 47th Ave, Long Island City', '100 20 mile rd detroit', '123 Main St Apt 5, Chicago', 'Suite 210, 350 5th Ave, New York'])
       expect([q, buildHypotheses(q)[0]!.country, buildHypotheses(q)[0]!.search.countries]).toEqual([q, 'US', undefined])
