@@ -30,15 +30,24 @@ function parseStringField(raw: unknown, name: string, required: boolean, maxLen 
 function parseBboxField(raw: unknown): [number, number, number, number] | undefined {
   if (raw === undefined || raw === null)
     return undefined
-  const nums = Array.isArray(raw)
-    ? raw.map(Number)
+  const parts = Array.isArray(raw)
+    ? raw
     : typeof raw === 'string'
-      ? raw.split(',').map(v => Number(v.trim()))
+      ? raw.split(',').map(v => v.trim())
       : null
-  if (!nums || nums.length !== 4 || nums.some(n => !Number.isFinite(n)))
+  if (!parts || parts.length !== 4)
+    throw invalidParameter('bbox', 'bbox must be [west, south, east, north]')
+  const nums = parts.map((v) => {
+    if (typeof v === 'number')
+      return v
+    if (typeof v === 'string' && v.trim() !== '')
+      return Number(v.trim())
+    return Number.NaN
+  })
+  if (nums.some(n => !Number.isFinite(n)))
     throw invalidParameter('bbox', 'bbox must be [west, south, east, north]')
   const [w, s, e, n] = nums as [number, number, number, number]
-  if (w < -180 || w > 180 || e < -180 || e > 180 || s < -90 || s > 90 || n < -90 || n > 90 || s > n)
+  if (w < -180 || w > 180 || e < -180 || e > 180 || s < -90 || s > 90 || n < -90 || n > 90 || s >= n || w === e)
     throw invalidParameter('bbox', 'bbox coordinates are out of range')
   return [w, s, e, n]
 }

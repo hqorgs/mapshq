@@ -42,7 +42,13 @@ export default new Action({
   async handle(request) {
     try {
       const country = String(request.getParam('country') ?? '').toUpperCase()
-      const raw = decodeURIComponent(String(request.getParam('code') ?? ''))
+      let raw: string
+      try {
+        raw = decodeURIComponent(String(request.getParam('code') ?? ''))
+      }
+      catch {
+        throw invalidParameter('code', 'code contains malformed percent-encoding')
+      }
       if (!/^[A-Z]{2}$/.test(country) || !(config.mapshq.countries as readonly string[]).includes(country))
         throw new ApiError('invalid_parameter', `country must be the ISO code of a covered country, got ${JSON.stringify(country.slice(0, 8))}`, { param: 'country' })
       if (postcodeLevel(country) === 'none')
