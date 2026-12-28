@@ -18,6 +18,7 @@ import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } fr
 import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
+import { foldText } from '../normalize'
 import { PROFILES, profileFor } from '../profiles'
 import { isOrdinal } from '../numberedStreets'
 import { hasShortenedWord } from '../shortWords'
@@ -672,7 +673,7 @@ function hypothesisFrom(
     if (best.class === 'number' && best.role === 'marker')
       continue
     // Four letters of a word still being typed are the short form; fewer may begin another word (`jal`, Jalapa).
-    const regionName = i > 0 && (!token.partial || token.text.length >= 4) ? profile.regionShortForms.get(token.text) : undefined
+    const regionName = i > 0 && (!token.partial || token.text.length >= 4 || OPENS_NO_WORD.test(token.text)) ? profile.regionShortForms.get(token.text) : undefined
     if (i !== reading.postcode && regionName) {
       if (best.class === 'regionCode')
         regionCode = best.value
@@ -821,6 +822,37 @@ export function joinBlock(query: TokenizedQuery, profile: CountryProfile): Token
     rest[0] = { ...rest[0], segment: first.segment }
   return { ...query, tokens: [block, ...rest].map((token, index) => ({ ...token, index })) }
 }
+
+/**
+ * The query with the region that closes it as one word, where it was typed as
+ * several (`CountryProfile.regionPhrases`): `tamaulipas 150 distrito federal`
+ * ends in `df`. Only the postcode or the country may follow. A street has to
+ * come before it, as `calle distrito federal` and `ejido distrito federal`
+ * are a street and a village.
+ */
+export function joinRegion(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  const { tokens } = query
+  for (const { words, form } of profile.regionPhrases) {
+    const at = tokens.findLastIndex((_, i) => words.every((word, k) => tokens[i + k]?.text === word))
+    if (at < 1)
+      continue
+    const before = tokens.slice(0, at)
+    const after = tokens.slice(at + words.length)
+    if (!after.every(token => token.text === foldText(profile.name) || (profile.postcode.full.test(token.text) && token.shape === 'number')))
+      return query
+    const named = before.filter(token => token.shape === 'word' && !profile.streetTypes.has(token.text)).length
+    const separate = tokens[at]!.segment !== tokens[at - 1]!.segment || before.some((token, i) => i > 0 && token.shape !== 'word')
+    if (!named || (named < 2 && !separate))
+      return query
+    const last = tokens[at + words.length - 1]!
+    const region = { ...tokens[at]!, text: form, raw: tokens.slice(at, at + words.length).map(token => token.raw).join(' '), partial: last.partial }
+    return { ...query, tokens: [...before, region, ...after].map((token, index) => ({ ...token, index })) }
+  }
+  return query
+}
+
+/** Two consonants that open no word, so that a short form is complete as soon as it is typed: `df`, `qro`, `gto`. */
+const OPENS_NO_WORD = /^(?:df|dg|gt|hg|qr)/
 
 /** Shortest word whose last `s` is read as a possessive: `kings`, not `gas`. */
 const MIN_POSSESSIVE = 5
@@ -1005,7 +1037,8 @@ function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile:
 }
 
 /** The query without the unit typed after its house number, or its floor (#281, #338). */
-function withoutUnit(query: TokenizedQuery, profile: CountryProfile): UnitTail {
+function withoutUnit(typed: TokenizedQuery, profile: CountryProfile): UnitTail {
+  const query = joinRegion(typed, profile)
   const ahead = splitUnitAhead(query, profile)
   if (ahead.unit)
     return { ...ahead, query: joinNumberParts(joinBlock(dropNumberSign(ahead.query, profile), profile), profile) }
