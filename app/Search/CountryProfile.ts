@@ -88,6 +88,12 @@ export interface CountryProfile {
    */
   readonly regionShortForms: ReadonlyMap<string, string>
   /**
+   * What is typed in several words for one of `regionShortForms`, longest
+   * first: `distrito federal` and `d.f.` for `df`. Read only where it closes
+   * an address, since streets and villages have such names as well.
+   */
+  readonly regionPhrases: readonly { readonly words: readonly string[], readonly form: string }[]
+  /**
    * Towns people also call by another name than the country's register does:
    * the other name to the register's, both folded. In the Netherlands `den haag`
    * is `s gravenhage`, in Italy `rome` is `roma`. A query is also searched with
@@ -229,6 +235,8 @@ export interface ProfileDefinition {
   regionNames?: Record<string, readonly string[]>
   /** See `CountryProfile.regionShortForms`. */
   regionShortForms?: Record<string, string>
+  /** See `CountryProfile.regionPhrases`, here the short form by its phrases. */
+  regionPhrases?: Record<string, readonly string[]>
   /** See `CountryProfile.townNames`, here by the register's name; before those of `otherTownNames`. */
   townNames?: Record<string, string[]>
   /** See `CountryProfile.blockStreets`. */
@@ -346,6 +354,9 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regionNames: def.regionNames ?? {},
     regionCodes,
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
+    regionPhrases: Object.entries(def.regionPhrases ?? {})
+      .flatMap(([form, phrases]) => phrases.map(phrase => ({ words: phrase.split(' '), form })))
+      .sort((a, b) => b.words.length - a.words.length),
     townNames: new Map([...otherTownNames(def.code), ...Object.entries(def.townNames ?? {}).flatMap(([town, others]) => others.map(other => [foldText(other), foldText(town)] as const))]),
     blockStreets: def.blockStreets ?? false,
     streetPostcodeArea: def.streetPostcodeArea ?? false,

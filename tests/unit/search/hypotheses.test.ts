@@ -375,6 +375,27 @@ describe('query-side canonicalization', () => {
     expect(text('col roma 5 ')).toBe('col roma')
   })
 
+  it("reads the old name of Mexico's capital where it closes an address (#429)", () => {
+    const text = (q: string) => buildHypotheses(q, { countries: ['MX'] })[0]!.search.text
+    const read = (q: string) => buildHypotheses(q, { countries: ['MX'] })[0]!.houseNumber
+    expect(text('tamaulipas 150 condesa distrito federal 06170')).toBe('tamaulipas condesa ciudad de mexico 06170')
+    expect(text('tamaulipas 150 distrito federal')).toBe('tamaulipas ciudad de mexico')
+    expect(text('reforma 222, mexico, d. f. 06600')).toBe('reforma ciudad de mexico 06600')
+    for (const q of ['reforma 222 mexico d.f.', 'reforma 222 mexico df', 'reforma 222 mexico distrito federal', 'reforma 222 df', 'reforma 222 cdmx', 'reforma 222 mexico cdmx']) {
+      expect(text(q), q).toBe('reforma ciudad de mexico')
+      expect(read(q), q).toEqual({ number: '222', suffix: '' })
+    }
+    // The `d` belongs to the region, not to the number.
+    expect(read('tamaulipas 150 d.f.')).toEqual({ number: '150', suffix: '' })
+    expect(text('avenida tulum 200 cancun q. roo ')).toBe('ave tulum cancun quintana roo')
+    // Villages and streets of that name.
+    for (const q of ['ejido distrito federal', 'calle distrito federal', 'calle distrito federal 88747', 'distrito federal'])
+      expect(text(q), q).toBe(q)
+    expect(text('calle distrito federal reynosa')).toBe('calle distrito federal reynosa')
+    expect(text('calle distrito federal 100 reynosa')).toBe('calle distrito federal reynosa')
+    expect(text('distrito federal 12 reynosa')).toBe('distrito federal reynosa')
+  })
+
   it('keeps postcodes in the query in compact form and removes units', () => {
     const [h] = buildHypotheses('10 downing st, london sw1a 2aa', { countries: ['GB'] })
     expect(h!.postcode).toBe('sw1a2aa')

@@ -67,6 +67,12 @@ export default defineProfile({
     yuc: 'yucatan',
     zac: 'zacatecas',
   },
+  // The capital with its country or its old name (#429). `mexico` alone is the country or its state.
+  regionPhrases: {
+    df: ['distrito federal', 'd f', 'mexico df', 'mexico d f', 'mexico distrito federal'],
+    cdmx: ['mexico cdmx'],
+    qroo: ['q roo'],
+  },
   // The last six keep the municipality's name, which people use as well (`Apodaca`, `Ciudad Apodaca`).
   // The register gives the municipality, which these cities do not share a name with. Boxes: where the
   // municipality's addresses lie around the city (Overture 2026-11-18.0), its other towns left out.
