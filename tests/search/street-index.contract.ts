@@ -137,6 +137,38 @@ export function streetIndexContract(name: string, makeIndex: () => Promise<Stree
       expect(await index.nearest({ point: { lat: 40.0, lng: -40.0 }, maxMeters: 50_000 })).toEqual([])
     })
 
+    it('finds the nearest street among more than 250 busier ones in the same cell (#275)', async () => {
+      if (!index.streetsByDistance)
+        return
+      const downing: StreetDocument = {
+        id: '5500574983276392794',
+        kind: 'street',
+        name: 'downing st',
+        locality: ['london', 'city of westminster'],
+        region: ['london'],
+        postcodes: ['sw1a'],
+        country: 'GB',
+        location: { lat: 51.503196, lng: -0.127032 },
+        importance: 194_494,
+        display: { street: 'Downing Street', locality: 'London', region: 'London', postcode: 'SW1A' },
+        source: 'os-open-names-gb',
+      }
+      const busy: StreetDocument[] = Array.from({ length: 300 }, (_, i) => ({
+        ...downing,
+        id: String(5_600_000_000_000_000_000n + BigInt(i)),
+        name: `busy st ${i}`,
+        location: { lat: 51.52 + i / 10_000, lng: -0.1 },
+        importance: 600_000 + i,
+        display: { ...downing.display!, street: `Busy Street ${i}` },
+      }))
+      await index.createRelease('london-dense')
+      await index.import('london-dense', [downing, ...busy])
+      await index.activate('london-dense')
+      const near = await index.nearest({ point: { lat: 51.5033, lng: -0.1270 }, kinds: ['street'], maxMeters: 250, limit: 10 })
+      expect(ids(near)).toEqual([downing.id])
+      expect(near[0]!.distanceMeters).toBeLessThan(25)
+    })
+
     it('finds only streets of the town itself when asked for one, not of the towns that list it (#273)', async () => {
       const verdi = (id: string, name: string, locality: string[], importance: number): StreetDocument =>
         ({ id, kind: 'street', name, locality, country: 'IT', location: { lat: 45.46, lng: 9.19 }, importance })

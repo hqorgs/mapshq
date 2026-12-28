@@ -110,6 +110,37 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     expect(await index.stats()).toMatchObject({ activeRelease: 'r1', documents: FIXTURE.length })
   })
 
+  it('finds Downing Street among more than 250 busier London streets in the same cell (#275)', async () => {
+    const downing: StreetDocument = {
+      id: '5500574983276392794',
+      kind: 'street',
+      name: 'downing st',
+      locality: ['london', 'city of westminster'],
+      region: ['london'],
+      postcodes: ['sw1a'],
+      country: 'GB',
+      location: { lat: 51.503196, lng: -0.127032 },
+      importance: 194_494,
+    }
+    const busy: StreetDocument[] = Array.from({ length: 300 }, (_, i) => ({
+      ...downing,
+      id: String(5_600_000_000_000_000_000n + BigInt(i)),
+      name: `busy st ${i}`,
+      location: { lat: 51.52 + i / 10_000, lng: -0.1 },
+      importance: 600_000 + i,
+    }))
+    const file = join(root, prefixIndexFileName('london-275'))
+    await buildPrefixIndex(file, [downing, ...busy], 'london-275')
+    const london = SqlitePrefixStreetIndex.open(file)
+    try {
+      const near = await london.nearest({ point: { lat: 51.5033, lng: -0.1270 }, kinds: ['street'], maxMeters: 250, limit: 10 })
+      expect(ids(near)).toEqual([downing.id])
+    }
+    finally {
+      london.close()
+    }
+  })
+
   describe('when far more documents match than are ranked', () => {
     // 3,000 streets called Main Street, the least important ones first.
     const crowd = Array.from({ length: 3000 }, (_, n): StreetDocument => ({
