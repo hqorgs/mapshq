@@ -19,6 +19,7 @@
 #                        while requests keep arriving)
 #   MAPS_BENCH_RELEASE   the published release to measure
 #   MAPS_BENCH_FROM      swap only: the release it replaces
+#   MAPS_BENCH_REFUSED   1 for trial builds, which the gate refused
 #   MAPS_BENCH_OVERTURE  recall only: the Overture release the addresses are
 #                        drawn from; the same one makes two runs comparable
 #   MAPS_BUILDER_COMMIT  the commit to measure with (default: main)
@@ -32,6 +33,7 @@ export HOME=/root
 export DEBIAN_FRONTEND=noninteractive
 app="$WORKDIR/mapshq"
 release_dir="$WORKDIR/release"
+releases_prefix=releases
 
 step() { echo "[benchmark] $*"; }
 
@@ -43,7 +45,10 @@ case "${MAPS_BENCH_RUN:-}" in
   answers | answers-prefix | checks | recall) kinds= ;;
   refresh-sharded | refresh-whole) kinds=streets ;;
   # maps:publish fetches what it needs, as it does in production.
-  swap) kinds= ; : "${MAPS_BENCH_FROM:?the release that serves first}" ;;
+  swap)
+    kinds= ; : "${MAPS_BENCH_FROM:?the release that serves first}"
+    # Trial builds, which the gate refused: maps:publish fetches from where those are kept.
+    [ -z "${MAPS_BENCH_REFUSED:-}" ] || releases_prefix=jobs/refused ;;
   *) echo "[benchmark] MAPS_BENCH_RUN is '${MAPS_BENCH_RUN:-}', not latency, latency-sqlite, latency-prefix, answers, answers-prefix, checks, recall, refresh-sharded, refresh-whole or swap"; exit 1 ;;
 esac
 
@@ -79,7 +84,7 @@ DB_CONNECTION=sqlite
 DB_DATABASE_PATH=$WORKDIR/benchmark.sqlite
 MAPS_ARTIFACTS_BUCKET=$JOB_BUCKET
 MAPS_ARTIFACTS_REGION=$JOB_S3_REGION
-MAPS_ARTIFACTS_PREFIX=releases
+MAPS_ARTIFACTS_PREFIX=$releases_prefix
 AWS_REGION=$JOB_S3_REGION
 EOF
 # The bucket key reaches the app through the environment, never a file.

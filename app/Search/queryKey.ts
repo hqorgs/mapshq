@@ -2,7 +2,8 @@
  * How `q` is normalized before it is cached or searched: trimmed, its
  * whitespace runs collapsed and lower-cased (#60). Every pipeline stage
  * already ignores case and spacing, so this only lets "Main St" and
- * "main  st" share a cache entry.
+ * "main  st" share a cache entry. A line break, as in a pasted address, ends
+ * a part of it like a comma (#440).
  *
  * Pure and free of framework imports: the in-process result cache
  * (app/Search/ResultCache.ts) and the API edge Worker
@@ -12,8 +13,12 @@
 
 const WHITESPACE = /\s+/gu
 
+/** A line's end with the comma that may be typed there as well. */
+const LINE_END = /[\s,]*[\r\n][\s,]*/g
+
 /** `q` as the caches and the pipeline see it: trimmed, single-spaced and lower case. */
-export function normalizeQuery(q: string): string {
+export function normalizeQuery(typed: string): string {
+  const q = typed.includes('\n') || typed.includes('\r') ? typed.trim().replace(LINE_END, ', ') : typed
   const len = q.length
   if (len === 0) return ''
   // Fast ASCII path: check if already trimmed, single-spaced, and lower-case.

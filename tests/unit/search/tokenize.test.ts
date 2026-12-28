@@ -2,6 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import { tokenize } from '../../../app/Search/Query/tokenize'
 
 describe('tokenize', () => {
+  it('ends a part of an address at a semicolon and a line break like at a comma (#440)', () => {
+    const segmentsOf = (q: string) => tokenize(q).tokens.map(token => token.segment)
+    for (const q of ['Hauptstr. 5; 50667 Köln', 'Hauptstr. 5\n50667 Köln', 'Hauptstr. 5\r\n50667 Köln'])
+      expect(segmentsOf(q)).toEqual(segmentsOf('Hauptstr. 5, 50667 Köln'))
+    expect(tokenize('Hauptstr. 5;').tokens.at(-1)!.partial).toBe(false)
+  })
+
   it('folds with the shared normalizer', () => {
     expect(tokenize('Hauptstraße 12').tokens.map(t => t.text)).toEqual(['hauptstrasse', '12'])
     expect(tokenize('Кнез Михаилова').tokens.map(t => t.text)).toEqual(['knez', 'mihailova'])

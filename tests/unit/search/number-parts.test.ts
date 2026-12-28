@@ -77,6 +77,16 @@ beforeAll(async () => {
 const top = async (q: string, country: string) => (await suggest({ q, params: { limit: 5, countries: [country] } as never }, deps, CONFIG)).body.results[0]!
 
 describe('a house number with a part of its own', () => {
+  it('is apart from the name it is written to (#440)', () => {
+    expect(read('RS', 'Trg Kralja Milana2 Niš')).toEqual(['trg kralja milana nis', '2', null])
+    expect(read('DE', 'Hauptstraße5a 50667 Köln')).toEqual(['haupt str 50667 koln', '5a', null])
+    expect(read('BG', 'Гурко5 София')).toEqual(['gurko sofija', '5', null])
+    // Words with numbers of their own, and a street beside its house number.
+    for (const [country, q] of [['MX', 'calle5 merida'], ['MX', 'avenida hidalgo sector5 monterrey'], ['IT', 'strada statale16 bari'], ['US', 'main5 st boston']] as const)
+      expect([q, read(country, q)[1]]).toEqual([q, null])
+    expect(read('DE', 'Hof3 Hauptstraße 7 Köln')[1]).toBe('7')
+  })
+
   it('has a point in Switzerland', () => {
     expect(read('CH', 'chemin du stade 4.1 lausanne')).toEqual(['ch du stade lausanne', '4.1', null])
     expect(read('CH', 'Route de Berne 4927a.99, 1010 Lausanne')[1]).toBe('4927a.99')
