@@ -25,6 +25,7 @@ jobs:
           curl -fsSL https://github.com/zeromq/libzmq/releases/download/v4.3.5/zeromq-4.3.5.tar.gz | tar xz
           (cd zeromq-4.3.5 && ./configure --disable-Werror --disable-debug --prefix=$O/zmq --without-docs --disable-curve --disable-libunwind --disable-libbsd >/dev/null && make -j$J install >/dev/null)
           echo "zeromq needs:"; readelf -d $O/zmq/lib/libzmq.so | grep NEEDED
+          export PKG_CONFIG_PATH=$O/zmq/lib/pkgconfig:$PKG_CONFIG_PATH LD_LIBRARY_PATH=$O/zmq/lib:$LD_LIBRARY_PATH; pkg-config --print-errors --exists libprime_server
           git clone -q --depth 1 -b 3.9.3 https://github.com/valhalla/valhalla src && cd src
           git submodule update -q --init --recursive --depth 1 third_party/rapidjson third_party/dirent third_party/date third_party/libosmium third_party/protozero third_party/microtar third_party/cpp-statsd-client third_party/cxxopts third_party/just_gtfs third_party/tz third_party/unordered_dense third_party/vtzero third_party/flatbush
           sed -i.orig 's/message(FATAL_ERROR "spatialite-tools not found/message(WARNING "spatialite-tools not found/' CMakeLists.txt
