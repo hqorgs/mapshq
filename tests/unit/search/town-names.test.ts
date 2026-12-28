@@ -2,16 +2,19 @@ import type { DocumentRow } from '../../../app/Data/Clustering'
 import { describe, expect, it } from 'bun:test'
 import { toDocument } from '../../../app/Data/Clustering'
 import { AreaTotals, toPostcodeDocument } from '../../../app/Data/Postcodes'
+import { toSearchDocument } from '../../../app/Data/StreetDocument'
+import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { PROFILE_COUNTRIES, profileFor } from '../../../app/Search/profiles'
+import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 
-const street = (country: string, name: string, locality: string, districts: string[] | null = null, region: string | null = null) => {
+const street = (country: string, name: string, locality: string, districts: string[] | null = null, region: string | null = null, postcode: string | null = null) => {
   const row: DocumentRow = {
-    id: '1', country, street: name, locality, region, postcode: null, localities: [locality], postal_cities: null, districts,
-    regions: null, postcodes: null, n_addr: 5, lat: 59.43, lon: 24.75, min_lon: 24.7, min_lat: 59.4, max_lon: 24.8, max_lat: 59.5,
+    id: '1', country, street: name, locality, region, postcode, localities: [locality], postal_cities: null, districts,
+    regions: region ? [region] : null, postcodes: postcode ? [postcode] : null, n_addr: 5, lat: 59.43, lon: 24.75, min_lon: 24.7, min_lat: 59.4, max_lon: 24.8, max_lat: 59.5,
     locality_addresses: 100, source: 'test',
   }
   const doc = toDocument(row)
-  return { shown: doc.d_locality, found: doc.locality }
+  return { shown: doc.d_locality, found: doc.locality, doc }
 }
 
 describe('the town names people write (#246)', () => {
@@ -39,7 +42,8 @@ describe('the town names people write (#246)', () => {
     expect(street('EE', 'Kase tänav', 'Saku alevik', ['Saku vald']).shown).toBe('Saku alevik')
     expect(street('EE', 'Lossi tänav', 'Kuressaare linn', ['Saaremaa vald']).shown).toBe('Kuressaare')
     // But people write the parish, by its plain name, and find the street by it (#373).
-    expect(street('EE', 'Metsa tänav', 'Tabasalu alevik', ['Harku vald'])).toEqual({ shown: 'Tabasalu alevik', found: ['tabasalu alevik', 'harku', 'harku vald'] })
+    const tabasalu = street('EE', 'Metsa tänav', 'Tabasalu alevik', ['Harku vald'])
+    expect({ shown: tabasalu.shown, found: tabasalu.found }).toEqual({ shown: 'Tabasalu alevik', found: ['tabasalu alevik', 'harku', 'harku vald'] })
   })
 
   it('names a Slovak town without its numbered part (#375)', () => {
@@ -119,7 +123,7 @@ describe('the town names people write (#246)', () => {
     expect(shown('Mauer b.Amstetten', 'Amstetten')).toBe('Mauer bei Amstetten')
     expect(shown('Wien', 'Wien')).toBe('Wien')
     const bruck = street('AT', 'Wiener Straße', 'Bruck/Mur', null, 'Bruck an der Mur')
-    expect(bruck).toEqual({ shown: 'Bruck an der Mur', found: expect.arrayContaining(['bruck an der mur', 'bruck mur']) })
+    expect({ shown: bruck.shown, found: bruck.found }).toEqual({ shown: 'Bruck an der Mur', found: expect.arrayContaining(['bruck an der mur', 'bruck mur']) })
   })
 
   it('writes out a Slovenian post office, in Slovenian only (#344)', () => {
@@ -145,6 +149,83 @@ describe('the town names people write (#246)', () => {
     expect(doc.d_locality).toBe('Vilnius')
     expect(doc.d_localities).toEqual(['Vilnius'])
     expect(doc.locality).toEqual(expect.arrayContaining(['vilnius', 'vilniaus m']))
+  })
+
+  it('shows London for streets and postcodes in its eight postcode areas while keeping suburbs searchable (#412)', async () => {
+    const londonCases: Array<[string, string, string, string[]]> = [
+      ['Piccadilly', 'City of Westminster', 'W1J', ['City of Westminster']],
+      ['Oxford Street', 'City of Westminster', 'W1C', ['City of Westminster']],
+      ['King Street', 'Acton', 'W3', ['Ealing']],
+      ['King Street', 'Hammersmith', 'W6', ['Hammersmith and Fulham']],
+      ['Downing Street', 'City of Westminster', 'SW1A', ['City of Westminster']],
+      ['Fleet Street', 'City of London', 'EC4A', ['City of London']],
+      ['Strand', 'City of Westminster', 'WC2R', ['City of Westminster']],
+      ['Whitechapel High Street', 'Whitechapel', 'E1', ['Tower Hamlets']],
+      ['Upper Street', 'Islington', 'N1', ['Islington']],
+      ['Baker Street', 'Marylebone', 'NW1', ['City of Westminster']],
+      ['Borough High Street', 'Southwark', 'SE1', ['Southwark']],
+    ]
+    for (const [name, locality, postcode, districts] of londonCases) {
+      const built = street('GB', name, locality, districts, 'London', postcode)
+      expect(built.shown, `${name} ${postcode}`).toBe('London')
+      expect(built.found[0], `${name} ${postcode}`).toBe('london')
+      expect(built.found, `${name} ${postcode}`).toContain(locality.toLowerCase())
+      expect(built.found, `${name} ${postcode}`).toContain(districts[0]!.toLowerCase())
+      // Street ids stay what the register key produced.
+      expect(built.doc.id).toBe('1')
+    }
+
+    // Outer London post towns and non-London postcode areas with overlapping opening letters stay untouched.
+    const untouched: Array<[string, string, string]> = [
+      ['High Street', 'Croydon', 'CR0'],
+      ['Station Road', 'Harrow', 'HA1'],
+      ['Church Street', 'Enfield', 'EN1'],
+      ['High Street', 'Bromley', 'BR1'],
+      ['Clarence Street', 'Kingston upon Thames', 'KT1'],
+      ['Grey Street', 'Newcastle upon Tyne', 'NE1'],
+      ['High Street', 'Exeter', 'EX1'],
+      ['Princes Street', 'Edinburgh', 'EH1'],
+      ['Fargate', 'Sheffield', 'S1'],
+      ['Bridge Street', 'Warrington', 'WA1'],
+    ]
+    for (const [name, locality, postcode] of untouched) {
+      const built = street('GB', name, locality, null, 'London', postcode)
+      expect(built.shown, `${locality} ${postcode}`).toBe(locality)
+    }
+
+    // Postcode areas in the eight London areas show London and stay searchable by their boroughs/suburbs.
+    const w1jTotals = new AreaTotals()
+    w1jTotals.add({ n: 20, points: 20, lat: 51.508, lon: -0.141, min_lon: -0.15, min_lat: 51.50, max_lon: -0.13, max_lat: 51.51, localities: [{ name: 'City of Westminster', n: 20 }], region: 'London', source: 'os-open-names-gb' } as never)
+    const w1j = toPostcodeDocument('GB', 'w1j', w1jTotals)
+    expect(w1j.d_locality).toBe('London')
+    expect(w1j.d_localities).toEqual(['London'])
+    expect(w1j.locality).toEqual(expect.arrayContaining(['london', 'city of westminster']))
+
+    const cr0Totals = new AreaTotals()
+    cr0Totals.add({ n: 20, points: 20, lat: 51.376, lon: -0.098, min_lon: -0.11, min_lat: 51.36, max_lon: -0.08, max_lat: 51.39, localities: [{ name: 'Croydon', n: 20 }], region: 'London', source: 'os-open-names-gb' } as never)
+    const cr0 = toPostcodeDocument('GB', 'cr0', cr0Totals)
+    expect(cr0.d_locality).toBe('Croydon')
+    expect(cr0.d_localities).toEqual(['Croydon'])
+
+    // End-to-end suggest formats London W1J / W1C / W6 / W3 while still matching suburb queries.
+    const docs = [
+      { ...street('GB', 'Piccadilly', 'City of Westminster', ['City of Westminster'], 'London', 'W1J').doc, id: '101', importance: 800_000 },
+      { ...street('GB', 'Oxford Street', 'City of Westminster', ['City of Westminster'], 'London', 'W1C').doc, id: '102', importance: 850_000 },
+      { ...street('GB', 'King Street', 'Hammersmith', ['Hammersmith and Fulham'], 'London', 'W6').doc, id: '103', importance: 500_000 },
+      { ...street('GB', 'King Street', 'Acton', ['Ealing'], 'London', 'W3').doc, id: '104', importance: 450_000 },
+      { ...street('GB', 'High Street', 'Croydon', ['Croydon'], 'London', 'CR0').doc, id: '105', importance: 400_000 },
+    ].map(toSearchDocument)
+    const index = new MemoryStreetIndex()
+    await index.createRelease('london-412')
+    await index.import('london-412', docs)
+    await index.activate('london-412')
+    const ask = (q: string) => suggest({ q, params: { countries: ['GB'], limit: 3 } }, { index, attribution: () => '' }, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 5_000 })
+
+    expect((await ask('piccadilly')).body.results[0]?.text).toBe('Piccadilly, London W1J')
+    expect((await ask('oxford street')).body.results[0]?.text).toBe('Oxford Street, London W1C')
+    expect((await ask('king street hammersmith')).body.results[0]?.text).toBe('King Street, London W6')
+    expect((await ask('king street acton')).body.results[0]?.text).toBe('King Street, London W3')
+    expect((await ask('high street croydon')).body.results[0]?.text).toBe('High Street, Croydon CR0')
   })
 
   it('leaves every other country\'s names as they are', () => {
