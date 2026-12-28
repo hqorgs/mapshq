@@ -146,30 +146,92 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
     expect(polys[0]!.holes).toHaveLength(1)
   })
 
-  it('calls /trace_route and maps matched & unmatched tracepoints with confidence', async () => {
+  it('joins the roads of /trace_route with the points of /trace_attributes', async () => {
     const shape = encodePolyline([{ lat: 52.52, lng: 13.405 }, { lat: 52.521, lng: 13.406 }], 6)
+    const asked: string[] = []
     const engine = new ValhallaRoutingEngine({
       baseUrl: 'http://valhalla.internal:8002',
-      fetcher: mockFetch(async (url) => {
-        expect(url).toBe('http://valhalla.internal:8002/trace_route')
-        return new Response(JSON.stringify({
-          trip: { legs: [{ shape, summary: { length: 0.2, time: 20 }, maneuvers: [] }] },
+      fetcher: mockFetch(async (url, init) => {
+        const path = new URL(url).pathname
+        asked.push(path)
+        const body = JSON.parse(String(init?.body))
+        expect(body.shape_match).toBe('map_snap')
+        if (path === '/trace_route') {
+          return Response.json({
+            trip: {
+              locations: [{ original_index: 0 }, { original_index: 2 }],
+              legs: [{ shape, summary: { length: 0.2, time: 20 }, maneuvers: [] }],
+            },
+          })
+        }
+        expect(body.filters.attributes).toContain('matched.edge_index')
+        return Response.json({
+          edges: [{ names: ['Friedrichstraße'] }, {}],
           matched_points: [
-            { lat: 52.52, lon: 13.405, type: 'matched', distance_from_trace_point: 3.2, street_name: 'Friedrichstraße' },
-            { type: 'unmatched' },
+            { lat: 52.52, lon: 13.405, type: 'matched', edge_index: 0, distance_from_trace_point: 3.2 },
+            { lat: 52.6, lon: 13.5, type: 'unmatched' },
+            { lat: 52.521, lon: 13.406, type: 'interpolated', edge_index: 1, distance_from_trace_point: 1 },
           ],
-        }), { status: 200 })
+        })
       }),
     })
 
     const matched = await engine.match({
-      points: [{ lat: 52.52, lng: 13.405 }, { lat: 52.521, lng: 13.406 }],
+      points: [{ lat: 52.52, lng: 13.405 }, { lat: 52.5205, lng: 13.4055 }, { lat: 52.521, lng: 13.406 }],
       profile: 'driving',
     })
+    expect(asked.sort()).toEqual(['/trace_attributes', '/trace_route'])
     expect(matched.matchings).toHaveLength(1)
-    expect(matched.matchings[0]!.confidence).toBe(0.5)
-    expect(matched.tracepoints[0]?.name).toBe('Friedrichstraße')
+    expect(matched.matchings[0]!.confidence).toBe(0.667)
+    expect(matched.matchings[0]!.distance).toBe(200)
+    expect(matched.tracepoints[0]).toEqual({ location: [13.405, 52.52], originalIndex: 0, distanceMeters: 3, name: 'Friedrichstraße', matchingsIndex: 0, waypointIndex: 0 })
     expect(matched.tracepoints[1]).toBeNull()
+    expect(matched.tracepoints[2]).toEqual({ location: [13.406, 52.521], originalIndex: 2, distanceMeters: 1, matchingsIndex: 0, waypointIndex: 1 })
+  })
+
+  it('keeps every route of a trace that the engine splits at a gap', async () => {
+    const line = (lat: number) => encodePolyline([{ lat, lng: 13.405 }, { lat: lat + 0.001, lng: 13.405 }], 6)
+    const trip = (lat: number, first: number, last: number) => ({
+      locations: [{ original_index: first }, { original_index: last }],
+      legs: [{ shape: line(lat), summary: { length: 0.1, time: 10 }, maneuvers: [] }],
+    })
+    const points = [52.52, 52.521, 52.523, 52.524].map(lat => ({ lat, lng: 13.405 }))
+    const engine = new ValhallaRoutingEngine({
+      baseUrl: 'http://valhalla.internal:8002',
+      fetcher: mockFetch(async url => Response.json(url.endsWith('/trace_route')
+        ? { trip: trip(52.52, 0, 1), alternates: [{ trip: trip(52.523, 2, 3) }] }
+        : { edges: [], matched_points: points.map(p => ({ lat: p.lat, lon: p.lng, type: 'matched' })) })),
+    })
+    const matched = await engine.match({ points, profile: 'driving' })
+    expect(matched.matchings.map(m => m.confidence)).toEqual([1, 1])
+    expect(matched.tracepoints.map(t => [t?.matchingsIndex, t?.waypointIndex])).toEqual([[0, 0], [0, 1], [1, 0], [1, 1]])
+  })
+
+  it('leaves the points of a stretch without roads unmatched, and refuses a trace without any', async () => {
+    const shape = encodePolyline([{ lat: 52.52, lng: 13.405 }, { lat: 52.521, lng: 13.406 }], 6)
+    const engine = new ValhallaRoutingEngine({
+      baseUrl: 'http://valhalla.internal:8002',
+      fetcher: mockFetch(async (url, init) => {
+        const { shape: trace } = JSON.parse(String(init?.body)) as { shape: Array<{ lat: number, lon: number }> }
+        if (trace[0]!.lat > 53)
+          return Response.json({ error_code: 442, error: 'No path could be found for input', status_code: 400 }, { status: 400 })
+        return Response.json(url.endsWith('/trace_route')
+          ? { trip: { legs: [{ shape, summary: { length: 0.2, time: 20 }, maneuvers: [] }] } }
+          : { matched_points: trace.map(p => ({ ...p, type: 'matched' })) })
+      }),
+    })
+    const road = [{ lat: 52.52, lng: 13.405 }, { lat: 52.521, lng: 13.406 }]
+    const field = [{ lat: 54, lng: 13.405 }, { lat: 54.001, lng: 13.406 }]
+    const matched = await engine.match({ points: [...road, ...field], profile: 'driving' })
+    expect(matched.matchings).toHaveLength(1)
+    expect(matched.tracepoints.map(t => t?.matchingsIndex ?? null)).toEqual([0, 0, null, null])
+    try {
+      await engine.match({ points: field, profile: 'driving' })
+      expect.unreachable()
+    }
+    catch (err) {
+      expect((err as ApiError).code).toBe('unprocessable')
+    }
   })
 
   it('maps 4xx to unprocessable, 5xx to unavailable, and timeout abort to unavailable', async () => {

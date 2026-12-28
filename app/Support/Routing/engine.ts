@@ -334,6 +334,32 @@ export function splitTraceByGaps(
   return segments
 }
 
+interface TraceRoute {
+  trip?: Record<string, unknown>
+  /** The other routes of a trace that breaks up at gaps. */
+  alternates?: Array<{ trip?: Record<string, unknown> }>
+}
+
+interface TraceAttributes {
+  matched_points?: Array<{ lat?: number, lon?: number, type?: string, distance_from_trace_point?: number, edge_index?: number }>
+  edges?: Array<{ names?: string[] }>
+}
+
+const TRACE_POINT_FILTERS = {
+  action: 'include',
+  attributes: ['edge.names', 'matched.point', 'matched.type', 'matched.edge_index', 'matched.distance_from_trace_point'],
+}
+
+/** The engine's code for a trace that follows no road. */
+const NO_MATCH = 442
+
+/** A request that the engine refused, with the engine's own error code. */
+class EngineRefusal extends ApiError {
+  constructor(detail: string, readonly engineCode?: number) {
+    super('unprocessable', `Routing engine could not compute route: ${detail}`)
+  }
+}
+
 /** Private HTTP Valhalla routing engine client (ADR 0006). */
 export class ValhallaRoutingEngine implements RoutingEngine {
   private readonly baseUrl: string
@@ -361,7 +387,7 @@ export class ValhallaRoutingEngine implements RoutingEngine {
       if (!res.ok) {
         const text = await res.text().catch(() => '')
         if (res.status >= 400 && res.status < 500)
-          throw new ApiError('unprocessable', `Routing engine could not compute route: ${text.slice(0, 240) || res.statusText}`)
+          throw new EngineRefusal(text.slice(0, 240) || res.statusText, Number(/"error_code"\s*:\s*(\d+)/.exec(text)?.[1]) || undefined)
         throw new ApiError('unavailable', 'Routing engine is temporarily unavailable')
       }
       return await res.json() as T
@@ -446,6 +472,8 @@ export class ValhallaRoutingEngine implements RoutingEngine {
     const matchings: MatchingResult[] = []
     const tracepoints: Array<Tracepoint | null> = Array.from({ length: params.points.length }, () => null)
 
+    let refusal: ApiError | undefined
+
     for (const seg of segments) {
       if (seg.points.length < 2) continue
       const payload = {
@@ -459,42 +487,61 @@ export class ValhallaRoutingEngine implements RoutingEngine {
         shape_match: 'map_snap',
         units: 'kilometers',
       }
-      const data = await this.postJson<{ trip?: Record<string, unknown>, matched_points?: Array<{ lat?: number, lon?: number, type?: string, distance_from_trace_point?: number, edge_index?: number, street_name?: string }> }>('/trace_route', payload, params.signal)
-      const route = data.trip ? mapValhallaTrip(data.trip) : { distance: 0, duration: 0, geometry: seg.points, steps: [] }
-      const matchIndex = matchings.length
-      let matchedCount = 0
-      const matchedPoints = data.matched_points ?? []
+      // The engine splits a match over two endpoints: /trace_route has the
+      // roads and their legs, /trace_attributes has where each point landed.
+      let traced: TraceRoute
+      let points: TraceAttributes
+      try {
+        [traced, points] = await Promise.all([
+          this.postJson<TraceRoute>('/trace_route', payload, params.signal),
+          this.postJson<TraceAttributes>('/trace_attributes', { ...payload, filters: TRACE_POINT_FILTERS }, params.signal),
+        ])
+      }
+      catch (error) {
+        // A stretch away from every road leaves its points unmatched.
+        if (!(error instanceof EngineRefusal) || error.engineCode !== NO_MATCH) throw error
+        refusal = error
+        continue
+      }
 
-      for (let j = 0; j < seg.indices.length; j++) {
-        const origIdx = seg.indices[j]!
-        const mp = matchedPoints[j]
-        if (mp && mp.type !== 'unmatched' && typeof mp.lat === 'number' && typeof mp.lon === 'number') {
-          matchedCount++
+      const matchedPoints = points.matched_points ?? []
+      for (const trip of [traced.trip, ...(traced.alternates ?? []).map(a => a.trip)]) {
+        if (!trip) continue
+        // The first and last location say which points this route covers.
+        const locations = Array.isArray(trip.locations) ? (trip.locations as Array<{ original_index?: number }>) : []
+        const first = locations[0]?.original_index ?? 0
+        const last = locations.at(-1)?.original_index ?? seg.indices.length - 1
+        const route = mapValhallaTrip(trip)
+        let matchedCount = 0
+        for (let j = first; j <= last; j++) {
+          const mp = matchedPoints[j]
+          if (!mp || mp.type === 'unmatched' || typeof mp.lat !== 'number' || typeof mp.lon !== 'number') continue
+          const origIdx = seg.indices[j]!
+          const name = mp.edge_index === undefined ? undefined : points.edges?.[mp.edge_index]?.names?.[0]
           tracepoints[origIdx] = {
             location: [mp.lon, mp.lat],
             originalIndex: origIdx,
-            distanceMeters: Math.round(Number(mp.distance_from_trace_point ?? haversineMeters(seg.points[j]!, { lat: mp.lat, lng: mp.lon }))),
-            ...(mp.street_name ? { name: mp.street_name } : {}),
-            matchingsIndex: matchIndex,
-            waypointIndex: j,
+            distanceMeters: Math.round(mp.distance_from_trace_point ?? haversineMeters(seg.points[j]!, { lat: mp.lat, lng: mp.lon })),
+            ...(name ? { name } : {}),
+            matchingsIndex: matchings.length,
+            waypointIndex: matchedCount++,
           }
         }
+        matchings.push({
+          geometry: route.geometry as LatLngPoint[],
+          distance: route.distance,
+          duration: route.duration,
+          confidence: Math.round((matchedCount / (last - first + 1)) * 1000) / 1000,
+          legs: (route.legs ?? [route]).map(l => ({
+            distance: l.distance,
+            duration: l.duration,
+            ...(l.steps[0]?.name ? { summary: l.steps[0].name } : {}),
+          })),
+        })
       }
-
-      const confidence = seg.points.length > 0 ? Math.round((matchedCount / seg.points.length) * 1000) / 1000 : 0
-      matchings.push({
-        geometry: route.geometry as LatLngPoint[],
-        distance: route.distance,
-        duration: route.duration,
-        confidence,
-        legs: (route.legs ?? [route]).map(l => ({
-          distance: l.distance,
-          duration: l.duration,
-          ...(l.steps[0]?.name ? { summary: l.steps[0].name } : {}),
-        })),
-      })
     }
 
+    if (matchings.length === 0 && refusal) throw refusal
     return { matchings, tracepoints }
   }
 }
