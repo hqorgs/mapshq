@@ -52,10 +52,10 @@ import { INGESTED_STATUSES } from '../Jobs/StageSourceJob'
 import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
 import { HELD_OUT } from './bench/recall'
-import { canonicalText } from '../Search/CountryProfile'
 import { profileFor } from '../Search/profiles'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
+import { looseStreetKey } from './LooseStreets'
 import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
 import { assertCountry, quoteSql, sha256File } from './Staging'
@@ -139,8 +139,8 @@ export async function clearedRelease(slug: string, version: string, url: string)
 // Characters beyond ASCII are code points here: Bun writes them as `\u2013` in a raw string, which DuckDB cannot read.
 /** `12 High Street`, `Unit 3, 12a High Street`, `5-7 rue X`, `12 bis rue X`: the number before the street. A range is its first number. */
 const NUMBER_FIRST = String.raw`(?i)(?:^|[,;] ?)(\d{1,6}(?: ?(?:bis|ter|quater)\b|[a-z]\b)?)(?: ?[-\x{2013}/&] ?\d{1,6}[a-z]?)?,? +([^,;]*\p{L}[^,;]*)`
-/** `Hauptstraße 12 a`, `Via Roma, 12`, `Calle Mayor nº 5, bajo`, `Straße des 17. Juni 135`: the number after it. */
-const NUMBER_LAST = String.raw`(?i)^([^,;]*?[^\d,;\s])[\s,]+(?:n[.\x{b0}\x{ba}o]{0,2} ?)?(\d{1,5}(?: ?[a-z]\b)?)\.?(?:\s*[,;/(\-\x{2013}&+].*)?$`
+/** `Hauptstraße 12 a`, `Via Roma, 12`, `Calle Mayor nº 5, bajo`, `Straße des 17. Juni 135`, `Av. 29 de Agosto 20 Lj 4`: the number after it. Portugal's ground floor, `3 r/c`, is cut off before. */
+const NUMBER_LAST = String.raw`(?i)^([^,;]*?[^\d,;\s])[\s,]+(?:nr\.? ?|n[.\x{b0}\x{ba}o]{0,2} ?)?(\d{1,5}(?: ?[a-z]\b)?)\.?(?:\s*[,;/(\-\x{2013}&+].*|[ ](?:(?:lj|loja|lote|lt|sl|sala|bloco|bloque|bl|piso|andar|local|bajos?|planta|puerta|pta|interno|int|scala|esc|esq|dto|apto?|nave|oficina|cave|lokal|lok)\b|[eya] \d).*)?$`
 /** What follows the street in North America: `Main St Ste 400`, `5th Ave # 12`. */
 const UNIT_AFTER = String.raw`(?i)[ ](?:#|(?:ste|suite|unit|apt|fl|floor|rm|room|bldg|building|lot|spc|space|trlr)\b).*$`
 
@@ -158,7 +158,7 @@ export function stageBusinessesSql(input: { places: string, country: string, out
   FROM (
     SELECT regexp_extract(line, ${quoteSql(first ? NUMBER_FIRST : NUMBER_LAST)}, ${first ? `['number', 'street']` : `['street', 'number']`}) AS part, lat, lon
     FROM (
-      SELECT trim(regexp_replace(addresses[1].freeform, '\\s+', ' ', 'g')) AS line, round((bbox.ymin + bbox.ymax) / 2, 6)::DOUBLE AS lat, round((bbox.xmin + bbox.xmax) / 2, 6)::DOUBLE AS lon
+      SELECT trim(regexp_replace(regexp_replace(addresses[1].freeform, '\\s+', ' ', 'g'), '(?i)[ ,]+r/c\\b.*$', '')) AS line, round((bbox.ymin + bbox.ymax) / 2, 6)::DOUBLE AS lat, round((bbox.xmin + bbox.xmax) / 2, 6)::DOUBLE AS lon
       FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
       WHERE ${boundsFilter([country])}
         AND upper(addresses[1].country) = ${quoteSql(country)}
@@ -255,10 +255,7 @@ export function readBusinessReport(buildDir: string, country: string): BusinessH
 function streetMatcher(country: string): (street: string) => string {
   if (country === 'US')
     return usStreetMatcher()
-  const profile = profileFor(country)
-  if (!profile)
-    throw new Error(`No country profile for ${country}`)
-  return street => canonicalText(street, profile)
+  return street => looseStreetKey(country, street)
 }
 
 /** Builds a country's houses, or keeps those made from the same release, streets and settings. */
