@@ -8,7 +8,7 @@ import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbPlan, duckdbRows } from '../../app/Data/duckdb'
 import { placedRowsSql } from '../../app/Data/MissingPlaces'
 import { buildCountryPostcodes } from '../../app/Data/Postcodes'
-import { keyTownSql, postTownRowsSql, postTownsFile, postTownsUrl, shownTown, showsPostTown, writtenTownSql } from '../../app/Data/PostTowns'
+import { keyTownSql, knownTown, postTownRowsSql, postTownsFile, postTownsUrl, shownTown, showsPostTown, writtenTownSql } from '../../app/Data/PostTowns'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { canonicalStreetKey, streetIdOfKey } from '../../app/Data/StreetKey'
@@ -126,8 +126,22 @@ describe('US post towns (#314)', () => {
     expect(shown('Boise City', 'Boise')).toBe('Boise')
     expect(shown('Dodge City', 'Dodge City')).toBe('Dodge City')
     expect(shown('Lake City', 'Seattle')).toBe('Lake City')
+    expect(shown('Vienna Town', 'Vienna')).toBe('Vienna')
+    expect(shown('Charles Town', 'Charles Town')).toBe('Charles Town')
+    // The township in the column of the post town (#374).
+    expect(shownTown({ country: 'US', postalCity: 'Hempfield Township', postTown: 'Greensburg' })).toBe('Greensburg')
+    expect(shownTown({ country: 'US', postalCity: 'Little Egg Harbor Twp' })).toBe('Little Egg Harbor Twp')
     expect(shownTown({ country: 'US', locality: 'Fairfax County', municipality: 'Tysons', postTown: 'Mc Lean' })).toBe('Mc Lean')
     expect(shownTown({ country: 'FR', postalCity: 'Paris', municipality: 'Paris 2e' })).toBe('Paris')
+  })
+
+  it('drops what a town is in law, and the part of it, from a name nobody knows (#374)', () => {
+    const places = ['herriman', 'st george', 'salt lake city', 'south salt lake', 'charles town', 'mesa', 'camden', 'wyoming', 'queens', 'queens village']
+    const town = (name: string, postTown: string | null = null): string => knownTown(name, postTown, asked => places.includes(asked.toLowerCase()))
+    expect([town('Herriman Town'), town('St George City', 'Saint George'), town('South Salt Lake City', 'Salt Lake City')]).toEqual(['Herriman', 'St George', 'South Salt Lake'])
+    expect([town('Mesa Falcon Field', 'Mesa'), town('Mesa Desert', 'Mesa')]).toEqual(['Mesa', 'Mesa'])
+    for (const kept of ['Salt Lake City', 'Charles Town', 'Queens Village', 'Panorama City', 'Doney Park'])
+      expect(town(kept, 'Flagstaff')).toBe(kept)
   })
 
   it('writes the post office of a Norwegian address, and its municipality where it has none (#344)', async () => {
