@@ -49,8 +49,9 @@ const TOWN = 15_000
 const SHORTEST = 4
 /** A name on this share of the town's streets is known already. */
 const KNOWN_SHARE = 0.3
-/** In more street names than this it is a word of the language, not a town. */
+/** In more street names than this, and than this share of the town's own streets, it is a word rather than a town: streets are called after Hull too. */
 export const WORD_IN_STREETS = 20
+const WORD_SHARE = 0.2
 
 export const townNameLanguages = (country: string): string[] => [...new Set([...profileFor(country)?.languages ?? [], ...ALSO_SPOKEN[country] ?? [], 'en'])]
 
@@ -88,7 +89,7 @@ export function chosenTownNames(towns: readonly NamedTown[], streetsOf: (country
       continue
     for (const other of foreignNames(town.country, town.name, town.names)) {
       const here = town.found.get(other) ?? 0
-      if (here > town.streets * KNOWN_SHARE || ` ${register} `.includes(` ${other} `) || calledSo(town.country, other) > WORD_IN_STREETS)
+      if (here > town.streets * KNOWN_SHARE || ` ${register} `.includes(` ${other} `) || calledSo(town.country, other) > Math.max(WORD_IN_STREETS, town.streets * WORD_SHARE))
         continue
       const key = `${town.country}|${other}`
       const towns = meant.get(key) ?? new Set<string>()

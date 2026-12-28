@@ -87,7 +87,7 @@ try {
 
   const countries = chosenTownNames(towns.filter(town => town.streets), (country, name) => everywhere.get(`${country}|${name}`) ?? 0, (country, name) => inStreets.get(`${country}|${name}`) ?? 0)
   const words = [...inStreets].filter(([, streets]) => streets > WORD_IN_STREETS).sort((a, b) => b[1] - a[1])
-  console.log(`left out as words of street names: ${words.map(([name, streets]) => `${name} (${streets})`).join(', ')}`)
+  console.log(`in street names, left out where the town is small: ${words.map(([name, streets]) => `${name} (${streets})`).join(', ')}`)
   const about: Omit<TownNamesFile, 'countries'> = { source: 'https://www.geonames.org cities500 and alternateNamesV2, names with a language', licence: 'CC-BY-4.0', release }
   const lines = Object.entries(countries).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([country, list]) => `${JSON.stringify(country)}:{\n${Object.entries(list).map(([town, others]) => `${JSON.stringify(town)}:${JSON.stringify(others)}`).join(',\n')}\n}`)
   await Bun.write('resources/data/town-names.json', `${JSON.stringify(about).slice(0, -1)},"countries":{\n${lines.join(',\n')}\n}}\n`)

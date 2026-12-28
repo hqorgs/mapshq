@@ -38,6 +38,8 @@ describe('the names of a town in other languages (#424)', () => {
     const baia = town('RO', 'Dumbrăveni', ['Erzsébetváros'], { dumbraveni: 60 })
     expect(chosenTownNames([baia], () => 0, () => 3)).toEqual({ RO: { dumbraveni: ['erzsebetvaros'] } })
     expect(chosenTownNames([baia], () => 0, () => 300)).toEqual({})
+    // Streets all over Spain are called after La Coruña.
+    expect(chosenTownNames([town('ES', 'A Coruña', ['La Coruña'], { 'a coruna': 1500 })], () => 0, () => 52)).toEqual({ ES: { 'a coruna': ['la coruna'] } })
   })
 
   it('reads the file as other name to register name', () => {

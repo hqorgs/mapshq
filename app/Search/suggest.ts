@@ -1220,7 +1220,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       if (!h.houseNumber)
         return
       for (const hit of probeOrder((hitLists[i] ?? []).filter(x => x.document.kind === 'street'))) {
-        const hn = numberOnStreet(h.houseNumber, namesOf(hit))
+        const hn = numberOnStreet(h.houseNumber, namesOf(hit), hit.document.country)
         const key = probeKey(hit.document.id, hn)
         if (seen.has(key))
           continue
@@ -1293,7 +1293,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         // Only those that have the house: the others are streets nobody asked for.
         renamed.forEach(({ i, fits }, n) => {
           const number = hypotheses[i]!.houseNumber!
-          const withHouse = found[n]!.filter(hit => hasHouse(matches.get(probeKey(hit.document.id, numberOnStreet(number, namesOf(hit))))))
+          const withHouse = found[n]!.filter(hit => hasHouse(matches.get(probeKey(hit.document.id, numberOnStreet(number, namesOf(hit), hit.document.country)))))
           // The only street of that name there with the house is the one meant, before one of the direction typed without it.
           hitLists[i] = distinctHits([...hitLists[i]!, ...withHouse.map(hit => fits ? { ...hit, textScore: 1 } : hit)])
         })
@@ -1312,7 +1312,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const FEW_UNITS_AUTO_EXPAND = 5
   hypotheses.forEach((h, i) => {
     for (const hit of hitLists[i] ?? []) {
-      const hn = h.houseNumber ? numberOnStreet(h.houseNumber, namesOf(hit)) : undefined
+      const hn = h.houseNumber ? numberOnStreet(h.houseNumber, namesOf(hit), hit.document.country) : undefined
       let resolution: Resolution | undefined
       let numberUnknown = false
       let matchedUnit: string | undefined
