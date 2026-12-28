@@ -7,8 +7,8 @@
  * is as often a slip as a name (`albania` for Albany).
  *
  * Left out is a name the streets already have, one that a second town goes by
- * or that some street of the country has as its town, and one too short to be
- * told from a word.
+ * or that some street of the country has as its town, one too short to be told
+ * from a word, and a word that many streets have in their name.
  */
 import type { PlaceNames } from './PlaceNames'
 import { nameForms } from '../Search/CountryProfile'
@@ -49,6 +49,8 @@ const TOWN = 15_000
 const SHORTEST = 4
 /** A name on this share of the town's streets is known already. */
 const KNOWN_SHARE = 0.3
+/** In more street names than this it is a word of the language, not a town. */
+export const WORD_IN_STREETS = 20
 
 export const townNameLanguages = (country: string): string[] => [...new Set([...profileFor(country)?.languages ?? [], ...ALSO_SPOKEN[country] ?? [], 'en'])]
 
@@ -75,9 +77,10 @@ export function foreignNames(country: string, name: string, names: PlaceNames | 
 
 /**
  * Per country the register's name and the other names, both folded and in
- * order. `streetsOf` says how many streets of the country have a name as their town.
+ * order. `streetsOf` says how many streets of the country have a name as their
+ * town, `calledSo` how many have it in their own.
  */
-export function chosenTownNames(towns: readonly NamedTown[], streetsOf: (country: string, name: string) => number): Record<string, Record<string, string[]>> {
+export function chosenTownNames(towns: readonly NamedTown[], streetsOf: (country: string, name: string) => number, calledSo: (country: string, name: string) => number = () => 0): Record<string, Record<string, string[]>> {
   const meant = new Map<string, Set<string>>()
   for (const town of towns) {
     const register = [...town.shown].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0]
@@ -85,7 +88,7 @@ export function chosenTownNames(towns: readonly NamedTown[], streetsOf: (country
       continue
     for (const other of foreignNames(town.country, town.name, town.names)) {
       const here = town.found.get(other) ?? 0
-      if (here > town.streets * KNOWN_SHARE || ` ${register} `.includes(` ${other} `))
+      if (here > town.streets * KNOWN_SHARE || ` ${register} `.includes(` ${other} `) || calledSo(town.country, other) > WORD_IN_STREETS)
         continue
       const key = `${town.country}|${other}`
       const towns = meant.get(key) ?? new Set<string>()

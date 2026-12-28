@@ -34,6 +34,12 @@ describe('the names of a town in other languages (#424)', () => {
     expect(chosenTownNames([town('ES', 'Vilafranca de Bonany', ['Villafranca'], { 'vilafranca de bonany': 81 })], () => 81)).toEqual({})
   })
 
+  it('leaves out a word that many streets have in their name', () => {
+    const baia = town('RO', 'Dumbrăveni', ['Erzsébetváros'], { dumbraveni: 60 })
+    expect(chosenTownNames([baia], () => 0, () => 3)).toEqual({ RO: { dumbraveni: ['erzsebetvaros'] } })
+    expect(chosenTownNames([baia], () => 0, () => 300)).toEqual({})
+  })
+
   it('reads the file as other name to register name', () => {
     expect(otherTownNames('IE', { source: '', licence: '', release: '', countries: { IE: { galway: ['gaillimh'], cork: ['corcaigh'] } } })).toEqual([['gaillimh', 'galway'], ['corcaigh', 'cork']])
     expect(otherTownNames('XX')).toEqual([])

@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { geonamesTables } from '../app/Data/GeoNames'
-import { chosenTownNames, foreignNames, leastPeople, townNameLanguages } from '../app/Data/OtherTownNames'
+import { chosenTownNames, foreignNames, leastPeople, townNameLanguages, WORD_IN_STREETS } from '../app/Data/OtherTownNames'
 import { downloadAlternateNames, readPlaceNames } from '../app/Data/PlaceNames'
 import { homeCountry } from '../app/Data/Territories'
 import { nameForms } from '../app/Search/CountryProfile'
@@ -63,7 +63,18 @@ try {
 
   const add = (counts: Map<string, number>, name: string): void => void counts.set(name, (counts.get(name) ?? 0) + 1)
   const everywhere = new Map<string, number>()
-  for await (const { country, locality, location: { lat, lng } } of streamStreetDocuments(resolve(streets))) {
+  const inStreets = new Map<string, number>()
+  const wanted = new Set(towns.flatMap(town => foreignNames(town.country, town.name, town.names).map(name => `${town.country}|${name}`)))
+  for await (const { country, name: street, locality, location: { lat, lng } } of streamStreetDocuments(resolve(streets))) {
+    // Names of up to three words, as a street's own name holds them.
+    const words = street.split(' ')
+    for (let from = 0; from < words.length; from++) {
+      for (let to = from + 1; to <= Math.min(words.length, from + 3); to++) {
+        const key = `${country}|${words.slice(from, to).join(' ')}`
+        if (wanted.has(key))
+          add(inStreets, key)
+      }
+    }
     for (const name of locality) add(everywhere, `${country}|${name}`)
     for (const town of near.get(`${country}|${Math.floor(lat / CELL_DEG)}|${Math.floor(lng / CELL_DEG)}`) ?? []) {
       if (!locality.some(name => town.asked.has(name)) || 111 * Math.hypot(lat - town.lat, (lng - town.lng) * Math.cos(lat * Math.PI / 180)) > NEAR_KM)
@@ -74,7 +85,9 @@ try {
     }
   }
 
-  const countries = chosenTownNames(towns.filter(town => town.streets), (country, name) => everywhere.get(`${country}|${name}`) ?? 0)
+  const countries = chosenTownNames(towns.filter(town => town.streets), (country, name) => everywhere.get(`${country}|${name}`) ?? 0, (country, name) => inStreets.get(`${country}|${name}`) ?? 0)
+  const words = [...inStreets].filter(([, streets]) => streets > WORD_IN_STREETS).sort((a, b) => b[1] - a[1])
+  console.log(`left out as words of street names: ${words.map(([name, streets]) => `${name} (${streets})`).join(', ')}`)
   const about: Omit<TownNamesFile, 'countries'> = { source: 'https://www.geonames.org cities500 and alternateNamesV2, names with a language', licence: 'CC-BY-4.0', release }
   const lines = Object.entries(countries).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([country, list]) => `${JSON.stringify(country)}:{\n${Object.entries(list).map(([town, others]) => `${JSON.stringify(town)}:${JSON.stringify(others)}`).join(',\n')}\n}`)
   await Bun.write('resources/data/town-names.json', `${JSON.stringify(about).slice(0, -1)},"countries":{\n${lines.join(',\n')}\n}}\n`)
