@@ -132,7 +132,7 @@ export function mountLiveDemo(el: LiveDemoElements, options: LiveDemoOptions): L
       if (!map) {
         const theme = () => options.isDark?.() ? 'dark' as const : 'light' as const
         const basemap = () => styles.mapshq({ ...(options.tiles ? { baseUrl: options.tiles } : {}), ...(options.apiKey ? { key: options.apiKey } : {}), theme: theme(), language: pageLanguage() })
-        map = new TsMap(container, { center: point, zoom: 15, theme: theme(), locale: pageLanguage(), style: basemap() })
+        map = new TsMap(container, { center: point, zoom: 15, theme: theme(), style: basemap(), locale: pageLanguage() })
         const stopTheme = options.onThemeChange?.(() => {
           map?.setTheme(theme())
           map?.setStyle(basemap())

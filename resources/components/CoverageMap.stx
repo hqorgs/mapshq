@@ -78,8 +78,8 @@ onMount(async () => {
     maxBounds: [[-75, -180], [83, 180]],
     zoomControl: false,
     theme: colorMode.isDark ? 'dark' : 'light',
-    locale: pageLanguage(),
     style: basemap(),
+    locale: pageLanguage(),
   } as any)
   control.navigation({ position: 'bottomright' }).addTo(map)
   stopTheme = colorMode.subscribe(() => {

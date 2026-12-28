@@ -72,7 +72,7 @@ async function build(): Promise<void> {
   const key = container.dataset.key || undefined
   const theme = () => colorMode.isDark ? 'dark' as const : 'light' as const
   const basemap = () => loaded.styles.mapshq({ ...(baseUrl ? { baseUrl } : {}), ...(key ? { key } : {}), theme: theme(), language: pageLanguage() })
-  map = new loaded.Map(container, { center: [45, -40], zoom: 2, theme: theme(), locale: pageLanguage(), style: basemap() })
+  map = new loaded.Map(container, { center: [45, -40], zoom: 2, theme: theme(), style: basemap(), locale: pageLanguage() })
   stopTheme = colorMode.subscribe(() => {
     map?.setTheme(theme())
     map?.setStyle(basemap())
