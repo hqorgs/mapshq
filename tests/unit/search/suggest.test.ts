@@ -1440,6 +1440,53 @@ describe('suggest pipeline (#53)', () => {
     expect([named('trg bana josipa jelacica'), named('trg jelacica'), named('trg kralja jelacica')]).toEqual([1, 0.5, 0])
   })
 
+  it('finds a street whose name has no title where one is typed (#439)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, country: string, shown: string, town: string) => {
+      const { name, alt } = canonicalStreet(shown, profileFor(country)!)
+      return { ...base, id, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes: [], importance: 500_000, display: { street: shown, locality: town } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('titles')
+    await index.import('titles', [
+      street('9901', 'PL', 'Władysława Andersa', 'Koszalin'),
+      street('9902', 'PL', 'Generała Władysława Andersa', 'Kraków'),
+      street('9903', 'PL', 'Władysława Andersa', 'Kraków'),
+      street('9904', 'ES', 'Avenida Gomez Laguna', 'Zaragoza'),
+      street('9905', 'ES', 'Calle Fleming', 'Madrid'),
+      street('9906', 'DE', 'Sauerbruchstr.', 'Köln'),
+      street('9907', 'NL', 'Lorentzlaan', 'Utrecht'),
+      street('9908', 'CZ', 'Píky', 'Ostrava'),
+      street('9909', 'PL', 'Świętej Jadwigi', 'Gdynia'),
+    ])
+    await index.activate('titles')
+    const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const [q, country, id] of [
+      ['generała władysława andersa koszalin', 'PL', '9901'],
+      ['gen. władysława andersa koszalin', 'PL', '9901'],
+      ['generała andersa koszalin', 'PL', '9901'],
+      // The one with its title comes first where a town has both.
+      ['generała władysława andersa kraków', 'PL', '9902'],
+      ['avenida alcalde gómez laguna zaragoza', 'ES', '9904'],
+      // The small words go with the title.
+      ['calle del doctor fleming madrid', 'ES', '9905'],
+      ['professor sauerbruch straße köln', 'DE', '9906'],
+      ['professor lorentzlaan utrecht', 'NL', '9907'],
+      ['generála píky ostrava', 'CZ', '9908'],
+    ] as const)
+      expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:street:${id}`])
+    // A saint is nobody's queen.
+    expect(await find('królowej jadwigi gdynia', 'PL')).not.toContain('mhq:street:9909')
+    // Without a name behind it, it is the street's own name.
+    expect(otherNames('rue general paris', 'FR')).toEqual([])
+    // Two first names are two people, and one that nobody typed is none.
+    const [title] = otherNames('generala andersa koszalin', 'PL').slice(-1)
+    const [both] = otherNames('generala jana andersa koszalin', 'PL').slice(-1)
+    const fits = (name: string, typed: string, other: typeof title) => otherNameFits({ kind: 'street', name, name_alt: [] }, typed, other!)
+    expect([fits('wladyslawa andersa', 'generala andersa koszalin', title), fits('swietej andersa', 'generala andersa koszalin', title)]).toEqual([0.5, 0])
+    expect(fits('wladyslawa andersa', 'generala jana andersa koszalin', both)).toBe(0)
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })
