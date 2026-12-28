@@ -232,7 +232,28 @@ export function reverseHasHouse(address: RecallAddress, answers: readonly Recall
   return answers.some(answer => isHouse(address, answer))
 }
 
+/** Letters after which the suggestions are looked at (#445), then the whole address. */
+const TYPED = [4, 6, 8, 10, 12, 14, 17, 20, 24, 30, 40]
+
+/** What the field holds while the address is typed: each longer than the last, no two alike once spaces at the end are dropped. */
+export function typedSoFar(address: RecallAddress): string[] {
+  const query = recallQuery(address)
+  return [...new Set([...TYPED.filter(length => length < query.length).map(length => query.slice(0, length).trimEnd()), query])]
+}
+
+/** Where the person's map is: in the same town, not at the door. */
+export function mapNear({ lat, lng }: Pick<RecallAddress, 'lat' | 'lng'>): string {
+  return `${(lat + 0.02).toFixed(4)},${lng.toFixed(4)}`
+}
+
+/** Whether the business's street, or its house, is among the suggestions. */
+export function showsStreet(address: RecallAddress, answers: readonly RecallAnswer[]): boolean {
+  return answers.some(answer => answer.placeType === 'address' && onStreet(address, answer.properties?.street) && haversineMeters(address, answer.center) <= STREET_METERS)
+}
+
 export interface RecallRow extends RecallAddress {
+  /** Letters typed when the street was first suggested (#445); null when the whole address did not show it, missing when it was not typed. */
+  letters?: number | null
   /** What `/v1/reverse` says at the business's position (#441), and its first answer. */
   reverse?: ReverseVerdict | 'unanswered'
   reverseAmong?: boolean
@@ -338,6 +359,27 @@ ${line('All', asked)}
 `
 }
 
+/** After how many letters the street shows, the slowest country first; empty when nothing was typed. */
+export function typingMarkdown(rows: readonly RecallRow[]): string {
+  const typed = rows.filter(row => row.letters !== undefined)
+  if (!typed.length)
+    return ''
+  // Never shown counts as the longest, so a street missing from the data cannot make a country look quick.
+  const median = (list: readonly RecallRow[]): number => list.map(row => row.letters ?? Infinity).sort((a, b) => a - b)[Math.ceil(list.length / 2) - 1]!
+  const within = (list: readonly RecallRow[], most: number): string => percent(list.filter(row => row.letters != null && row.letters <= most).length, list.length)
+  const line = (name: string, list: readonly RecallRow[]): string => `| ${name} | ${list.length} | ${Number.isFinite(median(list)) ? median(list) : 'never'} | ${within(list, 8)} | ${within(list, 12)} | ${within(list, 20)} | ${percent(list.filter(row => row.letters === null).length, list.length)} |`
+  return `
+## While it is typed
+
+One in three of the addresses, typed into \`/v1/suggest\` a few letters at a time with the map 2 km away: when the street, or its house, is first among the five suggestions.
+
+| Country | Typed | Median letters | After 8 | After 12 | After 20 | Not even in full |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+${[...Map.groupBy(typed, row => row.country)].sort(([, a], [, b]) => median(b) - median(a)).map(([country, list]) => line(country, list)).join('\n')}
+${line('All', typed)}
+`
+}
+
 const percent = (part: number, whole: number): string => whole ? `${(100 * part / whole).toFixed(1)}%` : 'n/a'
 
 export function recallMarkdown(rows: readonly RecallRow[], release: string): string {
@@ -359,5 +401,5 @@ Time in the street index, one search after another, in milliseconds:
 | --- | ---: | ---: | ---: | ---: |
 | With the country ${engineTimes(rows.map(r => r.engineMs))}
 | Without ${engineTimes(rows.map(r => r.engineMsWorldwide))}
-${reverseMarkdown(rows)}`
+${reverseMarkdown(rows)}${typingMarkdown(rows)}`
 }

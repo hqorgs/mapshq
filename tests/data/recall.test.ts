@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, isClose, judgeRecall, judgeReverse, recallMarkdown, recallQuery, recallSampleSql, reverseHasHouse, reverseMarkdown, sameAddressFar, summarizeRecall } from '../../app/Data/bench/recall'
+import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, isClose, judgeRecall, judgeReverse, mapNear, recallMarkdown, recallQuery, recallSampleSql, reverseHasHouse, reverseMarkdown, sameAddressFar, showsStreet, summarizeRecall, typedSoFar, typingMarkdown } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
@@ -166,6 +166,32 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
     ])
     // A report of an older run, which asked for none, stays as it was.
     expect(reverseMarkdown([row('DE', undefined)])).toBe('')
+  })
+
+  it('types an address a few letters at a time, with the map in the same town (#445)', () => {
+    expect(typedSoFar(address({ line: 'Am Tor 7', postcode: null, town: 'Ulm' }))).toEqual(['Am T', 'Am Tor', 'Am Tor 7', 'Am Tor 7,', 'Am Tor 7, Ul', 'Am Tor 7, Ulm'])
+    // A space at the end shows nothing new: the next look is at the next letters.
+    expect(typedSoFar(address()).slice(0, 4)).toEqual(['Unte', 'Unter', 'Unter de', 'Unter den'])
+    expect(typedSoFar(address()).at(-1)).toBe(recallQuery(address()))
+    expect(mapNear(address())).toBe('52.5363,13.3802')
+  })
+
+  it('sees the street among the suggestions only where the business is (#445)', () => {
+    const at = (street: string | null, lat: number, placeType = 'address'): RecallAnswer => answer(null, lat, 13.3802, placeType, { street })
+    expect(showsStreet(address(), [at('Unterwasserstraße', 52.51), at('Unter den Linden', 52.517)])).toBe(true)
+    expect(showsStreet(address(), [at('Unter den Linden', 52.7)])).toBe(false)
+    expect(showsStreet(address(), [at('Unterwasserstraße', 52.5163), at(null, 52.5163, 'place')])).toBe(false)
+  })
+
+  it('says after how many letters the street shows, the slowest country first (#445)', () => {
+    const row = (country: string, letters?: number | null): RecallRow => ({ ...address({ country }), verdict: 'house', worldwide: 'house', got: null, gotWorldwide: null, engineMs: null, engineMsWorldwide: null, ...(letters === undefined ? {} : { letters }) })
+    const lines = typingMarkdown([row('DE', 6), row('DE', 12), row('DE', 24), row('DE'), row('MX', null), row('MX', null), row('MX', 8)]).split('\n').filter(line => /^\| (?:MX|DE|All) /.test(line))
+    expect(lines).toEqual([
+      '| MX | 3 | never | 33.3% | 33.3% | 33.3% | 66.7% |',
+      '| DE | 3 | 12 | 33.3% | 66.7% | 66.7% | 0.0% |',
+      '| All | 6 | 12 | 33.3% | 50.0% | 50.0% | 33.3% |',
+    ])
+    expect(typingMarkdown([row('DE')])).toBe('')
   })
 
   it('asks again after a 503, and after a 429 as long as it says, three times in all', () => {
