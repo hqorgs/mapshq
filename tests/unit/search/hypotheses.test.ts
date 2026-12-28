@@ -351,7 +351,8 @@ describe('query-side canonicalization', () => {
     expect(second('IT', 'via condoti 10 rome')!.search.typos).toBeUndefined()
     expect(second('IT', 'via venice 5 milan')!.search.text).toBe('via venice milano')
     expect(second('CH', 'rue du rhone 10 geneva')!.search.text).toBe('rue du rhone geneve')
-    expect(second('MX', 'avenida juarez 50 mexico city')!.search.text).toBe('ave juarez ciudad de mexico')
+    // Read as the capital at once, as `cdmx` is (#434).
+    expect(buildHypotheses('avenida juarez 50 mexico city', { countries: ['MX'] })[0]!.search.text).toBe('ave juarez ciudad de mexico')
     // Not the word that opens the line, a part of one, another country's town or one still being typed.
     for (const [country, q] of [['NL', 'den haag'], ['NL', 'den haagstraat 5 heerlen'], ['US', 'main street 10 rome'], ['AT', 'mariahilfer strasse 10 vien']] as const)
       expect(second(country, q), q).toBeUndefined()
