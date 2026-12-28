@@ -42,6 +42,10 @@ const DOCS: StreetDocument[] = [
   area('FR', '75001', { lat: 48.863, lng: 2.335, locality: 'Paris', region: 'Île-de-France', addresses: 2 }),
   area('FR', '75008', { lat: 48.868, lng: 2.311, locality: 'Paris', region: 'Île-de-France', addresses: 2, display: { street: '75008', locality: 'Paris', region: 'Île-de-France', postcode: '75008', localities: ['Paris', 'Neuilly-sur-Seine'] } }),
   area('US', '20500', { lat: 38.8977, lng: -77.0365, locality: 'Washington', region: 'District of Columbia', addresses: 5 }),
+  area('US', '63670', { lat: 37.9814, lng: -90.0418, locality: 'Sainte Genevieve', region: 'Missouri', addresses: 3 }),
+  area('PH', '1226', { lat: 14.5547, lng: 121.0244, locality: 'Makati', region: 'Metro Manila', addresses: 4 }),
+  area('PH', '6000', { lat: 10.3157, lng: 123.8854, locality: 'Cebu City', region: 'Cebu', addresses: 4 }),
+  area('NL', '2511', { lat: 52.0799, lng: 4.3113, locality: 's gravenhage', region: 'Zuid-Holland', addresses: 3, display: { street: '2511', locality: '\'s-Gravenhage', region: 'Zuid-Holland', postcode: '2511' } }),
   {
     id: '777',
     kind: 'street',
@@ -283,6 +287,13 @@ describe('postcodes in suggest and retrieve', () => {
     expect(besidePostcode('111 20 stockholm', '11120')).toBe('stockholm')
     expect(besidePostcode('stockholm 111 20', '11120')).toBe('stockholm')
     expect(besidePostcode('11120', '11120')).toBeUndefined()
+    // Shortened town words and register aliases still match the postcode area (#288, #406, #411).
+    expect((await findAreas([], areasWithTown('63670 ste genevieve', ['US']), deps().index, true)).map(a => a.postcode)).toEqual(['63670'])
+    expect((await findAreas([], areasWithTown('63670 ste genevieve mo', ['US']), deps().index, true)).map(a => a.postcode)).toEqual(['63670'])
+    expect((await findAreas([], areasWithTown('1226 makati city', ['PH']), deps().index, true)).map(a => a.postcode)).toEqual(['1226'])
+    expect((await findAreas([], areasWithTown('1226 makati city ncr', ['PH']), deps().index, true)).map(a => a.postcode)).toEqual(['1226'])
+    expect((await findAreas([], areasWithTown('6000 cebu', ['PH']), deps().index, true)).map(a => a.postcode)).toEqual(['6000'])
+    expect((await findAreas([], areasWithTown('2511 den haag', ['NL']), deps().index, true)).map(a => a.postcode)).toEqual(['2511'])
   })
 
   it('leaves the unit out when types or countries rule it out', async () => {

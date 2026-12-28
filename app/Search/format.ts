@@ -90,11 +90,11 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
   const street = doc.kind === 'street' ? (names.street ?? doc.display?.street ?? doc.name) : isPoi ? (doc.display?.street ?? '') : ''
   const city = isDivision ? '' : names.locality ?? doc.display?.locality ?? doc.locality[0] ?? ''
   const state = doc.kind === 'region' ? ownName : doc.display?.region ?? doc.region?.[0] ?? ''
-  // Only a place that shares its name and state with another has one (#377), or a street whose country formats a sub-locality such as a Philippine barangay (#406).
-  const streetDistrict = doc.kind === 'street' && profile.template.includes('{district}') && doc.display?.district && foldText(doc.display.district) !== foldText(city)
+  // Only a place that shares its name and state with another has one (#377), or a street/POI whose country formats a sub-locality such as a Philippine barangay (#406).
+  const addressDistrict = (doc.kind === 'street' || isPoi) && profile.template.includes('{district}') && doc.display?.district && foldText(doc.display.district) !== foldText(city)
     ? doc.display.district
     : undefined
-  const district = doc.kind === 'place' ? doc.display?.district : streetDistrict
+  const district = doc.kind === 'place' ? doc.display?.district : addressDistrict
   const streetPostcode = doc.display?.postcode ?? (doc.postcodes?.length === 1 ? doc.postcodes[0] : undefined)
   const rawPostcode = candidate.postcode === undefined ? streetPostcode : candidate.postcode
   const postcode = rawPostcode ? (isPostcode(profile.code, rawPostcode) ? formatPostcode(profile.code, rawPostcode) : rawPostcode.trim()) : ''
@@ -115,7 +115,7 @@ export function toGeocodingResult(candidate: ResultCandidate, profile: CountryPr
     type = doc.category ?? 'poi'
     name = doc.display?.name ?? doc.name
     // With no street, locality or postcode, the region still says where it is.
-    const address = street || city || postcode ? formatAddress({ number: houseNumber, street, postcode, city, state }, profile) : state
+    const address = street || city || postcode ? formatAddress({ number: houseNumber, street, district, postcode, city, state }, profile) : state
     text = [name, address].filter(Boolean).join(', ')
   }
   else if (doc.kind === 'postcode') {
