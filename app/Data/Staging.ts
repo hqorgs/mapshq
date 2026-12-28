@@ -17,7 +17,7 @@ import type { DescribedColumn } from './StagingSchema'
 import type { SourceMapping } from './sources'
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { insideCountrySql } from './CountryBounds'
+import { insideCountrySql, outsideRegionSql } from './CountryBounds'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { northAmericanColumns } from './NorthAmericanNames'
 import { readMappingSql, resolveSourceSlug, SourceMappingError } from './sources'
@@ -50,7 +50,7 @@ import { readBackSql } from './WrongLetters'
  * 19: no American or Mexican postcode that is not five digits, #407;
  * 20: more ways to write that an American road has no name, #302;
  * 21: `COMEND`, `CONG` and `PRESID` in Portugal, and American towns called a building, an area or a number, #321, #374; 22: Mexico's
- * numbered nameless streets, `Privada Sin Nombre 736`, #302).
+ * numbered nameless streets, `Privada Sin Nombre 736`, #302, and no Italian house far from its region, #420).
  */
 export const STAGING_VERSION = 22
 
@@ -95,11 +95,11 @@ export function renderMappingSql(sql: string, vars: { input: string, country: st
 }
 
 /** Why a row is not staged, in the order the reasons are tested. */
-export const DROP_REASONS = ['blocked', 'retired', 'outside_country', 'no_street_or_locality', 'nameless_street'] as const
+export const DROP_REASONS = ['blocked', 'retired', 'outside_country', 'outside_region', 'no_street_or_locality', 'nameless_street'] as const
 export type DropReason = typeof DROP_REASONS[number]
 
 /** Reasons decided in SQL; `blocked` is decided per source key from the slug. */
-const ROW_REASONS = ['retired', 'outside_country', 'no_street_or_locality', 'nameless_street'] as const
+const ROW_REASONS = ['retired', 'outside_country', 'outside_region', 'no_street_or_locality', 'nameless_street'] as const
 
 const blank = (col: string): string => `(${col} IS NULL OR trim(${col}) = '')`
 
@@ -123,6 +123,7 @@ const named = (col: string): string => col.startsWith('street') ? `${unmarked(`(
 /** The mapped rows with a `drop_reason` per row for the row-level filters (NULL when kept). */
 export function classifiedSql(mappingSql: string, country: string, nameless?: string): string {
   const columns = northAmericanColumns(country)
+  const misplaced = outsideRegionSql(country, 'm.region', 'm.lon', 'm.lat')
   return `WITH written AS (
 ${mappingSql.trim().replace(/;\s*$/, '')}
 ), raw AS (
@@ -137,7 +138,8 @@ SELECT
   m.*,
   CASE
     WHEN m.retired THEN 'retired'
-    WHEN m.lat IS NULL OR m.lon IS NULL OR NOT ${insideCountrySql(country, 'm.lon', 'm.lat')} THEN 'outside_country'
+    WHEN m.lat IS NULL OR m.lon IS NULL OR NOT ${insideCountrySql(country, 'm.lon', 'm.lat')} THEN 'outside_country'${misplaced ? `
+    WHEN ${misplaced} THEN 'outside_region'` : ''}
     WHEN ${blank('m.street')} AND ${blank('m.locality')} AND ${blank('m.postal_city')} THEN 'no_street_or_locality'${nameless ? `
     WHEN regexp_matches(upper(trim(m.street)), ${quoteSql(nameless)}) THEN 'nameless_street'` : ''}
   END AS drop_reason
@@ -150,6 +152,7 @@ export interface SourceKeyCount {
   kept: number
   retired: number
   outside_country: number
+  outside_region: number
   no_street_or_locality: number
   nameless_street: number
   bad_placement: number
@@ -406,6 +409,7 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
     kept: Number(c.kept),
     retired: Number(c.retired),
     outside_country: Number(c.outside_country),
+    outside_region: Number(c.outside_region),
     no_street_or_locality: Number(c.no_street_or_locality),
     bad_placement: Number(c.bad_placement),
   }))
@@ -450,7 +454,7 @@ export async function stageCountry(options: StageOptions): Promise<{ report: Sta
 
   await progress(90, `${country}: checksumming`)
   const blockedRows = resolved.filter(c => blocked.has(c.slug!)).reduce((s, c) => s + c.rows, 0)
-  const dropped: Record<DropReason, number> = { blocked: blockedRows, retired: 0, outside_country: 0, no_street_or_locality: 0, nameless_street: 0 }
+  const dropped: Record<DropReason, number> = { blocked: blockedRows, retired: 0, outside_country: 0, outside_region: 0, no_street_or_locality: 0, nameless_street: 0 }
   for (const c of staged) {
     for (const r of ROW_REASONS) dropped[r] += c[r]
   }

@@ -105,3 +105,40 @@ export function insideCountrySql(country: string, lon = 'lon', lat = 'lat'): str
 export function insideCountry(country: string, lon: number, lat: number): boolean {
   return countryBounds(country).some(([x0, y0, x1, y1]) => lon >= x0 && lon <= x1 && lat >= y0 && lat <= y1)
 }
+
+/**
+ * Italy's regions as boxes, by how their name begins: south, north, west, east. Its register
+ * gives a municipality without house positions some around Rome: nearly all of Lampedusa and of
+ * Stalettì in Calabria, 16,801 houses of 123 municipalities in all (#420).
+ */
+const REGION_BOXES: Readonly<Record<string, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
+  IT: {
+    'Piemonte': [44, 46.5, 6.6, 9.3],
+    'Valle d\'Aosta': [45.4, 46, 6.8, 8],
+    'Lombardia': [44.6, 46.7, 8.4, 11.5],
+    'Trentino': [45.6, 47.1, 10.3, 12.5],
+    'Veneto': [44.7, 46.7, 10.6, 13.2],
+    'Friuli': [45.5, 46.7, 12.3, 14],
+    'Liguria': [43.7, 44.7, 7.4, 10.1],
+    'Emilia': [43.7, 45.2, 9.1, 12.8],
+    'Toscana': [42.2, 44.5, 9.6, 12.4],
+    'Umbria': [42.3, 43.7, 11.8, 13.3],
+    'Marche': [42.6, 44, 12.1, 14],
+    'Lazio': [40.7, 42.9, 11.4, 14.1],
+    'Abruzzo': [41.6, 42.9, 13, 14.8],
+    'Molise': [41.3, 42.1, 13.9, 15.2],
+    'Campania': [39.9, 41.6, 13.7, 15.9],
+    'Puglia': [39.7, 42.3, 14.9, 18.6],
+    'Basilicata': [39.8, 41.2, 15.3, 16.9],
+    'Calabria': [37.8, 40.2, 15.6, 17.3],
+    'Sicilia': [35.4, 38.9, 11.9, 15.7],
+    'Sardegna': [38.8, 41.4, 8, 9.9],
+  },
+}
+
+/** SQL for a position outside the region the row says it is in, or undefined where no region is checked. */
+export function outsideRegionSql(country: string, region = 'region', lon = 'lon', lat = 'lat'): string | undefined {
+  const boxes = REGION_BOXES[country]
+  return boxes && `(${Object.entries(boxes).map(([name, [south, north, west, east]]) =>
+    `(starts_with(${region}, '${name.replaceAll('\'', '\'\'')}') AND NOT (${lat} BETWEEN ${south} AND ${north} AND ${lon} BETWEEN ${west} AND ${east}))`).join(' OR ')})`
+}
