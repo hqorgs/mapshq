@@ -30,6 +30,8 @@ export type NumberPosition = 'first' | 'last'
 export interface TownWithin {
   district?: string | null
   region?: string | null
+  /** The street's or postcode's code (or outward code), where the post town depends on the postcode area (#412). */
+  postcode?: string | null
   /** Where the street is, for a register that names a city's district or municipality (`CityDistricts.isTown`). */
   at?: { lat: number, lon: number }
 }

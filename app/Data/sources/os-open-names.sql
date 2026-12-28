@@ -12,9 +12,6 @@
 -- locality, falling back to the district and then the county where OS gives none; the region is the
 -- region, so `Upper Harley Street, London` finds the street.
 --
--- Post town: London is the one of the postcode areas E, EC, N, NW, SE, SW, W and WC, and what people
--- write for them, whatever the borough or suburb. OS gives no other.
---
 -- Names: NAME1 is the name as signed; NAME2, where present, is the same road in the other language
 -- of Wales or Scotland (`Stryd Kingshead` for `Kingshead Street`), kept as `street_alt` for search.
 --
@@ -26,7 +23,7 @@ SELECT
   nullif(trim(region), '') AS region,
   coalesce(nullif(trim(district_borough), ''), nullif(trim(county_unitary), '')) AS district,
   coalesce(nullif(trim(populated_place), ''), nullif(trim(district_borough), ''), nullif(trim(county_unitary), '')) AS locality,
-  CASE WHEN regexp_matches(trim(postcode_district), '^(E|EC|N|NW|SE|SW|W|WC)[0-9]') THEN 'London' END AS postal_city,
+  CAST(NULL AS VARCHAR) AS postal_city,
   nullif(trim(postcode_district), '') AS postcode,
   nullif(trim(name1), '') AS street,
   CAST(NULL AS VARCHAR) AS number,

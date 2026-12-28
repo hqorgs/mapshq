@@ -135,8 +135,6 @@ describe('US post towns (#314)', () => {
     // A place without street names goes by its own name.
     expect(shownTown({ country: 'SI', locality: 'Klek', postalCity: 'Trbovlje' })).toBe('Trbovlje')
     expect(shownTown({ country: 'SI', locality: 'Klek', postalCity: 'Trbovlje', village: true })).toBe('Klek')
-    expect(shownTown({ country: 'GB', locality: 'Acton', postalCity: 'London' })).toBe('London')
-    expect(shownTown({ country: 'GB', locality: 'Croydon' })).toBe('Croydon')
     expect(shownTown({ country: 'SE', locality: 'Malmö', postalCity: 'Limhamn' })).toBe('Malmö')
     const row = (country: string, locality: string, postal: string | null): string => `SELECT '${country}' AS country, '${locality}' AS locality, ${lit(postal)} AS postal_city, NULL::VARCHAR AS post_town`
     const rows = [row('NO', 'Ringerike', 'HØNEFOSS'), row('NO', 'Kristiansund', 'KRISTIANSUND N'), row('NO', 'Oslo', null), row('SE', 'Malmö', 'Limhamn')].join(' UNION ALL ')

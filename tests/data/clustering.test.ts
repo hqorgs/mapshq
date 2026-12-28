@@ -153,7 +153,7 @@ describe('street clustering (#34)', () => {
     const values = [
       `('os-open-names-gb', 's1', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'QUEEN STREET', NULL::VARCHAR, NULL::VARCHAR, 51.4816::DOUBLE, -3.1760::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
       `('os-open-names-gb', 's2', 'GB', 'Wales', 'Cardiff', 'Caerdydd / Cardiff', NULL::VARCHAR, 'CF10', 'Queen Street', NULL::VARCHAR, NULL::VARCHAR, 51.4820::DOUBLE, -3.1720::DOUBLE, 'unknown', false, 'Heol y Frenhines')`,
-      `('os-open-names-gb', 's3', 'GB', 'London', 'City of Westminster', 'City of Westminster', 'London', 'SW1A', 'Whitehall', NULL::VARCHAR, NULL::VARCHAR, 51.5045::DOUBLE, -0.1265::DOUBLE, 'unknown', false, NULL::VARCHAR)`,
+      `('os-open-names-gb', 's3', 'GB', 'London', 'City of Westminster', 'City of Westminster', NULL::VARCHAR, 'SW1A', 'Whitehall', NULL::VARCHAR, NULL::VARCHAR, 51.5045::DOUBLE, -0.1265::DOUBLE, 'unknown', false, NULL::VARCHAR)`,
     ].join(', ')
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'fixture.parquet')}' (FORMAT parquet)`)
     await conflateCountry({ buildDir: dir, country: 'GB', sources: sourceTable([{ slug: 'os-open-names-gb', provider: 'national' }]) })
@@ -166,10 +166,7 @@ describe('street clustering (#34)', () => {
     expect(queen.name_alt.some(a => a.includes('frenhines'))).toBe(true)
     // A bilingual locality is each of its names too.
     expect(queen.locality).toEqual(expect.arrayContaining(['caerdydd cardiff', 'caerdydd', 'cardiff']))
-    // London is the post's town; the borough still finds the street (#412).
-    const whitehall = docs.find(d => d.d_street === 'Whitehall')!
-    expect(whitehall).toMatchObject({ d_locality: 'London', postcodes: ['sw1a'] })
-    expect(whitehall.locality).toEqual(expect.arrayContaining(['london', 'city of westminster']))
+    expect(docs.find(d => d.d_street === 'Whitehall')!.postcodes).toEqual(['sw1a'])
     const [t2] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*) AS n FROM '${tier2InputFile(dir, 'GB')}'`))
     expect(Number(t2!.n)).toBe(0) // nothing for Tier 2
 

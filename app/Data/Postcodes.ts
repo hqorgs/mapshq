@@ -46,9 +46,9 @@ import { freshWriter } from './sink'
  * (2: street-only rows, which carry a postcode district and no address, are
  * left out; 3: staged unit postcodes join, #26; 4: towns have the name people
  * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252; 6: St Charles is not also Street Charles, #266;
- * 7: an area of Cancún is not shown under its municipality, #299; 8: nor a US one under its town's legal title, #304; 9: a ZIP code has its post town, #314, and a town no register's title, #316; 10: a Norwegian or Slovenian one its post office, #344; 11: a US ZIP code's town without a `City` the post does not write, #375).
+ * 7: an area of Cancún is not shown under its municipality, #299; 8: nor a US one under its town's legal title, #304; 9: a ZIP code has its post town, #314, and a town no register's title, #316; 10: a Norwegian or Slovenian one its post office, #344; 11: a US ZIP code's town without a `City` the post does not write, #375; 12: London postcodes in E, EC, N, NW, SE, SW, W and WC are shown in London, #412).
  */
-export const POSTCODES_VERSION = 11
+export const POSTCODES_VERSION = 12
 
 /**
  * Addresses a unit postcode stands for when a source gives the unit and not
@@ -260,7 +260,10 @@ export function toPostcodeDocument(country: string, area: string, totals: AreaTo
   const profile = profileFor(country)
   const registered = ranked(totals.localities).slice(0, MAX_POSTCODE_LOCALITIES)
   const region = ranked(totals.regions)[0] ?? ''
-  const localityNames = [...new Set(registered.map(name => profile?.townName(name, { region, at: { lat: totals.lat / totals.points, lon: totals.lon / totals.points } }) ?? name))]
+  const within = { region, postcode: area, at: { lat: totals.lat / totals.points, lon: totals.lon / totals.points } }
+  const mapped = registered.map(name => profile?.townName(name, within) ?? name)
+  const inferred = !mapped.length ? profile?.townName('', within) : ''
+  const localityNames = [...new Set(inferred ? [inferred] : mapped)]
   const locality = new Set<string>()
   for (const name of [...localityNames, ...registered]) for (const form of placeNameForms(name, profile)) locality.add(form)
   const pattern = POSTCODE_PATTERNS[country]!
@@ -345,6 +348,7 @@ export async function buildCountryPostcodes(options: { buildDir: string, country
   const docsTmp = `${docsOut}.tmp`
   const unitsTmp = `${unitsOut}.tmp`
   const units = level === 'unit'
+  const profile = profileFor(country)
   const areas = new Map<string, AreaTotals>()
   let unitCount = 0
   let sourceUnits = 0
@@ -371,6 +375,9 @@ export async function buildCountryPostcodes(options: { buildDir: string, country
         totals.add(row)
         totals.units++
         if (unitWriter) {
+          const rawLocality = row.localities?.[0]?.name ?? null
+          const unitWithin = { region: row.region, postcode: code, at: { lat: row.lat, lon: row.lon } }
+          const unitLocality = (profile?.townName(rawLocality ?? '', unitWithin) || rawLocality) || null
           const unit: PostcodeUnit = {
             code: code.toUpperCase(),
             lat: round6(row.lat),
@@ -380,7 +387,7 @@ export async function buildCountryPostcodes(options: { buildDir: string, country
             min_lat: round6(row.min_lat),
             max_lon: round6(row.max_lon),
             max_lat: round6(row.max_lat),
-            locality: row.localities?.[0]?.name ?? null,
+            locality: unitLocality,
             region: row.region,
             source: row.source,
           }
