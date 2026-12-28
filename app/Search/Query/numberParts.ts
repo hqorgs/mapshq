@@ -81,9 +81,22 @@ function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile)
           // Allow at most one comma inside `Blk 5, Lot 12`, never jumping further.
           if (slice.at(-1)!.segment > token.segment + 1)
             continue
-          const text = slice.map(next => next.text).join(' ')
-          if (PH_BLK_LOT.test(text))
-            return { length, text: lotForm(text) }
+          // Normalize hyphenated 3+ digit compounds (`Blk-105 Lot-120`, `Lot-120`) just like MX/PT.
+          const text = slice.map(next => next.text.replace(/^([a-z]+)-(?=\d)/, '$1 ')).join(' ')
+          if (PH_BLK_LOT.test(text)) {
+            const form = lotForm(text)
+            // Bare `Lot <N>` (without `Blk`/`Block`) must open its segment or follow a unit/marker,
+            // so `Parking Lot 2, Ayala Ave, Makati` is not hijacked as a house number.
+            if (form.startsWith('lot ') && at > 0) {
+              const prev = tokens[at - 1]!
+              const beforePrev = tokens[at - 2]
+              const afterUnit = prev.segment === token.segment && (profile.units.has(prev.text) || profile.numberMarkers.has(prev.text))
+              const afterUnitPair = beforePrev?.segment === token.segment && prev.segment === token.segment && profile.units.has(beforePrev.text)
+              if (prev.segment === token.segment && !afterUnit && !afterUnitPair)
+                continue
+            }
+            return { length, text: form }
+          }
         }
         return undefined
       }
@@ -201,29 +214,35 @@ function withoutCrossStreets(query: TokenizedQuery, profile: CountryProfile): To
   return { ...query, tokens: tokens.filter((token, i) => i < at || token.segment !== segment).map((token, index) => ({ ...token, index })) }
 }
 
-/** Such a number in a line as typed (`Enkura iela 2 k-1`), or undefined. */
-export function numberPartsIn(line: string, profile: CountryProfile): string | undefined {
-  const query = tokenize(line)
-  const joined = joinNumberParts(query, profile)
-  return joined === query ? undefined : joined.tokens.find((token, i) => token.text !== query.tokens[i]!.text)?.text
-}
-
-/** The query with such a number as one token. Any other query is returned as it is. */
-export function joinNumberParts(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+/** Find the first multi-part or verbatim house number in `query`, or undefined. */
+function findNumberParts(query: TokenizedQuery, profile: CountryProfile): { at: number, length: number, text: string } | undefined {
   if (!profile.numberParts)
-    return query
+    return undefined
   const { tokens } = query
   const start = profile.numberPosition === 'first' ? 0 : 1
   for (let i = start; i < tokens.length; i++) {
     const number = numberAt(tokens, i, profile)
-    if (!number)
-      continue
-    const taken = tokens.slice(i, i + number.length)
-    const { piece: _piece, ...first } = taken[0]!
-    const joined: Token = { ...first, text: number.text, raw: taken.map(token => token.raw).join(' '), shape: 'compound', partial: taken.at(-1)!.partial }
-    return { ...query, tokens: tokens.toSpliced(i, number.length, joined).map((token, index) => ({ ...token, index })) }
+    if (number)
+      return { at: i, ...number }
   }
-  return query
+  return undefined
+}
+
+/** Such a number in a line as typed (`Enkura iela 2 k-1`, `Rua Nova B9`), or undefined. */
+export function numberPartsIn(line: string, profile: CountryProfile): string | undefined {
+  return findNumberParts(tokenize(line), profile)?.text
+}
+
+/** The query with such a number as one token. Any other query is returned as it is. */
+export function joinNumberParts(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  const found = findNumberParts(query, profile)
+  if (!found)
+    return query
+  const { tokens } = query
+  const taken = tokens.slice(found.at, found.at + found.length)
+  const { piece: _piece, ...first } = taken[0]!
+  const joined: Token = { ...first, text: found.text, raw: taken.map(token => token.raw).join(' '), shape: 'compound', partial: taken.at(-1)!.partial }
+  return { ...query, tokens: tokens.toSpliced(found.at, found.length, joined).map((token, index) => ({ ...token, index })) }
 }
 
 /** The query without the sector of Bucharest (`Sector 3`), whose number is no house's (#411). */

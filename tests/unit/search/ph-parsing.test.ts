@@ -3,6 +3,7 @@ import { formatPostcode, isPartialPostcode, isPostcode } from '../../../app/Data
 import { canonicalStreet, canonicalText, formatAddress } from '../../../app/Search/CountryProfile'
 import { toGeocodingResult } from '../../../app/Search/format'
 import ph from '../../../app/Search/profiles/ph'
+import pt from '../../../app/Search/profiles/pt'
 import { floorAsWritten, splitFloor } from '../../../app/Search/Query/floors'
 import { joinNumberParts, lotForm, numberPartsIn } from '../../../app/Search/Query/numberParts'
 import { tokenize } from '../../../app/Search/Query/tokenize'
@@ -75,6 +76,14 @@ describe('Philippines (PH) address parsing, normalization, and formatting (#406)
     expect(numberPartsIn('Block 5, Lot 12, Sampaguita St, Parañaque 1720', ph)).toBe('blk 5 lot 12')
     expect(numberPartsIn('B5 L12 Sampaguita St, Parañaque', ph)).toBe('blk 5 lot 12')
     expect(numberPartsIn('Lot 12 Blk 5 Sampaguita St, Parañaque', ph)).toBe('blk 5 lot 12')
+    expect(numberPartsIn('Blk-105 Lot-120 Sampaguita St, Parañaque', ph)).toBe('blk 105 lot 120')
+    expect(numberPartsIn('Lot-120 Sampaguita St, Parañaque', ph)).toBe('lot 120')
+    expect(numberPartsIn('Phase 2 Lot 12 Sampaguita St, Parañaque', ph)).toBe('lot 12')
+    // Bare `Lot <N>` inside POI/street phrases is not hijacked as a house number.
+    expect(numberPartsIn('Parking Lot 2, Ayala Ave, Makati', ph)).toBeUndefined()
+    expect(numberPartsIn('Ayala Open Lot 3, Makati', ph)).toBeUndefined()
+    // Single-token verbatim plot numbers (Portugal `B9`) are also returned by `numberPartsIn`.
+    expect(numberPartsIn('Rua Nova B9', pt)).toBe('b9')
 
     const joined = joinNumberParts(tokenize('Blk 5 Lot 12 Sampaguita St, Parañaque'), ph)
     expect(joined.tokens[0]!.text).toBe('blk 5 lot 12')

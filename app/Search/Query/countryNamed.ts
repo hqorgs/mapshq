@@ -9,7 +9,7 @@
 
 import type { TokenizedQuery } from './types'
 import { foldText } from '../normalize'
-import { PROFILES } from '../profiles'
+import { PROFILES, profileFor } from '../profiles'
 import { STREET_TYPES } from '../profiles/languages'
 
 /** Names people write that are not a country's own name in any language. */
@@ -62,6 +62,20 @@ export interface NamedCountry {
   sure: boolean
 }
 
+/** Whether the token(s) right before `at` form a valid postcode of `country` (`78701 USA`, `NW1 6XE UK`, `1226 Philippines`). */
+function precededByPostcode(tokens: TokenizedQuery['tokens'], at: number, country: string): boolean {
+  const profile = profileFor(country)
+  const before = tokens[at - 1]
+  if (!profile || !before || before.shape === 'word' || before.segment !== tokens[at]!.segment)
+    return false
+  const { full, parts } = profile.postcode
+  const compact = before.text.replace(/-/g, '')
+  if (full.test(compact))
+    return true
+  const prev = tokens[at - 2]
+  return !!prev && !!parts && prev.segment === before.segment && parts[0].test(prev.text) && parts[1].test(before.text) && full.test(prev.text + before.text)
+}
+
 /** The country a query ends in, or undefined. `allowed` is the request's own `countries`. */
 export function countryNamed(query: TokenizedQuery, allowed?: readonly string[]): NamedCountry | undefined {
   const { tokens } = query
@@ -88,8 +102,10 @@ export function countryNamed(query: TokenizedQuery, allowed?: readonly string[])
   if (!afterComma) {
     const before = tokens[at - 1]!
     const words = tokens.slice(0, at).filter(token => token.shape === 'word')
-    // `us` in the middle of a line is a word, or the start of one.
-    if (words.length < 2 || before.shape !== 'word' || LEADS_NAME.has(before.text) || name === 'us')
+    const afterPostcode = precededByPostcode(tokens, at, country)
+    // Short codes (`us`, `ph`, `gb`) without a comma or postcode start everyday words and cities (`philadelphia`, `phoenix`).
+    const bareCode = !afterPostcode && (name === 'us' || name === 'ph' || name === 'gb')
+    if (words.length < 2 || (!afterPostcode && before.shape !== 'word') || LEADS_NAME.has(before.text) || bareCode)
       return undefined
   }
 
