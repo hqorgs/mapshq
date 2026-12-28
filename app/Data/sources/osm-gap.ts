@@ -17,6 +17,7 @@ export const OSM_GAP_SLUGS = [
   'osm-se',
   'osm-hu',
   'osm-ro',
+  'osm-ph',
 ] as const
 
 export const OSM_GAP_COUNTRIES: Readonly<Record<string, string>> = {
@@ -25,7 +26,11 @@ export const OSM_GAP_COUNTRIES: Readonly<Record<string, string>> = {
   SE: 'osm-se',
   HU: 'osm-hu',
   RO: 'osm-ro',
+  PH: 'osm-ph',
 }
+
+/** Geofabrik OSM PBF extract URL for full-country Philippines builds on the 16 GB Hetzner builder (#406). */
+export const GEOFABRIK_PH_PBF_URL = 'https://download.geofabrik.de/asia/philippines-latest.osm.pbf'
 
 export const OSM_GAP_INPUT_COLUMNS: Readonly<Record<string, string>> = {
   osm_id: 'VARCHAR',
@@ -112,6 +117,18 @@ export const EUROPE_GAP_COUNTRIES: readonly EuropeGapCountryStatus[] = [
     nationalRegister: 'Planning Authority Malta street/door register',
     registerStatus: 'view-only-or-fragmented',
     fallbackLayer: 'GeoNames places (S30)',
+    currentLevel: 'place',
+  },
+]
+
+/** Asia-Pacific countries absent from Overture addresses, using isolated OSM gap + PSGC/GeoNames (#406). */
+export const ASIA_GAP_COUNTRIES: readonly EuropeGapCountryStatus[] = [
+  {
+    country: 'PH',
+    name: 'Philippines',
+    nationalRegister: 'PSA PSGC (Region/Province/City/Barangay); no open national rooftop register',
+    registerStatus: 'view-only-or-fragmented',
+    fallbackLayer: 'osm-ph (Geofabrik philippines-latest.osm.pbf, S31 counsel pending) + overture-business-ph (S48) + psgc-ph (S90)',
     currentLevel: 'place',
   },
 ]

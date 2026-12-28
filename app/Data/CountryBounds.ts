@@ -85,6 +85,9 @@ export const COUNTRY_BOUNDS: Readonly<Record<string, readonly BBox[]>> = {
   SE: [[10.9, 55.3, 24.2, 69.1]],
   SI: [[13.3, 45.4, 16.6, 46.9]],
   SK: [[16.8, 47.7, 22.6, 49.6]],
+
+  // Asia-Pacific
+  PH: [[116.8, 4.5, 126.7, 21.2]],
 }
 
 export function countryBounds(country: string): readonly BBox[] {
