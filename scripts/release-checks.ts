@@ -403,6 +403,7 @@ const checks: Check[] = [
   [370, '2727 s hurstbourne pkwy louisville ky 40220', 'us', /^2727 S(outh)? Hurstbourne P/i],
   [370, '3190 s arlington rd akron oh 44312', 'us', /^3190 (S(outh)? )?Arlington R/i],
   [370, '3301 silver lake rd ne minneapolis mn 55418', 'us', /^3301 Silver Lake R/i],
+  [370, '915 county highway 10 minneapolis mn 55432', 'us', /^915 (Co(unty)? )?(R(oa)?d|H(igh)?wa?y) 10/i],
   [372, '350 5th ave new york', 'us', /^350 5th Ave[a-z]*, New York/],
   [372, 'beach 116th street rockaway park', 'us', /^Beach 116th St/],
   [373, 'metsa tn 4 harku', 'ee', /^Metsa tänav 4\b.*Tabasalu/],
