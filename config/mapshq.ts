@@ -829,6 +829,8 @@ const mapshq = {
     maxIdsGone: 0.01,
     /** The counts compared. */
     metrics: ['addressPoints', 'streets', 'places', 'postcodes'] as const,
+    /** Queries asked at once: about 210,000 for 38 countries, one after another until #369. */
+    queries: 4,
   },
 
   /**

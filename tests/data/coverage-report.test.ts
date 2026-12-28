@@ -157,6 +157,21 @@ describe('coverage round trip: scores (#43)', () => {
     expect(roundTripProblem(asInterpolatedStreet, 'Germany')).toBe('Germany (DE) is stated as interpolated, but only 0.0% of the addresses it found resolved on the building or along the street.')
   })
 
+  it('gives the same report when several queries are asked at once, whichever answers first (#369)', async () => {
+    let running = 0
+    let most = 0
+    const search: RoundTripSearch = async (q) => {
+      most = Math.max(most, ++running)
+      await Bun.sleep(q.endsWith('a') ? 15 : 1)
+      running--
+      return q.endsWith('c') ? [] : [{ id: q.slice(2), confidence: 'rooftop' }]
+    }
+    const one = await roundTripCountry('DE', 'rooftop', samples, search, THRESHOLDS)
+    expect(most).toBe(1)
+    expect(await roundTripCountry('DE', 'rooftop', samples, search, THRESHOLDS, 3)).toEqual(one)
+    expect(most).toBe(3)
+  })
+
   it('says when a country has nothing to sample', async () => {
     const r = await roundTripCountry('DE', 'rooftop', [], async () => [], THRESHOLDS)
     expect(r.passed).toBe(false)

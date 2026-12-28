@@ -205,7 +205,7 @@ export interface EvaluateOptions {
 }
 
 /** `work` over every item, at most `limit` at once, with the answers in the items' order. */
-async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+export async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const out = Array.from<R>({ length: items.length })
   let next = 0
   await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {

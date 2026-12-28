@@ -199,6 +199,7 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
       coverage: options.coverage === false ? null : { index, settings: config.mapshq.coverage.roundTrip, history: await coverageHistory(buildId, Object.keys(manifest.countries)), regions: await buildRegions(buildId) },
       notes: Object.keys(manifest.countries).sort().flatMap(country => emptyCitiesWarning(countryName(country), readEmptyCities(work, country)) ?? []),
       structure,
+      concurrency: config.mapshq.gate.queries,
       override: options.override,
     })
     const written = writeGateReport(dir, report)

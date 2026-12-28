@@ -28,6 +28,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { formatAddress } from '../Search/CountryProfile'
 import { encodeFeatureId } from '../Search/FeatureId'
+import { mapLimited } from '../Search/golden'
 import { foldText } from '../Search/normalize'
 import { MIN_COMPOUND_STEM, STREET_TYPES } from '../Search/profiles/languages'
 import { profileFor } from '../Search/profiles'
@@ -296,29 +297,28 @@ function resolvesAsLevel(level: CoverageLevel, confidence: Partial<Record<Confid
 }
 
 /** Runs one country's samples through `search` and scores them. */
-export async function roundTripCountry(country: string, level: CoverageLevel, samples: readonly RoundTripSample[], search: RoundTripSearch, thresholds: RoundTripThresholds): Promise<CountryRoundTrip> {
+export async function roundTripCountry(country: string, level: CoverageLevel, samples: readonly RoundTripSample[], search: RoundTripSearch, thresholds: RoundTripThresholds, concurrency = 1): Promise<CountryRoundTrip> {
   const variants: Partial<Record<RoundTripVariant, VariantScore>> = {}
   const confidence: Partial<Record<Confidence, number>> = {}
   const misses: CountryRoundTrip['misses'] = []
   const found: Partial<Record<RoundTripVariant, { top1: number, top5: number, queries: number }>> = {}
-  for (const sample of samples) {
-    for (const variant of ROUND_TRIP_VARIANTS) {
-      const q = sample.queries[variant]
-      if (!q) continue
-      const hits = await search(q, country)
-      const at = hits.findIndex(h => h.id === sample.expectId)
-      const score = found[variant] ?? { top1: 0, top5: 0, queries: 0 }
-      score.queries++
-      if (at === 0) score.top1++
-      if (at >= 0 && at < 5) score.top5++
-      found[variant] = score
-      if (variant === 'full') {
-        if (at === 0 && sample.kind === 'address') {
-          const c = (hits[0]!.confidence ?? 'street') as Confidence
-          confidence[c] = (confidence[c] ?? 0) + 1
-        }
-        if ((at < 0 || at >= 5) && misses.length < 5) misses.push({ q, expectId: sample.expectId })
+  // Asked several at once, scored in the samples' order, so the report is the same for any number.
+  const asked = samples.flatMap(sample => ROUND_TRIP_VARIANTS.flatMap(variant => sample.queries[variant] ? [{ sample, variant, q: sample.queries[variant] }] : []))
+  const answers = await mapLimited(asked, concurrency, ({ q }) => search(q, country))
+  for (const [i, { sample, variant, q }] of asked.entries()) {
+    const hits = answers[i]!
+    const at = hits.findIndex(h => h.id === sample.expectId)
+    const score = found[variant] ?? { top1: 0, top5: 0, queries: 0 }
+    score.queries++
+    if (at === 0) score.top1++
+    if (at >= 0 && at < 5) score.top5++
+    found[variant] = score
+    if (variant === 'full') {
+      if (at === 0 && sample.kind === 'address') {
+        const c = (hits[0]!.confidence ?? 'street') as Confidence
+        confidence[c] = (confidence[c] ?? 0) + 1
       }
+      if ((at < 0 || at >= 5) && misses.length < 5) misses.push({ q, expectId: sample.expectId })
     }
   }
   for (const [variant, s] of Object.entries(found) as Array<[RoundTripVariant, { top1: number, top5: number, queries: number }]>)

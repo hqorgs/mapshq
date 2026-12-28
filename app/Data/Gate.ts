@@ -30,6 +30,7 @@ import type { StreetIndex } from '../Search/StreetIndex'
 import type { CountryCounts, ReleaseManifest } from './Manifest'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { log } from '@stacksjs/logging'
 import { runCoverageQa } from '../Coverage/qa'
 import { AddressStore } from '../Search/AddressStore'
 import { loadBigTowns } from '../Search/BigTowns'
@@ -95,6 +96,8 @@ export interface SearchLatency {
   /** The five slowest queries. */
   slowest: Array<{ q: string, ms: number }>
 }
+
+const seconds = (started: number): number => Math.round((performance.now() - started) / 1000)
 
 /** Summarise per-query timings. */
 export function summariseLatency(engine: string, timings: ReadonlyArray<{ q: string, ms: number }>): SearchLatency | undefined {
@@ -228,6 +231,8 @@ export interface GoldenGateInput {
   seed?: number
   /** Where the golden files are; tests/golden by default. */
   goldenDir?: string
+  /** Queries asked at once; 1 by default. */
+  concurrency?: number
 }
 
 /** One result as the gate's checks read it. */
@@ -240,9 +245,11 @@ export type ReleaseSearch = (q: string, params?: { proximity?: { lat: number, ln
  * read-only, every query going through `suggest`. The index is dropped
  * afterwards.
  */
-export async function withReleaseSearch<T>(index: StreetIndex, release: string, dir: string, fn: (search: ReleaseSearch) => Promise<T>, timings?: Array<{ q: string, ms: number }>): Promise<T> {
+export async function withReleaseSearch<T>(index: StreetIndex, release: string, dir: string, fn: (search: ReleaseSearch) => Promise<T>, timings?: Array<{ q: string, ms: number }>, workers = 1): Promise<T> {
+  const started = performance.now()
   await loadRelease(index, release, dir)
-  const store = await AddressStore.open({ path: dir, workers: 1, timeoutMs: 2_000 })
+  log.info(`[gate] ${release} loaded into ${index.engine} in ${seconds(started)} s`)
+  const store = await AddressStore.open({ path: dir, workers, timeoutMs: 2_000 })
   try {
     const towns = await loadBigTowns(index)
     const deps = { index, store, release, attribution: () => '', ...(towns ? { towns } : {}) }
@@ -268,7 +275,7 @@ function goldenRows(input: Pick<GoldenGateInput, 'countries' | 'goldenDir'>): { 
 /** Scores the golden rows through `search` and judges them. */
 async function evaluateGoldenRows(input: GoldenGateInput, rows: GoldenRow[], countriesWithoutQueries: string[], search: ReleaseSearch): Promise<NonNullable<GateReport['golden']>> {
   const run: GoldenSearch = ({ q, proximity, countries, types }) => search(q, { proximity, countries, types })
-  const reports = await evaluateGolden(expandRows(rows, input.seed ?? 1), run)
+  const reports = await evaluateGolden(expandRows(rows, input.seed ?? 1), run, { concurrency: input.concurrency })
   return { reports, verdict: judgeGolden(reports, input.thresholds, input.baseline ?? {}, input.tolerance ?? 0.01), countriesWithoutQueries }
 }
 
@@ -281,7 +288,7 @@ export async function goldenGate(input: GoldenGateInput, timings?: Array<{ q: st
   const { rows, countriesWithoutQueries } = goldenRows(input)
   if (!rows.length)
     return { reports: [], verdict: { ok: true, reasons: [] }, countriesWithoutQueries }
-  return withReleaseSearch(input.index, input.release, input.dir, search => evaluateGoldenRows(input, rows, countriesWithoutQueries, search), timings)
+  return withReleaseSearch(input.index, input.release, input.dir, search => evaluateGoldenRows(input, rows, countriesWithoutQueries, search), timings, input.concurrency)
 }
 
 /** The round-trip coverage QA settings for the gate (#43). */
@@ -308,6 +315,8 @@ export interface GateInput {
   golden: Omit<GoldenGateInput, 'dir' | 'release' | 'countries'> | null
   /** Round-trip coverage QA (#43). */
   coverage?: CoverageGateInput | null
+  /** Queries asked at once, golden and round trip: the reports are the same for any number, the timings are those under that load. */
+  concurrency?: number
   /** Findings of the build's own steps that a reader of the report should see (cities without houses, #305). */
   notes?: string[]
   /** Extra structural problems found elsewhere (id collisions in the build directory). */
@@ -344,15 +353,19 @@ export async function runGate(input: GateInput): Promise<GateReport> {
   const countries = goldenCountries(input.manifest.countries, input.expected)
   if ((input.golden || input.coverage) && !structure.length) {
     const release = `gate-${input.manifest.release}`
-    const goldenInput: GoldenGateInput | null = input.golden ? { ...input.golden, dir: input.dir, release, countries } : null
+    const goldenInput: GoldenGateInput | null = input.golden ? { ...input.golden, dir: input.dir, release, countries, concurrency: input.concurrency } : null
     const { rows, countriesWithoutQueries } = goldenInput ? goldenRows(goldenInput) : { rows: [], countriesWithoutQueries: [] }
     const index = input.golden?.index ?? input.coverage!.index
     // One load of the release serves both checks.
     if (rows.length || input.coverage) {
       await withReleaseSearch(index, release, input.dir, async (search) => {
-        if (goldenInput && rows.length)
+        if (goldenInput && rows.length) {
+          const started = performance.now()
           golden = await evaluateGoldenRows(goldenInput, rows, countriesWithoutQueries, search)
+          log.info(`[gate] golden queries asked in ${seconds(started)} s`)
+        }
         if (input.coverage) {
+          const started = performance.now()
           coverage = await runCoverageQa({
             dir: input.dir,
             release: input.manifest.release,
@@ -362,9 +375,11 @@ export async function runGate(input: GateInput): Promise<GateReport> {
             history: input.coverage.history,
             regions: input.coverage.regions,
             now: input.now,
+            concurrency: input.concurrency,
           })
+          log.info(`[gate] coverage round trip asked in ${seconds(started)} s`)
         }
-      }, timings)
+      }, timings, input.concurrency)
     }
     if (goldenInput && !golden)
       golden = { reports: [], verdict: { ok: true, reasons: [] }, countriesWithoutQueries }

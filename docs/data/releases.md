@@ -49,6 +49,8 @@ Hashing and counting stream every file; a multi-gigabyte shard is never read int
 
 4. **Coverage round trip.** With the release still loaded, records sampled from each country's data run through `suggest` the way people type them ([below](#coverage-round-trip)). A country under its thresholds is a warning, or a failure with `MAPS_COVERAGE_FAIL_GATE=true`. `--no-coverage` skips it.
 
+The gate asks `gate.queries` queries at once (4, #369): the reports are the same for any number. Its log says how long loading the release, the golden queries and the round trip took.
+
 The report goes to `gate.json` and `gate.md` in the release (and so into its manifest) and onto the build (`index_builds.gate`). `gate.md` names failing countries and queries in plain words.
 
 A failing release fails the build with the first reasons in `index_builds.error`, and nothing is uploaded. `--accept-regression <reason>` accepts it anyway; a reason is required, and it is kept in the report, on the build and in `latest.json`.

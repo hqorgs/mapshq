@@ -29,9 +29,8 @@ import { buildPois } from '../Jobs/BuildPoisJob'
 import { tier2Dir } from '../Jobs/BuildCountryJob'
 import BuildArtifact from '../Models/BuildArtifact'
 import { buildRedirects } from '../Search/idStability'
-import { releaseDir, streamStreetDocuments, writeReleaseInfo } from '../Search/release'
-import { buildPrefixIndex, prefixIndexFileName } from '../Search/SqlitePrefixStreetIndex'
-import { buildTier1File } from '../Search/SqliteStreetIndex'
+import { releaseDir, writeReleaseInfo } from '../Search/release'
+import { prefixIndexFileName } from '../Search/SqlitePrefixStreetIndex'
 import { manifestFileName, storeFileName } from '../Search/tier2/build'
 import { fetchRelease } from './Artifacts'
 import { buildBoundaryIndex } from './Boundaries'
@@ -87,6 +86,43 @@ async function previousReleaseDir(build: ReturnType<typeof loadBuild>, work: str
   return { release: previous.release, dir: into }
 }
 
+/** What `assemble-index.worker.ts` is asked to write, and its answer. */
+export interface AssembleIndexMessage {
+  index: 'prefix' | 'tier1'
+  /** The release directory with the street shards. */
+  dir: string
+  release: string
+  /** Where the prefix index goes; the Tier 1 file names itself. */
+  file: string
+}
+export type AssembleIndexReply = { ready: true } | { imported: number } | { error: string }
+
+/** Writes one search file on a thread of its own; answers how many documents it holds. */
+export async function writeIndex(message: AssembleIndexMessage): Promise<number> {
+  const started = performance.now()
+  const worker = new Worker(new URL('./assemble-index.worker.ts', import.meta.url).href)
+  try {
+    const done = Promise.withResolvers<number>()
+    // Asked once it listens: what was sent while a worker still loaded its modules was lost in 6 of 40 tries.
+    worker.onmessage = ({ data }: MessageEvent<AssembleIndexReply>) => {
+      if ('ready' in data)
+        worker.postMessage(message)
+      else if ('error' in data)
+        done.reject(new Error(data.error))
+      else
+        done.resolve(data.imported)
+    }
+    worker.onerror = event => done.reject(new Error(`the ${message.index} index was not written: ${event.message || 'worker error'}`))
+    worker.addEventListener('close', () => done.reject(new Error(`the ${message.index} index was not written: its worker ended`)))
+    const imported = await done.promise
+    log.info(`[assemble] ${message.index} index: ${imported.toLocaleString()} documents in ${Math.round((performance.now() - started) / 1000)} s`)
+    return imported
+  }
+  finally {
+    worker.terminate()
+  }
+}
+
 /** Assembles the release directory of a build whose countries are all done. */
 export async function assembleRelease(buildId: number, options: AssembleOptions): Promise<AssembleResult> {
   const build = loadBuild(buildId)
@@ -96,10 +132,25 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
   const without = new Set(options.without ?? [])
   const countries = [...options.countries].sort()
   const parts: string[] = []
-  const progress = (percent: number, message: string): Promise<void> => reportProgress(buildId, percent, `assembling ${message}`)
+  // How long each step took goes to the log: the steps run on one core each, and a full build spends over an hour here (#369).
+  let step: { message: string, started: number } | null = null
+  const progress = (percent: number, message: string): Promise<void> => {
+    if (step)
+      log.info(`[assemble] ${step.message}: ${Math.round((performance.now() - step.started) / 1000)} s`)
+    step = { message, started: performance.now() }
+    return reportProgress(buildId, percent, `assembling ${message}`)
+  }
 
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
+
+  const redirectsFromPrevious = async (): Promise<AssembleResult['redirects']> => {
+    const previous = await previousReleaseDir(build, work)
+    if (!previous)
+      return null
+    const counts = await buildRedirects(previous.dir, out, { release, previous: previous.release })
+    return { previous: previous.release, kept: counts.kept, moved: counts.moved, corrected: counts.corrected, gone: counts.gone }
+  }
 
   // Tier 1 street shards, emitted once over every country of the build.
   await progress(5, 'street shards')
@@ -189,30 +240,23 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
 
   writeReleaseInfo(out, { release, builtAt: new Date().toISOString(), sources: dates })
 
-  // Degraded-mode SQLite FTS5 prefix index (ADR 0002, #9), built from the assembled Tier 1 shards.
-  if (!without.has('prefix')) {
-    await progress(85, 'degraded prefix index')
-    const prefix = await buildPrefixIndex(join(out, prefixIndexFileName(release)), streamStreetDocuments(out), release)
-    parts.push(`${prefix.imported.toLocaleString()} degraded-prefix docs`)
-  }
-
-  // Tier 1 as one SQLite file (#224), for hosts on MAPS_ENGINE=sqlite to adopt instead of importing.
-  if (config.mapshq.sqlite.artifact && !without.has('tier1')) {
-    await progress(87, 'tier-1 sqlite index')
-    const tier1 = await buildTier1File(out, release, streamStreetDocuments(out))
-    if (tier1.failed)
-      throw new Error(`${tier1.failed} documents did not go into ${tier1.file}: ${tier1.errors.slice(0, 3).join('; ')}`)
-    parts.push(`${tier1.imported.toLocaleString()} tier-1 sqlite docs`)
-  }
-
-  // Ids of the previous release this one no longer serves (#58), once every Tier 1 file is in place.
-  await progress(90, 'id redirects')
-  let redirects: AssembleResult['redirects'] = null
-  const previous = await previousReleaseDir(build, work)
-  if (previous) {
-    const counts = await buildRedirects(previous.dir, out, { release, previous: previous.release })
-    redirects = { previous: previous.release, kept: counts.kept, moved: counts.moved, corrected: counts.corrected, gone: counts.gone }
-  }
+  // Three files made from the assembled Tier 1 shards, none of which needs another, so at once (#369):
+  // the degraded-mode prefix index (ADR 0002, #9), Tier 1 as one SQLite file for hosts on
+  // MAPS_ENGINE=sqlite to adopt instead of importing (#224), and what became of the previous
+  // release's ids (#58).
+  await progress(85, 'search files and id redirects')
+  const files = [
+    without.has('prefix') ? null : writeIndex({ index: 'prefix', dir: out, release, file: join(out, prefixIndexFileName(release)) }),
+    config.mapshq.sqlite.artifact && !without.has('tier1') ? writeIndex({ index: 'tier1', dir: out, release, file: '' }) : null,
+    redirectsFromPrevious(),
+  ] as const
+  // One that fails fails the build once the others have ended: a retry writes the same files.
+  await Promise.allSettled(files)
+  const [prefix, tier1, redirects] = await Promise.all(files)
+  if (prefix !== null)
+    parts.push(`${prefix.toLocaleString()} degraded-prefix docs`)
+  if (tier1 !== null)
+    parts.push(`${tier1.toLocaleString()} tier-1 sqlite docs`)
 
   await progress(100, 'done')
   return { dir: out, shards: shards.map(s => s.shard), parts, redirects }
