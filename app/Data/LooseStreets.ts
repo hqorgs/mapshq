@@ -14,6 +14,7 @@
 
 import type { CountryProfile } from '../Search/CountryProfile'
 import { canonicalText } from '../Search/CountryProfile'
+import { isGivenName } from '../Search/givenNames'
 import { profileFor } from '../Search/profiles'
 
 interface Rules {
@@ -32,6 +33,12 @@ interface Rules {
   reads?: (street: string) => string
   /** One spelling of a word that is written in Latin letters in more than one way. */
   spells?: (word: string) => string
+  /**
+   * First names besides the search's own list (`givenNames.ts`). In a country with this a first name, an
+   * initial or a ruler's number before the family name says nothing: Juliusza Słowackiego's street is
+   * Słowackiego, and `J. Kráľa` that of Janko Kráľ.
+   */
+  firstNames?: ReadonlySet<string>
 }
 
 const words = (text: string): Set<string> => new Set(text.split(' '))
@@ -56,6 +63,23 @@ const SPANISH: Rules = {
     'san: s sant santo sto', 'santa: sta', 'general: gen gral', 'capitan: cap', 'comandante: cmte cdte', 'coronel: cnel', 'presidente: pdte pres', 'nuestra: ntra', 'senora: sra',
     'hermanos: hnos', 'francisco: fco', 'maria: ma m', 'alcalde: alc', 'arquitecto: arq', 'obispo: obpo', '1: 1o primero', '2: 2o segundo',
   ]),
+}
+
+/** `1ra`, `3er` and `14va` are the first, the third and the fourteenth; `22 A` is one name beside 22. */
+const readsMexican = (street: string): string => street.replace(/\bP\.\s?[º°o]\.?(?=\s)/gi, 'Paseo').replace(/\bblvrd\b/gi, 'Blvd').replace(/\b(\d+)(?:ra|er|ro|da|do|ta|to|ma|mo|va|vo|na|no)\b\.?/gi, '$1').replace(/\b(\d+)[ -]+([a-df-hj-m])\b(?!\.)/gi, '$1$2')
+/**
+ * Mexico's registers say Calle San Gonzalo and people San Gonzalo, and the quarter of a town is written
+ * `Nte.`, `Ote.` or `Pte.`.
+ */
+const MEXICAN: Rules = {
+  dropped: SPANISH.dropped,
+  forms: new Map([...SPANISH.forms, ...forms([
+    'norte: nte', 'oriente: ote', 'poniente: pte pon', 'ciudad: cd', 'hacienda: hda', '1: primera', '2: segunda', '3: tercera tercero tercer', '4: cuarta cuarto', '5: quinta quinto', '6: sexta sexto',
+    '7: septima septimo', '8: octava octavo', '9: novena noveno', '10: decima decimo',
+  ])]),
+  silent: words('calle'),
+  reads: readsMexican,
+  spells: word => word.replace(/z/g, 's').replace(/v/g, 'b').replace(/y/g, 'i'),
 }
 
 /** `St John's Road` is St Johns Road, and `64 Trinity Road 62` the houses 62 to 64 of Trinity Road. */
@@ -119,8 +143,31 @@ const RULES: Readonly<Record<string, Rules>> = {
     reads: readsCanadian,
     spells: word => word.replace(/^(\d+)(?:st|nd|rd|th|e|re|er)$/, '$1'),
   },
-  ES: SPANISH,
-  MX: SPANISH,
+  // `Real 5` is number 5 of the Calle Real.
+  ES: { ...SPANISH, silent: words('calle') },
+  MX: MEXICAN,
+  // `ul. Mokra` is the register's Mokra, and `Plac Wolności` stands there as `ul. Plac Wolności` too.
+  PL: {
+    dropped: words('ul im imienia i gen generala marsz marszalka ks ksiedza pralata prez prezydenta plk pulkownika pplk podpulkownika bp biskupa abp arcybiskupa kard kardynala prym prymasa kpt kapitana mjr majora por porucznika rtm rotmistrza dr doktora prof profesora krola hetmana'),
+    forms: forms(['swietego: sw swietej', 'nad: n']),
+    anyOrder: 'all',
+    reads: street => street.replace(/\b1000[- ]?lecia\b/i, 'Tysiąclecia'),
+    firstNames: words('stanislawa tadeusza wladyslawa stefana mikolaja bogdana romana jaroslawa leopolda lucjana ludwika marii marcina mieczyslawa michala pawla piotra stanislawy tomasza wincentego witolda wojciecha zygmunta bronislawa edwarda eugeniusza feliksa ignacego kornela krzysztofa macieja maksymiliana rafala ryszarda seweryna teofila walerego zofii janusza jacka hugo olgi heleny'),
+  },
+  // `Hlavná` is Hlavná ulica, and `Námestie SNP` that of the Slovak national uprising.
+  SK: {
+    dropped: words('ul gen generala dr doktora prof profesora akademika armadneho arm'),
+    forms: forms(['svateho: sv svatej', 'hrdinov: hrd', 'armady: arm', 'sidlisko: sidl', 'sovietskych: sov', 'ceskoslovenskej: csl cs']),
+    anyOrder: 'all',
+    reads: street => street.replace(/\bslov(?:enského|\.)?\s*n[aá]r(?:odného|\.)?\s*povstania\b/iu, 'SNP'),
+    firstNames: words('milana rastislava stefana ferka frana fr vl vladimira ignaca ludo luda svetozara janka ferdisa pavla petra jonasa samuela imre juliusa alexandra viliama ivana eleny'),
+  },
+  // `Pikk 70` is Pikk tänav, whose kind people leave out; Pikk tee stays apart.
+  EE: {
+    dropped: words('tn'),
+    forms: new Map(),
+    firstNames: words('juri eduard villem paul lydia friedrich robert reinhold carl johann voldemar anton hansen august wilhelm jakob jaan kristjan karl marie juhan gustav adolf'),
+  },
   PT: {
     dropped: words('de da do das dos d e a o as os dr dra doutor doutora dom dona eng engenheiro prof professor professora'),
     forms: forms([
@@ -156,6 +203,13 @@ function kindsOf(profile: CountryProfile): ReadonlySet<string> {
   return found
 }
 
+/** The words of a name without what stands before a family name: first names, initials and `III`. */
+function withoutFirstNames(read: string[], rules: Rules, profile: CountryProfile): string[] {
+  const kind = kindsOf(profile)
+  const tells = read.findLastIndex(word => !rules.dropped.has(word) && !kind.has(word) && !/^(?:\d+|[ivx]+)$/.test(word))
+  return read.filter((word, i) => i >= tells || kind.has(word) || !(/^(?:[a-z]|[ivx]+)$/.test(word) || rules.firstNames!.has(word) || isGivenName(word, profile.languages)))
+}
+
 /** The key of a street's name in `country`: the search's own fold, looser where registers and people differ most. */
 export function looseStreetKey(country: string, street: string): string {
   const profile = profileFor(country)
@@ -176,7 +230,9 @@ export function looseStreetKey(country: string, street: string): string {
   }
   while (read.length > 1 && BEFORE_NUMBER.has(read.at(-1)!)) read.pop()
   read = read.map(word => rules.forms.get(word) ?? word)
-  if (rules === SPANISH) {
+  if (rules.firstNames)
+    read = withoutFirstNames(read, rules, profile)
+  if (rules.dropped === SPANISH.dropped) {
     // `C. Real` is Calle Real, but the C-31 is a road.
     if (read.length > 1 && /^cl?$/.test(read[0]!) && !(read.length === 2 && /^\d+$/.test(read[1]!)))
       read = ['calle', ...read.slice(1)]
@@ -188,15 +244,15 @@ export function looseStreetKey(country: string, street: string): string {
   if (rules.anyOrder === 'all') {
     const name = read.filter(word => !rules.dropped.has(word)).map(word => rules.spells?.(word) ?? word)
     // A kind alone is no street.
-    return name.length && !(name.length === 1 && kindsOf(profile).has(read.find(word => !rules.dropped.has(word))!)) ? name.toSorted().join(' ') : ''
+    return name.length && !(name.length === 1 && kindsOf(profile).has(read.find(word => !rules.dropped.has(word))!)) ? [...new Set(name)].toSorted().join(' ') : ''
   }
   if (rules.silent?.has(read[0]!))
     read = read.slice(1)
   const [first, ...rest] = read
   if (first === undefined)
-    return canonical
+    return ''
   const opens = kindsOf(profile).has(first)
-  const name = (opens ? rest : read).filter(word => !rules.dropped.has(word))
+  const name = (opens ? rest : read).filter(word => !rules.dropped.has(word)).map(word => rules.spells?.(word) ?? word)
   // `Calle A` and `Calle D` keep the only letter they have, and a kind alone is no street.
   if (!name.length)
     return rest.length ? read.join(' ') : opens ? '' : canonical

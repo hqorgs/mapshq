@@ -438,7 +438,9 @@ low confidence do as well as the rest. Then:
 
 - The match key is the search's fold of the name. Where `app/Data/LooseStreets.ts` (#408) has rules for the
   country it also leaves out articles and titles and reads short forms: `C. Real` is Calle Real, `Rua de
-  Timor` Rua Timor, `Ul. Kneza Miloša` Kneza Miloša, `NS-6` Highway 6. The kind of street stays.
+  Timor` Rua Timor, `Ul. Kneza Miloša` Kneza Miloša, `NS-6` Highway 6. The kind of street stays,
+  except the ordinary one where people leave it out: `ul. Mokra` is Mokra in Poland, `San Gonzalo` Calle San
+  Gonzalo in Mexico. In Poland, Slovakia and Estonia so do first names: `J. Kráľa` is Janka Kráľa.
 - A business belongs to the nearest street of its match key: within 300 m of a house of that street,
   or within 1 km of the point of a street without houses. It never makes a street, a town or a
   postcode.
