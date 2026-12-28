@@ -207,6 +207,34 @@
       "expect": null
     },
     {
+      "name": "city alias corrects wrong postcode in Cebu City",
+      "input": {
+        "line": "100 Osmena Blvd",
+        "city": "Cebu",
+        "postalCode": "6001",
+        "region": "Cebu"
+      },
+      "expect": {
+        "street": "300",
+        "houseNumber": "100",
+        "confidence": "rooftop"
+      }
+    },
+    {
+      "name": "city alias picks Makati over Taguig on shared postcode",
+      "input": {
+        "line": "12 Rizal St",
+        "city": "Makati City",
+        "postalCode": "1210",
+        "region": "Metro Manila"
+      },
+      "expect": {
+        "street": "400",
+        "houseNumber": "12",
+        "confidence": "rooftop"
+      }
+    },
+    {
       "name": "unknown street returns null",
       "input": {
         "line": "7 Zzyzxq St",

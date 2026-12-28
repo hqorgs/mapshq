@@ -661,9 +661,16 @@ export function isHouseName(number: string, profile: CountryProfile): boolean {
   return profile.namedHouses && /^\P{N}/u.test(number) && /\p{L}{3}/u.test(number)
 }
 
-/** A house number as people write it: Spain registers `S-N` and Mexico `SN` where they write `s/n` (#292). */
+/** A house number as people write it: Spain registers `S-N` and Mexico `SN` where they write `s/n` (#292), and PH writes `Blk 5 Lot 12` (#406). */
 export function writtenNumber(number: string, profile: CountryProfile): string {
-  return (profile.numberParts === 'none' || profile.numberParts === 'lot') && /^s[/-]?n$/i.test(number) ? 's/n' : number
+  if ((profile.numberParts === 'none' || profile.numberParts === 'lot') && /^s[/-]?n$/i.test(number))
+    return 's/n'
+  if (profile.code === 'PH') {
+    const ph = /^(?:blk\s+(\d{1,4}[a-z]?|[a-z])\s+)?lot\s+(\d{1,4}[a-z]?|[a-z])$/i.exec(number.trim())
+    if (ph)
+      return ph[1] ? `Blk ${ph[1].toUpperCase()} Lot ${ph[2]!.toUpperCase()}` : `Lot ${ph[2]!.toUpperCase()}`
+  }
+  return number
 }
 
 export function formatAddress(parts: AddressParts, profile: CountryProfile): string {
