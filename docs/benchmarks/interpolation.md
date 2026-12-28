@@ -21,7 +21,7 @@ Adding the simplified street centreline in Tier 2's optional `geometry` table cu
 
 - Parity is never mixed (`below.number % 2 === number % 2 && above.number % 2 === number % 2`).
 - Gaps wider than `maxGapMeters` (default `300 m`, measured along the centreline arc when geometry exists) refuse interpolation and fall back to the street centroid. Two houses may be farther apart in the countries below, and only where no range covers the number.
-- Cross-locality endpoints and one-sided streets (only `below` or only `above`) refuse interpolation.
+- Cross-locality endpoints and one-sided streets (only `below` or only `above`) refuse interpolation. A number up to 12 beyond a known house answers the street at that house, as `street` and `nearest`.
 - Every interpolated point is clamped to `[west, south, east, north]` of the street bounding box when known.
 - Interpolated placements always emit `confidence: 'interpolated'` (`accuracy: 'interpolated'` for neighbour brackets, `accuracy: 'range'` for covering TIGER/address ranges) and never `rooftop`.
 
@@ -72,6 +72,28 @@ between the neighbours:
 Up to 300 m apart the share is 99.0% over all registers. A farther band is allowed from 90% on, in every
 measurement of the country. Countries not in the table keep `MAPS_RESOLVE_MAX_GAP_METERS`, 300 m unless set. Ranges
 keep it everywhere: they were not measured.
+
+## Beyond the last house (#417)
+
+A number with a known house on one side only is not estimated: nothing says how far the street goes on. The answer
+stays at street level (`confidence: 'street'`), and its point is the nearest house on the same side of the street
+(`accuracy: 'nearest'`) when that is at most 12 numbers away. Measured on the first and last houses of streets known
+from businesses, the share within 300 m of the real house, by numbers away:
+
+| Country | Nearest house, 2 / 4 to 6 / 8 to 12 | Middle of the street, 2 / 4 to 6 / 8 to 12 |
+| --- | ---: | ---: |
+| SE | 96.2 / 91.4 / 77.2% | 86.7 / 83.9 / 77.6% |
+| HU | 92.7 / 89.0 / 82.8% | 79.9 / 76.7 / 74.0% |
+| GB | 91.5 / 91.2 / 91.2% | 81.5 / 82.3 / 83.2% |
+| GR | 91.1 / 89.6 / 87.2% | 78.7 / 77.0 / 73.7% |
+| IT | 90.9 / 89.1 / 85.0% | 81.0 / 80.2 / 77.5% |
+| ES | 90.3 / 87.9 / 84.5% | 82.7 / 81.4 / 79.6% |
+| IE | 88.8 / 84.8 / 82.8% | 84.9 / 81.4 / 78.4% |
+| PT | 88.2 / 88.1 / 85.9% | 83.7 / 83.1 / 81.4% |
+| BG | 85.7 / 81.4 / 72.4% | 71.7 / 68.8 / 63.2% |
+| RO | 85.6 / 82.4 / 76.0% | 71.2 / 70.3 / 66.8% |
+| CY | 84.1 / 79.1 / 80.7% | 68.9 / 66.4 / 64.5% |
+| MX | 70.9 / 70.1 / 69.7% | 58.1 / 58.4 / 57.7% |
 
 ## Launch-country coverage
 

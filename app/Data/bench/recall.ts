@@ -133,6 +133,11 @@ export function sameAddressFar(address: RecallAddress, answers: readonly RecallA
   )
 }
 
+/** Whether an answer lies as near as a house must: the house, or its street at a good point (#417). */
+export function isClose(address: RecallAddress, answers: readonly RecallAnswer[]): boolean {
+  return answers.some(answer => answer.placeType === 'address' && haversineMeters(address, answer.center) <= HOUSE_METERS)
+}
+
 /** What the person would type to find it. */
 export function recallQuery(address: RecallAddress): string {
   return [address.line, [address.postcode, address.town].filter(Boolean).join(' '), ['US', 'CA'].includes(address.country) ? address.region : null].filter(Boolean).join(', ')
@@ -208,6 +213,8 @@ export interface RecallRow extends RecallAddress {
   worldwide: RecallVerdict | 'unanswered'
   /** Miss whose answer has the same house number, street and postcode farther than `HOUSE_METERS` (#415). */
   sameAddress?: boolean
+  /** The house, or its street with a point within `HOUSE_METERS` of the business (#417). */
+  close?: boolean
   /** The first answer's text. */
   got: string | null
   gotWorldwide: string | null
@@ -250,6 +257,8 @@ export interface RecallSummary {
   street: number
   /** Misses whose answer has the same house number, street and postcode farther than `HOUSE_METERS` (#415). */
   sameAddress: number
+  /** Answered within `HOUSE_METERS`, by the house or its street. */
+  close: number
   /** Houses found without the country. */
   worldwide: number
   /** Of the houses the open data has nearby, on the street asked for: how many there are, and how many were found. */
@@ -260,12 +269,13 @@ export interface RecallSummary {
 export function summarizeRecall(rows: readonly RecallRow[]): RecallSummary[] {
   const by = new Map<string, RecallSummary>()
   for (const row of rows) {
-    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, sameAddress: 0, worldwide: 0, known: 0, knownFound: 0 }
+    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, sameAddress: 0, close: 0, worldwide: 0, known: 0, knownFound: 0 }
     by.set(row.country, s)
     s.asked++
     if (row.verdict === 'house') s.house++
     if (row.verdict === 'street') s.street++
     if (row.verdict !== 'house' && row.sameAddress) s.sameAddress++
+    if (row.verdict === 'house' || row.close) s.close++
     if (row.worldwide === 'house') s.worldwide++
     if (dataHasHouse(row)) {
       s.known++
@@ -283,9 +293,9 @@ export function recallMarkdown(rows: readonly RecallRow[], release: string): str
 
 Addresses businesses give of themselves (Overture places), asked of \`/v1/search\`. A house counts when an answer has its number within ${HOUSE_METERS} m. "Same address, > ${HOUSE_METERS} m" counts misses whose answer has the same house number, street and postcode farther away; they do not count as found.
 
-| Country | Asked | House found | Street only | Same address, > ${HOUSE_METERS} m | House found without the country | The open data has the house | Of those, found |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.sameAddress, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
+| Country | Asked | House found | Street only | House or street within ${HOUSE_METERS} m | Same address, > ${HOUSE_METERS} m | House found without the country | The open data has the house | Of those, found |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.close, s.asked)} | ${percent(s.sameAddress, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
 
 Searches the API could not answer in three tries: ${rows.flatMap(r => [r.verdict, r.worldwide]).filter(v => v === 'unanswered').length} of ${rows.length * 2}.
 

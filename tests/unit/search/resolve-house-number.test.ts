@@ -60,6 +60,23 @@ describe('house-number resolution (#50)', () => {
   const resolve = (match: HouseNumberMatch | null, houseNumber: string | null, gap = 300) =>
     resolveHouseNumber({ match, houseNumber, street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: gap })
 
+  it('answers a number beyond the last house at that house, and still as the street (#417)', () => {
+    const near = (match: Partial<HouseNumberMatch>, number: string) => {
+      const { confidence, accuracy, numberHit, location, sources } = resolve(m(match), number)
+      return { confidence, accuracy, numberHit, lat: location?.lat, sources }
+    }
+    const nearest = { confidence: 'street', accuracy: 'nearest', numberHit: 'none', lat: 5e-6, sources: ['s'] } as const
+    expect(near({ below: e(20, 'rooftop', 5) }, '32')).toEqual(nearest)
+    expect(near({ above: e(20, 'rooftop', 5) }, '8')).toEqual(nearest)
+    // Between two houses too far apart to estimate, the nearer number.
+    expect(near({ below: e(20, 'rooftop', 5), above: e(28, 'rooftop', 90_000) }, '22')).toEqual(nearest)
+    // Farther than 12 numbers, the other side of the street, a range's end: the middle of the street.
+    const middle = { confidence: 'street', accuracy: 'centroid', numberHit: 'none', lat: 1, sources: [] } as const
+    expect(near({ below: e(20, 'rooftop', 5) }, '34')).toEqual(middle)
+    expect(near({ below: e(21, 'rooftop', 5) }, '24')).toEqual(middle)
+    expect(near({ below: e(20, 'range', 5) }, '24')).toEqual(middle)
+  })
+
   it('never reports a parcel centroid as rooftop, and prefers a rooftop point among exact entries', () => {
     expect(resolve(m({ exact: [e(5, 'parcel')] }), '5').confidence).toBe('interpolated')
     const r = resolve(m({ exact: [e(5, 'parcel'), e(5, 'entrance'), e(5, 'rooftop', 7)] }), '5')
@@ -203,9 +220,9 @@ describe('house-number resolution (#50)', () => {
     expect([wideNeighbours.confidence, wideNeighbours.accuracy]).toEqual(['interpolated', 'interpolated'])
     expect(wideNeighbours.location!.lat).toBeCloseTo(0.0018, 6)
 
-    // 5. At 800 m: 1,000 m country (US/SE) interpolates; 600 m country (DE) falls back to street centroid.
+    // 5. At 800 m: 1,000 m country (US/SE) interpolates; 600 m country (DE) falls back to the street, at its nearest house (#417).
     expect(resolveHouseNumber({ match: m({ below: closeBelow, above: farAbove }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 1000 }).accuracy).toBe('interpolated')
-    expect(resolveHouseNumber({ match: m({ below: closeBelow, above: farAbove }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 600 }).accuracy).toBe('centroid')
+    expect(resolveHouseNumber({ match: m({ below: closeBelow, above: farAbove }), houseNumber: '14', street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: 300, maxNeighbourGapMeters: 600 }).accuracy).toBe('nearest')
   })
 
   it('answers the same across suggest, search, retrieve and verify with per-country limits (#416)', async () => {

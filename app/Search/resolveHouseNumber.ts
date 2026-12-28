@@ -18,6 +18,7 @@
  * | the number only with another suffix, or in a run (`98-100`) | `interpolated` | that point's placement |
  * | a TIGER-style range covering the number       | `interpolated` | `range`        |
  * | same-parity neighbours within the gap         | `interpolated` | `interpolated` |
+ * | the nearest house on its side, few numbers away | `street`     | `nearest`      |
  * | anything else                                 | `street`       | `centroid`     |
  *
  * A parcel centroid is never `rooftop`; interpolation never mixes parities
@@ -37,6 +38,11 @@ export type Confidence = ResultConfidence
 
 /** The `config.mapshq.resolve.maxInterpolationGapMeters` default: about two city blocks. */
 export const DEFAULT_MAX_INTERPOLATION_GAP_METERS = 300
+/**
+ * A number the street does not have is shown at the nearest one of its side up to this many numbers away, and in
+ * the middle of the street beyond (#417, measured in docs/benchmarks/interpolation.md).
+ */
+export const MAX_NUMBERS_TO_NEAREST = 12
 /** `properties.accuracy` (ADR 0004). */
 export type Accuracy = ResultAccuracy
 /** What the reranker (#51) reads: did the street have the number? */
@@ -109,6 +115,15 @@ function best(entries: readonly HouseNumberEntry[]): HouseNumberEntry | undefine
 function sharedPostcode(entries: ReadonlyArray<HouseNumberEntry | undefined>): Pick<Resolution, 'postcode'> {
   const codes = new Set(entries.map(e => e?.postcode).filter(code => !!code))
   return codes.size ? { postcode: codes.size === 1 ? [...codes][0]! : null } : {}
+}
+
+/** The street, at its house nearest to the number: beyond the last house, or between two too far apart to estimate. The number itself stays unknown. */
+function atNearestHouse(input: ResolveInput, number: number): Resolution | null {
+  const away = (e: HouseNumberEntry): number => Math.abs(e.number - number)
+  const nearest = [input.match?.below, input.match?.above]
+    .filter(e => e !== undefined && e.number > 0 && e.placement !== 'range' && e.number % 2 === number % 2 && away(e) <= MAX_NUMBERS_TO_NEAREST)
+    .sort((a, b) => away(a!) - away(b!))[0]
+  return nearest ? { ...streetFallback(input), accuracy: 'nearest', location: point(nearest), sources: sourcesOf(nearest) } : null
 }
 
 function streetFallback(input: ResolveInput): Resolution {
@@ -265,5 +280,6 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     }
   }
 
-  return streetFallback(input)
+  // 6. The street, near where the number would be.
+  return atNearestHouse(input, number) ?? streetFallback(input)
 }

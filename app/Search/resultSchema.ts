@@ -29,7 +29,7 @@ export const RESULT_PROPERTIES_SCHEMA: Record<string, unknown> = {
     state: nullableString('The region, state or province.'),
     country_code: { type: ['string', 'null'], description: 'ISO 3166-1 alpha-2, lower case; `null` for a typed coordinate outside every country.', pattern: '^[a-z]{2}$' },
     confidence: { type: 'string', enum: ['rooftop', 'interpolated', 'street'], description: 'How precisely an address or street was resolved. Absent for places.' },
-    accuracy: { type: 'string', description: 'The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1.' },
+    accuracy: { type: 'string', description: 'The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1.' },
     source: { type: 'string', description: 'The data source\'s slug; `GET /v1/attribution` lists them with their licences.' },
     category: { type: 'string', description: 'A point of interest\'s primary category.' },
     categories: { type: 'array', items: { type: 'string' }, description: 'All of a point of interest\'s categories.' },

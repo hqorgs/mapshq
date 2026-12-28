@@ -20325,7 +20325,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",
@@ -21307,7 +21307,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",
@@ -22104,7 +22104,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",
@@ -22946,7 +22946,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",
@@ -67667,7 +67667,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",
@@ -68649,7 +68649,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",
@@ -69446,7 +69446,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",
@@ -71493,7 +71493,7 @@
                               },
                               "accuracy": {
                                 "type": "string",
-                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated` or `centroid`. New values may be added within /v1."
+                                "description": "The finer location quality: `rooftop`, `entrance`, `parcel`, `range`, `interpolated`, `nearest` (the street, at its known house nearest to the number typed) or `centroid`. New values may be added within /v1."
                               },
                               "source": {
                                 "type": "string",

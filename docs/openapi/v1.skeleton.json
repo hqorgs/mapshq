@@ -6423,6 +6423,7 @@
                   "parcel",
                   "range",
                   "interpolated",
+                  "nearest",
                   "centroid",
                   null
                 ],
