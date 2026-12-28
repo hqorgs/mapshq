@@ -205,6 +205,22 @@ Any additional state or county source added beyond `nad-us` must:
 2. Receive its own `DataSource` slug in `database/data/coverage-matrix.json`.
 3. Add a dedicated SQL mapping in `app/Data/sources/us-<state>.sql` (or use the licence-filtered OpenAddresses mapping in #24).
 
+## The town an address is shown with
+
+The key of a street uses the register's town, so an id never depends on this. What is shown is chosen by
+`shownTown` and `knownTown` in `app/Data/PostTowns.ts` (#314, #374): the register's town, unless it is a county, a township
+or a borough; then its post town, then the ZIP code's town. Some words are taken off a name that
+GeoNames knows no place by near the street:
+
+- what the town is in law: `Vienna Town` and most of Virginia, `St George City` and `Herriman Town` in Utah,
+  `St. George city` in Louisiana;
+- the part or the post office of the ZIP code's town: `Mesa Falcon Field`, `Laveen Annex`.
+
+A name that is known, or is the ZIP code's own town, stays: Salt Lake City, Charles Town, Teton Village.
+
+On trial build `2026-12-16.15` that renames 525 pairs of a town and a ZIP code, with 528,655 addresses.
+Streets are still found by the register's name.
+
 ## Streets without address points
 
 A state without open address points still has its streets: the names of the Census Bureau's street

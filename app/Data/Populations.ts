@@ -6,6 +6,7 @@
  */
 
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
+import type { CountryProfile } from '../Search/CountryProfile'
 import { nameForms } from '../Search/CountryProfile'
 import { profileFor } from '../Search/profiles'
 import { foldedAlternates } from './Places'
@@ -18,12 +19,14 @@ interface Entry { lat: number, lng: number, population: number }
 export class LocalityPopulations {
   readonly #byName = new Map<string, Entry[]>()
   readonly #country: string
+  readonly #profile: CountryProfile | undefined
   /** Of the names, places and figures used: clustering repeats when they change. */
   readonly sha256: string
 
   constructor(country: string, places: Iterable<GeoNamesPlace>) {
     this.#country = country.toUpperCase()
     const profile = profileFor(this.#country)
+    this.#profile = profile
     const hasher = new Bun.CryptoHasher('sha256')
     for (const place of places) {
       if (place.country !== this.#country || !/^PPL/.test(place.feature) || !(place.population > 0))
@@ -38,6 +41,11 @@ export class LocalityPopulations {
       }
     }
     this.sha256 = hasher.digest('hex')
+  }
+
+  /** Whether people live in a place called `name` near `lat`, `lng`. */
+  knows(name: string, lat: number, lng: number): boolean {
+    return this.of(nameForms(name, this.#profile), lat, lng) !== null
   }
 
   /**
