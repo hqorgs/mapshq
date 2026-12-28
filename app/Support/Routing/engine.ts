@@ -173,47 +173,42 @@ export function encodePolyline(points: readonly LatLngPoint[], precision = 6): s
   return out
 }
 
-/** Map Valhalla integer maneuver type into ts-maps maneuver strings. */
+/** The names ts-maps reads, so that its arrows and spoken text fit each maneuver. */
+const MANEUVERS: Record<number, string> = {
+  1: 'depart',
+  2: 'depart-right',
+  3: 'depart-left',
+  4: 'arrive',
+  5: 'arrive-right',
+  6: 'arrive-left',
+  7: 'continue',
+  8: 'continue',
+  9: 'turn-slight-right',
+  10: 'turn-right',
+  11: 'turn-sharp-right',
+  12: 'uturn-right',
+  13: 'uturn-left',
+  14: 'turn-sharp-left',
+  15: 'turn-left',
+  16: 'turn-slight-left',
+  17: 'on-ramp-straight',
+  18: 'on-ramp-right',
+  19: 'on-ramp-left',
+  20: 'off-ramp-right',
+  21: 'off-ramp-left',
+  22: 'fork-straight',
+  23: 'fork-right',
+  24: 'fork-left',
+  25: 'merge',
+  26: 'roundabout',
+  27: 'exit-roundabout',
+  37: 'merge-right',
+  38: 'merge-left',
+}
+
+/** Name an engine's maneuver type for ts-maps. */
 export function mapValhallaManeuver(type?: number): string {
-  switch (type) {
-    case 1:
-    case 2:
-    case 3:
-      return 'depart'
-    case 4:
-    case 5:
-    case 6:
-      return 'arrive'
-    case 7:
-    case 8:
-      return 'continue'
-    case 9:
-    case 18:
-    case 20:
-      return 'turn-slight-right'
-    case 10:
-      return 'turn-right'
-    case 11:
-      return 'turn-sharp-right'
-    case 12:
-    case 13:
-      return 'uturn'
-    case 14:
-      return 'turn-sharp-left'
-    case 15:
-      return 'turn-left'
-    case 16:
-    case 19:
-    case 21:
-      return 'turn-slight-left'
-    case 26:
-    case 27:
-      return 'roundabout'
-    case 25:
-      return 'merge'
-    default:
-      return 'continue'
-  }
+  return (type === undefined ? undefined : MANEUVERS[type]) ?? 'continue'
 }
 
 /** Map Valhalla maneuver lane metadata into `ts-maps` `LaneInfo[]`. */
