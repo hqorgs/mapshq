@@ -24,6 +24,7 @@ import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
 import { placeImportance } from './Importance'
 import { toPlaceDocument } from './Places'
+import { homeCountry, PARTS } from './Territories'
 
 export const ADMIN2_URL = 'https://download.geonames.org/export/dump/admin2Codes.txt'
 
@@ -215,6 +216,9 @@ export function divisionDocuments(input: DivisionInput): DivisionsResult {
     const source = input.sourceFor(division.country)
     if (!inside?.length || !source || (division.kind === 'district' && !profileFor(division.country)))
       continue
+    // Réunion is a country to GeoNames, and a region of France to its addresses (#419).
+    const part = division.kind === 'country' ? PARTS[division.country] : undefined
+    const kind = part ? 'region' : division.kind
     const names = input.names?.get(division.id)
     const folded = namesOf(division.name, names)
     const region = division.kind === 'district' ? regionNames.get(division.code.split('.').slice(0, 2).join('.')) : undefined
@@ -224,8 +228,8 @@ export function divisionDocuments(input: DivisionInput): DivisionsResult {
 
     const extent = extentOf(inside)
     const population = division.population || extent.people
-    let importance = placeImportance({ population, level: LEVEL[division.kind] })
-    if (division.kind !== 'country') {
+    let importance = placeImportance({ population, level: LEVEL[kind] })
+    if (kind !== 'country') {
       const city = namesakeCity(extent.whole, folded, input.names)
       if (city && city.population >= SAME_AS_CITY * extent.people)
         continue
@@ -235,21 +239,21 @@ export function divisionDocuments(input: DivisionInput): DivisionsResult {
 
     const doc = toPlaceDocument({
       id: division.id,
-      name: division.name,
+      name: part?.name ?? division.name,
       ascii: division.ascii,
-      alternates: [],
+      alternates: [...part?.also ?? []],
       lat: extent.location[0],
       lng: extent.location[1],
       feature: '',
-      country: division.country,
+      country: homeCountry(division.country),
       admin1: '',
       population,
       timezone: '',
     }, region?.name, source, names)
     if (!doc.name)
       continue
-    documents.push({ ...doc, kind: division.kind, bbox: extent.bbox, importance })
-    counts[division.kind]++
+    documents.push({ ...doc, kind, bbox: extent.bbox, importance })
+    counts[kind]++
   }
   return { documents, counts }
 }

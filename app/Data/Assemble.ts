@@ -198,12 +198,13 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
   let placeCountries: string[] = []
   if (!without.has('places')) {
     await progress(30, 'places')
-    const places = await buildPlaces({ countries: ['*'], outDir: join(work, 'places'), cacheDir: sourcesCache('geonames'), indexBuildId: buildId })
+    const places = await buildPlaces({ countries: ['*'], outDir: join(work, 'places'), cacheDir: sourcesCache('geonames'), indexBuildId: buildId, streetsDir: out })
     copyFileSync(places.file, join(out, 'places.jsonl.zst'))
     const downloaded = places.builtAt.slice(0, 10)
     placeCountries = Object.keys(places.counts)
     for (const slug of new Set([...Object.values(places.sourcesByCountry), ...Object.values(places.gazetteers).flat()]))
       dates[slug] = { version: downloaded, downloaded }
+    log.info(`[assemble] towns only streets name: ${places.streetTowns.added.toLocaleString()} places of their own, ${places.streetTowns.named.toLocaleString()} more names for places`)
     parts.push(`${places.places.toLocaleString()} places across ${placeCountries.length} countries`)
   }
 
