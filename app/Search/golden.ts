@@ -31,7 +31,7 @@ export interface GoldenRow {
   expectId?: string
   /** …or any one of these, for a query that honestly means more than one (1600 Pennsylvania Ave in Washington is NW and SE)… */
   expectIds?: string[]
-  /** …or text the result's `text` must contain, compared folded (case, accents and script: `svetog save` finds `Светог Саве`). */
+  /** …or text the result's `text` must contain, compared folded (case, accents and script: `svetog save` finds `Светог Саве`). Without a postcode of its own it says nothing about the answer's. */
   expectText?: string
   /** Texts that are right as well: the house or street, once a release has it, where an older one can only answer its town. */
   orText?: string[]
@@ -76,6 +76,15 @@ export const DEFAULT_GOLDEN_THRESHOLDS: GoldenThresholds = { clean: 0.95, typo: 
 /** Folded text with every ordinal as its number: `350 5th Avenue` is the answer `350 5 Avenue` was (#372). */
 const comparable = (text: string): string => foldText(text).replace(/\b(\d+)(?:st|nd|rd|th)\b/g, '$1')
 
+/** A postcode between the street and its place: `, 20121 Milano`, `, 114 55 Stockholm`, `, LV-1010 Rīga`. */
+const PLACE_POSTCODE = /, (?:[A-Z]{1,2}-)?\d{2,3}[ -]?\d{2,3}(?= \p{L})/gu
+
+/** Whether an answer has the expected text. One that names no postcode is met by an answer that has one. */
+function hasText(answer: string, expected: string): boolean {
+  const wanted = comparable(expected)
+  return comparable(answer).includes(wanted) || comparable(answer.replace(PLACE_POSTCODE, ',')).includes(wanted)
+}
+
 function matches(hit: GoldenHit, row: GoldenRow): boolean {
   if (row.orText?.some(text => foldText(hit.text).includes(foldText(text))))
     return true
@@ -83,7 +92,7 @@ function matches(hit: GoldenHit, row: GoldenRow): boolean {
     return hit.id === row.expectId
   if (row.expectIds?.length)
     return !!hit.id && row.expectIds.includes(hit.id)
-  return !!row.expectText && comparable(hit.text).includes(comparable(row.expectText))
+  return !!row.expectText && hasText(hit.text, row.expectText)
 }
 
 /** 1-based rank of the expected result, or null when absent. */
