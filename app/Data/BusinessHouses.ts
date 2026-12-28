@@ -188,7 +188,7 @@ export interface HouseRegister {
 }
 
 /** The statements that find each business's street and write the houses and the counts. */
-export function joinBusinessesSql(input: { staged: string, register?: string, addresses: string, streetOnly: string, matches: string, slug: string, registerSlug?: string, out: string, counts: string }): string {
+export function joinBusinessesSql(input: { staged: string, register?: string, addresses: string, streetOnly: string, matches: string, slug: string, registerSlug?: string, twoNumbers?: boolean, out: string, counts: string }): string {
   const register = input.register ? `\n  UNION ALL SELECT -line, reading, number, street, lat, lon, true FROM read_parquet(${quoteSql(input.register)})` : ''
   return `
 -- One line has several readings where its street and town run together; the first that is a street near is the one.
@@ -198,6 +198,8 @@ CREATE TEMP TABLE b AS SELECT row_number() OVER (ORDER BY s.street, s.number, s.
   FROM s JOIN m ON m.street = s.street WHERE m.street_match <> '';
 CREATE TEMP TABLE h AS SELECT a.street_id, m.street_match, upper(replace(a.house_number, ' ', '')) AS number, a.lat_e6 / 1e6 AS lat, a.lng_e6 / 1e6 AS lon
   FROM read_parquet(${quoteSql(input.addresses)}) a JOIN m ON m.street = a.street SEMI JOIN b ON b.street_match = m.street_match;
+-- A register's 12A or 5-7 is a 12 or a 5 as well, and a Czech or Slovak 1234/5 is written 5, 1234 or both.
+CREATE TEMP TABLE written AS SELECT street_id, lat, lon, unnest(list_distinct(list_filter([number, regexp_extract(number, '^\\d+')]${input.twoNumbers ? ` || [regexp_extract(number, '/(.+)$', 1), regexp_extract(number, '/(\\d+)', 1)]` : ''}, lambda n: n <> ''))) AS number FROM h;
 -- The points a street is found by, one for each 50 metres or so.
 CREATE TEMP TABLE p AS
   SELECT *, ${cell('lat', 'lon')} FROM (
@@ -216,7 +218,7 @@ CREATE TEMP TABLE placed AS
   QUALIFY row_number() OVER (PARTITION BY b.line ORDER BY b.reading) = 1;
 CREATE TEMP TABLE known AS
   SELECT placed.k, any_value(covered) AS covered, min(${metres('placed.lat', 'placed.lon', 'h.lat', 'h.lon')}) AS off
-  FROM placed JOIN h ON h.street_id = placed.street_id AND h.number = placed.number GROUP BY placed.k;
+  FROM placed JOIN written h ON h.street_id = placed.street_id AND h.number = placed.number GROUP BY placed.k;
 -- Whether the businesses, and the list, agree with the register where it has the same house.
 CREATE TEMP TABLE trusted AS
   SELECT official FROM (SELECT DISTINCT official FROM placed) LEFT JOIN (SELECT official, count(*) AS compared, count(*) FILTER (off <= ${AGREEING_M}) AS agreeing FROM known JOIN placed USING (k) WHERE known.covered GROUP BY official) USING (official)
@@ -224,8 +226,10 @@ CREATE TEMP TABLE trusted AS
 -- Where the register lacks many of the numbers given on its own streets (#408).
 CREATE TEMP TABLE gaps AS
   SELECT floor(lat * 20) AS ay, floor(lon * 20) AS ax FROM (
-    SELECT street_id, number, any_value(lat) AS lat, any_value(lon) AS lon, bool_or(known.k IS NOT NULL) AS has FROM placed LEFT JOIN known USING (k)
-    WHERE placed.covered AND NOT official GROUP BY street_id, number)
+    SELECT any_value(p.lat) AS lat, any_value(p.lon) AS lon, bool_or(w.number IS NOT NULL) AS has
+    FROM (SELECT street_id, regexp_extract(number, '^\\d+') AS number, any_value(lat) AS lat, any_value(lon) AS lon FROM placed WHERE covered AND NOT official GROUP BY 1, 2) p
+    LEFT JOIN (SELECT DISTINCT street_id, number FROM written) w ON w.street_id = p.street_id AND w.number = p.number
+    GROUP BY p.street_id, p.number)
   GROUP BY 1, 2 HAVING count(*) >= ${GAP_NUMBERS} AND count(*) FILTER (has) < count(*) * ${COMPLETE_SHARE};
 CREATE TEMP TABLE houses AS
   SELECT street_id, number, bool_and(covered AND NOT official) AS in_gap, bool_or(official) AS official, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, count(*) FILTER (${metres('lat', 'lon', 'mid_lat', 'mid_lon')} <= ${AGREEING_M}) * 2 > count(*) AS together
@@ -299,7 +303,7 @@ export async function buildBusinessHouses(options: { buildDir: string, country: 
   const tmp = `${out}.tmp`
   const countsFile = join(dir, 'counts.json')
   rmSync(tmp, { force: true })
-  await duckdbExec(joinBusinessesSql({ staged, ...register ? { register: register.file, registerSlug: register.slug } : {}, addresses, streetOnly, matches, slug: inputs.slug, out: tmp, counts: countsFile }))
+  await duckdbExec(joinBusinessesSql({ staged, ...register ? { register: register.file, registerSlug: register.slug } : {}, addresses, streetOnly, matches, slug: inputs.slug, twoNumbers: country === 'CZ' || country === 'SK', out: tmp, counts: countsFile }))
   renameSync(tmp, out)
   const c = JSON.parse(readFileSync(countsFile, 'utf8')) as { read: number, on_street: number, covered: number, compared: number, agreeing: number, register_compared: number, register_agreeing: number, houses: number, register_houses: number, gap_houses: number, gap_areas: number, apart: number }
   const counted = { read: Number(c.read), onStreet: Number(c.on_street), covered: Number(c.covered), compared: Number(c.compared), agreeing: Number(c.agreeing), registerCompared: Number(c.register_compared), registerAgreeing: Number(c.register_agreeing), houses: Number(c.houses), registerHouses: Number(c.register_houses), gapHouses: Number(c.gap_houses), gapAreas: Number(c.gap_areas), apart: Number(c.apart) }

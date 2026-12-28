@@ -170,6 +170,13 @@ describe('business addresses as house numbers (#322)', () => {
     expect(report).toMatchObject({ onStreet: 80, covered: 80, compared: 58, agreeing: 58, houses: 20, gapHouses: 20, gapAreas: 1 })
     const added = await Array.fromAsync(duckdbRows<{ street: string, number: number }>(`SELECT CAST(street_id AS VARCHAR) AS street, house_number::INTEGER AS number FROM read_parquet('${businessHousesFile(buildDir, 'GR')}') ORDER BY 2`))
     expect(added).toEqual(numbers.slice(20).map(number => ({ street: '1', number })))
+
+    // A Slovak register is not lacking the numbers it writes behind the building's: `1234/5`.
+    await duckdbExec(`COPY (SELECT * REPLACE ('Hlavná' AS street, (1000 + house_number::INTEGER) || '/' || house_number || CASE WHEN house_number = '3' THEN 'A' ELSE '' END AS house_number) FROM read_parquet('${tier2InputFile(buildDir, 'GR')}') WHERE street_id = 2) TO '${tier2InputFile(buildDir, 'SK')}' (FORMAT parquet);
+      COPY (SELECT * FROM read_parquet('${streetOnlyFile(buildDir, 'GR')}')) TO '${streetOnlyFile(buildDir, 'SK')}' (FORMAT parquet)`)
+    const slovak = join(dir, 'places-sk.parquet')
+    await writePlaces(slovak, numbers.map(n => ({ line: `Hlavná ${n === 5 ? '1005' : n === 6 ? '1006/6' : n}`, country: 'SK', lat: 38.26 + n / 100_000, lon: 23.71 })))
+    expect((await buildBusinessHouses({ buildDir, country: 'SK', overtureRelease: '2026-12-16.0', places: slovak })).report).toMatchObject({ covered: 40, compared: 38, agreeing: 38, houses: 0, gapAreas: 0 })
   })
 
   it('takes the food register\'s houses beside those of businesses (#380)', async () => {
