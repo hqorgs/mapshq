@@ -55,10 +55,13 @@ describe('a house between neighbours 445 m apart (#416)', () => {
   it('is estimated by search where the country was measured, and nowhere else', async () => {
     const ask = async (s: typeof germany) => {
       const { body } = await suggest({ q: `Lindenweg 14, ${s.postcode} ${s.town}`, params: { countries: [s.country], limit: 3 } } as never, deps() as never, CONFIG as never)
-      return (body.results[0]!.properties as Record<string, unknown>).confidence
+      const { properties, center } = body.results[0]!
+      const { confidence, accuracy, housenumber } = properties as Record<string, unknown>
+      return { confidence, accuracy, housenumber, lat: Number(center.lat.toFixed(4)) }
     }
-    expect(await ask(germany)).toBe('interpolated')
-    expect(await ask(austria)).toBe('street')
+    expect(await ask(germany)).toEqual({ confidence: 'interpolated', accuracy: 'interpolated', housenumber: '14', lat: 51.0016 })
+    // The street, at number 10 and without the number asked for (#417).
+    expect(await ask(austria)).toEqual({ confidence: 'street', accuracy: 'nearest', housenumber: null, lat: 48 })
   })
 
   it('is the same house to retrieve', async () => {
@@ -73,6 +76,6 @@ describe('a house between neighbours 445 m apart (#416)', () => {
     const verify = (s: typeof germany) => verifyAddress({ line: 'Lindenweg 14', city: s.town, postalCode: s.postcode, country: s.country }, deps() as never, CONFIG as never)
     const [measured, other] = [await verify(germany), await verify(austria)]
     expect([measured.method, measured.result?.confidence]).toEqual(['key', 'interpolated'])
-    expect([other.method, other.result?.confidence]).toEqual(['key', 'street'])
+    expect([other.method, other.result?.confidence, other.result?.latitude]).toEqual(['key', 'street', 48])
   })
 })

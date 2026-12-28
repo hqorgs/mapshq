@@ -87,6 +87,11 @@ export function dataHasHouse(address: Pick<RecallAddress, 'country' | 'line' | '
   return length(words.filter(word => asked.has(word))) >= SAME_STREET_SHARE * length(words)
 }
 
+/** Whether an answer of the kind asked for lies as near as a house must: the house, or its street at a good point (#417). */
+export function isClose(address: RecallAddress, answers: readonly RecallAnswer[]): boolean {
+  return answers.some(answer => answer.placeType === 'address' && haversineMeters(address, answer.center) <= HOUSE_METERS)
+}
+
 /** A postcode without its country's letters, its spaces and a US ZIP code's last four digits. */
 const bareCode = (code: string | null | undefined, country: string): string =>
   (code ?? '').toUpperCase().replace(/^[A-Z]{1,2}-/, '').replace(/[^A-Z\d]/g, '').slice(0, country === 'US' ? 5 : undefined)
@@ -155,6 +160,8 @@ export interface RecallRow extends RecallAddress {
   worldwide: RecallVerdict | 'unanswered'
   /** An answer is this very address by number, street and postcode, but not within 300 m of the business. */
   elsewhere: boolean
+  /** The house, or its street with a point within 300 m of the business. */
+  close: boolean
   /** The first answer's text. */
   got: string | null
   gotWorldwide: string | null
@@ -197,6 +204,8 @@ export interface RecallSummary {
   street: number
   /** Of the houses not found, those with an answer that is the very address, somewhere else than the business. */
   elsewhere: number
+  /** Answered within 300 m, by the house or its street. */
+  close: number
   /** Houses found without the country. */
   worldwide: number
   /** Of the houses the open data has nearby, on the street asked for: how many there are, and how many were found. */
@@ -207,12 +216,13 @@ export interface RecallSummary {
 export function summarizeRecall(rows: readonly RecallRow[]): RecallSummary[] {
   const by = new Map<string, RecallSummary>()
   for (const row of rows) {
-    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, elsewhere: 0, worldwide: 0, known: 0, knownFound: 0 }
+    const s = by.get(row.country) ?? { country: row.country, asked: 0, house: 0, street: 0, elsewhere: 0, close: 0, worldwide: 0, known: 0, knownFound: 0 }
     by.set(row.country, s)
     s.asked++
     if (row.verdict === 'house') s.house++
     if (row.verdict === 'street') s.street++
     if (row.elsewhere) s.elsewhere++
+    if (row.close) s.close++
     if (row.worldwide === 'house') s.worldwide++
     if (dataHasHouse(row)) {
       s.known++
@@ -230,9 +240,9 @@ export function recallMarkdown(rows: readonly RecallRow[], release: string): str
 
 Addresses businesses give of themselves (Overture places), asked of \`/v1/search\`. A house counts when an answer has its number within ${HOUSE_METERS} m. "Same address elsewhere" has the number, street and postcode asked for, but lies farther from the business: it does not count as found, though the business is mostly what lies wrong.
 
-| Country | Asked | House found | Street only | Same address elsewhere | House found without the country | The open data has the house | Of those, found |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.elsewhere, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
+| Country | Asked | House found | Street only | House or street within 300 m | Same address elsewhere | House found without the country | The open data has the house | Of those, found |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${summary.map(s => `| ${s.country} | ${s.asked} | ${percent(s.house, s.asked)} | ${percent(s.street, s.asked)} | ${percent(s.close, s.asked)} | ${percent(s.elsewhere, s.asked)} | ${percent(s.worldwide, s.asked)} | ${percent(s.known, s.asked)} | ${percent(s.knownFound, s.known)} |`).join('\n')}
 
 Searches the API could not answer in three tries: ${rows.flatMap(r => [r.verdict, r.worldwide]).filter(v => v === 'unanswered').length} of ${rows.length * 2}.
 

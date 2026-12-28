@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, judgeRecall, namesAddress, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
+import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, isClose, judgeRecall, namesAddress, recallMarkdown, recallQuery, recallSampleSql, summarizeRecall } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
@@ -37,6 +37,9 @@ describe('real addresses found (#319)', () => {
     expect(judgeRecall(address(), [answer('77', 48.1, 11.5)])).toBe('other')
     expect(judgeRecall(address(), [answer(null, 52.5165, 13.3799, 'place')])).toBe('other')
     expect(judgeRecall(address(), [])).toBe('none')
+    // The street counts as near when its point is.
+    expect([[52.5165, 13.3799], [52.517, 13.389]].map(([lat, lng]) => isClose(address(), [answer(null, lat!, lng!)]))).toEqual([true, false])
+    expect(isClose(address(), [answer(null, 52.5165, 13.3799, 'place')])).toBe(false)
   })
 
   it('knows the very address when it lies elsewhere, by its number, street and postcode', () => {
@@ -111,13 +114,13 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
   })
 
   it('tells what the data lacks from what the search misses, worst country first', () => {
-    const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, elsewhere: verdict === 'street', worldwide: verdict === 'house' && country === 'MX' ? 'none' : verdict, got: null, gotWorldwide: null, engineMs: 4, engineMsWorldwide: null })
+    const row = (country: string, verdict: RecallRow['verdict'], number: string | null): RecallRow => ({ ...address({ country, number }), verdict, close: verdict === 'house' || country === 'MX', elsewhere: verdict === 'street', worldwide: verdict === 'house' && country === 'MX' ? 'none' : verdict, got: null, gotWorldwide: null, engineMs: 4, engineMsWorldwide: null })
     const rows = [row('DE', 'house', '77'), row('DE', 'house', null), row('MX', 'street', '5'), row('MX', 'other', null), row('MX', 'house', '9'), row('MX', 'unanswered', null)]
     expect(summarizeRecall(rows)).toEqual([
-      { country: 'MX', asked: 4, house: 1, street: 1, elsewhere: 1, worldwide: 0, known: 2, knownFound: 1 },
-      { country: 'DE', asked: 2, house: 2, street: 0, elsewhere: 0, worldwide: 2, known: 1, knownFound: 1 },
+      { country: 'MX', asked: 4, house: 1, street: 1, elsewhere: 1, close: 4, worldwide: 0, known: 2, knownFound: 1 },
+      { country: 'DE', asked: 2, house: 2, street: 0, elsewhere: 0, close: 2, worldwide: 2, known: 1, knownFound: 1 },
     ])
-    expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 25.0% | 0.0% | 50.0% | 50.0% |')
+    expect(recallMarkdown(rows, 'r1')).toContain('| MX | 4 | 25.0% | 25.0% | 100.0% | 25.0% | 0.0% | 50.0% | 50.0% |')
     expect(recallMarkdown(rows, 'r1')).toContain('in three tries: 2 of 12.')
     expect(recallMarkdown(rows, 'r1')).toContain('| With the country | 6 | 4.0 | 4.0 | 4.0 |\n| Without | 0 | n/a | n/a | n/a |')
   })
