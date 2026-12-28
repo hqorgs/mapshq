@@ -95,7 +95,7 @@ export interface AssembleIndexMessage {
   /** Where the prefix index goes; the Tier 1 file names itself. */
   file: string
 }
-export type AssembleIndexReply = { imported: number } | { error: string }
+export type AssembleIndexReply = { ready: true } | { imported: number } | { error: string }
 
 /** Writes one search file on a thread of its own; answers how many documents it holds. */
 export async function writeIndex(message: AssembleIndexMessage): Promise<number> {
@@ -103,10 +103,17 @@ export async function writeIndex(message: AssembleIndexMessage): Promise<number>
   const worker = new Worker(new URL('./assemble-index.worker.ts', import.meta.url).href)
   try {
     const done = Promise.withResolvers<number>()
-    worker.onmessage = (event: MessageEvent<AssembleIndexReply>) => 'error' in event.data ? done.reject(new Error(event.data.error)) : done.resolve(event.data.imported)
+    // Asked once it listens: what is sent while a worker still loads its modules can be lost.
+    worker.onmessage = ({ data }: MessageEvent<AssembleIndexReply>) => {
+      if ('ready' in data)
+        worker.postMessage(message)
+      else if ('error' in data)
+        done.reject(new Error(data.error))
+      else
+        done.resolve(data.imported)
+    }
     worker.onerror = event => done.reject(new Error(`the ${message.index} index was not written: ${event.message || 'worker error'}`))
     worker.addEventListener('close', () => done.reject(new Error(`the ${message.index} index was not written: its worker ended`)))
-    worker.postMessage(message)
     const imported = await done.promise
     log.info(`[assemble] ${message.index} index: ${imported.toLocaleString()} documents in ${Math.round((performance.now() - started) / 1000)} s`)
     return imported

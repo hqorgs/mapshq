@@ -30,3 +30,5 @@ self.onmessage = async (event: MessageEvent<AssembleIndexMessage>) => {
   )
   self.postMessage(reply)
 }
+
+self.postMessage({ ready: true } satisfies AssembleIndexReply)
