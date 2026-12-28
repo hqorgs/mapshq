@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { otherSpellings, spelledAsNamed } from '../../../app/Search/shortWords'
+import { joinedAsNamed, otherSpellings, spelledAsNamed } from '../../../app/Search/shortWords'
 
 describe('words people shorten inside a street\'s name (#333)', () => {
   it('asks with the other form, in either direction, as the index spells it', () => {
@@ -39,5 +39,16 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(spelledAsNamed(['via', 's', 'agnese'], 'via santa agnese', 'IT')).toEqual(['via', 'santa', 'agnese'])
     expect(spelledAsNamed(['gl', 'land', 'vej'], 'gl land vej', 'DK')).toBeNull()
     expect(spelledAsNamed(['gl', 'konge', 'vej'], 'ny konge vej', 'DK')).toBeNull()
+  })
+
+  it('joins a small word to the name after it, where names are written both ways', () => {
+    expect(otherSpellings('rue la fayette toulouse', 'FR', false)).toEqual(['rue lafayette toulouse'])
+    expect(otherSpellings('mc kinney av dallas', 'US', false)).toEqual(['mckinney av dallas'])
+    // Never two small words, nor a word still being typed.
+    expect(otherSpellings('rue de la paix paris', 'FR', false)).toEqual(['rue de lapaix paris'])
+    expect(otherSpellings('rue la faye', 'FR', true)).toEqual([])
+    expect(otherSpellings('mc kinney av dallas', 'DE', false)).toEqual([])
+    expect(joinedAsNamed(['rue', 'la', 'fayette', 'toulouse'], 'rue lafayette', 'FR')).toEqual(['rue', 'lafayette', 'toulouse'])
+    expect(joinedAsNamed(['rue', 'la', 'fayette', 'paris'], 'rue la fayette', 'FR')).toBeNull()
   })
 })

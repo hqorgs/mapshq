@@ -35,7 +35,7 @@ import { regionsOf } from './longerTowns'
 import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
 import { profileFor } from './profiles'
-import { spelledAsNamed } from './shortWords'
+import { joinedAsNamed, spelledAsNamed } from './shortWords'
 import { numberWords } from './Query/numberParts'
 import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies, tellingTownName } from './profiles/languages'
 
@@ -486,12 +486,13 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
       }
     }
     // `gl kongevej` names Gammel Kongevej as much as the word written out does (#333),
-    // and `corso g garibaldi` Corso Giuseppe Garibaldi (#346).
+    // `corso g garibaldi` Corso Giuseppe Garibaldi (#346), and `rue la fayette` Rue Lafayette.
     if (score < 0.5 && doc.country) {
       for (const name of names) {
-        const spelled = spelledAsNamed(indexed, name, doc.country)
-        if (spelled)
-          score = Math.max(score, nameAgreement(spelled, [name], doc))
+        for (const spelled of [spelledAsNamed(indexed, name, doc.country), joinedAsNamed(indexed, name, doc.country)]) {
+          if (spelled)
+            score = Math.max(score, nameAgreement(spelled, [name], doc))
+        }
         for (const other of firstNamesAsNamed(indexed, name, doc.country))
           score = Math.max(score, nameAgreement(other, [name], doc))
       }

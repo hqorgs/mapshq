@@ -45,6 +45,22 @@ const SHORT_NAME_ENDINGS: Readonly<Partial<Record<Language, Readonly<Record<stri
   sv: { g: 'gatan', v: 'vagen' },
 }
 
+/**
+ * Small words that names are written with in one word or two, by language,
+ * folded: Toulouse has a Rue Lafayette and Paris a Rue la Fayette, Dallas a
+ * McKinney Avenue that people type as `mc kinney`.
+ */
+const JOINED_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  en: ['d', 'de', 'la', 'le', 'mac', 'mc', 'o', 'van'],
+  fr: ['d', 'de', 'du', 'la', 'le', 'mac'],
+  it: ['d', 'de', 'di', 'la', 'lo'],
+}
+
+/** Letters of the word after such a small word. */
+const MIN_JOINED_LETTERS = 4
+/** Most spellings with two words joined a query is asked with. */
+const MAX_JOINED_SPELLINGS = 2
+
 /** Letters of the name before such an ending. */
 const MIN_NAME_LETTERS = 4
 /** Most other spellings a query is asked with. */
@@ -128,23 +144,49 @@ function replaced(words: readonly string[], shortened: readonly Shortened[], cho
   return out
 }
 
+/** The words with the one at `at` and the next written together. */
+function joinedAt(words: readonly string[], at: number): string[] {
+  return [...words.slice(0, at), words[at]! + words[at + 1]!, ...words.slice(at + 2)]
+}
+
+/** The words with a small word (`JOINED_WORDS`) and the name after it written together, each such pair by itself. */
+function joinedSpellings(words: readonly string[], languages: readonly Language[]): string[][] {
+  const small = new Set(languages.flatMap(language => JOINED_WORDS[language] ?? []))
+  return words.flatMap((word, at) => {
+    const next = words[at + 1]
+    return small.has(word) && next !== undefined && next.length >= MIN_JOINED_LETTERS && !/\d/.test(next) ? [joinedAt(words, at)] : []
+  }).slice(0, MAX_JOINED_SPELLINGS)
+}
+
+/** The words of a query with two of them written together as a street's name has them (`la fayette`, `lafayette`), or null when it has none like that. */
+export function joinedAsNamed(words: readonly string[], name: string, country: string): string[] | null {
+  const profile = profileFor(country)
+  const inName = name.split(' ')
+  const at = words.findIndex((word, i) => i < words.length - 1 && inName.includes(word + words[i + 1]!))
+  return profile && at >= 0 && joinedSpellings(words.slice(at, at + 2), profile.languages).length ? joinedAt(words, at) : null
+}
+
 /**
  * A query's text with its shortened words in their other forms, as the index
- * of `country` spells them, the likeliest first. Without the last word while
- * it is `typing`. Empty when there is none.
+ * of `country` spells them, the likeliest first, then with a small word joined
+ * to the name after it. Without the last word while it is `typing`. Empty when
+ * there is none.
  */
 export function otherSpellings(text: string, country: string, typing: boolean): string[] {
   const profile = profileFor(country)
   const words = text.split(' ')
   const done = typing ? words.slice(0, -1) : words
-  const shortened = profile ? shortenedIn(done, profile.languages) : []
-  if (!profile || !shortened.length)
+  if (!profile)
     return []
+  const joined = joinedSpellings(done, profile.languages).map(spelled => [...spelled, ...words.slice(done.length)].join(' '))
+  const shortened = shortenedIn(done, profile.languages)
+  if (!shortened.length)
+    return joined
   const spelled = (which: readonly Shortened[], n: number): string =>
     canonicalWords([...replaced(done, which, others => others[n] ?? others[0]), ...words.slice(done.length)], profile, { keepLast: typing }).join(' ')
   // Every such word in its other form, or one alone: the register has `Obala sv. Jurja`.
   const spellings = [spelled(shortened, 0), ...shortened.map(one => spelled([one], 0)), ...Array.from({ length: MAX_OTHER_SPELLINGS - 1 }, (_, n) => spelled(shortened, n + 1))]
-  return [...new Set(spellings)].filter(spelling => spelling !== text).slice(0, MAX_OTHER_SPELLINGS)
+  return [...[...new Set(spellings)].filter(spelling => spelling !== text).slice(0, MAX_OTHER_SPELLINGS), ...joined]
 }
 
 /** The words of a query with those it shortens, or writes out, in the form a street's name has them, or null when that changes nothing. */
