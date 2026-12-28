@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { geonamesTables } from '../app/Data/GeoNames'
-import { chosenTownNames, foreignNames, leastPeople, townNameLanguages, WORD_IN_STREETS } from '../app/Data/OtherTownNames'
+import { chosenTownNames, foreignNames, leastPeople, townNameLanguages, townOfStreet, WORD_IN_STREETS } from '../app/Data/OtherTownNames'
 import { downloadAlternateNames, readPlaceNames } from '../app/Data/PlaceNames'
 import { homeCountry } from '../app/Data/Territories'
 import { nameForms } from '../app/Search/CountryProfile'
@@ -34,12 +34,13 @@ if (!streets || !release)
 
 const dir = mkdtempSync(join(tmpdir(), 'town-names-'))
 try {
+  // Not the parts of a town (`PPLX`): Moabit's streets are in Berlin.
   const places = parseGeoNamesCities((await geonamesTables(dir)).cities)
     .map(place => ({ ...place, home: homeCountry(place.country) }))
-    .filter(place => /^PPL/.test(place.feature) && profileFor(place.home) && !LISTED_ELSEWHERE.has(place.home) && place.population >= leastPeople(place.home))
+    .filter(place => /^PPL(?!X)/.test(place.feature) && profileFor(place.home) && !LISTED_ELSEWHERE.has(place.home) && place.population >= leastPeople(place.home))
   const names = await readPlaceNames(await downloadAlternateNames(dir), new Map(places.map(place => [place.id, townNameLanguages(place.home)])))
 
-  interface Town extends NamedTown { lat: number, lng: number, asked: Set<string>, streets: number, shown: Map<string, number>, found: Map<string, number> }
+  interface Town extends NamedTown { lat: number, lng: number, asked: string[], streets: number, shown: Map<string, number>, found: Map<string, number> }
   const near = new Map<string, Town[]>()
   const towns: Town[] = []
   for (const place of places) {
@@ -47,7 +48,7 @@ try {
     const others = foreignNames(place.home, place.name, known)
     if (!known || !others.length)
       continue
-    const town: Town = { country: place.home, name: place.name, names: known, lat: place.lat, lng: place.lng, asked: new Set([...nameForms(place.name, profileFor(place.home)), ...others]), streets: 0, shown: new Map(), found: new Map() }
+    const town: Town = { country: place.home, name: place.name, names: known, lat: place.lat, lng: place.lng, asked: [...nameForms(place.name, profileFor(place.home)), ...others], streets: 0, shown: new Map(), found: new Map() }
     towns.push(town)
     for (const y of [-1, 0, 1]) {
       for (const x of [-1, 0, 1]) {
@@ -77,10 +78,11 @@ try {
     }
     for (const name of locality) add(everywhere, `${country}|${name}`)
     for (const town of near.get(`${country}|${Math.floor(lat / CELL_DEG)}|${Math.floor(lng / CELL_DEG)}`) ?? []) {
-      if (!locality.some(name => town.asked.has(name)) || 111 * Math.hypot(lat - town.lat, (lng - town.lng) * Math.cos(lat * Math.PI / 180)) > NEAR_KM)
+      const shown = townOfStreet(locality, town.asked)
+      if (!shown || 111 * Math.hypot(lat - town.lat, (lng - town.lng) * Math.cos(lat * Math.PI / 180)) > NEAR_KM)
         continue
       town.streets++
-      add(town.shown, locality[0]!)
+      add(town.shown, shown)
       for (const name of locality) add(town.found, name)
     }
   }

@@ -1,6 +1,6 @@
 import type { NamedTown } from '../../app/Data/OtherTownNames'
 import { describe, expect, it } from 'bun:test'
-import { chosenTownNames, foreignNames, leastPeople, townNameLanguages } from '../../app/Data/OtherTownNames'
+import { chosenTownNames, foreignNames, leastPeople, townNameLanguages, townOfStreet } from '../../app/Data/OtherTownNames'
 import { otherTownNames } from '../../app/Search/otherTownNames'
 
 const town = (country: string, name: string, names: string[], shown: Record<string, number>, found: Record<string, number> = shown): NamedTown => ({
@@ -16,6 +16,13 @@ describe('the names of a town in other languages (#424)', () => {
 
   it('leaves out the town\'s own name and one too short to tell from a word', () => {
     expect(foreignNames('IT', 'Roma', { display: {}, names: ['Roma', 'Rom', 'Rome', 'ROME'] })).toEqual(['rome'])
+  })
+
+  it('knows the town of a street in a part of it', () => {
+    expect(townOfStreet(['galway'], ['galway', 'gaillimh'])).toBe('galway')
+    expect(townOfStreet(['cluj napoca', 'cluj'], ['cluj', 'kolozsvar'])).toBe('cluj napoca')
+    expect(townOfStreet(['kosice stare mesto'], ['kosice', 'kassa'])).toBe('kosice')
+    expect(townOfStreet(['kosicke olsany'], ['kosice', 'kassa'])).toBeUndefined()
   })
 
   it('lists them by the name the register has', () => {

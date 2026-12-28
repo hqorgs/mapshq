@@ -3,8 +3,7 @@
  * `scripts/town-names.ts`.
  *
  * Kept is a name GeoNames gives a language to, in the country's own languages,
- * those of its regions and neighbours, and English. A name without a language
- * is as often a slip as a name (`albania` for Albany).
+ * those of its regions and neighbours, and English.
  *
  * Left out is a name the streets already have, one that a second town goes by
  * or that some street of the country has as its town, one too short to be told
@@ -68,6 +67,18 @@ export interface NamedTown {
   shown: ReadonlyMap<string, number>
   /** Every name those streets are found by, and how many have it. */
   found: ReadonlyMap<string, number>
+}
+
+/**
+ * The name a street gives its town, or undefined where it is another's: one of
+ * `names`, or the town's own (the first) before a part of it, as Slovakia's
+ * register writes `Košice-Staré Mesto`.
+ */
+export function townOfStreet(locality: readonly string[], names: readonly string[]): string | undefined {
+  if (locality.some(name => names.includes(name)))
+    return locality[0]
+  const own = names[0]!
+  return locality.some(name => name.startsWith(`${own} `)) ? own : undefined
 }
 
 /** The names of a town in a language, folded, without its own. */
