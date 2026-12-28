@@ -12,4 +12,6 @@ export default defineProfile({
   townNames: {
     'København': ['Copenhagen'],
   },
+  // #416: 90.5-94.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
 })

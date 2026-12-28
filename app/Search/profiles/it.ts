@@ -27,4 +27,6 @@ export default defineProfile({
     Torino: ['Turin'],
     Venezia: ['Venice'],
   },
+  // #416: 90.5-94.6% within 300 m at 300-600 m (registers), 90.6-94.9% (businesses).
+  maxInterpolationGapMeters: 600,
 })

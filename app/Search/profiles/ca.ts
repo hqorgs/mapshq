@@ -14,6 +14,8 @@ export default defineProfile({
   numberPosition: 'first',
   template: '{number} {street} {unit}, {city}, {state} {postcode}',
   streetPostcodeArea: true,
+  // #416: 90.5-94.6% within 300 m at 300-600 m (registers).
+  maxInterpolationGapMeters: 600,
   openingTypes: { r: 'rue' },
   // Quebec's register writes `rue Sherbrooke O`.
   words: { ...NORTH_AMERICAN_DIRECTIONALS, ...FRENCH_DIRECTIONALS },
