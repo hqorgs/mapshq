@@ -52,7 +52,7 @@ a minute per IP.
 - `knownGaps` holds the matrix's gaps for the country, what it says of a source (`sourceGaps`) once the
   live release has that source (#395), plus a note for blocked sources, for sources
   the live release does not have yet, and for a launch country the release has no data for.
-- `expectedLevel` is the level ADR 0003 plans once every source is in; `regions` lists parts of a
+- `expectedLevel` is the level ADR 0003 plans once every source is in, and `level` is never above it; `regions` lists parts of a
   country recorded separately (the German Länder), each with its own `expectedLevel` and the `level`
   the live release reaches: `place` until it has one of the region's sources.
 - `regionCoverage` gives, for the United States and Germany, each state's or Land's addresses against
