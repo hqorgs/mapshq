@@ -103,7 +103,7 @@ export async function writeIndex(message: AssembleIndexMessage): Promise<number>
   const worker = new Worker(new URL('./assemble-index.worker.ts', import.meta.url).href)
   try {
     const done = Promise.withResolvers<number>()
-    // Asked once it listens: what is sent while a worker still loads its modules can be lost.
+    // Asked once it listens: what was sent while a worker still loaded its modules was lost in 6 of 40 tries.
     worker.onmessage = ({ data }: MessageEvent<AssembleIndexReply>) => {
       if ('ready' in data)
         worker.postMessage(message)

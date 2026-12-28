@@ -52,6 +52,7 @@ import { numberedForms, writtenNumber } from '../Search/numberedStreets'
 import { possessiveForms } from '../Search/possessiveStreets'
 import { princelyForms } from '../Search/princelyStreets'
 import { profileFor } from '../Search/profiles'
+import { streetSpellings } from '../Search/streetSpellings'
 import { conflatedFile, streetKeysFile } from './Conflation'
 import { readBrackets } from './BracketedParts'
 import { duckdbExec, duckdbRows } from './duckdb'
@@ -584,7 +585,7 @@ export function toDocument(row: DocumentRow, populations?: LocalityPopulations, 
     }
   }
   if (profile)
-    for (const written of [name, ...altSet]) for (const form of [...numberedForms(written, profile), ...princelyForms(written, profile), ...village ? [] : row.country === 'US' ? numberedRoadForms(written, row.region) : row.country === 'CA' ? canadianRoadForms(written, row.region) : europeanRoadForms(written, row.country)]) altSet.add(form)
+    for (const written of [name, ...altSet]) for (const form of [...numberedForms(written, profile), ...streetSpellings(written, row.country), ...princelyForms(written, profile), ...village ? [] : row.country === 'US' ? numberedRoadForms(written, row.region) : row.country === 'CA' ? canadianRoadForms(written, row.region) : europeanRoadForms(written, row.country)]) altSet.add(form)
   altSet.delete(name)
   altSet.delete('')
 
