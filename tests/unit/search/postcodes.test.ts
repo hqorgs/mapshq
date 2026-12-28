@@ -7,7 +7,7 @@ import { postcodeId } from '../../../app/Data/Postcodes'
 import { coarsePostcode } from '../../../app/Data/PostcodePatterns'
 import { decodeFeatureId, encodeFeatureId, FeatureIdError } from '../../../app/Search/FeatureId'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
-import { areaPostcodeReadings, findPostcode, findPostcodeAddresses, findUnitById, postcodeAreaPrefix, postcodeDisplay, readPostcode, unitPostcodeReadings } from '../../../app/Search/postcodes'
+import { areaPostcodeReadings, areasWithTown, besidePostcode, findAreas, findPostcode, findPostcodeAddresses, findUnitById, postcodeAreaPrefix, postcodeDisplay, readPostcode, unitPostcodeReadings } from '../../../app/Search/postcodes'
 import { retrieve } from '../../../app/Search/retrieve'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 import { ApiError } from '../../../app/Support/ApiError'
@@ -255,11 +255,30 @@ describe('postcodes in suggest and retrieve', () => {
     expect(codes).toContain('EH22')
     expect(body.results[0]!.id).toBe(encodeFeatureId({ kind: 'postcode', id: postcodeId('GB', 'eh2') }))
     expect(areaPostcodeReadings('EH2').map(r => [r.country, r.code])).toEqual([['GB', 'eh2']])
-    // A digits-only area may be the start of a house number: left to ranking.
-    expect(areaPostcodeReadings('1012', ['NL'])).toEqual([])
+    // Digits may be the start of a house number: only five of them, or where the number comes after the street, in a country asked for.
+    expect(areaPostcodeReadings('1012', ['NL']).map(r => r.code)).toEqual(['1012'])
+    expect(areaPostcodeReadings('90210', ['US']).map(r => r.code)).toEqual(['90210'])
+    expect(areaPostcodeReadings('6000', ['PH'])).toEqual([])
+    expect(areaPostcodeReadings('10115')).toEqual([])
     // A full unit is not an area reading, and the countries asked rule others out.
     expect(areaPostcodeReadings('SW1A 2AA')).toEqual([])
     expect(areaPostcodeReadings('EH2', ['FR'])).toEqual([])
+  })
+
+  it('puts the area of a postcode and its town first, and the town where the index has no such area (#288)', async () => {
+    const first = async (q: string, params: Parameters<typeof run>[1] = {}) => (await run(q, params)).body.results.map(r => r.text)[0]
+    for (const q of ['75008', '75008 paris', '75008 par', 'paris 75008', '75008 neuilly sur seine', '75008 paris ile de france'])
+      expect([q, await first(q, { countries: ['FR'] })]).toEqual([q, '75008 Paris'])
+    expect(await first('20500 washington dc')).toBe('Washington, District of Columbia 20500')
+    // Not a town of that postcode: what is typed may be a street.
+    const areas = async (q: string, complete = false) => (await findAreas([], areasWithTown(q, ['FR']), deps().index, complete)).map(area => area.postcode)
+    expect(await areas('75008 par')).toEqual(['75008'])
+    expect(await areas('75008 par', true)).toEqual([])
+    for (const q of ['75008 rue de paris', '75008 lyon', '75008 pa', '75009 paris'])
+      expect([q, await areas(q)]).toEqual([q, []])
+    expect(besidePostcode('111 20 stockholm', '11120')).toBe('stockholm')
+    expect(besidePostcode('stockholm 111 20', '11120')).toBe('stockholm')
+    expect(besidePostcode('11120', '11120')).toBeUndefined()
   })
 
   it('leaves the unit out when types or countries rule it out', async () => {

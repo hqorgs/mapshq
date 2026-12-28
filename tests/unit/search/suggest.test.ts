@@ -107,7 +107,7 @@ describe('suggest pipeline (#53)', () => {
     await towns.import('towns', [town('1', 'Budapest', 'HU'), town('2', 'Dublin', 'IE'), { ...base, id: '3', name: 'n grafton st', name_alt: ['north grafton street'], locality: ['dublin'], region: ['tx'], country: 'US', display: { street: 'North Grafton Street', locality: 'Dublin', region: 'TX' } }])
     await towns.activate('towns')
     let searches = 0
-    const counted = { engine: towns.engine, search: (...args: Parameters<StreetIndex['search']>) => (searches++, towns.search(...args)) } as unknown as StreetIndex
+    const counted = { engine: towns.engine, get: towns.get.bind(towns), search: (...args: Parameters<StreetIndex['search']>) => (searches++, towns.search(...args)) } as unknown as StreetIndex
     const find = async (q: string, countries?: string[]) => {
       searches = 0
       const { body } = await suggest({ q, params: params(countries ? { countries } : {}) }, { index: counted, store: null, attribution }, CONFIG)
@@ -143,7 +143,7 @@ describe('suggest pipeline (#53)', () => {
     ])
     await towns.activate('munich')
     let searches = 0
-    const counted = { engine: towns.engine, search: (...args: Parameters<StreetIndex['search']>) => (searches++, towns.search(...args)) } as unknown as StreetIndex
+    const counted = { engine: towns.engine, get: towns.get.bind(towns), search: (...args: Parameters<StreetIndex['search']>) => (searches++, towns.search(...args)) } as unknown as StreetIndex
     const find = async (q: string) => {
       searches = 0
       const { body } = await suggest({ q, params: params() }, { index: counted, store: null, attribution }, CONFIG)
@@ -878,6 +878,27 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('falcão', 'PT')).slice(0, 2)).toEqual(['mhq:street:9109', 'mhq:place:9108'])
     expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
+  })
+
+  it('80331 münchen: the town before streets named after it, where the index has no such postcode (#288)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, importance: number, postcodes: string[] = []) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('DE')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country: 'DE', locality: [foldText(town)], region: ['bayern'], postcodes, importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('codes')
+    await index.import('codes', [
+      doc('9301', 'place', 'München', 'München', 900_000), doc('9302', 'place', 'Aying', 'Aying', 100_000),
+      ...Array.from({ length: 6 }, (_, i) => doc(`931${i}`, 'street', 'München Straße', `Ort ${i}`, 700_000)),
+      ...Array.from({ length: 6 }, (_, i) => doc(`932${i}`, 'street', 'Aying Weg', `Ort ${i}`, 700_000, ['85999'])),
+    ])
+    await index.activate('codes')
+    onlyStreetsAtFirst(index)
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const q of ['80331 münchen', 'münchen 80331'])
+      expect([q, (await find(q))[0]]).toEqual([q, 'mhq:place:9301'])
+    expect((await find('85653 aying'))[0]).toBe('mhq:place:9302')
   })
 
   it('portimão fa: a place and the first letters of its region before the streets that have both words (#411)', async () => {
