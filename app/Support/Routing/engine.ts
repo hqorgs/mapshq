@@ -1,9 +1,10 @@
 /**
- * Shared Valhalla routing engine client and response mappers (#172–#180, ADR 0006).
+ * Shared routing engine client and response mappers (#172–#180, ADR 0006).
  *
- * Calls the private Valhalla instance over HTTP with AbortSignal timeouts and
- * maps responses directly onto `ts-maps` contracts (`Route`, `RouteStep`,
- * `MatrixResult`, `IsochronePolygon`) so client providers need no translation.
+ * Calls the private zig-routing server, which speaks Valhalla's HTTP API, with
+ * AbortSignal timeouts and maps responses directly onto `ts-maps` contracts
+ * (`Route`, `RouteStep`, `MatrixResult`, `IsochronePolygon`) so client providers
+ * need no translation.
  */
 
 import type { IsochronePolygon, LaneInfo, MatrixResult, Route, RouteStep } from 'ts-maps/services'
@@ -99,7 +100,7 @@ export interface RoutingEngine {
   match: (params: MatchParams) => Promise<MapMatchResponse>
 }
 
-const VALHALLA_COSTING: Record<RoutingProfile, string> = {
+const COSTING: Record<RoutingProfile, string> = {
   driving: 'auto',
   walking: 'pedestrian',
   cycling: 'bicycle',
@@ -116,7 +117,7 @@ export function haversineMeters(a: LatLngPoint, b: LatLngPoint): number {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)))
 }
 
-/** Decode Google/Valhalla encoded polyline (default precision 6 for Valhalla). */
+/** Decode a Google encoded polyline (the engine's have six decimals). */
 export function decodePolyline(encoded: string, precision = 6): LatLngPoint[] {
   const factor = 10 ** precision
   const coords: LatLngPoint[] = []
@@ -148,7 +149,7 @@ export function decodePolyline(encoded: string, precision = 6): LatLngPoint[] {
   return coords
 }
 
-/** Encode coordinates into a Google/Valhalla polyline string. */
+/** Encode coordinates into a Google polyline string. */
 export function encodePolyline(points: readonly LatLngPoint[], precision = 6): string {
   const factor = 10 ** precision
   let prevLat = 0
@@ -207,12 +208,12 @@ const MANEUVERS: Record<number, string> = {
 }
 
 /** Name an engine's maneuver type for ts-maps. */
-export function mapValhallaManeuver(type?: number): string {
+export function mapManeuver(type?: number): string {
   return (type === undefined ? undefined : MANEUVERS[type]) ?? 'continue'
 }
 
-/** Map Valhalla maneuver lane metadata into `ts-maps` `LaneInfo[]`. */
-function mapValhallaLanes(raw: unknown): LaneInfo[] | undefined {
+/** Map a maneuver's lane metadata into `ts-maps` `LaneInfo[]`. */
+function mapLanes(raw: unknown): LaneInfo[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0)
     return undefined
   return raw.map((entry) => {
@@ -225,8 +226,8 @@ function mapValhallaLanes(raw: unknown): LaneInfo[] | undefined {
   })
 }
 
-/** Map a Valhalla trip object into a `ts-maps` `Route` with voice/banner fields (#173, #180). */
-export function mapValhallaTrip(trip: Record<string, unknown>): Route {
+/** Map an engine's trip object into a `ts-maps` `Route` with voice/banner fields (#173, #180). */
+export function mapTrip(trip: Record<string, unknown>): Route {
   const rawLegs = Array.isArray(trip.legs) ? (trip.legs as Array<Record<string, unknown>>) : []
   const allCoords: LatLngPoint[] = []
   const allSteps: NavigationRouteStep[] = []
@@ -249,11 +250,11 @@ export function mapValhallaTrip(trip: Record<string, unknown>): Route {
       const stepDur = Math.round(Number(m.time ?? 0))
       const instruction = String(m.instruction ?? 'Continue')
       const streetNames = Array.isArray(m.street_names) ? (m.street_names as string[]) : []
-      const maneuver = mapValhallaManeuver(typeof m.type === 'number' ? m.type : undefined)
+      const maneuver = mapManeuver(typeof m.type === 'number' ? m.type : undefined)
       const verbalPre = typeof m.verbal_pre_transition_instruction === 'string'
         ? m.verbal_pre_transition_instruction
         : instruction
-      const lanes = mapValhallaLanes(m.lanes)
+      const lanes = mapLanes(m.lanes)
       const step: NavigationRouteStep = {
         distance: stepDist,
         duration: stepDur,
@@ -355,8 +356,8 @@ class EngineRefusal extends ApiError {
   }
 }
 
-/** Private HTTP Valhalla routing engine client (ADR 0006). */
-export class ValhallaRoutingEngine implements RoutingEngine {
+/** HTTP client of the private routing engine (ADR 0006). */
+export class HttpRoutingEngine implements RoutingEngine {
   private readonly baseUrl: string
   private readonly timeoutMs: number
   private readonly fetcher: typeof fetch
@@ -400,17 +401,17 @@ export class ValhallaRoutingEngine implements RoutingEngine {
   async directions(params: DirectionsParams): Promise<Route[]> {
     const payload: Record<string, unknown> = {
       locations: params.waypoints.map(p => ({ lat: p.lat, lon: p.lng })),
-      costing: VALHALLA_COSTING[params.profile],
+      costing: COSTING[params.profile],
       units: 'kilometers',
       language: params.language || 'en-US',
       alternates: params.alternatives ? 2 : 0,
       ...(params.departAt ? { date_time: { type: 1, value: params.departAt } } : {}),
     }
     const data = await this.postJson<{ trip: Record<string, unknown>, alternates?: Array<{ trip: Record<string, unknown> }> }>('/route', payload, params.signal)
-    const routes: Route[] = [mapValhallaTrip(data.trip)]
+    const routes: Route[] = [mapTrip(data.trip)]
     if (Array.isArray(data.alternates)) {
       for (const alt of data.alternates) {
-        if (alt?.trip) routes.push(mapValhallaTrip(alt.trip))
+        if (alt?.trip) routes.push(mapTrip(alt.trip))
       }
     }
     return routes
@@ -420,7 +421,7 @@ export class ValhallaRoutingEngine implements RoutingEngine {
     const payload = {
       sources: params.origins.map(p => ({ lat: p.lat, lon: p.lng })),
       targets: params.destinations.map(p => ({ lat: p.lat, lon: p.lng })),
-      costing: VALHALLA_COSTING[params.profile],
+      costing: COSTING[params.profile],
       units: 'kilometers',
     }
     const data = await this.postJson<{ sources_to_targets: Array<Array<{ time: number | null, distance: number | null }>> }>('/sources_to_targets', payload, params.signal)
@@ -442,7 +443,7 @@ export class ValhallaRoutingEngine implements RoutingEngine {
   async isochrone(params: IsochroneParams): Promise<IsochronePolygon[]> {
     const payload: Record<string, unknown> = {
       locations: [{ lat: params.center.lat, lon: params.center.lng }],
-      costing: VALHALLA_COSTING[params.profile],
+      costing: COSTING[params.profile],
       contours: params.contours.map(v => params.contourMetric === 'distance' ? { distance: v / 1000 } : { time: v }),
       polygons: true,
       ...(params.denoise !== undefined ? { denoise: params.denoise } : {}),
@@ -478,7 +479,7 @@ export class ValhallaRoutingEngine implements RoutingEngine {
           ...(seg.timestamps ? { time: seg.timestamps[idx] } : {}),
           ...(params.radiuses?.[seg.indices[idx]!] !== undefined ? { radius: params.radiuses[seg.indices[idx]!] } : {}),
         })),
-        costing: VALHALLA_COSTING[params.profile],
+        costing: COSTING[params.profile],
         shape_match: 'map_snap',
         units: 'kilometers',
       }
@@ -506,7 +507,7 @@ export class ValhallaRoutingEngine implements RoutingEngine {
         const locations = Array.isArray(trip.locations) ? (trip.locations as Array<{ original_index?: number }>) : []
         const first = locations[0]?.original_index ?? 0
         const last = locations.at(-1)?.original_index ?? seg.indices.length - 1
-        const route = mapValhallaTrip(trip)
+        const route = mapTrip(trip)
         let matchedCount = 0
         for (let j = first; j <= last; j++) {
           const mp = matchedPoints[j]
@@ -544,7 +545,7 @@ export class ValhallaRoutingEngine implements RoutingEngine {
 let activeEngine: RoutingEngine | null = null
 
 export function routingEngine(): RoutingEngine {
-  return (activeEngine ??= new ValhallaRoutingEngine())
+  return (activeEngine ??= new HttpRoutingEngine())
 }
 
 export function setRoutingEngine(engine: RoutingEngine | null): void {

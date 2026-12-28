@@ -6,7 +6,7 @@ Every item below carries the exact command used to verify it on the production h
 
 - [ ] **No password SSH; key-only / SSM access:** verify `/etc/ssh/sshd_config` (`PasswordAuthentication no`, `PermitRootLogin no`) and SSH deploy key scope (`mapshq-deploy@github-actions`).
   - Verify: `sudo sshd -T | grep -E 'passwordauthentication|permitrootlogin'`
-- [ ] **Only ports 80 and 443 reachable externally:** confirm with external scan that Typesense (`8108`), Postgres (`5432`), Redis (`6379`), Bun app ports (`3000`, `3008`), and Valhalla (`8002`) are closed to the public internet.
+- [ ] **Only ports 80 and 443 reachable externally:** confirm with external scan that Typesense (`8108`), Postgres (`5432`), Redis (`6379`), Bun app ports (`3000`, `3008`), and the routing engine (`8002`) are closed to the public internet.
   - Verify: `nmap -Pn -p 22,80,443,3000,3008,5432,6379,8002,8108 <host-ip>`
 - [ ] **Origin lockdown via Cloudflare `X-Origin-Verify` (#93):** confirm direct-to-origin HTTPS requests without `CDN_ORIGIN_SECRET` are rejected (`403` / closed).
   - Verify: `curl -sk -m 8 -o /dev/null -w '%{http_code}\n' --resolve mapshq.org:443:<host-ip> https://mapshq.org/`

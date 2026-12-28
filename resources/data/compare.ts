@@ -152,7 +152,7 @@ const FEATURE_ROWS: { key: string, label: string, mapshq: string }[] = [
   { key: 'storage', label: 'Storing results', mapshq: 'Not at launch; a permanent-storage option is on the roadmap' },
   { key: 'sessionBilling', label: 'Session billing', mapshq: 'Up to 50 suggests and one retrieve per session, ending at the retrieve or after 120 s idle' },
   { key: 'tiles', label: 'Map tiles', mapshq: 'Vector tiles, not metered at launch; no raster or static tiles' },
-  { key: 'routing', label: 'Routing', mapshq: 'Planned (Valhalla); not available at launch' },
+  { key: 'routing', label: 'Routing', mapshq: 'Planned; not available at launch' },
   { key: 'traffic', label: 'Traffic', mapshq: 'Not included; bring a vendor traffic layer with your own key' },
   { key: 'satellite', label: 'Satellite imagery', mapshq: 'Not included' },
   { key: 'sdks', label: 'SDKs', mapshq: 'ts-maps, with React, Vue, Svelte, Solid, Nuxt and React Native bindings' },

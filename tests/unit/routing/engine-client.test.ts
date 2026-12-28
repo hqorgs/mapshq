@@ -4,8 +4,8 @@ import { ApiError } from '../../../app/Support/ApiError'
 import {
   decodePolyline,
   encodePolyline,
-  mapValhallaManeuver,
-  ValhallaRoutingEngine,
+  mapManeuver,
+  HttpRoutingEngine,
 } from '../../../app/Support/Routing/engine'
 
 function mockFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>): typeof fetch {
@@ -15,7 +15,7 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
   }) as unknown as typeof fetch
 }
 
-describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () => {
+describe('HttpRoutingEngine HTTP client & polyline codec (#173–#176)', () => {
   it('encodes and decodes precision-6 polylines accurately', () => {
     const pts = [
       { lat: 52.520008, lng: 13.404954 },
@@ -31,19 +31,19 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
     }
   })
 
-  it('maps Valhalla maneuver integers to ts-maps maneuver strings', () => {
-    expect(mapValhallaManeuver(1)).toBe('depart')
-    expect(mapValhallaManeuver(4)).toBe('arrive')
-    expect(mapValhallaManeuver(10)).toBe('turn-right')
-    expect(mapValhallaManeuver(15)).toBe('turn-left')
-    expect(mapValhallaManeuver(26)).toBe('roundabout')
-    expect(mapValhallaManeuver(999)).toBe('continue')
-    expect(mapValhallaManeuver()).toBe('continue')
+  it('maps maneuver integers to ts-maps maneuver strings', () => {
+    expect(mapManeuver(1)).toBe('depart')
+    expect(mapManeuver(4)).toBe('arrive')
+    expect(mapManeuver(10)).toBe('turn-right')
+    expect(mapManeuver(15)).toBe('turn-left')
+    expect(mapManeuver(26)).toBe('roundabout')
+    expect(mapManeuver(999)).toBe('continue')
+    expect(mapManeuver()).toBe('continue')
   })
 
   it('forks, ramps, merges and roundabout exits keep their side for ts-maps', () => {
     const parsed = (type: number) => {
-      const { kind, direction } = parseManeuver(mapValhallaManeuver(type))
+      const { kind, direction } = parseManeuver(mapManeuver(type))
       return `${kind} ${direction}`
     }
     expect(parsed(5)).toBe('arrive right')
@@ -62,10 +62,10 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
       { lat: 52.5163, lng: 13.3777 },
     ], 6)
 
-    const engine = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const engine = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async (url, init) => {
-        expect(url).toBe('http://valhalla.internal:8002/route')
+        expect(url).toBe('http://routing.internal:8002/route')
         const body = JSON.parse(String(init?.body)) as { costing: string, alternates: number }
         expect(body.costing).toBe('bicycle')
         expect(body.alternates).toBe(2)
@@ -110,10 +110,10 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
   })
 
   it('calls /sources_to_targets and preserves null unreachable matrix cells', async () => {
-    const engine = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const engine = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async (url) => {
-        expect(url).toBe('http://valhalla.internal:8002/sources_to_targets')
+        expect(url).toBe('http://routing.internal:8002/sources_to_targets')
         return new Response(JSON.stringify({
           sources_to_targets: [
             [{ time: 0, distance: 0 }, { time: 300.4, distance: 4.25 }, { time: null, distance: null }],
@@ -133,10 +133,10 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
   })
 
   it('calls /isochrone and converts distance contours + holes properly', async () => {
-    const engine = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const engine = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async (url) => {
-        expect(url).toBe('http://valhalla.internal:8002/isochrone')
+        expect(url).toBe('http://routing.internal:8002/isochrone')
         return new Response(JSON.stringify({
           features: [{
             properties: { contour: 5 }, // km
@@ -166,8 +166,8 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
   it('joins the roads of /trace_route with the points of /trace_attributes', async () => {
     const shape = encodePolyline([{ lat: 52.52, lng: 13.405 }, { lat: 52.521, lng: 13.406 }], 6)
     const asked: string[] = []
-    const engine = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const engine = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async (url, init) => {
         const path = new URL(url).pathname
         asked.push(path)
@@ -213,8 +213,8 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
       legs: [{ shape: line(lat), summary: { length: 0.1, time: 10 }, maneuvers: [] }],
     })
     const points = [52.52, 52.521, 52.523, 52.524].map(lat => ({ lat, lng: 13.405 }))
-    const engine = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const engine = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async url => Response.json(url.endsWith('/trace_route')
         ? { trip: trip(52.52, 0, 1), alternates: [{ trip: trip(52.523, 2, 3) }] }
         : { edges: [], matched_points: points.map(p => ({ lat: p.lat, lon: p.lng, type: 'matched' })) })),
@@ -226,8 +226,8 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
 
   it('leaves the points of a stretch without roads unmatched, and refuses a trace without any', async () => {
     const shape = encodePolyline([{ lat: 52.52, lng: 13.405 }, { lat: 52.521, lng: 13.406 }], 6)
-    const engine = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const engine = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async (url, init) => {
         const { shape: trace } = JSON.parse(String(init?.body)) as { shape: Array<{ lat: number, lon: number }> }
         if (trace[0]!.lat > 53)
@@ -252,8 +252,8 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
   })
 
   it('maps 4xx to unprocessable, 5xx to unavailable, and timeout abort to unavailable', async () => {
-    const err400 = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const err400 = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async () => new Response('No suitable edges near location', { status: 400 })),
     })
     try {
@@ -265,8 +265,8 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
       expect((err as ApiError).code).toBe('unprocessable')
     }
 
-    const err502 = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const err502 = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       fetcher: mockFetch(async () => new Response('Bad Gateway', { status: 502 })),
     })
     try {
@@ -278,8 +278,8 @@ describe('ValhallaRoutingEngine HTTP client & polyline codec (#173–#176)', () 
       expect((err as ApiError).code).toBe('unavailable')
     }
 
-    const timedOut = new ValhallaRoutingEngine({
-      baseUrl: 'http://valhalla.internal:8002',
+    const timedOut = new HttpRoutingEngine({
+      baseUrl: 'http://routing.internal:8002',
       timeoutMs: 25,
       fetcher: mockFetch(async (_url, init) => new Promise((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))

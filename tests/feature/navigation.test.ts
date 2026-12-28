@@ -5,7 +5,7 @@ import { resetThrottle } from '@stacksjs/defaults/app/Middleware/Throttle'
 import { http } from '@stacksjs/testing'
 import { dailyCounter, flushUsage } from '../../app/Billing/meter'
 import UsageDaily from '../../app/Models/UsageDaily'
-import { encodePolyline, mapValhallaTrip, setRoutingEngine } from '../../app/Support/Routing/engine'
+import { encodePolyline, mapTrip, setRoutingEngine } from '../../app/Support/Routing/engine'
 import { cache } from '@stacksjs/cache'
 import { navigationSessionKey, touchNavigationSession } from '../../app/Support/Routing/session'
 import { freshBillingState } from '../fixtures/billing'
@@ -19,7 +19,7 @@ const navEngine: RoutingEngine = {
     const end = params.waypoints[params.waypoints.length - 1]!
     const mid = { lat: (start.lat + end.lat) / 2, lng: (start.lng + end.lng) / 2 }
     const shape = encodePolyline([start, mid, end], 6)
-    return [mapValhallaTrip({
+    return [mapTrip({
       legs: [{
         shape,
         summary: { length: 2.5, time: 240 },

@@ -7,7 +7,7 @@
 | 0003 | Data sources and per-country coverage matrix: Overture source by source, a separate OSM gap layer, GeoNames for places | #11 |
 | 0004 | API v1: endpoints, result shape, keys, sessions, errors, versioning | #12 |
 | 0005 | Plans, pricing and billing units | #13 |
-| 0006 | Routing engine (Valhalla) built on a temporary machine and served from an 8 GB box | #172 |
+| 0006 | Routing engine (zig-routing), its graph built on a temporary machine and served from an 8 GB box | #172 |
 | 0007 | Terrain (proposed): Copernicus GLO-30, Terrarium PNG, one PMTiles archive in the existing R2 bucket behind the tiles Worker | #166 |
 | 0008 | Satellite imagery (proposed): none at launch; then EOxCloudless z0-13 if licensable, NAIP and national orthophotos at high zooms | #167 |
 | 0009 | Traffic (proposed): no traffic at launch, revisit with a licensed feed or customer probe data | #179 |

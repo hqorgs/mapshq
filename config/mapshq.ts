@@ -1099,10 +1099,10 @@ const mapshq = {
 
   /**
    * Routing engine configuration (#172–#180, ADR 0006).
-   * Private Valhalla instance reached strictly through MapsHQ actions.
+   * Private zig-routing server reached strictly through MapsHQ actions.
    */
   routing: {
-    /** Private Valhalla base URL (never exposed publicly). */
+    /** Private base URL of the engine (never exposed publicly). */
     url: 'http://127.0.0.1:8002',
     /** Request timeout to the private routing engine in milliseconds. */
     timeoutMs: 8_000,
