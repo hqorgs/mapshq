@@ -60,6 +60,17 @@ describe('house-number resolution (#50)', () => {
   const resolve = (match: HouseNumberMatch | null, houseNumber: string | null, gap = 300) =>
     resolveHouseNumber({ match, houseNumber, street: { lat: 1, lng: 2 }, maxInterpolationGapMeters: gap })
 
+  it('shows a number with many points at the one nearest to their middle', () => {
+    const at = (metres: number, placement: Placement = 'rooftop'): HouseNumberEntry => e(2801, placement, Math.round(metres * 9))
+    const latOf = (...exact: HouseNumberEntry[]) => Math.round(resolve(m({ exact }), '2801').location!.lat * 1e6 / 9)
+    expect(latOf(at(300), at(0), at(10), at(20), at(35))).toBe(20)
+    // Near enough: the first stays. Of two points nothing says which one strays.
+    expect(latOf(at(40), at(0), at(10), at(20), at(30))).toBe(40)
+    expect(latOf(at(300), at(0))).toBe(300)
+    // Only points placed as well as the best are asked.
+    expect(latOf(at(300), at(0, 'parcel'), at(10, 'parcel'), at(20, 'parcel'))).toBe(300)
+  })
+
   it('answers a number beyond the last house at that house, and still as the street (#417)', () => {
     const near = (match: Partial<HouseNumberMatch>, number: string) => {
       const { confidence, accuracy, numberHit, location, sources } = resolve(m(match), number)

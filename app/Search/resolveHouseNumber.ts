@@ -29,6 +29,7 @@
 import type { HouseNumberEntry, HouseNumberMatch, Placement, UnitEntry } from './tier2/codec'
 import type { LatLng } from './StreetIndex'
 import type { ResultAccuracy, ResultConfidence } from './types'
+import { haversineMeters } from './StreetIndex'
 import { canonicalSuffix, parseHouseNumber, toDegrees } from './tier2/codec'
 import { interpolateHouseNumber } from './tier2/Interpolate'
 import { canonicalUnitValue } from './tier2/UnitCodec'
@@ -97,18 +98,44 @@ const PLACEMENT_RANK: Record<Placement, number> = { rooftop: 0, entrance: 1, par
 const point = (e: HouseNumberEntry): LatLng => ({ lat: toDegrees(e.latE6), lng: toDegrees(e.lngE6) })
 const sourcesOf = (...entries: HouseNumberEntry[]): string[] => [...new Set(entries.map(e => e.source).filter((s): s is string => !!s))]
 
-/** The best point entry of a list: rooftop over entrance over parcel, a real address over a units-only carrier. */
+/** A first point this near to the middle of the others is as good as any of them. */
+const NEAR_MIDDLE_M = 50
+
+const middle = (values: number[]): number => values.sort((a, b) => a - b)[values.length >> 1]!
+
+/**
+ * The entry to show of several that are equally well placed: the first, but
+ * where a number has three points or more and the first lies apart from them,
+ * the one nearest to their middle. `2801 S University Ave` in Little Rock is a
+ * campus of many points, and the first is 300 m from most of the others.
+ */
+function amongEquals(entries: readonly HouseNumberEntry[]): HouseNumberEntry | undefined {
+  const first = entries[0]
+  if (!first || entries.length < 3)
+    return first
+  const centre = { lat: toDegrees(middle(entries.map(e => e.latE6))), lng: toDegrees(middle(entries.map(e => e.lngE6))) }
+  const away = entries.map(e => haversineMeters(point(e), centre))
+  return away[0]! <= NEAR_MIDDLE_M ? first : entries[away.indexOf(Math.min(...away))]
+}
+
+/** The best point entry of a list: a real address over a units-only carrier, rooftop over entrance over parcel. */
 function best(entries: readonly HouseNumberEntry[]): HouseNumberEntry | undefined {
-  let pick: HouseNumberEntry | undefined
+  const rankOf = (e: HouseNumberEntry): number => (e.isAddress ? 0 : 10) + PLACEMENT_RANK[e.placement]
+  let least = Number.POSITIVE_INFINITY
+  let equals: HouseNumberEntry[] = []
   for (const e of entries) {
     if (e.placement === 'range')
       continue
-    if (!pick
-      || (e.isAddress && !pick.isAddress)
-      || (e.isAddress === pick.isAddress && PLACEMENT_RANK[e.placement] < PLACEMENT_RANK[pick.placement]))
-      pick = e
+    const rank = rankOf(e)
+    if (rank < least) {
+      least = rank
+      equals = [e]
+    }
+    else if (rank === least) {
+      equals.push(e)
+    }
   }
-  return pick
+  return amongEquals(equals)
 }
 
 /** The postcode of a house placed between `entries`: theirs when they agree, null when they do not, nothing when they have none. */
