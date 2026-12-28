@@ -12,6 +12,11 @@
  *   position. In a town with several codes, or none listed, all `ASKED`
  *   nearest have to give the same one.
  *
+ * GeoNames does not know every code of every town: Bitterfeld-Wolfen has only
+ * 06731 there, and half of it lies in 06749. A code that `SAID_AT_LEAST` places
+ * with businesses in a town give, and `SAID_SHARE` of them all, is the town's
+ * too, which then has several (#378).
+ *
  * Every other address stays without a postcode. Measured on six countries
  * whose registers do give them (Overture 2026-12-16.0), the rule is right for
  * 99.8% of Germany's and Portugal's addresses, 99.7% of Austria's, 99.4% of
@@ -75,6 +80,9 @@ const CODE = '^\\d{5}$'
 export const ASKED = 3
 /** A code is a town's or a business's only this near to the code's own point: farther off it is a mistake, or a town of the same name. */
 const CODE_KM = 20
+/** How many places with businesses, and what share of the town's, have to give a code before it counts as one of the town's. */
+const SAID_AT_LEAST = 10
+const SAID_SHARE = 0.1
 /** The share of known postcodes the rule must give back, once there are `CHECKED_AT_LEAST` to compare. */
 export const RIGHT_SHARE = 0.99
 export const CHECKED_AT_LEAST = 1_000
@@ -95,6 +103,8 @@ export interface PostcodeFiles {
   codes?: string
   /** `(code, lat, lon)` of what is asked: businesses, or the Census' blocks. */
   businesses: string
+  /** `(code, town, lat, lon)` of the codes that businesses give with a town's name, beside those of `codes`. */
+  said?: string
   /** How near, in metres, all that are asked have to be. */
   within?: number
   /** The share of known postcodes to give back, where it is not `RIGHT_SHARE`. */
@@ -189,12 +199,15 @@ const SPLIT_AT_LEAST = 20
 /** Greeks write `106 71` as often as `10671`. */
 const GIVEN = `replace(trim(addresses[1].postcode), ' ', '')`
 
-/** Writes the code and point of every business of `country`, one per code and 50 metres: a shopping street says it once. */
-export function businessPostcodesSql(input: { places: string, country: string, out: string }): string {
+/**
+ * Writes the code and point of every business of `country`, one per code and 50 metres: a shopping street says it once.
+ * `said` gets the codes that enough of them give with the same town.
+ */
+export function businessPostcodesSql(input: { places: string, country: string, out: string, said: string }): string {
   const country = assertCountry(input.country)
   const split = POSTCODE_COUNTRIES[country]?.split
   return `CREATE TEMP TABLE given AS
-  SELECT DISTINCT ${GIVEN} AS code, round((bbox.ymin + bbox.ymax) / 2 * 2000) / 2000 AS lat, round((bbox.xmin + bbox.xmax) / 2 * 1400) / 1400 AS lon
+  SELECT DISTINCT ${GIVEN} AS code, ${townKey(`coalesce(addresses[1].locality, '')`)} AS town, round((bbox.ymin + bbox.ymax) / 2 * 2000) / 2000 AS lat, round((bbox.xmin + bbox.xmax) / 2 * 1400) / 1400 AS lon
   FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
   WHERE ${insideCountrySql(country, 'bbox.xmin', 'bbox.ymin')}
     AND upper(addresses[1].country) = ${quoteSql(country)}
@@ -202,7 +215,11 @@ export function businessPostcodesSql(input: { places: string, country: string, o
     AND len(list_filter(sources, lambda s: s.dataset ILIKE '%foursquare%')) = 0
     AND NOT ${HELD_OUT};
 COPY (
-  SELECT * FROM given${split ? ` WHERE NOT (regexp_matches(code, ${quoteSql(split.old)}) AND left(code, 2) IN (SELECT left(code, 2) FROM given WHERE regexp_matches(code, ${quoteSql(split.into)}) GROUP BY ALL HAVING count(*) >= ${SPLIT_AT_LEAST}))` : ''}
+  SELECT code, town, median(lat) AS lat, median(lon) AS lon FROM given WHERE town <> '' GROUP BY code, town
+  QUALIFY count(*) >= ${SAID_AT_LEAST} AND count(*) >= ${SAID_SHARE} * sum(count(*)) OVER (PARTITION BY town) ORDER BY code, town
+) TO ${quoteSql(input.said)} (FORMAT parquet);
+COPY (
+  SELECT DISTINCT code, lat, lon FROM given${split ? ` WHERE NOT (regexp_matches(code, ${quoteSql(split.old)}) AND left(code, 2) IN (SELECT left(code, 2) FROM given WHERE regexp_matches(code, ${quoteSql(split.into)}) GROUP BY left(code, 2) HAVING count(*) >= ${SPLIT_AT_LEAST}))` : ''}
   ORDER BY lat, lon, code
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd)`
 }
@@ -234,18 +251,21 @@ export async function postcodeFiles(options: PostcodeFilesOptions): Promise<Post
     }
   }
   const { places, release } = options.businesses
-  const businesses = join(options.cacheDir, `business-postcodes-${release}-${country}.parquet`)
-  if (!existsSync(businesses)) {
+  const businesses = join(options.cacheDir, `business-postcodes-2-${release}-${country}.parquet`)
+  const said = join(options.cacheDir, `business-towns-${release}-${country}.parquet`)
+  if (!existsSync(businesses) || !existsSync(said)) {
     const partial = `${businesses}.${process.pid}`
     try {
-      await duckdbExec(businessPostcodesSql({ places, country, out: partial }), { s3: places.startsWith('s3://') })
+      await duckdbExec(businessPostcodesSql({ places, country, out: partial, said: `${partial}.said` }), { s3: places.startsWith('s3://') })
+      renameSync(`${partial}.said`, said)
       renameSync(partial, businesses)
     }
     finally {
       rmSync(partial, { force: true })
+      rmSync(`${partial}.said`, { force: true })
     }
   }
-  return { ...codes ? { codes } : {}, businesses }
+  return { ...codes ? { codes, said } : {}, businesses }
 }
 
 export interface FilledPostcodes {
@@ -317,7 +337,7 @@ CREATE TEMP TABLE spots AS
     count(*) FILTER (coalesce(postcode, '') = '') AS missing, mode(left(nullif(trim(postcode), ''), 5)) AS own, count(*) FILTER (coalesce(postcode, '') <> '') AS known
   FROM ${rows} GROUP BY y, x, town${files.checkOneIn ? ` HAVING count(*) FILTER (coalesce(postcode, '') = '') > 0 OR hash(y, x) % ${files.checkOneIn} = 0` : ''};
 CREATE TEMP TABLE by_town AS
-  SELECT s.y, s.x, s.town, min(c.code) AS code FROM spots s JOIN codes c ON c.town = s.town AND c.town <> ''
+  SELECT s.y, s.x, s.town, min(c.code) AS code FROM spots s JOIN (SELECT * FROM codes${files.said ? ` UNION ALL SELECT code, town, lat, lon FROM read_parquet(${quoteSql(files.said)}) SEMI JOIN codes USING (code)` : ''}) c ON c.town = s.town AND c.town <> ''
   WHERE ${metres('s', 'c')} <= ${CODE_KM * 1000} GROUP BY ALL HAVING count(DISTINCT c.code) = 1;
 CREATE TEMP TABLE shops AS
   SELECT b.*, ${cell('b.lat', SPOT_LAT * NEAR)} AS ny, ${cell('b.lon', SPOT_LON * NEAR)} AS nx

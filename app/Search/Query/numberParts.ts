@@ -14,7 +14,9 @@
 
 import type { CountryProfile } from '../CountryProfile'
 import type { Token, TokenizedQuery } from './types'
+import { isCanadianRoadKind } from '../canadianRoads'
 import { foldText } from '../normalize'
+import { isRoadKind } from '../numberedRoads'
 import { isDateNumber } from '../streetNumerals'
 import { tokenize } from './tokenize'
 
@@ -127,11 +129,23 @@ function numberAt(tokens: readonly Token[], at: number, profile: CountryProfile)
   }
 }
 
+/** The countries whose roads have numbers, and what comes before those. */
+const ROAD_KINDS: Readonly<Record<string, (words: readonly string[]) => boolean>> = { US: isRoadKind, CA: isCanadianRoadKind }
+/** `old north farm to market road 1960`. */
+const MAX_KIND_WORDS = 6
+
 /**
  * Where the number that belongs to the street's name is, after the type it
- * opens with (`calle 60`), in a country that numbers its streets, or -1 (#298).
+ * opens with (`calle 60`), in a country that numbers its streets, or after a
+ * kind of road (`county road 210`) in one that writes house numbers first, or -1
+ * (#298, #411).
  */
 export function streetsOwnNumber(tokens: ReadonlyArray<Pick<Token, 'text' | 'segment'>>, from: number, profile: CountryProfile): number {
+  const isKind = ROAD_KINDS[profile.code]
+  if (isKind) {
+    const at = tokens.findIndex((token, i) => i > from && i <= from + MAX_KIND_WORDS && token.segment === tokens[from]!.segment && /^\d{1,4}[a-z]?$/.test(token.text))
+    return at > 0 && isKind(tokens.slice(from, at).map(({ text }) => profile.streetTypes.get(text) ?? text)) ? at : -1
+  }
   const type = tokens[from]
   const number = tokens[from + 1]
   return profile.numberedStreets && type && number && number.segment === type.segment && /^\d/.test(number.text)

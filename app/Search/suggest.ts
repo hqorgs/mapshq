@@ -49,7 +49,7 @@ import { isOnlyHouse, isVillage, namedHouses, villageHouses, villagesTyped } fro
 import { NO_NUMBER } from './Query/numberParts'
 import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
-import { areaPostcodeReadings, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
+import { areaPostcodeReadings, areasWithTown, besidePostcode, findAreas, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
 import { goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
@@ -662,17 +662,19 @@ const MAX_TOWN_WORDS = 5
  * seldom whole in theirs: `kempten` finds Kemptener Straße (#312). Where
  * nothing found has the last word, the small words may be what is wrong, and
  * the town is looked for by the others (`text`): `frankfurt an der oder` (#332).
+ * Beside a postcode the index does not have (`besideCode`), it is a town;
+ * where nothing was found, `townOf` looks for it.
  */
-function townNamed(queryText: string, reading: Hypothesis, hits: readonly StreetHit[]): { town: string, text?: string } | undefined {
+function townNamed(queryText: string, reading: Hypothesis, hits: readonly StreetHit[], besideCode = false): { town: string, text?: string } | undefined {
   const words = queryText.split(' ')
-  if (reading.houseNumber || reading.postcode || queryText.length < MIN_TOWN_PREFIX || words.length > MAX_TOWN_WORDS)
+  if (reading.houseNumber || (reading.postcode && !besideCode) || queryText.length < MIN_TOWN_PREFIX || words.length > MAX_TOWN_WORDS)
     return undefined
   const namesOf = ({ document }: StreetHit): string[] => [document.name, ...(document.name_alt ?? [])]
   const called = hits.filter(hit => hit.document.kind === 'place' && namesOf(hit).includes(queryText))
   // One small place of that name may hide a town that goes by it: Neustadt is a part of Hamburg too (#312).
   if (called.length)
-    return words.length === 1 && called.every(hit => hit.document.importance < NAMED_CITY_IMPORTANCE) ? { town: queryText } : undefined
-  if (hits.some(hit => hit.document.locality.includes(queryText)))
+    return !besideCode && words.length === 1 && called.every(hit => hit.document.importance < NAMED_CITY_IMPORTANCE) ? { town: queryText } : undefined
+  if ((besideCode && hits.length) || hits.some(hit => hit.document.locality.includes(queryText)))
     return { town: queryText }
   const types = profileFor(reading.country)?.streetTypes
   if (words.length > 1 && words.some(word => types?.has(word)))
@@ -752,23 +754,20 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       }
     }
   }
-  // A whole area code (`EH2`), answered from its Tier 1 document and shown first like a unit (#26).
+  // A whole area code (`EH2`, #26), alone or with its town (`10115 berlin`, #288), answered from its Tier 1 document and shown first like a unit.
   if (wantsPostcode && units.length === 0 && !params.types?.every(t => t === 'postcode')) {
-    for (const reading of areaPostcodeReadings(q, params.countries)) {
-      try {
-        const record = await findPostcode(reading, deps)
-        if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
-      }
-      catch (error) {
-        if (isSlow(error)) {
-          unitsDegraded = true
-          continue
-        }
+    const areasIn = async (index: StreetIndex): Promise<PostcodeRecord[]> =>
+      (await findAreas(areaPostcodeReadings(q, params.countries), areasWithTown(foldText(q), params.countries), index, request.complete))
+        .filter(record => !params.bbox || inBbox(record, params.bbox))
+    try {
+      units.push(...await areasIn(deps.index))
+    }
+    catch (error) {
+      if (!isSlow(error)) {
         if (!deps.degradedIndex || !(error instanceof IndexUnavailableError)) throw error
-        const record = await findPostcode(reading, { ...deps, index: deps.degradedIndex })
-        if (record && (!params.bbox || inBbox(record, params.bbox))) units.push(record)
-        unitsDegraded = true
+        units.push(...await areasIn(deps.degradedIndex))
       }
+      unitsDegraded = true
     }
   }
   if (params.types?.every(t => t === 'postcode'))
@@ -877,6 +876,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     ...(params.bbox ? { bbox: params.bbox } : {}),
   })
   const searches = hypotheses.map(toSearch)
+  /** The town typed beside a postcode the index does not have: `80331 münchen` (#288). */
+  const townOfPostcode = !units.length && hypotheses[0]?.postcode && !hypotheses[0].houseNumber ? besidePostcode(foldText(q), hypotheses[0].postcode) : undefined
 
   // 2. Tier 1, within what is left of the deadline (falling back to on-disk prefix index in degraded mode, #9).
   const remaining = (): number => Math.max(1, config.deadlineMs - (now() - start))
@@ -1027,7 +1028,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const asked = searches.flatMap((search, i) => {
       const hits = hitLists[i] ?? []
       const typed: Array<{ town: string, region?: string, text?: string, misspelt?: boolean, ofStreets?: true } | undefined> = [
-        ...townsBeforeRegion(hypotheses[i]!, search, hits, deps.towns), townNamed(foldText(q), hypotheses[i]!, hits),
+        ...townsBeforeRegion(hypotheses[i]!, search, hits, deps.towns), townNamed(townOfPostcode && i === 0 ? townOfPostcode : foldText(q), hypotheses[i]!, hits, i === 0 && !!townOfPostcode),
         ...townsOfStreets(foldText(q), hypotheses[i]!, search, hits, deps.towns).map(town => ({ town, ofStreets: true as const })),
       ]
       return typed.flatMap(name => name ? [{ i, ...name, search: { ...search, text: name.text ?? name.town, fields: ['name' as const, 'name_alt' as const], kinds: ['place' as const], prefix: false, ...(name.misspelt ? {} : { typos: false }), dropTokens: false } }] : [])
@@ -1271,6 +1272,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     ...(typedNumber ? { number: `${typedNumber.number}${typedNumber.suffix}` } : {}),
     hasProximity: !!params.proximity,
     queryText,
+    ...(townOfPostcode ? { town: townOfPostcode } : {}),
     otherTexts: hypotheses.map(h => isOnlyHouse(h) ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined),
     limit: params.limit,
     shown: true,

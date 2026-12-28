@@ -67,3 +67,11 @@ export function canadianRoadForms(name: string, region?: string | null): string[
     return others(before === 'line' ? [`${n} line${end}`, `${ordinal(Number(n))} line${end}`] : [`${n} rang${end}`, `${n}e rang${end}`])
   return []
 }
+
+/** What is written before a road's number, for `isCanadianRoadKind`. */
+const KINDS_WRITTEN = new RegExp(`^(?:old )?(?:${[...new Set(KINDS.flatMap(([, written]) => written)), 'line', 'rang', 'trans canada hwy', ...PROVINCES, `(?:${[...PROVINCES].join('|')}) (?:hwy|rte)`, `(?:${COUNTIES}|${REGIONS})(?: county| regional)? rd`].join('|')})$`)
+
+/** Whether these words of a query are a kind of road, so that the number after them is the road's (`isRoadKind` in numberedRoads.ts). */
+export function isCanadianRoadKind(words: readonly string[]): boolean {
+  return KINDS_WRITTEN.test(words.join(' '))
+}

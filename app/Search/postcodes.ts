@@ -18,6 +18,8 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { ApiError } from '../Support/ApiError'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
+import { profileFor } from './profiles'
+import { regionOfCode } from './rank'
 import { toDegrees } from './tier2/codec'
 
 export interface PostcodeStore {
@@ -208,20 +210,88 @@ export function unitPostcodeReadings(q: string, countries?: readonly string[]): 
 /**
  * The whole area codes `q` is in the countries asked, for suggest to show
  * first (#26): `EH2` is a complete district even though `EH21` to `EH26`
- * start with it, and a prefix match would rank the larger ones above it. Only
- * codes with letters and digits (`EH2`, `K1A`, `D02`), which no address is
- * typed as; a digits-only area (`1012`, `1000`) may be the start of a house
- * number, so ranking decides it.
+ * start with it, and a prefix match would rank the larger ones above it. A
+ * code with letters and digits (`EH2`, `K1A`, `D02`) is what no address is
+ * typed as. A code of digits is one only in a country asked for that writes
+ * the house number after the street, or with five digits (`10115`, `90210`,
+ * #288): elsewhere it may be the start of a house number, so ranking decides.
  */
 export function areaPostcodeReadings(q: string, countries?: readonly string[]): PostcodeInput[] {
   const scope = countries?.length ? countries.map(c => c.toUpperCase()) : Object.keys(POSTCODE_PATTERNS)
   const out: PostcodeInput[] = []
   for (const country of scope) {
-    if (postcodeLevel(country) !== 'unit') continue
     const input = readPostcode(country, q)
-    if (input && !input.unit && /[a-z]/.test(input.code) && /\d/.test(input.code)) out.push(input)
+    if (!input || input.unit) continue
+    const isTyped = /[a-z]/.test(input.code)
+      ? postcodeLevel(country) === 'unit' && /\d/.test(input.code)
+      : !!countries?.length && (input.code.length >= MIN_POSTCODE_DIGITS || profileFor(country)?.numberPosition === 'last')
+    if (isTyped) out.push(input)
   }
   return out
+}
+
+/** As many digits as few house numbers have. */
+const MIN_POSTCODE_DIGITS = 5
+/** Least letters of a town after its postcode: `10115 ber`. */
+const MIN_TOWN_PREFIX = 3
+
+/** The words of a folded query beside the postcode it opens or ends with (`111 20 stockholm`), or undefined. */
+export function besidePostcode(queryText: string, postcode: string): string | undefined {
+  const words = queryText.split(' ')
+  for (let n = 1; n < words.length && n <= 3; n++) {
+    if (words.slice(0, n).join('') === postcode)
+      return words.slice(n).join(' ')
+    if (words.slice(-n).join('') === postcode)
+      return words.slice(0, -n).join(' ')
+  }
+  return undefined
+}
+
+/** An area code and the town typed beside it. */
+export interface AreaWithTown {
+  area: PostcodeInput
+  town: string
+}
+
+/** The area codes with a town beside them that `queryText` can be in the countries asked: `10115 berlin`, `1012 amsterdam` (#288). */
+export function areasWithTown(queryText: string, countries?: readonly string[]): AreaWithTown[] {
+  const words = queryText.split(' ')
+  const scope = countries?.length ? countries.map(c => c.toUpperCase()) : Object.keys(POSTCODE_PATTERNS)
+  const parts = [1, 2].filter(n => n < words.length).flatMap(n => [[words.slice(0, n), words.slice(n)], [words.slice(-n), words.slice(0, -n)]] as const)
+  const out: AreaWithTown[] = []
+  for (const [code, rest] of parts) {
+    const town = rest.join(' ')
+    if (town.length < MIN_TOWN_PREFIX || /\d/.test(town) || !/\d/.test(code.join('')))
+      continue
+    for (const country of scope) {
+      const area = readPostcode(country, code.join(' '))
+      if (area && !area.unit) out.push({ area, town })
+    }
+  }
+  return out
+}
+
+/** Whether an area lies in the town typed, as far as it is typed, with its region after it or without. */
+function liesIn({ locality, region = [], country }: StreetDocument, town: string, complete: boolean): boolean {
+  const begins = (name: string, typed: string): boolean => complete ? name === typed : name.startsWith(typed)
+  return [...locality, ...region].some((name) => {
+    if (begins(name, town))
+      return true
+    const after = town.startsWith(`${name} `) ? town.slice(name.length + 1) : ''
+    return !!after && region.some(own => begins(own, after) || own === regionOfCode(after, country))
+  })
+}
+
+/** The areas the data has: those typed alone, and those that lie in the town typed beside them. */
+export async function findAreas(alone: readonly PostcodeInput[], beside: readonly AreaWithTown[], index: StreetIndex, complete = false): Promise<PostcodeRecord[]> {
+  const readings = [...alone.map(area => ({ area, town: '' })), ...beside]
+  if (!readings.length)
+    return []
+  const documents = new Map((await index.get([...new Set(readings.map(({ area }) => postcodeId(area.country, area.area)))])).map(doc => [doc.id, doc]))
+  return readings.flatMap(({ area, town }) => {
+    const doc = documents.get(postcodeId(area.country, area.area))
+    return doc?.kind === 'postcode' && doc.country === area.country && (!town || liesIn(doc, town, complete)) ? [fromArea(area, doc)] : []
+  })
 }
 
 /**

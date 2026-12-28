@@ -25,7 +25,7 @@ describe('the streets probed for a house number', () => {
       street(DC, 'pennsylvania ave nw', 'Washington', 882283),
     ]
     const probed: string[] = []
-    const index = { search: async (hypotheses: unknown[]) => hypotheses.map(() => hits) }
+    const index = { search: async (hypotheses: unknown[]) => hypotheses.map(() => hits), get: async () => [] }
     const store = {
       lookupStreets: async (refs: Array<{ id: string }>) => {
         probed.push(...refs.map(r => r.id))

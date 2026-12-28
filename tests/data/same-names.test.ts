@@ -1,6 +1,6 @@
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
 import { describe, expect, it } from 'bun:test'
-import { placeDocuments } from '../../app/Data/Places'
+import { placeDocuments, placeId } from '../../app/Data/Places'
 import { districtName, districtShown } from '../../app/Data/SameNames'
 import { streetDocumentProblems, toSearchDocument } from '../../app/Data/StreetDocument'
 
@@ -35,10 +35,37 @@ describe('places of one name (#377)', () => {
     expect(line(1)).toEqual(['Hart', undefined, 'Styria', 'styria', 'graz umgebung'])
     expect(line(2)).toEqual(['Hart', 'Weiz', 'Styria', 'styria', 'weiz'])
     expect(line(3)).toEqual(['Hart', 'Liezen', 'Styria', 'styria', 'liezen'])
-    // The seat of its district says nothing by it; the only Hart of Tyrol and a name of its own stay plain.
-    expect(line(5)).toEqual(['Weiz', undefined, 'Styria', 'styria'])
+    // A second Weiz in the district of Weiz says nothing by it, and shows the nearest town.
+    expect(line(4)).toEqual(['Weiz', undefined, 'Styria', 'styria'])
+    expect(line(5)).toEqual(['Weiz', 'Hart', 'Styria', 'styria', 'hart'])
+    // The only Hart of Tyrol and a name of its own stay plain.
     expect(line(6)).toEqual(['Hart', undefined, 'Tyrol', 'tyrol'])
     expect(line(7)).toEqual(['Gleisdorf', undefined, 'Styria', 'styria'])
-    expect(toldApart).toBe(2)
+    expect(toldApart).toBe(3)
+  })
+
+  it('shows the nearest town where a district holds several of them or none is known', () => {
+    const places = [
+      place(1, 'Newtown'), place(2, 'Newtown'), place(3, 'Newtown', 2_000), place(4, 'Nenagh', 9_000, { lat: 47.03 }), place(5, 'Cahir', 3_000, { lat: 47.012, lng: 15.02 }),
+      place(6, 'Ried'), place(7, 'Ried'), place(8, 'Endorf', 1_500, { lat: 47.075 }),
+      // Nearer than Nenagh, but a village too, and one in another region.
+      place(9, 'Hamlet', 40, { lat: 47.02 }), place(10, 'Border Town', 5_000, { lat: 47.02, admin1: '07' }),
+      // Nothing within 25 km tells these apart.
+      place(400, 'Far'), place(401, 'Far'),
+    ]
+    const { documents, toldApart } = placeDocuments(places, new Map([['AT.06', 'Styria'], ['AT.07', 'Tyrol']]), ['AT'], () => 'geonames-at', undefined, undefined, p => p.name === 'Ried' ? 'Rosenheim' : undefined)
+    const shown = (id: number): Array<string | undefined> => {
+      const doc = documents.find(d => d.id === placeId(id))!
+      expect(streetDocumentProblems(doc)).toEqual([])
+      return [doc.d_district, ...doc.region]
+    }
+    expect(shown(1)).toEqual(['Cahir', 'styria', 'cahir'])
+    expect(shown(2)).toEqual(['Nenagh', 'styria', 'nenagh'])
+    // The best known of them needs none.
+    expect(shown(3)).toEqual([undefined, 'styria'])
+    // Still found by the district they share.
+    expect(shown(6)).toEqual(['Endorf', 'styria', 'rosenheim', 'endorf'])
+    expect(shown(400)).toEqual([undefined, 'styria'])
+    expect(toldApart).toBe(4)
   })
 })

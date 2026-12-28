@@ -91,6 +91,8 @@ export interface RankContext {
   hasProximity: boolean
   /** The query folded by `foldText` (#31), as the documents' text is; without it the agreement share is left out. */
   queryText?: string
+  /** The town typed beside a postcode the index does not have (`80331 münchen`, #288): a place called so comes first. */
+  town?: string
   /** By hypothesis, the text of a reading in another spelling (`king s rd` for `kings road`, #253): its hits are compared with that. */
   otherTexts?: ReadonlyArray<string | undefined>
   limit: number
@@ -847,7 +849,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   const isPlaceName = !hasNumber && candidates.some(({ hit }) => isCalled(queryText, hit.document))
   // Two letters begin a region, or the next word of a street's name: `regent st` is Regent Street, not a Regent in Staffordshire.
   const goesOn = !isPlaceName && words.at(-1)?.length === 2 && candidates.some(({ hit: { document: doc } }) => doc.kind === 'street' && allNames(doc).some(name => ` ${name}`.includes(` ${queryText}`)))
-  const isBeforeRegion = (doc: StreetHit['document']): boolean => isPlaceName ? isCalled(queryText, doc) : !goesOn && isPlaceBeforeRegion(queryText, doc)
+  const isTownTyped = (doc: StreetHit['document']): boolean => !!ctx.town && (isCalled(ctx.town, doc) || isPlaceBeforeRegion(ctx.town, doc))
+  const isBeforeRegion = (doc: StreetHit['document']): boolean => isTownTyped(doc) || (isPlaceName ? isCalled(queryText, doc) : !goesOn && isPlaceBeforeRegion(queryText, doc))
   // The town begun or misspelt, where none is called what was typed.
   const meant = isPlaceName || hasNumber ? undefined : townMeant(queryText, words, candidates, unfinished)
   const isTop = (doc: StreetHit['document']): boolean => isBeforeRegion(doc) || !!meant?.fits(doc)
@@ -904,7 +907,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
-    if (isPlace ? meant?.fits(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+    if (isPlace ? meant?.fits(doc) || isTownTyped(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(c.hit) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
@@ -957,7 +960,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isTop(doc)
       const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
-      if (isPlace ? meant?.fits(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+      if (isPlace ? meant?.fits(doc) || isTownTyped(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(entry.hit) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)
