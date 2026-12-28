@@ -1,5 +1,6 @@
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
 import { describe, expect, it } from 'bun:test'
+import { countyOf } from '../../app/Data/CountyNames'
 import { MAX_ALTERNATES, placeAlternates, placeDocuments, placeId, placeLevel, toPlaceDocument } from '../../app/Data/Places'
 import { streetDocumentProblems, toSearchDocument } from '../../app/Data/StreetDocument'
 
@@ -80,5 +81,29 @@ describe('places from GeoNames (#29)', () => {
     expect(counts).toEqual({ FR: 1, JP: 1, AU: 1 })
     expect(sourcesByCountry).toEqual({ FR: 'geonames-fr', JP: 'geonames-global', AU: 'geonames-global' })
     expect(documents.find(d => d.country === 'JP')?.source).toBe('geonames-global')
+  })
+
+  it('indexes and shows Philippine provinces and Metro Manila from GeoNames second-level divisions (#406)', () => {
+    const tagbilaran = toPlaceDocument(
+      place({ id: 1684309, name: 'Tagbilaran', ascii: 'Tagbilaran', country: 'PH', admin1: '07', lat: 9.6475, lng: 123.8531, feature: 'PPLA2', population: 104_976, timezone: 'Asia/Manila' }),
+      'Central Visayas',
+      'geonames-ph',
+      undefined,
+      countyOf({ country: 'PH', name: 'Province of Bohol' }),
+    )
+    expect(tagbilaran.d_region).toBe('Bohol')
+    expect(tagbilaran.region).toEqual(['central visayas', 'bohol'])
+    expect(streetDocumentProblems(tagbilaran)).toEqual([])
+
+    const makati = toPlaceDocument(
+      place({ id: 1703417, name: 'Makati', ascii: 'Makati', country: 'PH', admin1: 'NCR', lat: 14.5503, lng: 121.0327, feature: 'PPL', population: 629_616, timezone: 'Asia/Manila' }),
+      'National Capital Region',
+      'geonames-ph',
+      undefined,
+      countyOf({ country: 'PH', name: 'Southern Manila District' }),
+    )
+    expect(makati.d_region).toBe('Metro Manila')
+    expect(makati.region).toEqual(['national capital region', 'metro manila', 'ncr'])
+    expect(streetDocumentProblems(makati)).toEqual([])
   })
 })
