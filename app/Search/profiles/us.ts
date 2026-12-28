@@ -46,6 +46,7 @@ export default defineProfile({
   // `Oak Wy`: Wyoming in a query, but not at the end of a street's own name. The others are Alameda and Kern
   // County's (`Casita Te`, `Himalaya Cm`), and nothing people type.
   nameEndings: { wy: 'way', ci: 'cir', cm: 'common', hw: 'hwy', hy: 'hwy', te: 'ter', tl: 'trl' },
+  streetsByRegionCode: true,
   regions: {
     AL: 'Alabama',
     AK: 'Alaska',

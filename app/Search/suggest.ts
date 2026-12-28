@@ -45,7 +45,7 @@ import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { linkWordsOf, tellingTownName } from './profiles/languages'
 import { numberOnStreet } from './Query/classify'
-import { buildHypotheses, withoutPostcode } from './Query/hypotheses'
+import { buildHypotheses, withoutPostcode, withRegionCode } from './Query/hypotheses'
 import { isOnlyHouse, isVillage, namedHouses, villageHouses, villagesTyped } from './Query/namedHouse'
 import { NO_NUMBER } from './Query/numberParts'
 import { detectCategoryQuery } from './Query/CategoryDetector'
@@ -1025,13 +1025,15 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const noPostcode = withoutPostcode(hypotheses[i]!, typed.text)
         // `an d. springlake 59590 geseke`: a register without the postcode typed can have another spelling as well.
         const spellings = [...new Set([country, ...(alsoIn ? [alsoIn] : [])].flatMap(code => otherSpellings(noPostcode ?? typed.text, code, typed.prefix !== false)))]
+        // `main st buffalo new york`: streets have the state's code (#442).
+        const inState = withRegionCode(typed.text, country)
         const names = otherNames(typed.text, hypotheses[i]!.country)
         const spare = spareWords(typed.text, hypotheses[i]!.country)
         // `2800 broadway st mt vernon 62864`: Broadway at that postcode or in that town, which has no type or another (#371).
         const named = otherTypes(typed.text.split(' '), hypotheses[i]!.postcodeWord, country)
         // `durango 200 roma norte 06700 cuauhtemoc cdmx`: no street has its colonia (#434).
         const around = asksForRest(hypotheses[i]!) ? hypotheses[i]!.withoutNeighbourhood ?? [] : []
-        return [...around.map(around => ({ i, around, search: { ...search, text: around.text, dropTokens: false } })), ...named.map(there => ({ i, there, search: { ...search, text: there.text, prefix: false, typos: false, dropTokens: false } })), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
+        return [...around.map(around => ({ i, around, search: { ...search, text: around.text, dropTokens: false } })), ...named.map(there => ({ i, there, search: { ...search, text: there.text, prefix: false, typos: false, dropTokens: false } })), ...spare.map(spare => ({ i, spare, search: { ...search, text: spare.text, dropTokens: false } })), ...names.map(named => ({ i, named, search: { ...search, text: named.text, dropTokens: false } })), ...(noPostcode ? [{ i, noPostcode: true as const, search: { ...search, text: noPostcode, dropTokens: false } }] : []), ...towns.map(shorter => ({ i, shorter, search: { ...search, text: shorter.text, dropTokens: false, ...(shorter.site.length ? { prefix: false } : {}) } })), ...(inState ? [{ i, search: { ...search, text: inState, dropTokens: false } }] : []), ...spellings.map(text => ({ i, ...(noPostcode ? { noPostcode: true as const } : {}), search: { ...search, text, dropTokens: false } })), ...(text ? [{ i, search: { ...search, text, dropTokens: false } }] : []), ...(spokenIn || hasShortWord(typed) ? [{ i, search }] : [])]
       })
     : tier1Result.degraded || settled ? [] : atPostcodeSpelled(hypotheses, searches, hitLists).map(({ i, text }): AskedAgain => ({ i, search: { ...searches[i]!, text, typos: false, dropTokens: false } }))
   if (again.length) {
