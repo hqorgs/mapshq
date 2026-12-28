@@ -10,6 +10,7 @@ import { foldText } from '../../../app/Search/normalize'
 import { possessiveForms } from '../../../app/Search/possessiveStreets'
 import { profileFor } from '../../../app/Search/profiles'
 import { IndexUnavailableError } from '../../../app/Search/StreetIndex'
+import { isOtherTownThere } from '../../../app/Search/longerTowns'
 import { DEFAULT_SUGGEST_CONFIG, serverTiming, suggest } from '../../../app/Search/suggest'
 import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
 import { ApiError } from '../../../app/Support/ApiError'
@@ -1500,6 +1501,33 @@ describe('suggest pipeline (#53)', () => {
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['CH'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const q of ['untere Zulgstrasse 1, 3613 Heimberg', 'u. Zulgstrasse 1, 3613 Heimberg', 'u. Zulgstrasse 1, 3613 Steffisburg'])
       expect([q, (await find(q))[0]]).toEqual([q, 'mhq:street:9931'])
+  })
+
+  it('answers the town typed, not another in the same region, when it has no such street (#446)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('DE')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country: 'DE', locality: [foldText(town)], region: ['bayern'], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('regions')
+    await index.import('regions', [
+      doc('9941', 'place', 'Weiden', 'Weiden', 500_000),
+      doc('9942', 'place', 'Neumarkt in der Oberpfalz', 'Neumarkt in der Oberpfalz', 700_000),
+      doc('9943', 'street', 'Marktstraße', 'Neumarkt in der Oberpfalz', 600_000),
+      doc('9944', 'street', 'Klostergasse', 'Neumarkt in der Oberpfalz', 400_000),
+    ])
+    await index.activate('regions')
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['DE'] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    for (const q of ['Marktplatz 1 Weiden in der Oberpfalz', 'Sedanstraße Weiden in der Oberpfalz', 'Marktplatz Weiden'])
+      expect([q, (await find(q))[0]]).toEqual([q, 'mhq:place:9941'])
+    expect((await find('Klostergasse Neumarkt in der Oberpfalz'))[0]).toBe('mhq:street:9944')
+    expect((await find('Sedanstraße Neumarkt in der Oberpfalz'))[0]).toBe('mhq:place:9942')
+    const other = (town: string, query: string, country: string) => isOtherTownThere(town, query.split(' '), country)
+    expect(other('neumarkt in der oberpfalz', 'markt pl weiden in der oberpfalz', 'DE')).toBe(true)
+    expect(other('neumarkt in der oberpfalz', 'markt pl neumarkt in der oberpfalz', 'DE')).toBe(false)
+    expect(other('las rozas de madrid', 'calle mayor alcala de madrid', 'ES')).toBe(true)
+    expect(other('la rochelle', 'rue du port la rochelle', 'FR')).toBe(false)
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
