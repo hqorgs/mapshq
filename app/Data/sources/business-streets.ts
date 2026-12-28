@@ -149,7 +149,7 @@ const PH_TYPES: ReadonlyArray<readonly [RegExp, string]> = ([
   ['Ln', 'Lane'], ['Pl', 'Place'], ['Ct', 'Court'], ['Cir', 'Circle'], ['Ter|Terr', 'Terrace'],
   ['Pkwy|Pky', 'Parkway'], ['Hwy|Hi-?way', 'Highway'], ['Expy', 'Expressway'], ['Ext|Extn', 'Extension'],
   ['Subd', 'Subdivision'], ['Vil|Vill', 'Village'], ['Cmpd|Cpd', 'Compound'], ['Kly', 'Kalye'],
-] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?|North|South|East|West|N|S|E|W)$|$)`, 'i'), long] as const)
+] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?\\.?|North|South|East|West|N|S|E|W)$|$)`, 'i'), long] as const)
 
 /** Everyday Philippine city aliases normalized on business records. */
 const PH_TOWN_ALIASES: Readonly<Record<string, string>> = {
