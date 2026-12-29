@@ -55,9 +55,10 @@ import { readBackSql } from './WrongLetters'
  * and no kind of unit before Missouri's streets, #428; 24: no postcode behind Pontorson's streets, no block of Carrollton
  * for a house, and no type twice in Portugal and France, #430, no `Tbd Road` in the United States, #302;
  * 25: no letter of the house number behind a Portuguese street, #435,
- * and no unit or remark behind an American one, #436).
+ * and no unit or remark behind an American one, #436; 26: the land of an Estonian road is the road, #451,
+ * and an American flat is named once, #448).
  */
-export const STAGING_VERSION = 25
+export const STAGING_VERSION = 26
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

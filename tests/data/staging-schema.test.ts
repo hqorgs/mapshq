@@ -372,6 +372,24 @@ describe('staging schema (#21)', () => {
     expect(await read('IS')).toEqual([{ street: 'Vallholt', number: '1', locality: 'Selfoss, dreifbýli' }])
   })
 
+  it('takes the land of an Estonian road for the road, and a farm for a farm (#451)', async () => {
+    const names: Array<[written: string, street: string | null, number: string | null]> = [
+      ['Kase tänav L2', 'Kase tänav', null], ['Narva maantee T100', 'Narva maantee', null], ['39 Tartu-Jõgeva-Aravete tee', 'Tartu-Jõgeva-Aravete tee', null],
+      ['11410 Kiia - Vääna-Viti kergliiklustee L26', 'Kiia - Vääna-Viti kergliiklustee', null], ['Talli tee', 'Talli tee', null], ['52 Viljandi - Rõngu tee', 'Viljandi - Rõngu tee', null],
+      ['1590090 Ahaste põik', 'Ahaste põik', null], ['Raekoja plats T1', 'Raekoja plats', null], ['Arkna tee J1', 'Arkna tee', null],
+      // Farms, a green, a substation, and a plot of a farm's.
+      ['Arutee', null, 'Arutee'], ['Tohvri', null, 'Tohvri'], ['Saare-Peedo', null, 'Saare-Peedo'], ['Piiri haljasala P1', null, 'Piiri haljasala P1'], ['Kooli alajaam', null, 'Kooli alajaam'], ['Rehe 2', null, 'Rehe 2'], ['15a', null, '15a'],
+    ]
+    const file = join(root, 'estonian-roads.parquet')
+    await writeOverture(file, [
+      ...names.map(([written], i): Parameters<typeof writeOverture>[1][number] => [`r${String(i).padStart(2, '0')}`, 'EE', null, written, ['Tartu maakond', 'Tartu vald', 'Laeva küla'], 'ee/countrywide', 26.35, 58.47]),
+      // On a street of its own a number stays one, whatever it looks like.
+      ['s1', 'EE', 'Pikk tänav', 'T1', ['Saare maakond', 'Saaremaa vald', 'Kuressaare linn'], 'ee/countrywide', 22.48, 58.25],
+    ])
+    const rows = await Array.fromAsync(duckdbRows<{ street: string | null, number: string | null }>(`SELECT street, number FROM (${renderMappingSql(readMappingSql(overture.name), { input: file, country: 'EE' })}) ORDER BY source_id`))
+    expect(rows.map((row, i) => [names[i]?.[0] ?? 'on a street', row.street, row.number])).toEqual([...names, ['on a street', 'Pikk tänav', 'T1']])
+  })
+
   it('drops the decimal of a Canadian number with a letter or a fraction (#292)', async () => {
     const file = join(root, 'canada.parquet')
     await writeOverture(file, ['624.0 A', '345.0 1/2', '97.0', '10', '12.5'].map((number, i) => [`t${i}`, 'CA', 'King St', number, ['ON', 'Toronto'], 'ca/on', -79.4, 43.64]))
