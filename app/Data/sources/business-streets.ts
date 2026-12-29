@@ -731,7 +731,7 @@ CREATE TEMP TABLE named AS
   FROM settled GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
 CREATE TEMP TABLE streets AS SELECT * FROM named QUALIFY says OR street_key <> main OR count(*) OVER (PARTITION BY country, main) <= ${TOWN_STREETS};
 CREATE TEMP TABLE houses AS
-  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, mode(own ORDER BY own) AS own, mode(written ORDER BY written) AS written, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
+  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, coalesce(mode(own ORDER BY own) FILTER (WHERE own <> main), main) AS own, mode(written ORDER BY written) AS written, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
   FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM settled WINDOW w AS (PARTITION BY country, main, street_key, number, area)) GROUP BY ALL;
 COPY (
   SELECT h.id AS source_id, h.country, n.shown AS locality, CASE WHEN h.own <> h.main THEN o.shown WHEN n.latin <> n.shown THEN n.latin WHEN h.town <> n.shown THEN h.town END AS postal_city, CASE WHEN h.country IN ('SE', 'MT') THEN left(h.area, 3) || ' ' || substr(h.area, 4) ELSE h.area END AS postcode,
