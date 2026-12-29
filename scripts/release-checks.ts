@@ -342,6 +342,7 @@ const checks: Check[] = [
   [329, 'prinsengr. 263 amsterdam', 'nl', /^Prinsengracht 263, .*Amsterdam/i],
   [360, '4717 state highway 35 s palacios', 'us', /^4717 State Highway 35, Palacios/i],
   [360, 'trg nikole šubića zrinskog 7 zagreb', 'hr', /^Trg Nikole Zrinskog 7, .*Zagreb/],
+  [474, 'av farias sur 2-A tuxtla chico', 'mx', /^Avenida Farías 2-?A, .*Tuxtla Chico/i],
   [311, 'av. miguel angel de quevedo 4040', 'mx', /^Calle Miguel Angel de Quevedo 4040, .*Veracruz/],
   [311, '400 champlain street, dieppe', 'ca', /^400 .*Champlain.*Dieppe/i],
   [358, 'piccadilly', 'gb', /^Piccadilly/],

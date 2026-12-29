@@ -1,7 +1,8 @@
 /**
  * Words people type that the register's name of the street may lack (#360):
- * the direction in `4717 state highway 35 s palacios`, and the first of two
- * family names in `trg nikole subica zrinskog`. Each is left out only when no
+ * the direction in `4717 state highway 35 s palacios` and in `avenida farias
+ * sur 2-a tuxtla chico`, and the first of two family names in `trg nikole
+ * subica zrinskog`. Each is left out only when no
  * street has every word, and only a street that then fits exactly is one.
  */
 
@@ -14,6 +15,9 @@ const DIRECTIONS: ReadonlySet<string> = new Set(Object.values(NORTH_AMERICAN_DIR
 
 /** Countries whose streets are told apart by a direction, which registers and people leave out. */
 const WITH_DIRECTIONS: ReadonlySet<string> = new Set(['US', 'CA'])
+
+/** The parts of a Mexican town that a long street is told apart by (#474). */
+const MEXICAN_DIRECTIONS: ReadonlySet<string> = new Set(['norte', 'nte', 'sur', 'oriente', 'ote', 'poniente', 'pte'])
 
 /** Letters of a family name, at least: a shorter word is a link or an initial. */
 const MIN_FAMILY_NAME = 4
@@ -38,6 +42,13 @@ export function spareWords(text: string, country: string): SpareWord[] {
   if (directions.length === 1 && words.length > 2)
     return [{ text: without(directions[0]!), fits: street => namesOf(street).some(name => !name.some(word => DIRECTIONS.has(word))) }]
   const links = linkWordsOf(profile.languages)
+  if (country === 'MX') {
+    // Behind a name only: Calle 8 Sur is not Calle 8, and Calle Oriente and División del Norte are called so.
+    const quarters = words.flatMap((word, i) => MEXICAN_DIRECTIONS.has(word) ? [i] : [])
+    const named = quarters.length === 1 ? words[quarters[0]! - 1] : undefined
+    if (named && /^\p{L}{3,}$/u.test(named) && !links.has(named) && !profile.streetTypes.has(named))
+      return [{ text: without(quarters[0]!), fits: street => namesOf(street).some(name => name.at(-1) === named) }]
+  }
   const isFamilyName = (word: string | undefined): word is string => !!word && word.length >= MIN_FAMILY_NAME && /^\p{L}+$/u.test(word) && !links.has(word) && !profile.streetTypes.has(word)
   const first = words.findIndex((word, i) => isGivenName(word, profile.languages) && isFamilyName(words[i + 1]) && isFamilyName(words[i + 2]))
   if (first < 0 || WITH_DIRECTIONS.has(country))

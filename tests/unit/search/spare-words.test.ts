@@ -18,6 +18,18 @@ describe('words a street\'s register may lack (#360)', () => {
     expect(fits('n main st fargo', 'US', 's main st')).toBeFalse()
   })
 
+  it('leaves out the part of town behind the name of a Mexican street (#474)', () => {
+    expect(texts('ave farias sur tuxtla chico', 'MX')).toEqual(['ave farias tuxtla chico'])
+    expect(texts('ramon corona nte torreon', 'MX')).toEqual(['ramon corona torreon'])
+    expect(fits('ave farias sur tuxtla chico', 'MX', 'ave farias')).toBeTrue()
+    // The street has a part of its own, or goes on.
+    expect(fits('ave farias sur tuxtla chico', 'MX', 'ave farias norte')).toBeFalse()
+    expect(fits('ave farias sur tuxtla chico', 'MX', 'ave farias gomez')).toBeFalse()
+    // Numbered streets are other streets on each side, and some are called just that.
+    for (const text of ['calle 8 sur puebla', 'calle oriente puebla', 'division del norte la piedad', 'ave poniente norte teopisca'])
+      expect(texts(text, 'MX')).toEqual([])
+  })
+
   it('leaves out the first of two family names after a known first name', () => {
     expect(texts('trg nikole subica zrinskog zagreb', 'HR')).toEqual(['trg nikole zrinskog zagreb'])
     expect(fits('trg nikole subica zrinskog zagreb', 'HR', 'trg nikole zrinskog')).toBeTrue()

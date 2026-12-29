@@ -748,6 +748,7 @@ describe('suggest pipeline (#53)', () => {
       doc('9303', 'US', 'North Main Street', 'Fargo'), doc('9304', 'US', 'Main Street', 'Moorhead'),
       doc('9305', 'HR', 'Trg Nikole Zrinskog', 'Zagreb'), doc('9306', 'HR', 'Trg Nikole Tesle', 'Zagreb'), doc('9307', 'HR', 'Trg Nikole Šubića Zrinskog', 'Split'),
       doc('9308', 'IT', 'Via Giuseppe Verdi', 'Milano'),
+      doc('9309', 'MX', 'Avenida Farías', 'Tuxtla Chico'), doc('9310', 'MX', 'Calle Francisco Farías', 'Tuxtla Chico'), doc('9311', 'MX', 'Avenida Farías Sur', 'Tapachula'),
     ])
     await index.activate('spare')
     const find = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
@@ -755,6 +756,8 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('state highway 35 s port lavaca', 'US'))[0]).toBe('mhq:street:9302')
     expect((await find('trg nikole šubića zrinskog zagreb', 'HR'))[0]).toBe('mhq:street:9305')
     expect((await find('trg nikole šubića zrinskog split', 'HR'))[0]).toBe('mhq:street:9307')
+    expect((await find('av farías sur tuxtla chico', 'MX'))[0]).toBe('mhq:street:9309')
+    expect((await find('av farías sur tapachula', 'MX'))[0]).toBe('mhq:street:9311')
   })
 
   it('n main st quakertown pa: no street of another state, but the town or a street around it (#400)', async () => {
