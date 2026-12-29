@@ -78,6 +78,12 @@ const SAID_BY_LETTER: readonly Language[] = ['cs', 'es', 'pl', 'sk']
 const SHORTENED = new Set(['BVD', 'CJN', 'CMN', 'KPT', 'PSJ', 'SKPT'])
 /** A dot with a word right behind it, initials aside (`J.M.Thieles Vej`). */
 const RUN_ON = /(?<=[\p{L}\d]\.)(?=\p{L}{3})/gu
+/** Small words of a language that stand by themselves behind a dot, too short for the rule above: `PTO.DE PAJARES`. Not Italy's `PROV.LE`. */
+const SMALL_RUN_ON: Partial<Record<Language, string>> = { es: 'de|del|la|las|los|el', fr: 'de|du|des|la|le|les', it: 'de|di|del|della|la', nl: 'de|den|van' }
+/** Greece's saint and road behind another short form: `ΠΑΡ.ΑΓ. ΠΑΡΑΣΚΕΥΗΣ`. */
+const GREEK_RUN_ON = /(?<=\p{L}\.)(?:αγ|οδ)(?=\.|\s)/giu
+/** Initials of which only the first kept its capital: `J.f. Kennedy`, `Rue du 5ème R.i`. */
+const HALF_INITIALS = /(?<![\p{L}.])\p{Lu}(?:\.\p{Ll})+(?![\p{L}'’-])/gu
 /** A letter by itself beside a dot is an initial (`J.T`, `S.A`, `J.N.A`); two are the end of a word (`PROV.LE`, `Q.TA`). */
 const INITIAL = /^\p{L}\.|\.\p{L}(?:\.|$)/u
 /** Three letters alone say little; these are street names. */
@@ -161,13 +167,39 @@ export interface DisplayCaseOptions {
   capitals?: boolean
 }
 
+const smallRunOns = new Map<string, RegExp | null>()
+/** Where a small word of these languages begins right behind a dot. Catalan's `Vil.la`, a `Vil·la` for want of the other dot, is one word. */
+function smallRunOn(languages: readonly Language[]): RegExp | null {
+  const key = languages.join()
+  let found = smallRunOns.get(key)
+  if (found === undefined) {
+    const words = languages.map(l => SMALL_RUN_ON[l]).filter(Boolean).join('|')
+    found = words ? new RegExp(`(?<=\\p{L}\\.)(?<!\\p{L}l\\.)(?=(?:${words})\\s)`, 'giu') : null
+    smallRunOns.set(key, found)
+  }
+  return found
+}
+
+/** Puts what a register wrote without its space behind a dot, or in small letters there, in order (#375). */
+function besideDots(text: string, languages: readonly Language[]): string {
+  let spaced = text.replace(RUN_ON, ' ')
+  if (!spaced.includes('.'))
+    return spaced
+  const small = smallRunOn(languages)
+  if (small)
+    spaced = spaced.replace(small, ' ')
+  if (languages.includes('el'))
+    spaced = spaced.replace(GREEK_RUN_ON, word => ` ${word[0]!.toUpperCase()}${word.slice(1)}`)
+  return languages[0] === 'en' || languages[0] === 'fr' ? spaced.replace(HALF_INITIALS, letters => letters.toUpperCase()) : spaced
+}
+
 /**
  * `text` in display case when it is written in capitals only; otherwise
  * `text` with only the words `options` names recased. `languages` are the
  * country profile's.
  */
 export function displayCase(written: string, languages: readonly Language[] = [], options: DisplayCaseOptions = {}): string {
-  const text = written?.replace(CAPITAL_POSSESSIVE, 's').replace(RUN_ON, ' ')
+  const text = written && besideDots(written.replace(CAPITAL_POSSESSIVE, 's'), languages)
   if (!text || !HAS_LETTER.test(text))
     return text
   // Upper-casing would lose an `ß`, and does nothing to letters without case (Hebrew, Amharic).
