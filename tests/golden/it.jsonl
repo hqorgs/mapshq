@@ -60,7 +60,7 @@
 {"q":"15 via farini roma","class":"clean","country":"IT","expectId":"mhq:address:2693212237258530435:15"}
 {"q":"2 viale giorgio byron milano","class":"clean","country":"IT","expectId":"mhq:address:5107794804199838843:2"}
 {"q":"14 foro romano roma","class":"clean","country":"IT","expectId":"mhq:address:3479268791852810431:14","countries":["IT"]}
-{"q":"25 via piave stalettì","class":"clean","country":"IT","expectId":"mhq:address:8972706549952005774:25"}
+{"q":"9 via atenea agrigento","class":"clean","country":"IT","expectText":"Via Atenea 9, Agrigento"}
 {"q":"2 via delio tessa milano","class":"clean","country":"IT","expectId":"mhq:address:7219419314443576473:2"}
 {"q":"2 via dello scalone roma","class":"clean","country":"IT","expectId":"mhq:address:798729459118085641:2"}
 {"q":"16 vicolo mazzarino roma","class":"clean","country":"IT","expectId":"mhq:address:9168501631120894238:16"}
@@ -96,7 +96,7 @@
 {"q":"12 vicolo dei granari roma","class":"clean","country":"IT","expectId":"mhq:address:1151284283849330139:12"}
 {"q":"5 via venti settembre milano","class":"clean","country":"IT","expectId":"mhq:address:3599926507861692692:5"}
 {"q":"4 via po roma","class":"clean","country":"IT","expectId":"mhq:address:82766212058208001:4","countries":["IT"]}
-{"q":"7 via giuseppe zanardelli lampedusa e linosa","class":"clean","country":"IT","expectId":"mhq:address:6599529621382440211:7"}
+{"q":"22 via maqueda palermo","class":"clean","country":"IT","expectText":"Via Maqueda 22, Palermo"}
 {"q":"15 lungotevere degli anguillara roma","class":"clean","country":"IT","expectId":"mhq:address:8118509922340548477:15","countries":["IT"]}
 {"q":"24 via titta scarpetta roma","class":"clean","country":"IT","expectId":"mhq:address:8130593191224607106:24"}
 {"q":"36 via collina roma","class":"clean","country":"IT","expectId":"mhq:address:1668190082978426230:36"}
