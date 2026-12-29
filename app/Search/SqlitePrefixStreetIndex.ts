@@ -53,6 +53,7 @@ import {
   compareHits,
   DEFAULT_FIELD_WEIGHTS,
   haversineMeters,
+  IndexTimeoutError,
   IndexUnavailableError,
   MIN_SHORT_TYPO_LETTERS,
   MIN_TYPO_LETTERS,
@@ -424,6 +425,8 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   private releaseName: string
   private docCount: number
   private closed = false
+  /** When the caller of the search that runs stops waiting (epoch ms). */
+  private deadline = Infinity
   private readonly corrections = new Map<string, { known: boolean, words: string[] }>()
 
   private constructor(db: Database, releaseName: string, docCount: number, private readonly layout: number) {
@@ -480,9 +483,11 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     }
   }
 
-  async search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
+  /** A search that is not done by its `deadline` (epoch ms) stops there: nobody reads its answer, and others wait for its worker. */
+  async search(hypotheses: StreetHypothesis[], options: SearchOptions & { deadline?: number } = {}): Promise<StreetHit[][]> {
     if (this.closed)
       throw new IndexUnavailableError('Degraded prefix index is closed')
+    this.deadline = options.deadline ?? Infinity
     return hypotheses.map(h => this.searchOne(h, options))
   }
 
@@ -641,6 +646,8 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
 
   /** The first `wanted` documents matching the FTS5 terms and the filters, which are terms as well when `tagged`. */
   private matching(match: string[], h: StreetHypothesis, wanted: number, tagged: boolean): Candidate[] {
+    if (Date.now() > this.deadline)
+      throw new IndexTimeoutError('The degraded prefix index stopped a search nobody waits for')
     const clauses: string[] = []
     const binds: (string | number)[] = []
     const among = (column: string, values: readonly string[]): void => {
