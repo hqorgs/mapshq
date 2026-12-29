@@ -12,6 +12,7 @@
 #   MAPS_BUILD_RELEASE, MAPS_BUILD_COUNTRIES, MAPS_BUILD_UPLOAD
 #                        `maps:build`'s --release, --countries and --no-upload
 #   MAPS_BUILD_RESUME    true to go on from what a failed build of the release left (#457)
+#   MAPS_BUILD_WORKERS   countries built at once (default: 3)
 #
 # It checks the app out, installs its toolchain the way ./buddy does (pantry,
 # then bun), builds on a SQLite database of its own, and runs `maps:build`,
@@ -81,20 +82,26 @@ step "typesense $(typesense-server --version 2>/dev/null | head -1) on 127.0.0.1
 
 step "environment"
 mkdir -p "$work/builds" "$work/releases" "$work/tmp"
-# DuckDB's limits from this machine, not the small-host defaults: 40% of RAM
-# per process (Bun and a second query share the rest), 40% of the work disk's
-# free space for spills, every CPU.
-mem_gb=$(awk '/MemTotal/ { printf "%d", $2 * 0.4 / 1048576 }' /proc/meminfo)
-spill_gb=$(df -Pk "$work" | awk 'NR == 2 { printf "%d", $4 * 0.4 / 1048576 }')
+# Countries are built side by side (#369), the longest first: the United States
+# take one worker for the whole build while the others work through the rest.
+workers="${MAPS_BUILD_WORKERS:-3}"
+# DuckDB's limits from this machine, not the small-host defaults, shared between
+# the workers: two thirds of RAM (at most 40% for one; Bun and the search engine
+# have the rest) and 80% of the work disk's free space for spills. Of the threads,
+# which each need memory of their own (about 1.5 GB for the United States), a
+# worker gets twice its share: often the others wait on their Bun process.
+mem_gb=$(awk -v n="$workers" '/MemTotal/ { s = 0.66 / n; printf "%d", $2 * (s < 0.4 ? s : 0.4) / 1048576 }' /proc/meminfo)
+spill_gb=$(df -Pk "$work" | awk -v n="$workers" 'NR == 2 { s = 0.8 / n; printf "%d", $4 * (s < 0.4 ? s : 0.4) / 1048576 }')
 cpus=$(nproc)
-echo "[index-build] DuckDB: ${mem_gb}GB memory, ${spill_gb}GB spill, ${cpus} threads"
+threads=$(( workers > 2 ? 2 * cpus / workers : cpus ))
+echo "[index-build] ${workers} workers; DuckDB each: ${mem_gb}GB memory, ${spill_gb}GB spill, ${threads} threads"
 cat > .env <<EOF
 MAPS_DUCKDB_MEMORY_LIMIT=${mem_gb}GB
 MAPS_DUCKDB_MAX_TEMP=${spill_gb}GB
-MAPS_DUCKDB_THREADS=$cpus
+MAPS_DUCKDB_THREADS=$threads
 APP_ENV=local
 APP_URL=http://localhost
-QUEUE_DRIVER=sync
+QUEUE_DRIVER=database
 DB_CONNECTION=sqlite
 DB_DATABASE_PATH=$work/builder.sqlite
 TMPDIR=$work/tmp
@@ -141,6 +148,26 @@ args=()
 step "maps:build ${args[*]:-}"
 status=0
 ./buddy maps:build "${args[@]}" || status=$?
+if [ "$status" = 0 ]; then
+  # Each worker ends once no country is left and none waits for its second try;
+  # the last one also assembles the release and gates it.
+  # A country's store is written in one go that can block its worker past the usual
+  # lease, and a worker that died is noticed by its process, so the lease is long.
+  export STACKS_QUEUE_RESERVATION_TTL_SEC=28800
+  pids=()
+  for n in $(seq 1 "$workers"); do
+    ./buddy queue:work --queue=builds --concurrency=1 --stop-when-empty &
+    pids+=($!)
+    sleep 2
+  done
+  for pid in "${pids[@]}"; do wait "$pid" || status=$?; done
+  # The build is done when it says so, not when its workers have ended.
+  bun -e '
+    const { Database } = require("bun:sqlite")
+    const row = new Database(process.argv[1], { readonly: true }).query("SELECT status FROM index_builds ORDER BY id DESC LIMIT 1").get()
+    if (!["gating", "uploaded", "published"].includes(row?.status)) { console.log(`[index-build] the build stopped at ${row?.status}`); process.exit(1) }
+  ' "$work/builder.sqlite" || status=1
+fi
 
 # How much a build holds, which nobody can look up once the machine is gone (#457).
 step "size of the build's parts, in GB"

@@ -73,7 +73,7 @@ import { boroughsAt, knownTown, shownTown } from './PostTowns'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { fullestSpelling, writesTwoWays } from './SmallWords'
 import { accentedStreet } from './StreetAccents'
-import { greekKindWrittenOut, kindOnce, kindWrittenOut } from './StreetKinds'
+import { bulgarianKindOnce, greekKindWrittenOut, kindOnce, kindWrittenOut } from './StreetKinds'
 import { StreetIdCollisionError, streetIdOfKey, StreetIdRegistry } from './StreetKey'
 import { partNamesAt } from './Territories'
 import { wordsInFull } from './WordsInFull'
@@ -83,8 +83,9 @@ import { EXTENTS_SOURCE } from './sources/os-open-names'
 /** Puts back what a register leaves out of its street names, by country. */
 const AS_WRITTEN: Readonly<Record<string, (street: string, postcode?: string | null) => string>> = {
   ES: (street, postcode) => wordsInFull(street, 'ES', postcode),
-  MX: street => wordsInFull(street, 'MX'),
-  IT: street => wordsInFull(street, 'IT'),
+  MX: street => wordsInFull(kindOnce(street), 'MX'),
+  IT: street => wordsInFull(kindOnce(street), 'IT'),
+  BG: bulgarianKindOnce,
   GR: street => greekKindWrittenOut(greekStreet(street)),
   CY: street => greekKindWrittenOut(greekStreet(street)),
   PT: street => portugueseStreet(kindOnce(wordsInFull(street, 'PT'))),

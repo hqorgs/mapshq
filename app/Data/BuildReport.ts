@@ -16,6 +16,7 @@ import { notify } from '@stacksjs/notifications'
 import IndexBuild from '../Models/IndexBuild'
 import { dbJson, dbMs, dbTime } from '../Support/dbValues'
 import { siteUrl } from '../Support/seo'
+import { stepTimes } from './BuildProgress'
 import { countryName } from './Gate'
 
 type Build = NonNullable<ReturnType<typeof IndexBuild.find>>
@@ -54,6 +55,8 @@ export interface BuildReport {
   warnings: string[]
   override: string | null
   countries: CountryDiff[]
+  /** How long each country and its steps took, the longest first (#369); reports before it have none. */
+  times?: Array<{ country: string, seconds: number, steps: Record<string, number> }>
 }
 
 /** The report of a build as it stands: what happened and what changed against the release before. */
@@ -106,7 +109,15 @@ export function buildReport(build: Build, now = new Date()): BuildReport {
     warnings: gate?.warnings ?? [],
     override: gate?.override?.reason ?? null,
     countries,
+    times: stepTimes(String(build.release)),
   }
+}
+
+/** `2 h 5 min`, `12 min` or `40 s`. */
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)} s`
+  const minutes = Math.round(seconds / 60)
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
 const pct = (n: number | null | undefined): string => n === null || n === undefined ? '-' : `${(n * 100).toFixed(1)}%`
@@ -133,6 +144,13 @@ export function reportMail(report: BuildReport): NotificationPayload {
     report.costUsd !== null ? `, about $${report.costUsd.toFixed(2)} of builder time.` : '.',
   ].join('')
   lines.push(timing)
+  if (report.times?.length) {
+    const longest = report.times.slice(0, 5).map((t) => {
+      const [step, seconds] = Object.entries(t.steps).sort((a, b) => b[1] - a[1])[0]!
+      return `- ${countryName(t.country)}: ${duration(t.seconds)}, ${step} ${duration(seconds)} of it`
+    })
+    lines.push(['The countries that took longest:', ...longest].join('\n'))
+  }
   if (report.countries.length) {
     const table = report.countries.map((c) => {
       const counts = c.metrics.map(m => `${m.metric} ${m.current.toLocaleString('en-US')} (${signed(m.change)}${m.verdict === 'ok' ? '' : `, ${m.verdict}`})`).join(', ')
