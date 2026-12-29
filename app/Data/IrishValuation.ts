@@ -28,7 +28,7 @@ import { downloadIrishPlaces, irishNames } from './IrishPlaces'
 import { keptSource } from './KeptSources'
 import { freshWriter } from './sink'
 import { namesStreet, readBusinessLine, usualSpelling } from './sources/business-streets'
-import { quoteSql } from './Staging'
+import { meanSql, quoteSql } from './Staging'
 
 /** `DataSource` slug of the list. */
 export const IRISH_VALUATION_SOURCE = 'tailte-ie-valuation'
@@ -225,7 +225,7 @@ COPY (
   FROM (
     SELECT k, street, number, locality, lower(locality) AS foldless, postal_city, lat, lon FROM h WHERE together
     UNION ALL
-    SELECT k, any_value(street), NULL, locality, lower(locality), mode(postal_city ORDER BY postal_city), avg(lat), avg(lon) FROM r GROUP BY k, locality, floor(lat * 1000), floor(lon * 600)
+    SELECT k, any_value(street), NULL, locality, lower(locality), mode(postal_city ORDER BY postal_city), ${meanSql('lat')}, ${meanSql('lon')} FROM r GROUP BY k, locality, floor(lat * 1000), floor(lon * 600)
   ) ORDER BY street, locality, number, lat, lon
 ) TO ${quoteSql(out)} (FORMAT PARQUET, COMPRESSION ZSTD, KV_METADATA { ${quoteSql(IRISH_VALUATION_VERSION_KEY)}: ${quoteSql(version)} });`
 

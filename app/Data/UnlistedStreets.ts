@@ -52,10 +52,10 @@ import { mexicanStreetShown, mexicanStreetWords, namesMexicanStreet } from './Me
 import { overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
 import { SourceMappingError } from './sources'
-import { assertCountry, quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
+import { assertCountry, meanSql, quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
 
 /** Bump when the streets change for the same input. */
-export const UNLISTED_STREETS_VERSION = 6
+export const UNLISTED_STREETS_VERSION = 7
 
 /** The same name within about this distance is the same street. */
 export const NAME_CELL_KM = 2
@@ -193,11 +193,11 @@ CREATE TEMP TABLE near AS
   GROUP BY q.id;${typed}
 CREATE TEMP TABLE towns AS
   SELECT ${cell(NAME_CELL_KM, 'lat', 'lon')}, * EXCLUDE (ty, tx) FROM (
-    SELECT ${cell(TOWN_CELL_KM, 'lat', 'lon').replace(' AS cy', ' AS ty').replace(' AS cx', ' AS tx')}, region, district, locality, postal_city, count(*) AS n, avg(lat) AS lat, avg(lon) AS lon FROM r WHERE locality IS NOT NULL GROUP BY ALL);
+    SELECT ${cell(TOWN_CELL_KM, 'lat', 'lon').replace(' AS cy', ' AS ty').replace(' AS cx', ' AS tx')}, region, district, locality, postal_city, count(*) AS n, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon FROM r WHERE locality IS NOT NULL GROUP BY ALL);
 CREATE TEMP TABLE placed AS
   SELECT * REPLACE (coalesce(in_town, false) AS in_town) FROM (SELECT u.*, near.id IS NULL AS alone, coalesce(near.known, false) AS known, u.id IN (SELECT id FROM alike) AS alike, u.id IN (SELECT id FROM there) AS there, t.town, (t.town).locality AS locality
   FROM u LEFT JOIN near USING (id) JOIN (
-    SELECT q.id, arg_min({region: b.region, district: b.district, locality: b.locality, postal_city: b.postal_city}, (pow(b.lat - q.lat, 2) + pow((b.lon - q.lon) * cos(radians(q.lat)), 2), -b.n)) AS town
+    SELECT q.id, arg_min({region: b.region, district: b.district, locality: b.locality, postal_city: b.postal_city}, (pow(b.lat - q.lat, 2) + pow((b.lon - q.lon) * cos(radians(q.lat)), 2), -b.n, b.locality)) AS town
     FROM ${spread('u', 'id, lat, lon', NAME_CELL_KM)} q JOIN towns b ON b.cy = q.cy AND b.cx = q.cx GROUP BY q.id) t USING (id)) LEFT JOIN in_town USING (key, locality);
 CREATE TEMP TABLE streets AS
   SELECT key, town, mode(street ORDER BY street) AS street, count(DISTINCT (number, lat, lon)) AS houses

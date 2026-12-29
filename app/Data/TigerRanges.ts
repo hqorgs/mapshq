@@ -69,10 +69,10 @@ import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { freshWriter } from './sink'
 import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
-import { quoteSql, sha256File } from './Staging'
+import { meanSql, quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 10
+export const TIGER_RANGES_VERSION = 11
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -444,7 +444,7 @@ CREATE TEMP TABLE o AS
     : 'SELECT NULL::BIGINT AS street_id, NULL::VARCHAR AS source_slug, NULL::VARCHAR AS source_id, NULL::VARCHAR AS street_match, NULL::VARCHAR AS zip, NULL::DOUBLE AS lat, NULL::DOUBLE AS lon WHERE false'};
 CREATE TEMP TABLE edges AS SELECT source_id AS tlid, min(street_id) AS street_id FROM o WHERE source_slug = ${quoteSql(TIGER_SOURCE_SLUG)} GROUP BY source_id;
 CREATE TEMP TABLE s AS
-  SELECT street_id, street_match, zip, avg(lat) AS lat, avg(lon) AS lon
+  SELECT street_id, street_match, zip, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon
   FROM (SELECT street_id, street_match, zip, lat, lon FROM a UNION ALL SELECT street_id, street_match, zip, lat, lon FROM o)
   WHERE length(zip) = 5 GROUP BY street_id, street_match, zip;
 CREATE TEMP TABLE by_zip AS
@@ -465,7 +465,7 @@ CREATE TEMP TABLE lost AS
   ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side;
 -- The points of the streets those could be, one for each 50 metres or so.
 CREATE TEMP TABLE near AS
-  SELECT q.street_id, q.street_match, u.name, u.compass, avg(q.lat) AS lat, avg(q.lon) AS lon, CAST(floor(avg(q.lat) / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(avg(q.lon) / ${CELL_LNG}) AS INTEGER) AS cx
+  SELECT q.street_id, q.street_match, u.name, u.compass, ${meanSql('q.lat')} AS lat, ${meanSql('q.lon')} AS lon, CAST(floor(${meanSql('q.lat')} / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(${meanSql('q.lon')} / ${CELL_LNG}) AS INTEGER) AS cx
   FROM (SELECT street_id, street_match, lat, lon FROM a UNION ALL SELECT street_id, street_match, lat, lon FROM o) q
   JOIN u ON u.street_match = q.street_match
   SEMI JOIN (SELECT DISTINCT name FROM lost) l ON l.name = u.name
@@ -521,7 +521,7 @@ CREATE TEMP TABLE conf AS
 -- its last, and between two points interpolation may not bridge. A chord of
 -- half the limit counts as unbridgeable, since the street may bend.
 CREATE TEMP TABLE p AS
-  SELECT street_id, ${n} % 2 AS odd, ${n} AS n, avg(lat) AS lat, avg(lon) AS lon
+  SELECT street_id, ${n} % 2 AS odd, ${n} AS n, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon
   FROM a WHERE regexp_full_match(coalesce(a.number, ''), '[0-9]{1,15}') AND ${n} > 0
   GROUP BY ALL;
 CREATE TEMP TABLE gaps AS

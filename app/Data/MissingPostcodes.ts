@@ -57,7 +57,7 @@ import { insideCountrySql } from './CountryBounds'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { geonamesSourceFor } from './GeoNames'
 import { withPostalFile } from './PostTowns'
-import { assertCountry, quoteSql } from './Staging'
+import { assertCountry, meanSql, quoteSql } from './Staging'
 
 interface PostcodeCountry {
   /** The fewest codes the country's postal file may hold: a cut-off download must not pass. None where GeoNames has no such file. */
@@ -332,18 +332,23 @@ CREATE TEMP TABLE by_area AS
 export function missingPostcodesSql(input: { rows: string, files: PostcodeFiles, out: string, counts: string }): string {
   const { rows, files } = input
   return `CREATE TEMP TABLE codes AS ${files.codes ? `SELECT * FROM read_parquet(${quoteSql(files.codes)})` : 'SELECT \'\' AS code, \'\' AS town, 0.0 AS lat, 0.0 AS lon WHERE false'};
+-- Counted by code first: ranking them within a group keeps every address in memory.
+CREATE TEMP TABLE by_code AS
+  SELECT ${cell('lat', SPOT_LAT)} AS y, ${cell('lon', SPOT_LON)} AS x, ${townKey(`coalesce(locality, postal_city, '')`)} AS town, left(nullif(trim(postcode), ''), 5) AS own, coalesce(postcode, '') = '' AS bare,
+    count(*) AS n, sum(CAST(round(lat * 1e7) AS BIGINT)) AS lat_e7, sum(CAST(round(lon * 1e7) AS BIGINT)) AS lon_e7
+  FROM ${rows} GROUP BY y, x, town, own, bare;
 CREATE TEMP TABLE spots AS
-  SELECT ${cell('lat', SPOT_LAT)} AS y, ${cell('lon', SPOT_LON)} AS x, ${townKey(`coalesce(locality, postal_city, '')`)} AS town, avg(lat) AS lat, avg(lon) AS lon,
-    count(*) FILTER (coalesce(postcode, '') = '') AS missing, mode(left(nullif(trim(postcode), ''), 5)) AS own, count(*) FILTER (coalesce(postcode, '') <> '') AS known
-  FROM ${rows} GROUP BY y, x, town${files.checkOneIn ? ` HAVING count(*) FILTER (coalesce(postcode, '') = '') > 0 OR hash(y, x) % ${files.checkOneIn} = 0` : ''};
+  SELECT y, x, town, sum(lat_e7) / (sum(n) * 1e7) AS lat, sum(lon_e7) / (sum(n) * 1e7) AS lon,
+    coalesce(sum(n) FILTER (bare), 0)::BIGINT AS missing, arg_min(own, (-n, own)) FILTER (own IS NOT NULL) AS own, coalesce(sum(n) FILTER (NOT bare), 0)::BIGINT AS known
+  FROM by_code GROUP BY y, x, town${files.checkOneIn ? ` HAVING bool_or(bare) OR hash(y, x) % ${files.checkOneIn} = 0` : ''};
 CREATE TEMP TABLE by_town AS
   SELECT s.y, s.x, s.town, min(c.code) AS code FROM spots s JOIN (SELECT * FROM codes${files.said ? ` UNION ALL SELECT code, town, lat, lon FROM read_parquet(${quoteSql(files.said)}) SEMI JOIN codes USING (code)` : ''}) c ON c.town = s.town AND c.town <> ''
   WHERE ${metres('s', 'c')} <= ${CODE_KM * 1000} GROUP BY ALL HAVING count(DISTINCT c.code) = 1;
 CREATE TEMP TABLE shops AS
   SELECT b.*, ${cell('b.lat', SPOT_LAT * NEAR)} AS ny, ${cell('b.lon', SPOT_LON * NEAR)} AS nx
-  FROM read_parquet(${quoteSql(files.businesses)}) b${files.codes ? ` JOIN (SELECT code, avg(lat) AS lat, avg(lon) AS lon FROM codes GROUP BY code) c USING (code) WHERE ${metres('b', 'c')} <= ${CODE_KM * 1000}` : ''};
+  FROM read_parquet(${quoteSql(files.businesses)}) b${files.codes ? ` JOIN (SELECT code, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon FROM codes GROUP BY code) c USING (code) WHERE ${metres('b', 'c')} <= ${CODE_KM * 1000}` : ''};
 CREATE TEMP TABLE by_shops AS
-  SELECT s.y, s.x, s.town, arg_min(b.code, ${metres('b', 's')}, ${ASKED}) AS near
+  SELECT s.y, s.x, s.town, arg_min(b.code, (${metres('b', 's')}, b.code), ${ASKED}) AS near
   FROM (SELECT *, ${cell('lat', SPOT_LAT * NEAR)} + dy.v AS ny, ${cell('lon', SPOT_LON * NEAR)} + dx.v AS nx FROM spots, (VALUES (-1), (0), (1)) dy(v), (VALUES (-1), (0), (1)) dx(v)) s
   JOIN shops b ON b.ny = s.ny AND b.nx = s.nx${files.within ? ` WHERE ${metres('b', 's')} <= ${files.within}` : ''} GROUP BY ALL;
 CREATE TEMP TABLE found AS

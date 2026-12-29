@@ -157,7 +157,7 @@ CREATE TEMP TABLE asked AS
     list_distinct([${key(`concat_ws(' ', street, number)`)}, CASE WHEN regexp_matches(number, '^\\D') THEN ${key('number')} END]) AS called
   FROM ${rows} WHERE coalesce(trim(postcode), '') = '';
 CREATE TEMP TABLE by_point AS
-  SELECT s.lat, s.lon, arg_min(p.code, ${metres('p', 's')}) AS code
+  SELECT s.lat, s.lon, arg_min(p.code, (${metres('p', 's')}, p.code)) AS code
   FROM ${around('(SELECT DISTINCT lat, lon FROM asked)', POINT_CELL)} s JOIN ${points(POINT_CELL)} p USING (y, x)
   WHERE ${metres('p', 's')} <= ${SAME_POINT_M} GROUP BY ALL;
 CREATE TEMP TABLE by_name AS
@@ -170,7 +170,7 @@ CREATE TEMP TABLE told AS
   FROM asked a LEFT JOIN by_point p USING (lat, lon) LEFT JOIN by_name n USING (source_slug, source_id);
 CREATE TEMP TABLE by_neighbours AS
   SELECT lat, lon, near[1] AS code FROM (
-    SELECT s.lat, s.lon, arg_min(p.code, ${metres('p', 's')}, ${ASKED}) AS near, min(${metres('p', 's')}) AS nearest
+    SELECT s.lat, s.lon, arg_min(p.code, (${metres('p', 's')}, p.code), ${ASKED}) AS near, min(${metres('p', 's')}) AS nearest
     FROM ${around('(SELECT DISTINCT lat, lon FROM told WHERE point_code IS NULL AND name_code IS NULL)', NEAR_CELL)} s JOIN ${points(NEAR_CELL)} p USING (y, x) GROUP BY s.lat, s.lon
   ) WHERE nearest <= ${NEAR_M} AND len(near) = ${ASKED} AND list_unique(near) = 1;
 CREATE TEMP TABLE found AS SELECT t.*, n.code AS near_code FROM told t LEFT JOIN by_neighbours n ON n.lat = t.lat AND n.lon = t.lon AND t.point_code IS NULL AND t.name_code IS NULL;

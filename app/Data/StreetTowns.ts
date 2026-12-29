@@ -18,7 +18,7 @@ import { haversineMeters } from '../Search/StreetIndex'
 import { duckdbRows } from './duckdb'
 import { PEOPLE_PER_ADDRESS, placeImportance } from './Importance'
 import { placeLevel } from './Places'
-import { quoteSql } from './Staging'
+import { meanSql, quoteSql } from './Staging'
 import { streetIdOfKey } from './StreetKey'
 
 /** A town written on fewer streets is more often a slip than a town. */
@@ -95,7 +95,7 @@ export async function townCells(dir: string): Promise<TownCell[]> {
   return Array.fromAsync(duckdbRows<TownCell>(`
 SELECT country, coalesce(d_region, '') AS region, d_locality AS town, min(source) AS source,
   floor(location[1] / ${CELL_DEG})::INTEGER AS row, floor(location[2] / ${CELL_DEG})::INTEGER AS col,
-  round(avg(location[1]), 6) AS lat, round(avg(location[2]), 6) AS lng, count(*)::INTEGER AS streets, sum(n_addr)::INTEGER AS houses
+  round(${meanSql('location[1]')}, 6) AS lat, round(${meanSql('location[2]')}, 6) AS lng, count(*)::INTEGER AS streets, sum(n_addr)::INTEGER AS houses
 FROM read_json(${quoteSql(join(dir, 'streets-*.jsonl.zst'))}, format = 'newline_delimited', columns = ${columns})
 WHERE d_locality <> '' AND d_locality IS DISTINCT FROM d_street
 GROUP BY ALL

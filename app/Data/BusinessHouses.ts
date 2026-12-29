@@ -64,11 +64,11 @@ import { bareStreetKey, looseAmericanKey, looseStreetKey } from './LooseStreets'
 import { boundsFilter, LOST_POINT_STREETS, LOST_POSTCODE_PLACES, overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
 import { EXTENTS_SOURCE } from './sources/os-open-names'
-import { assertCountry, quoteSql, sha256File } from './Staging'
+import { assertCountry, meanSql, quoteSql, sha256File } from './Staging'
 import { usStreetMatcher } from './TigerRanges'
 
 /** Bump when the output changes for the same input. */
-export const BUSINESS_HOUSES_VERSION = 9
+export const BUSINESS_HOUSES_VERSION = 10
 
 /** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
 export const HOUSE_STREET_M = 300
@@ -237,7 +237,7 @@ CREATE TEMP TABLE written AS SELECT street_id, lat, lon, unnest(list_distinct(li
 -- The points a street is found by, one for each 50 metres or so.
 CREATE TEMP TABLE p AS
   SELECT *, ${cell('lat', 'lon')} FROM (
-    SELECT street_id, street_match, bare, true AS housed, avg(lat) AS lat, avg(lon) AS lon FROM h GROUP BY street_id, street_match, bare, floor(lat * 2000), floor(lon * 2000)
+    SELECT street_id, street_match, bare, true AS housed, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon FROM h GROUP BY street_id, street_match, bare, floor(lat * 2000), floor(lon * 2000)
     UNION ALL
     SELECT o.street_id, m.street_match, m.bare, false, o.lat_e6 / 1e6, o.lng_e6 / 1e6 FROM read_parquet(${quoteSql(input.streetOnly)}) o JOIN asked m ON m.street = o.street${input.extents ? ` ANTI JOIN read_parquet(${quoteSql(input.extents)}) x ON o.source_slug = ${quoteSql(EXTENTS_SOURCE)} AND x.id = o.source_id AND x.south IS NOT NULL` : ''});
 CREATE TEMP TABLE near AS
@@ -248,7 +248,7 @@ CREATE TEMP TABLE near AS
   GROUP BY c.k, p.street_id;${input.extents ? extentsSql(input.extents, input.streetOnly) : ''}
 -- A business that names no kind of street, on no street of its key: the one street of that name near, if it is one.
 INSERT INTO near
-  SELECT k, arg_min(street_id, d) FILTER (housed), min(d) FILTER (housed), min(d) FILTER (housed), min(d) FILTER (housed)
+  SELECT k, arg_min(street_id, (d, street_id)) FILTER (housed), min(d) FILTER (housed), min(d) FILTER (housed), min(d) FILTER (housed)
   FROM (SELECT k, street_match, lat, lon, cy + cell // 3 - 1 AS cy, cx + cell % 3 - 1 AS cx FROM (SELECT *, unnest(range(9)) AS cell FROM b WHERE kindless AND line NOT IN (SELECT line FROM b SEMI JOIN near USING (k)))) c
   JOIN p ON p.bare = c.street_match AND p.cy = c.cy AND p.cx = c.cx, LATERAL (SELECT ${metres('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d)
   WHERE d <= ${BARE_STREET_M}

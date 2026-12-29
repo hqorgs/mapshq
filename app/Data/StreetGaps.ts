@@ -54,11 +54,11 @@ import { freshWriter } from './sink'
 import { SourceMappingError, US_NAMELESS_STREET } from './sources'
 import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { supersededSources } from './SourcePriority'
-import { quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
+import { meanSql, quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
 import { stagedRangesFile, tigerDir, usStreetMatcher } from './TigerRanges'
 
 /** Bump when the gaps change for the same input. */
-export const STREET_GAPS_VERSION = 1
+export const STREET_GAPS_VERSION = 2
 
 /** The same name within about this distance is the same street. */
 export const NAME_CELL_KM = 1.5
@@ -180,7 +180,7 @@ CREATE TEMP TABLE covered AS
     UNION ALL ${nearby('bare', 'fx', 'fy', 'by_near', 'near')}
   );
 CREATE TEMP TABLE gap AS
-  SELECT tlid, any_value(state) AS state, min(zip) AS zip, avg(lat) AS lat, avg(lon) AS lon,
+  SELECT tlid, any_value(state) AS state, min(zip) AS zip, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon,
     list(street ORDER BY numbered, length(street) DESC, street) AS names
   FROM e WHERE tlid NOT IN (SELECT tlid FROM covered) GROUP BY tlid;
 CREATE TEMP TABLE pl AS
