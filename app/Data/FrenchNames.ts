@@ -34,6 +34,11 @@ const INSIDE: ReadonlyArray<readonly [RegExp, string]> = [
   // In the south a gal is a rooster: Chemin du Gal Pendu, Route du Gal de Cambes. Streets of a town have generals.
   [/(?<=^(?:avenue|boulevard|cours|place|quai|rue|square) (?:.+ )?du )(g)al\.?(?= \p{L})/giu, 'énéral'],
   [/(?<![\p{L}\d'’.-])(g)al\.?(?= (?:de gaulle|leclerc)(?!\p{L}))/giu, 'énéral'],
+  // Behind `du` they are a person's title: Rue du Lt Maurice Pollono, Impasse du Dr Daniel Manassero.
+  [/(?<=(?<!\p{L})du )(l)t\.?(?= \p{L}{2})/giu, 'ieutenant'],
+  [/(?<=(?<!\p{L})du )(d)r\.?(?= \p{L})/giu, 'octeur'],
+  [/(?<![\p{L}\d'’.-])(r)gt\.?(?= \p{L})/giu, 'égiment'],
+  [/(?<![\p{L}\d'’.-])(f)bg\.?(?= \p{L})/giu, 'aubourg'],
   [new RegExp(`(?<![\\p{L}\\d'’.-])(m)al\\.?(?= (?:${MARSHALS})(?!\\p{L}))`, 'giu'), 'aréchal'],
 ]
 
