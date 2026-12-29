@@ -940,15 +940,16 @@ export function otherSpelling(text: string, profile: CountryProfile): { text: st
 
 function withOtherName(text: string, profile: CountryProfile): string | undefined {
   const words = text.split(' ')
+  const whole = ` ${text} `
   for (const forms of synonymsFor(profile.languages)) {
     for (const form of forms) {
-      const at = ` ${text} `.indexOf(` ${form} `)
+      const at = whole.indexOf(` ${form} `)
       // A form that is also a street type (`dr`) is the title only where it opens the name.
       if (at < 0 || (profile.streetTypes.has(form) && (at > 0 || words.length < 3)))
         continue
       const other = forms.find(f => f !== form && canonicalText(f, profile) !== canonicalText(form, profile))
       if (other)
-        return ` ${text} `.replace(` ${form} `, ` ${canonicalText(other, profile)} `).trim()
+        return whole.replace(` ${form} `, ` ${canonicalText(other, profile)} `).trim()
     }
   }
   if (!profile.languages.includes('en'))
