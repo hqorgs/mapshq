@@ -511,6 +511,9 @@ describe('a street named without its type (#247)', () => {
     expect(order('10 rue saint denis montreal', [street('village', 'rue de montreal', 'FR', 'saint leger du bourg denis', true), montreal])).toEqual(['montreal', 'village'])
     // The next town has a street of that name with the number.
     expect(order('10 rue saint denis montreal', [montreal, street('laval', 'rue saint denis', 'CA', 'laval', true)])).toEqual(['laval', 'montreal'])
+    // Without a town the house comes first, though the other street is written just so.
+    const quevedo = (id: string, name: string, town: string, numbered: boolean): RankCandidate => street(id, name, 'MX', town, numbered)
+    expect(order('av miguel angel de quevedo 10', [quevedo('avenue', 'av miguel angel de quevedo', 'coyoacan', false), quevedo('house', 'calle miguel angel de quevedo', 'veracruz', true)])).toEqual(['house', 'avenue'])
   })
 
   it('puts viale montegrappa milano in Milan, whose street is written Monte Grappa (#467)', () => {

@@ -16,19 +16,23 @@ type InFull = readonly [RegExp, string]
 
 /** `short` as a word of its own, before another word or a number. */
 const before = (short: string, full: string, next = '[\\p{L}\\d]'): InFull =>
-  [new RegExp(`(?<![\\p{L}\\p{M}\\d'’.-])(?:${short})(?:\\. ?| )(?=${next})`, 'giu'), `${full} `]
+  [new RegExp(`(?<![\\p{L}\\p{M}\\d'’.])(?:${short})(?:\\. ?| )(?=${next})`, 'giu'), `${full} `]
 /** The same, or as the last word of a name: `Calle Alfonso Hdez.`. */
 const anywhere = (short: string, full: string): InFull =>
   [new RegExp(`(?<![\\p{L}\\p{M}\\d'’.-])(?:${short})(?![\\p{L}\\p{M}\\d'’/-])\\.?(?=(\\p{L}?))`, 'giu'), full]
 
 /** Families and first names, the same in Spain and in Mexico. */
 const SPANISH: readonly InFull[] = [
-  before('sta', 'Santa', '\\p{L}'),
-  before('sto', 'Santo', '\\p{L}'),
+  // Galicia's parishes: `Lugar Igrexa - Toiriz Sta.ma`. A name cut off behind the word (`Asma Sta.eu`) stays.
+  [/(?<![\p{L}\p{M}\d'’.])sta\.? ?ma(?![\p{L}\p{M}])\.?/giu, 'Santa María'],
+  before('sta', 'Santa', '\\p{L}{3}'),
+  before('sto', 'Santo', '\\p{L}{3}'),
   before('fco', 'Francisco', '\\p{L}'),
   before('gral', 'General', '\\p{L}'),
   before('dr', 'Doctor', '\\p{L}'),
   before('dra', 'Doctora', '\\p{L}'),
+  before('mtro', 'Maestro', '\\p{L}'),
+  before('tte', 'Teniente', '\\p{L}'),
   before('hnos', 'Hermanos', '\\p{L}'),
   anywhere('fdez', 'Fernández'),
   anywhere('glez', 'González'),
@@ -41,7 +45,7 @@ const SPANISH: readonly InFull[] = [
 /** Not where Catalan or Galician is spoken: the same letters are Nostra Senyora and Nosa Señora there. */
 const SPANISH_ONLY: readonly InFull[] = [
   before('ntra', 'Nuestra', '\\p{L}'),
-  before('sra', 'Señora', '\\p{L}'),
+  anywhere('sra', 'Señora'),
   [/(?<![\p{L}\p{M}\d'’.-])pol\.? ?ind(?![\p{L}\p{M}\d])\.?/giu, 'Polígono Industrial'],
 ]
 
@@ -51,8 +55,10 @@ const SPAIN: readonly InFull[] = [
   before('ctra', 'Carretera', '\\p{L}'),
 ]
 
-/** What a lane of Mexico is called: `2A. Cda. de Jalisco`. */
-const MEXICAN_KINDS = 'andador|avenida|calle|callejón|cerrada|privada|sección'
+const MONTHS = { ene: 'Enero', feb: 'Febrero', mzo: 'Marzo', abr: 'Abril', may: 'Mayo', jun: 'Junio', jul: 'Julio', ago: 'Agosto', sept: 'Septiembre', sep: 'Septiembre', oct: 'Octubre', nov: 'Noviembre', dic: 'Diciembre' }
+
+/** What an ordinal counts in Mexico, lanes and the first of a month: `2A. Cda. de Jalisco`, `1O. de Mayo`. */
+const COUNTED = ['andador', 'av', 'avenida', 'calle', 'callejón', 'cerrada', 'privada', 'sección', ...Object.values(MONTHS)].join('|')
 
 const MEXICO: readonly InFull[] = [
   ...SPANISH,
@@ -65,10 +71,8 @@ const MEXICO: readonly InFull[] = [
   [/(?<=\d[A-Z]?\.? |\S )pte\.?$/giu, 'Poniente'],
   before('pdte', 'Presidente', '\\p{L}'),
   before('fpe', 'Felipe', '\\p{L}'),
-  before('mtro', 'Maestro', '\\p{L}'),
   before('profra', 'Profesora', '\\p{L}'),
   before('prof', 'Profesor', '\\p{L}'),
-  before('tte', 'Teniente', '\\p{L}'),
   before('edo', 'Estado', '\\p{L}'),
   before('mpio', 'Municipio', '\\p{L}'),
   before('hda', 'Hacienda', '\\p{L}'),
@@ -81,13 +85,13 @@ const MEXICO: readonly InFull[] = [
   // A woman may have either title: those before a name in -a stay as they are.
   before('lic', 'Licenciado', '(?!\\p{L}*a(?!\\p{L}))\\p{L}'),
   before('ing', 'Ingeniero', '(?!\\p{L}*a(?!\\p{L}))\\p{L}'),
-  ...Object.entries({ ene: 'Enero', feb: 'Febrero', mzo: 'Marzo', abr: 'Abril', may: 'Mayo', jun: 'Junio', jul: 'Julio', ago: 'Agosto', sept: 'Septiembre', sep: 'Septiembre', oct: 'Octubre', nov: 'Noviembre', dic: 'Diciembre' })
+  ...Object.entries(MONTHS)
     .map(([short, full]): InFull => [new RegExp(`(?<=\\d(?:o\\.?|ro\\.?)? de )${short}(?![\\p{L}\\p{M}])\\.?`, 'giu'), full]),
 ]
 
 /** An ordinal in capitals: `1RA. Privada`, `5TO`. `Calle 13A` of Mérida is a street beside 13, and stays. */
 const MEXICAN_ORDINAL = /(?<![\p{L}\d])(\d{1,2})(ERA?|D[AO]|RA|RO|TA|TO|MA|MO|VA|VO|NA|NO)(?![\p{L}\d])/gu
-const MEXICAN_ORDINAL_LETTER = new RegExp(`(?<![\\p{L}\\d])(\\d{1,2})([AO])(?=\\.? (?:de )?(?:${MEXICAN_KINDS})(?!\\p{L}))`, 'giu')
+const MEXICAN_ORDINAL_LETTER = new RegExp(`(?<![\\p{L}\\d])(\\d{1,2})([AO])(?=\\.? (?:de )?(?:${COUNTED})(?!\\p{L}))`, 'giu')
 
 /** Titles stand before a name of Italian streets; South Tyrol's `Dr.-Streiter-Gasse` is German. */
 const ITALIAN_KIND = /^(?:contrada|corso|frazione|galleria|largo|località|lungomare|parco|piazza|piazzale|piazzetta|salita|strada|traversa|via|viale|vico|vicolo) /iu

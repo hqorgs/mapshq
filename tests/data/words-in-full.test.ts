@@ -13,6 +13,10 @@ describe('words a register shortens, written in full (#472)', () => {
     ['Pasaje Visitación Álvarez Fdez', '39520', 'Pasaje Visitación Álvarez Fernández'],
     ['Calle Hnos Machado', '45200', 'Calle Hermanos Machado'],
     ['Diseminados Ctra Bailén-Motril', '23009', 'Diseminados Carretera Bailén-Motril'],
+    ['Camino Pampaloas-Sta Mariña', '36770', 'Camino Pampaloas-Santa Mariña'],
+    ['Lugar Igrexa - Toiriz Sta.ma', '27430', 'Lugar Igrexa - Toiriz Santa María'],
+    ['Calle Mtro Gonzalo Mnez Catalán', '46620', 'Calle Maestro Gonzalo Martínez Catalán'],
+    ['Calle Sancho Abarca, Ntra. Sra.', '50001', 'Calle Sancho Abarca, Nuestra Señora'],
     ['Camino Num 1005', '08192', 'Camino Número 1005'],
     ['Calle Ntra Sra Esperanza', '45870', 'Calle Nuestra Señora Esperanza'],
     ['Calle Pol. Ind. Sur Calle C', '45200', 'Calle Polígono Industrial Sur Calle C'],
@@ -24,7 +28,7 @@ describe('words a register shortens, written in full (#472)', () => {
     // Nostra Senyora in Catalonia, Nosa Señora in Galicia, and no telling without a postcode.
     for (const postcode of ['43719', '32001', null])
       expect(wordsInFull('Avenida Ntra Sra Asunción', 'ES', postcode)).toBe('Avenida Ntra Sra Asunción')
-    for (const name of ['Cap Negret', 'Calle Vejer de la Fra', 'Calle Torre St Lluís-Montjui', 'Lugar Santa Uxía - Asma Sta.', 'Calle Mar Báltico', 'Carretera CM-412', 'Calle Alc. Barnils'])
+    for (const name of ['Cap Negret', 'Calle Vejer de la Fra', 'Calle Torre St Lluís-Montjui', 'Lugar Santa Uxía - Asma Sta.', 'Lugar Mazaira - Bubal Sta.eu', 'Calle Mar Báltico', 'Carretera CM-412', 'Calle Alc. Barnils'])
       expect(wordsInFull(name, 'ES', '28001')).toBe(name)
   })
 
@@ -43,6 +47,7 @@ describe('words a register shortens, written in full (#472)', () => {
     ['Calle Lic. Guillermo Díaz Gea', 'Calle Licenciado Guillermo Díaz Gea'],
     ['Calle 8 de Oct.', 'Calle 8 de Octubre'],
     ['Calle 1RO. de Mayo', 'Calle 1ro. de Mayo'],
+    ['Calle 1O. de May.', 'Calle 1o. de Mayo'],
     ['Cerrada 3A. Cda. de Jalisco', 'Cerrada 3a. Cerrada de Jalisco'],
     ['Cerrada 2A Cda Kucican', 'Cerrada 2a Cerrada Kucican'],
     ['Privada 2RA. Privada de Gardenia', 'Privada 2ra. Privada de Gardenia'],

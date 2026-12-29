@@ -84,7 +84,8 @@ import { freshWriter } from './sink'
  * 18: and one with its kind in Spanish and in Catalan or Galician, #418;
  * 19: a Portuguese street has the houses with a villa's name behind it, #435;
  * 20: names with the same letters are one street wherever the words break, #456;
- * 21: a street keeps the other names its duplicates have, #435).
+ * 21: a street keeps the other names its duplicates have, #435, and a Greek avenue
+ * written with its word and without is one street, #473).
  */
 export const CONFLATION_VERSION = 21
 
@@ -146,7 +147,7 @@ export function keyTuplesSql(staged: string, out: string, main: string, supersed
     SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
       bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last,
       min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other,
-      count(*) AS addresses${spot ? `, list(DISTINCT ${spot}) FILTER (WHERE s.postcode IS NOT NULL) AS spots` : ''}
+      count(*) AS addresses${spot ? `, list(DISTINCT ${spot}) FILTER (WHERE ${spot} IS NOT NULL) AS spots` : ''}
     FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
   )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`

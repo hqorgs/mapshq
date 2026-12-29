@@ -58,6 +58,8 @@ const TWO_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
 }
 /** La Marche is a region and a river; le marché, the market, is never `la`. */
 const LA_MARCHE = /(?:^|[^\p{L}])la $/iu
+/** Towns called Vila Franca are free, not French, as Avenida de França is. */
+const VILA_FRANCA = /(?:^|[^\p{L}])vila $/iu
 
 const small = (word: string): string => word.normalize('NFC').toLowerCase()
 
@@ -82,7 +84,7 @@ export function accentedStreet(street: string, country: string, postcode?: strin
   return !list ? street : street.normalize('NFC').replace(ACCENT_WORD, (word, at: number, whole: string) => {
     const as = small(word)
     const plain = withoutAccents(as)
-    if (TWO_WORDS[language]?.has(plain) || (language === 'fr' && plain === 'marche' && LA_MARCHE.test(whole.slice(0, at))))
+    if (TWO_WORDS[language]?.has(plain) || (language === 'fr' && plain === 'marche' && LA_MARCHE.test(whole.slice(0, at))) || (language === 'pt' && plain === 'franca' && VILA_FRANCA.test(whole.slice(0, at))))
       return word
     const accented = list.get(plain)
     if (!accented || accented === as || accented.length !== word.length)
