@@ -259,9 +259,9 @@ export function placesOfTowns(
     [...new Set(names.flatMap(name => byName.get(`${town.country}|${name}`) ?? []))]
       .filter(doc => town.parts.some(part => haversineMeters(part, { lat: doc.location[0], lng: doc.location[1] }) <= KNOWN_M))
 
-  // The largest first: of two spellings of a new town the one most people have is the place, and its far side is no second one.
+  // The largest first, so that of two spellings of a new town the one most streets have is the place.
   const unknown: Array<{ town: StreetTown, forms: string[] }> = []
-  for (const town of [...towns].sort((a, b) => peopleIn(b) - peopleIn(a) || b.streets - a.streets || (a.town < b.town ? -1 : 1))) {
+  for (const town of [...towns].sort((a, b) => b.streets - a.streets || (a.town < b.town ? -1 : 1))) {
     const forms = placeNameForms(town.town, profileFor(town.country))
     if (!forms.length || forms.some(form => NO_TOWN.test(form)))
       continue
@@ -319,9 +319,9 @@ export function placesOfTowns(
       continue
     }
     const place = townPlace(town, forms, near[0]?.doc)
-    // Its streets lie in two groups, and the larger one stands for it already.
+    // Mazovia has two villages called Stefanówka in one degree, 38 km apart.
     if (ids.has(place.id))
-      continue
+      place.id = townId(town, 10)
     ids.add(place.id)
     learn(place)
     ownStreets.add(place)
@@ -330,11 +330,18 @@ export function placesOfTowns(
   return result
 }
 
+/**
+ * A town's id: its name, and the degree it lies in, so that it stays when a few streets are added. The second town of
+ * that name there has the tenth of a degree too; `REACH` keeps two of one name further apart than that.
+ */
+const townId = (town: StreetTown, parts = 1): string =>
+  streetIdOfKey(`place|streets|${town.country}|${foldText(town.region)}|${foldText(town.town)}|${Math.round(town.lat * parts) / parts}|${Math.round(town.lng * parts) / parts}`).toString()
+
 /** The town as a place document, in the region its nearest neighbour is in. */
 function townPlace(town: StreetTown, forms: string[], neighbour: StreetImportDocument | undefined): StreetImportDocument {
   const region = neighbour?.d_region ?? town.region
   return {
-    id: streetIdOfKey(`place|streets|${town.country}|${foldText(town.region)}|${foldText(town.town)}|${Math.round(town.lat)}|${Math.round(town.lng)}`).toString(),
+    id: townId(town),
     kind: 'place',
     name: forms[0]!,
     name_alt: forms.slice(1),

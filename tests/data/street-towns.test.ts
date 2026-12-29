@@ -106,17 +106,13 @@ describe('a town no place is called (#419)', () => {
     expect(added.map(d => d.d_street)).toEqual(['Great Bradley'])
   })
 
-  it('is one place when its streets lie in two groups, where the most people are (build 2026-12-16.20)', () => {
-    // More streets here, more houses there: 24 km apart, so neither is near the other's streets.
-    const [north, south] = [town('Kirkkonummi', 'FI', 60.3, 24.4, { streets: 60, houses: 500 }), town('Kirkkonummi', 'FI', 60.08, 24.4, { streets: 40, houses: 3_000 })]
-    for (const towns of [[north, south], [south, north]]) {
-      const { added } = placesOfTowns(towns, [])
-      expect(added.map(d => d.location[0])).toEqual([60.08])
-    }
-    // Nor do two with different neighbours share an id: the second is no place of its own.
-    const [west, east] = [town('San Juan', 'MX', 19.6, -98.55, { houses: 9_000 }), town('San Juan', 'MX', 20.4, -97.55, { houses: 800 })]
-    const { added } = placesOfTowns([west, east], [place('Apan', 'MX', 19.61, -98.56, 'Hidalgo', 40), place('Papantla', 'MX', 20.41, -97.54, 'Veracruz', 40)])
-    expect(new Set(added.map(d => d.id)).size).toBe(added.length)
+  it('is two places where two villages of a region have its name, each with its own id (build 2026-12-16.20)', () => {
+    const villages = [town('Stefanówka', 'PL', 51.955793, 20.875688, { streets: 12, houses: 100 }), town('Stefanówka', 'PL', 52.183257, 21.312543, { streets: 9, houses: 200 })]
+    const { added } = placesOfTowns(villages, [])
+    expect(added.map(d => d.location[0])).toEqual([51.955793, 52.183257])
+    expect(new Set(added.map(d => d.id)).size).toBe(2)
+    // The first keeps the id it has without the other.
+    expect(added[0]!.id).toBe(placesOfTowns(villages.slice(0, 1), []).added[0]!.id)
   })
 
   it('is one place however often it is written', () => {
