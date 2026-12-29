@@ -126,6 +126,29 @@ describe('id redirects (#58)', () => {
       expect(successorOf(at('1', 'drayton pvt', 'CA'), at('10', 'drayton private', 'CA', [2.65, 39.57, 2.665, 39.576]), at('11', 'drayton private', 'CA')).redirects.get('1')!.successor).toBe('11')
     })
 
+    it('is followed when an older reading of a register wrote more than the street (#418)', () => {
+      const here: [number, number, number, number] = [-7.6, 43.5, -7.599, 43.501]
+      const whole: [number, number, number, number] = [-7.61, 43.49, -7.59, 43.51]
+      const at = (id: string, name: string, country: string, bounds = here, name_alt: string[] = []) => doc(id, name, 43.5005, -7.5995, { country, name_alt, ...box(...bounds) })
+      for (const [country, was, now, ...alt] of [
+        ['ES', 'lugar chao o pq dornas', 'lugar o chao dornas'], ['ES', 'lugar sisto pq torre a', 'lugar a sisto torre'], ['ES', 'puerto 8437', 'calle 8437', 'carrer 8437'], ['ES', 'puerto 9', 'c 9', 'calle 9'],
+        ['ES', 'calleja cjon almazara', 'calleja almazara'], ['ES', 'pasaje pasadizo bernales', 'pasaje los bernales'], ['ES', 'diseminados diseminado', 'diseminado'],
+        ['ES', 'cno tejar cabuea es', 'cno tejar cabuenes'], ['ES', 'cno castaa eu del jove veria a', 'cno del castaneu jove verina'], ['ES', 'calle coroa a', 'calle corona'],
+        ['ES', 'calle karrika san pedro done petri', 'calle san pedro', 'done petri karrika'], ['ES', 'trva zeharkalea zariquiegui zarikiegi', 'trva zariquiegui', 'travesia zariquiegui', 'zarikiegi zeharkalea'],
+        ['ES', 'calle torre', 'calle la torre'], ['ES', 'pl constitucion', 'pl de la constitucion'], ['PT', 'rua amoreiras', 'rua das amoreiras'],
+        ['DE', 'hamel str 22 68', 'hamel str'], ['DE', 'bundes str 101 116', 'bundes str 1 45', 'bundes str'], ['DE', 'effengrube 14', 'effengrube'], ['DE', 'kant str wss', 'kant str'],
+        ['FR', 'rue pasteur 50170 pontorson', 'rue pasteur'], ['FR', 'rue de laferte', 'rue de la ferte'], ['FR', 'mont bel', 'montbel'], ['GB', 'kiers bridge cl', 'kier s bridge cl'],
+        ['BE', 'chee de gilly rte', 'chee de gilly'], ['BE', 'churchill str winston kru', 'winston churchill str'],
+      ] as const) expect([was, successorOf(at('1', was, country), at('10', now, country, whole, [...alt])).redirects.get('1')!.successor]).toEqual([was, '10'])
+      for (const [country, was, now, ...alt] of [
+        ['ES', 'lugar chao o pq dornas', 'lugar o chao cabreiros'], ['ES', 'puerto 8437', 'calle 8438'], ['ES', 'calle a poligono sur', 'calle e poligono sur'], ['ES', 'calle karrika san pedro done petri', 'calle san pablo', 'done paulo karrika'],
+        ['ES', 'calle pena alta', 'calle peral alta'], ['IT', 'via torre', 'via della torre'], ['FR', 'puerto 9', 'calle 9'],
+        ['DE', 'str 5', 'str 6'], ['DE', 'strasse 5', 'strasse'], ['DE', 'weg 3', 'weg'], ['FR', '50170 pontorson', '50170'], ['FR', 'allee 1', 'allee 11'], ['GB', 'pine cl 1', 'pine cl 11'],
+      ] as const) expect([was, successorOf(at('1', was, country), at('10', now, country, whole, [...alt])).redirects.get('1')!.successor]).toEqual([was, null])
+      // Only where the old one was.
+      expect(successorOf(at('1', 'hamel str 22 68', 'DE'), at('10', 'hamel str', 'DE', [-7.5, 43.4, -7.49, 43.41])).redirects.get('1')!.successor).toBeNull()
+    })
+
     it('is followed when an American register no longer writes a unit or a label with it (#428, #430, #436)', () => {
       const here: [number, number, number, number] = [-92.34, 38.94, -92.33, 38.95]
       const whole: [number, number, number, number] = [-92.4, 38.9, -92.3, 39]
