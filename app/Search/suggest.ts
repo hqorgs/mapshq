@@ -579,9 +579,10 @@ function typedUnit(h: Hypothesis, country: string): string {
  * important streets, so `via verdi 5 milano` did not find the one in Milan
  * (#273). With the words before it, which name the street. Undefined when a
  * street of the town itself is among them, or when the word is in a street's
- * name: `via roma` is asked in every town. A street of the town that has no
- * word of the name typed does not count: all of Tallinn is found for `harju
- * tänav tallinn`, because it lies in Harju maakond.
+ * name: `via roma` is asked in every town. A street that has no word of the
+ * name typed does not count for either: all of Tallinn is found for `harju
+ * tänav tallinn`, because it lies in Harju maakond, and for `horní praha` a
+ * street called Praha, because it lies in a quarter called Horní something (#479).
  */
 function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): InTown | undefined {
   const words = addressWords(reading, search)
@@ -596,7 +597,7 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
     const street = words.slice(0, -n)
     // Found with a letter wrong, or by words that name no street of their own (`5 avenue`): nothing to go by.
     const named = (hit: StreetHit): boolean => hit.typos > 0 || sharesNameWord(street, hit.document) || !hasTellingWord(street, hit.document.country)
-    if (streets.some(hit => (ownTowns(hit.document).some(typed) && named(hit)) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName)))
+    if (streets.some(hit => named(hit) && (ownTowns(hit.document).some(typed) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName))))
       return undefined
     for (const hit of streets) {
       const town = hit.document.locality.find(typed)
