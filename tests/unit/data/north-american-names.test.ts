@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { northAmericanColumns, stripMissouriUnitKind } from '../../../app/Data/NorthAmericanNames'
+import { isCarrolltonBlock, northAmericanColumns, stripMissouriUnitKind } from '../../../app/Data/NorthAmericanNames'
 
 describe('Missouri leading unit-kind stripping (#428)', () => {
   it('strips Apt, Ste, Rm, Trlr, Lot, Unit, and Bldg prefixes on Missouri rows', () => {
@@ -48,5 +48,30 @@ describe('Missouri leading unit-kind stripping (#428)', () => {
     expect(streetSql).toContain("region = 'MO'")
     expect(streetSql).toContain('apt|ste|suite|rm|trlr|lot|unit|bldg')
     expect(streetSql).toContain('genevieve|marie|anne')
+  })
+})
+
+describe('Carrollton Texas block street guards (#430)', () => {
+  it('detects Carrollton TX block placeholders across clean and raw locality variants', () => {
+    expect(isCarrolltonBlock('Block Luna Road', 'TX', 'Carrollton')).toBe(true)
+    expect(isCarrolltonBlock('Block Luna Road', 'tx', 'Carrollton, TX')).toBe(true)
+    expect(isCarrolltonBlock('Block Luna Road', 'TX', 'CARROLLTON TX')).toBe(true)
+    expect(isCarrolltonBlock('Block Luna Road', 'TX', 'CARROLLTON 75006')).toBe(true)
+    expect(isCarrolltonBlock('Block Belt Line Road', 'TX', 'City of Carrollton')).toBe(true)
+  })
+
+  it('preserves real Block street names in Carrollton and other cities or states', () => {
+    expect(isCarrolltonBlock('Luna Road', 'TX', 'Carrollton')).toBe(false)
+    expect(isCarrolltonBlock('Block Road', 'TX', 'Carrollton')).toBe(false)
+    expect(isCarrolltonBlock('Block Island Road', 'CT', 'Branford')).toBe(false)
+    expect(isCarrolltonBlock('Block Island Road', 'TX', 'Dallas')).toBe(false)
+    expect(isCarrolltonBlock('Block Luna Road', 'TX', 'Carrollton Hills')).toBe(false)
+  })
+
+  it('emits Carrollton TX block guards in both leading-number and standalone SQL branches', () => {
+    const [streetSql] = northAmericanColumns('US')
+    expect(streetSql).toContain('carrollton($|[, ]+(tx|texas|\\d{5})\\b)')
+    const unnamedMatches = streetSql?.match(/THEN 'Unnamed Road'/g) ?? []
+    expect(unnamedMatches.length).toBeGreaterThanOrEqual(2)
   })
 })
