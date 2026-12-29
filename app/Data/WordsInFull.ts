@@ -127,6 +127,9 @@ const PORTUGAL: readonly InFull[] = [
   [/(?<=(?<!\p{L})zona )ind(?!\p{L})\.?/giu, 'Industrial'],
 ]
 
+/** Catalan's l·l with a full stop for its dot: `Plaza Marcel.la`. Asturias writes another letter so (`Portiel.la`). */
+const L_GEMINADA = /(?<=\p{L}l)\.(?=l\p{L})/giu
+
 function written(name: string, words: readonly InFull[]): string {
   let full = name
   for (const [short, word] of words)
@@ -140,7 +143,7 @@ export function wordsInFull(name: string, country: string, postcode?: string | n
     case 'ES': {
       const area = postcode?.slice(0, 2) ?? ''
       const spanish = area !== '' && !CATALAN_AREAS.has(area) && !GALICIAN_AREAS.has(area)
-      return written(written(name, SPAIN), spanish ? SPANISH_ONLY : [])
+      return written(written(CATALAN_AREAS.has(area) ? name.replace(L_GEMINADA, '·') : name, SPAIN), spanish ? SPANISH_ONLY : [])
     }
     case 'MX':
       return written(name, MEXICO)
