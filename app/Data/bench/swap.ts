@@ -12,6 +12,8 @@
  */
 
 import type { LoadQuery } from '../../Search/loadtest'
+import type { MachineSample } from './machine'
+import { watchMachine } from './machine'
 
 /** What the API was going through when a request was sent. */
 export const SWAP_PHASES = ['before', 'publish', 'published', 'rollback', 'rolled back', 'engine killed', 'engine back'] as const
@@ -39,7 +41,7 @@ export interface SwapRequest extends SwapAnswer {
 
 export interface SwapStep { phase: SwapPhase, startedAt: number, endedAt: number }
 
-export interface SwapRun { from: string, to: string, rps: number, requests: SwapRequest[], steps: SwapStep[] }
+export interface SwapRun { from: string, to: string, rps: number, requests: SwapRequest[], steps: SwapStep[], machine?: MachineSample[] }
 
 /** What the drive needs of the machine it runs on. */
 export interface SwapStage {
@@ -96,6 +98,8 @@ export async function runSwap(options: { from: string, to: string, rps: number, 
   let phase: SwapPhase = 'before'
   const steps: SwapStep[] = []
   const load = steadyLoad({ queries: options.queries, rps: options.rps, send: stage.send, phase: () => phase })
+  const machine = watchMachine()
+  let samples: MachineSample[] = []
   const step = async (name: SwapPhase, work: () => Promise<unknown>): Promise<void> => {
     phase = name
     const startedAt = performance.now() - load.startedAt
@@ -117,9 +121,10 @@ export async function runSwap(options: { from: string, to: string, rps: number, 
     }
   }
   finally {
+    samples = machine.stop()
     requests = await load.stop()
   }
-  return { from: options.from, to: options.to, rps: options.rps, requests, steps }
+  return { from: options.from, to: options.to, rps: options.rps, requests, steps, machine: samples }
 }
 
 /** The only release a request sent in this phase may be answered from; null while it is changing. */
@@ -184,6 +189,67 @@ function failureTable(run: SwapRun): string[] {
   return ['', '| Failed in | Why | Requests | After, median (ms) | In the last minute | Searches |', '|---|---|---:|---:|---:|---|', ...rows]
 }
 
+/** Failures this close together have one cause. */
+const STALL_GAP_MS = 5_000
+/** A report shows the worst of them. */
+const MAX_STALLS = 25
+
+export interface SwapStall {
+  phase: SwapPhase
+  /** When its first failed request was sent and its last one ended, in milliseconds since the load began. */
+  from: number
+  to: number
+  failed: number
+  /** All requests sent in that time. */
+  requests: number
+}
+
+/** The times at which requests failed: a few long halts and failures all along have different causes. */
+export function stallsOf(run: SwapRun): SwapStall[] {
+  const stalls: SwapStall[] = []
+  for (const { phase, sentAt, ms } of run.requests.filter(r => r.status !== 200).sort((a, b) => a.sentAt - b.sentAt)) {
+    const last = stalls.at(-1)
+    if (last && last.phase === phase && sentAt - last.to <= STALL_GAP_MS) {
+      last.to = Math.max(last.to, sentAt + ms)
+      last.failed++
+    }
+    else {
+      stalls.push({ phase, from: sentAt, to: sentAt + ms, failed: 1, requests: 0 })
+    }
+  }
+  for (const stall of stalls)
+    stall.requests = run.requests.filter(r => r.sentAt >= stall.from && r.sentAt <= stall.to).length
+  return stalls
+}
+
+const mean = (values: readonly number[]): number => values.reduce((sum, n) => sum + n, 0) / Math.max(1, values.length)
+
+/** Each stall with what the machine did meanwhile, beside its phase as a whole. */
+function stallTable(run: SwapRun): string[] {
+  const stalls = stallsOf(run)
+  if (!stalls.length)
+    return []
+  const doing = (from: number, to: number): string => {
+    const samples = (run.machine ?? []).filter(s => s.at >= from && s.at - 1000 <= to)
+    if (!samples.length)
+      return '- | - | - | -'
+    const of = (key: 'busy' | 'waiting' | 'readMBps' | 'writtenMBps'): number => mean(samples.map(s => s[key]))
+    return `${Math.round(of('busy') * 100)}% | ${Math.round(of('waiting') * 100)}% | ${of('readMBps').toFixed(0)} | ${of('writtenMBps').toFixed(0)}`
+  }
+  const startOf = (phase: SwapPhase): number => run.steps.find(s => s.phase === phase)?.startedAt ?? 0
+  const shown = [...stalls].sort((a, b) => b.failed - a.failed).slice(0, MAX_STALLS).sort((a, b) => a.from - b.from)
+  const phases = run.steps.filter(step => stalls.some(s => s.phase === step.phase))
+  return [
+    '',
+    `Requests failed at ${stalls.length} separate ${stalls.length === 1 ? 'time' : 'times'}${stalls.length > shown.length ? `; the ${shown.length} with the most` : ''}:`,
+    '',
+    '| Phase | Into it (s) | Lasted (s) | Failed | Of requests | CPU busy | CPU waiting for disk | Read (MB/s) | Written (MB/s) |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ...shown.map(s => `| ${s.phase} | ${((s.from - startOf(s.phase)) / 1000).toFixed(0)} | ${((s.to - s.from) / 1000).toFixed(1)} | ${s.failed} | ${s.requests} | ${doing(s.from, s.to)} |`),
+    ...phases.map(step => `| all of ${step.phase} | 0 | ${((step.endedAt - step.startedAt) / 1000).toFixed(0)} | ${run.requests.filter(r => r.phase === step.phase && r.status !== 200).length} | ${run.requests.filter(r => r.phase === step.phase).length} | ${doing(step.startedAt, step.endedAt)} |`),
+  ]
+}
+
 /** The report: a row a phase, what the switch looked like from outside, and the verdict. */
 export function formatSwapMarkdown(run: SwapRun, verdict: SwapVerdict, about: readonly string[] = []): string {
   const rows = SWAP_PHASES.flatMap((phase) => {
@@ -214,6 +280,7 @@ export function formatSwapMarkdown(run: SwapRun, verdict: SwapVerdict, about: re
     '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
     ...rows,
     ...failureTable(run),
+    ...stallTable(run),
     '',
     `Both releases answered for ${overlap(verdict.overlapMs.publish)} at the publish and ${overlap(verdict.overlapMs.rollback)} at the rollback.`,
     '',

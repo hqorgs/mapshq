@@ -64,8 +64,13 @@ export default defineCommand((cli) => {
         })
         const verdict = judgeSwap(run)
         const markdown = formatSwapMarkdown(run, verdict, [`Machine: ${options.instance}, ${availableParallelism()} CPUs, ${(totalmem() / 2 ** 30).toFixed(0)} GiB of memory, running the engine, the API, the publish and the load`])
-        if (options.out)
+        if (options.out) {
           writeFileSync(options.out, `# Refresh under load\n\n${markdown}\n`)
+          // The report has the totals; these say what happened when.
+          const beside = options.out.replace(/\.md$/, '')
+          writeFileSync(`${beside}-run.json.gz`, Bun.gzipSync(JSON.stringify(run)))
+          writeFileSync(`${beside}-failed.log`, `${stage.failedRequests().join('\n')}\n`)
+        }
         log.info(markdown)
         process.exitCode = verdict.passed ? ExitCode.Success : ExitCode.FatalError
       }

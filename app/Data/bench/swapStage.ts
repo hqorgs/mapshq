@@ -96,6 +96,12 @@ export class LocalSwapStage implements SwapStage {
     return existsSync(full) ? readFileSync(full, 'utf8').trim().split('\n').slice(-15).join('\n') : '(no output)'
   }
 
+  /** What the API logged of requests it failed: the reason it gives its caller leaves out the cause. */
+  failedRequests(): string[] {
+    const log = join(this.options.dir, 'api.log')
+    return existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(line => /"?error_cause"?/.test(line)) : []
+  }
+
   private async buddy(...args: string[]): Promise<void> {
     const child = Bun.spawn(['./buddy', ...args], { cwd: path.projectPath(), env: this.env, stdout: 'pipe', stderr: 'pipe', detached: true })
     const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])

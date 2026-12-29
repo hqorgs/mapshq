@@ -213,7 +213,12 @@ async function besideSlow<T extends { hitLists: StreetHit[][] }>(engine: Promise
     if (!answer.hitLists.some(hits => hits.length)) throw new Error('nothing on disk')
     return answer
   })
-  return Promise.any([engine, found]).catch(() => disk.catch(() => engine))
+  return Promise.any([engine, found]).catch(() => disk.catch((failure: unknown) => engine.catch((error: unknown) => {
+    // Both were late: the log should say so of both.
+    throw error instanceof IndexTimeoutError || (error as Error)?.name === 'TimeoutError'
+      ? new IndexTimeoutError(`${(error as Error).message}; on disk: ${(failure as Error)?.message ?? failure}`)
+      : error
+  })))
 }
 
 /** What `work` gives within `ms`, else undefined. It goes on meanwhile. */

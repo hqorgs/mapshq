@@ -542,7 +542,7 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     // Where the engine never does, nothing found is the answer, marked; a file that fails too leaves a busy search.
     const none = await ask(-250, { disk: nothing as StreetIndex['search'] })
     expect([none.degraded, none.body.results.length]).toEqual([true, 0])
-    await expect(ask(-250, { disk: async () => { throw new IndexUnavailableError() } })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+    await expect(ask(-250, { disk: async () => { throw new IndexUnavailableError('no room') } })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1, cause: { message: expect.stringMatching(/; on disk: no room$/) } })
     // An older file is never asked.
     asked.disk = 0
     await expect(ask(-250, { boundedReads: false })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
