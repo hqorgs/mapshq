@@ -878,6 +878,10 @@ describe('suggest pipeline (#53)', () => {
       doc('9131', 'place', 'IT', 'Lodi', 'Lodi', [45.31, 9.5], [], 540_000), doc('9132', 'street', 'IT', 'Corso Lodi', 'Milano', [45.44, 9.2], [], 690_000),
       doc('9133', 'place', 'IT', 'Cavour', 'Cavour', [44.78, 7.37], [], 460_000), doc('9134', 'street', 'IT', 'Via Cavour', 'Roma', [41.89, 12.49], [], 690_000),
       doc('9135', 'place', 'CZ', 'Vinohrady', 'Vinohrady', [48.9, 16.6], [], 480_000), doc('9136', 'street', 'CZ', 'Vinohrady', 'Brno', [49.18, 16.58], [], 600_000),
+      // The city goes by its name without `City`, though York has it as a former name, and not where a town is called so (#449).
+      doc('9141', 'place', 'US', 'New York City', 'New York City', [40.71, -74.01], ['new york'], 990_000), { ...doc('9142', 'place', 'US', 'York', 'York', [40.87, -97.59], ['nebraska'], 480_000), name_alt: ['new york'] },
+      doc('9143', 'street', 'US', 'New York Avenue', 'Brooklyn', [40.66, -73.95], ['ny'], 700_000),
+      doc('9144', 'place', 'US', 'Carson City', 'Carson City', [39.16, -119.77], ['nevada'], 700_000), doc('9145', 'place', 'US', 'Carson', 'Carson', [33.83, -118.28], ['california'], 590_000),
       // A part of a town with the name of its street.
       doc('9110', 'place', 'GB', 'Piccadilly', 'Piccadilly', [51.51, -0.14]), doc('9111', 'street', 'GB', 'Piccadilly', 'London', [51.51, -0.14]),
     ]
@@ -890,7 +894,7 @@ describe('suggest pipeline (#53)', () => {
     const find = async (q: string, country: string, proximity?: { lat: number, lng: number }) => (await suggest({ q, params: params({ countries: [country], ...(proximity ? { proximity } : {}) }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const [q, country, id] of [
       ['fgura', 'MT', '9121'], ['żabbar', 'MT', '9123'], ['clichy', 'FR', '9125'],
-      ['lodi', 'IT', '9131'],
+      ['lodi', 'IT', '9131'], ['new york', 'US', '9141'], ['carson', 'US', '9145'],
       ['gudja', 'MT', '9101'], ['gudjq', 'MT', '9101'], ['san ġil', 'MT', '9103'], ['san ġiljn', 'MT', '9103'],
       ['murça vila re', 'PT', '9104'], ['murça vila real', 'PT', '9104'], ['murçm vila real', 'PT', '9104'], ['murça vila rela', 'PT', '9104'],
     ] as const)
@@ -900,6 +904,7 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('falcão', 'PT')).slice(0, 2)).toEqual(['mhq:street:9109', 'mhq:place:9108'])
     expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
     expect((await find('cavour', 'IT'))[0]).toBe('mhq:street:9134')
+    expect((await find('new york avenue brooklyn', 'US'))[0]).toBe('mhq:street:9143')
     expect((await find('vinohrady', 'CZ'))[0]).toBe('mhq:street:9136')
     expect((await find('lodi', 'IT', { lat: 45.44, lng: 9.2 }))[0]).toBe('mhq:street:9132')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
@@ -1523,6 +1528,7 @@ describe('suggest pipeline (#53)', () => {
       doc('9941', 'place', 'Weiden', 'Weiden', 500_000),
       doc('9942', 'place', 'Neumarkt in der Oberpfalz', 'Neumarkt in der Oberpfalz', 700_000),
       doc('9943', 'street', 'Marktstraße', 'Neumarkt in der Oberpfalz', 600_000),
+      { ...doc('9945', 'place', 'Auerbach', 'Auerbach', 600_000), name_alt: ['auerbach in der oberpfalz', 'auerbach oberpfalz'] },
       doc('9944', 'street', 'Klostergasse', 'Neumarkt in der Oberpfalz', 400_000),
     ])
     await index.activate('regions')
@@ -1534,6 +1540,8 @@ describe('suggest pipeline (#53)', () => {
     const other = (town: string, query: string, country: string) => isOtherTownThere(town, query.split(' '), country)
     expect(other('neumarkt in der oberpfalz', 'markt pl weiden in der oberpfalz', 'DE')).toBe(true)
     expect(other('neumarkt in der oberpfalz', 'markt pl neumarkt in der oberpfalz', 'DE')).toBe(false)
+    expect(other('auerbach oberpfalz', 'markt pl weiden in der oberpfalz', 'DE')).toBe(true)
+    expect(other('auerbach oberpfalz', 'markt pl auerbach in der oberpfalz', 'DE')).toBe(false)
     expect(other('las rozas de madrid', 'calle mayor alcala de madrid', 'ES')).toBe(true)
     expect(other('la rochelle', 'rue du port la rochelle', 'FR')).toBe(false)
   })
