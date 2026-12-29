@@ -36,7 +36,7 @@ import { profileFor } from '../../Search/profiles'
 import phProfile from '../../Search/profiles/ph'
 import { HELD_OUT } from '../bench/recall'
 import { duckdbExec, duckdbRows } from '../duckdb'
-import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath } from '../Pois'
+import { boundsFilter, LOST_POINT_STREETS, LOST_POSTCODE_PLACES, overturePlacesPath } from '../Pois'
 import { freshWriter } from '../sink'
 import { quoteSql } from '../Staging'
 import { readBack } from '../WrongLetters'
@@ -498,10 +498,16 @@ function readLine(country: string, text: string): BusinessLine | null {
   street = street.replace(/\s+/g, ' ').trim()
   // The town twice before the street: `Budapest Budapest József körút` (#430).
   if (country === 'HU')
-    street = street.replace(/^(\p{Lu}\p{L}+) \1 (?=\S+ \S)/u, '')
-  // Its kind again behind the name, often in English: `Șoseaua Colentina Street` (#430).
-  if (country === 'RO')
-    street = street.replace(/^((?:strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)\s\S.*?)\s(?:street|str\.?|st\.?)$/iu, '$1')
+    street = street.replace(/^(\p{L}+) \1 (?=\S+ \S)/iu, '')
+  // Its kind repeated at the start or again behind the name: `Strada Strada Unirii`, `Șoseaua Colentina Street` (#430).
+  if (country === 'RO') {
+    street = street
+      .replace(/^(strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)(?:\s+\1)+(?=\s+\S)/iu, '$1')
+      .replace(/^Strada\s+str\.?\s+(?=\S)/iu, 'Strada ')
+      .replace(/^Bulevardul\s+(?:bd|bdul|b-dul|bvd|blvd|bulevard|bul)\.?\s+(?=\S)/iu, 'Bulevardul ')
+      .replace(/^Șoseaua\s+(?:[sșş]os|soseaua|şoseaua)\.?\s+(?=\S)/iu, 'Șoseaua ')
+      .replace(/^((?:strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)\s\S.*?)\s(?:street|str\.?|st\.?)$/iu, '$1')
+  }
   if (country === 'BG') {
     street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1').replace(/^Улица (?=(?:Булевард|Площад) \S)/iu, '')
       // `Ulitsa Pozitano St`, and the type of `улица Кръстю` as a sign has it.
@@ -612,7 +618,7 @@ export function namesForInitials(counts: ReadonlyMap<string, number>): Map<strin
  * Where the alphabet is not the country's, a name in it is shown only when nobody writes it otherwise.
  */
 export function usualSpelling(counts: ReadonlyMap<string, number>, country = 'BG'): string {
-  const own = WITH_OWN_ALPHABET.includes(country)
+  const own = WITH_OWN_ALPHABET.includes(country.toUpperCase())
   const all = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
   const latin = own ? [] : all.filter(([name]) => !OWN_ALPHABET.test(name))
   const names = latin.length ? latin : all
@@ -660,7 +666,11 @@ CREATE TEMP TABLE found AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.stree
 -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql).
 CREATE TEMP TABLE lost AS
   SELECT y, x FROM (SELECT ${point}, street_key, count(*) AS n FROM found WHERE street_key IS NOT NULL GROUP BY ALL) GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n);
-CREATE TEMP TABLE b AS SELECT * EXCLUDE (y, x) FROM (SELECT *, ${point} FROM found) ANTI JOIN lost USING (y, x);
+CREATE TEMP TABLE lost_areas AS
+  SELECT o.country, o.area FROM (
+    SELECT f.country, f.area, count(*) AS n FROM (SELECT *, ${point} FROM found) f JOIN lost USING (y, x) WHERE f.area IS NOT NULL GROUP BY ALL HAVING count(*) >= ${LOST_POSTCODE_PLACES}
+  ) o JOIN (SELECT country, area, count(*) AS total FROM found WHERE area IS NOT NULL GROUP BY ALL) a USING (country, area) WHERE o.n * 2 >= a.total;
+CREATE TEMP TABLE b AS SELECT * EXCLUDE (y, x) FROM (SELECT *, ${point} FROM found) ANTI JOIN lost USING (y, x) ANTI JOIN lost_areas USING (country, area);
 -- The town most businesses of a postcode name, and the towns that are another name of it.
 CREATE TEMP TABLE sizes AS
   SELECT country, town_key, count(*) AS n, any_value(mid_lat) AS mid_lat, any_value(mid_lon) AS mid_lon, median(${metres('', 'mid_')}) AS spread

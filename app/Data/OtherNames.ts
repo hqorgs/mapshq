@@ -38,7 +38,7 @@ import { freshWriter } from './sink'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 
 /** Bump when the names change for the same input. */
-export const OTHER_NAMES_VERSION = 3
+export const OTHER_NAMES_VERSION = 4
 
 /** A business this near a house of its number is at that house. */
 const HOUSE_M = 45

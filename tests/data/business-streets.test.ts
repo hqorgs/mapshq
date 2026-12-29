@@ -62,11 +62,17 @@ describe('reading a business address (#323)', () => {
     ['RO', 'Bulevardul 1 Decembrie 1918', null],
     ['RO', 'DN72 km 9', null],
     ['RO', 'Bloc 7', null],
-    // A type and no name, and the town twice (#430).
+    // A type and no name, doubled types, and the town twice (#430).
     ['RO', 'Strada . 12', null],
     ['RO', 'Bulevardul . 3', null],
+    ['RO', 'Strada Strada 5', null],
+    ['RO', 'Str. Str. Unirii 5', 'Strada Unirii | 5'],
+    ['RO', 'Strada Strada Unirii 5', 'Strada Unirii | 5'],
+    ['RO', 'B-dul Bd. Unirii 5', 'Bulevardul Unirii | 5'],
     ['HU', 'Utca utca 4', null],
     ['HU', 'Budapest Budapest József körút 12', 'József körút | 12'],
+    ['HU', 'budapest budapest józsef körút 12', 'József Körút | 12'],
+    ['HU', 'BUDAPEST BUDAPEST JÓZSEF KÖRÚT 12', 'József Körút | 12'],
     ['HU', 'Budapest Budapest utca 3', 'Budapest Budapest utca | 3'],
     ['BG', 'ул. "Тракия" №9', 'Улица Тракия | 9'],
     ['BG', 'Улица Тодор Александров 30', 'Улица Тодор Александров | 30'],
@@ -216,7 +222,9 @@ describe('reading a business address (#323)', () => {
     expect(usualSpelling(new Map([['Ulitsa Pirin', 9], ['Улица Пирин', 1]]))).toBe('Улица Пирин')
     // Not where the alphabet is another country's (#421).
     expect(usualSpelling(new Map([['Bulevardul Republicii', 9], ['Булевардул Републичий', 8]]), 'RO')).toBe('Bulevardul Republicii')
+    expect(usualSpelling(new Map([['Bulevardul Republicii', 9], ['Булевардул Републичий', 8]]), 'ro')).toBe('Bulevardul Republicii')
     expect(usualSpelling(new Map([['Piata Unirii', 9], ['Piața Unirii', 4], ['Пиаца Унирий', 9]]), 'RO')).toBe('Piața Unirii')
+    expect(usualSpelling(new Map([['Main Street', 9], ['Μαιν Στριτ', 2]]), 'IE')).toBe('Main Street')
     expect(usualSpelling(new Map([['Атласгатан', 2]]), 'SE')).toBe('Атласгатан')
   })
 

@@ -57,9 +57,10 @@ import { readBackSql } from './WrongLetters'
  * 25: no letter of the house number behind a Portuguese street, #435,
  * and no unit or remark behind an American one, #436; 26: the land of an Estonian road is the road, #451,
  * and an American flat is named once, #448; 27: Bulgaria's and Cyprus's streets in Latin letters are read with
- * their own script's, #459).
+ * their own script's, #459; 28: dotted and number-prefixed unit kinds before Missouri streets, #428;
+ * 29: case-insensitive Estonian road-land and Italian region checks plus Carrollton and Pontorson edge cases, #451, #430, #420).
  */
-export const STAGING_VERSION = 27
+export const STAGING_VERSION = 29
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

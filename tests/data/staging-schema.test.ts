@@ -107,13 +107,14 @@ describe('staging schema (#21)', () => {
     await writeOverture(file, [
       at('i1', 'Calabria', 'Stalettì', 12.48796, 41.66297), at('i2', 'Calabria', 'Stalettì', 16.5395, 38.7644), at('i3', 'Sicilia', 'Lampedusa e Linosa', 12.6, 35.5),
       at('i4', 'Lazio', 'Roma', 12.48796, 41.66297), at('i5', 'Valle d\'Aosta/Vallée d\'Aoste', 'Aosta', 7.32, 45.737), at('i6', 'Trentino-Alto Adige/Südtirol', 'Bolzano', 12.5, 41.9),
+      at('i7', 'CALABRIA', 'Stalettì', 12.48796, 41.66297), at('i8', 'SICILIA', 'Lampedusa e Linosa', 12.6, 35.5),
     ])
     const dir = join(root, 'build-regions')
     const it = { ...mapping, sourceSlugs: () => [{ pattern: 'it/*', slug: 'overture-it' }] }
     const { report } = await stageCountry({ ...base, mapping: it, country: 'IT', buildDir: dir, input: file })
-    expect(report.dropped).toMatchObject({ outside_country: 0, outside_region: 2 })
+    expect(report.dropped).toMatchObject({ outside_country: 0, outside_region: 3 })
     const kept = await Array.fromAsync(duckdbRows<{ source_id: string }>(`SELECT source_id FROM '${stagedFile(dir, 'IT', 'overture-addresses')}' ORDER BY source_id`))
-    expect(kept.map(row => row.source_id)).toEqual(['i2', 'i3', 'i4', 'i5'])
+    expect(kept.map(row => row.source_id)).toEqual(['i2', 'i3', 'i4', 'i5', 'i8'])
   })
 
   it('leaves out a Mexican street called "none", and keeps its postcode (production: "Calle Ninguno 5", #302)', async () => {
@@ -377,6 +378,8 @@ describe('staging schema (#21)', () => {
       ['Kase tänav L2', 'Kase tänav', null], ['Narva maantee T100', 'Narva maantee', null], ['39 Tartu-Jõgeva-Aravete tee', 'Tartu-Jõgeva-Aravete tee', null],
       ['11410 Kiia - Vääna-Viti kergliiklustee L26', 'Kiia - Vääna-Viti kergliiklustee', null], ['Talli tee', 'Talli tee', null], ['52 Viljandi - Rõngu tee', 'Viljandi - Rõngu tee', null],
       ['1590090 Ahaste põik', 'Ahaste põik', null], ['Raekoja plats T1', 'Raekoja plats', null], ['Arkna tee J1', 'Arkna tee', null],
+      ['Kase Tänav L2a', 'Kase Tänav', null], ['NARVA MAANTEE T100', 'NARVA MAANTEE', null], ['11410 Kiia - Vääna-Viti jalgrattatee L26', 'Kiia - Vääna-Viti jalgrattatee', null],
+      ['22103 Tartu kõrvalmaantee T2', 'Tartu kõrvalmaantee', null], ['Viljandi ringtee L1', 'Viljandi ringtee', null],
       // Farms, a green, a substation, and a plot of a farm's.
       ['Arutee', null, 'Arutee'], ['Tohvri', null, 'Tohvri'], ['Saare-Peedo', null, 'Saare-Peedo'], ['Piiri haljasala P1', null, 'Piiri haljasala P1'], ['Kooli alajaam', null, 'Kooli alajaam'], ['Rehe 2', null, 'Rehe 2'], ['15a', null, '15a'],
     ]
@@ -644,12 +647,12 @@ describe('staging schema (#21)', () => {
 
   it('takes the village, the postcode and the town off a street of Pontorson, and keeps the village (#430)', async () => {
     const file = join(root, 'pontorson.parquet')
-    const streets = ['Le Haut Verdun - Vessey 50170 Pontorson', 'Rue de la Plaine - Pontorson -50170 Pontorson', 'Rue du Pont-Neuf 50170 Pontorson', 'Le Domaine de l’Est - Voie de la Croix Lorin 50170 Pontorson', 'Rue du 8 Mai 1945', 'Rue Couesnon - Bas']
+    const streets = ['Le Haut Verdun - Vessey 50170 Pontorson', 'Rue de la Plaine - Pontorson -50170 Pontorson', 'Rue de la Plaine - 50170 Pontorson', 'Rue du Pont-Neuf 50170 Pontorson', 'Le Domaine de l’Est - Voie de la Croix Lorin 50170 Pontorson', 'Rue du 8 Mai 1945', 'Rue Couesnon - Bas']
     await writeOverture(file, streets.map((street, i) => [`t${i}`, 'FR', street, '1', ['Pontorson'], 'fr/50/statewide', -1.51, 48.55]))
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'FR' })
     const rows = await Array.fromAsync(duckdbRows<{ street: string, locality: string, postal_city: string | null }>(`SELECT street, locality, postal_city FROM (${sql}) ORDER BY source_id`))
     expect(rows.map(row => [row.street, row.postal_city])).toEqual([
-      ['Le Haut Verdun', 'Vessey'], ['Rue de la Plaine', 'Pontorson'], ['Rue du Pont-Neuf', null], ['Le Domaine de l’Est - Voie de la Croix Lorin', null], ['Rue du 8 Mai 1945', null], ['Rue Couesnon - Bas', null],
+      ['Le Haut Verdun', 'Vessey'], ['Rue de la Plaine', 'Pontorson'], ['Rue de la Plaine', null], ['Rue du Pont-Neuf', null], ['Le Domaine de l’Est - Voie de la Croix Lorin', null], ['Rue du 8 Mai 1945', null], ['Rue Couesnon - Bas', null],
     ])
     expect(new Set(rows.map(row => row.locality))).toEqual(new Set(['Pontorson']))
   })
@@ -670,8 +673,8 @@ describe('staging schema (#21)', () => {
       ['Weg 3-5', '12'], ['Straße 12', '12'], ['Heinrich-Heine-Straße', '7'], ['Straße des 17. Juni', '17'],
     ])
     expect(await read('PL', [['Plac Plac Wojska Polskiego', '1'], ['gen. gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])).toEqual([['Plac Wojska Polskiego', '1'], ['gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])
-    expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement Lotissement les Buissons', '3']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement les Buissons', '3']])
-    expect(await read('PT', [['Rua Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])).toEqual([['Rua Manuel Salgueiral', '1'], ['Rua Rua', '2']])
+    expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement Lotissement les Buissons', '3'], ['Boulevard Boulevard Haussmann', '4']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement les Buissons', '3'], ['Boulevard Haussmann', '4']])
+    expect(await read('PT', [['Rua Rua Manuel Salgueiral', '1'], ['Rua Rua', '2'], ['Calçada Calçada da Ajuda', '3']])).toEqual([['Rua Manuel Salgueiral', '1'], ['Rua Rua', '2'], ['Calçada da Ajuda', '3']])
     expect(await read('FI', [['Vuorlahdentie rak 2', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])).toEqual([['Vuorlahdentie', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])
     // The letters of the house number again (#435), and streets that are called by a letter.
     expect(await read('PT', [

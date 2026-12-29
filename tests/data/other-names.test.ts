@@ -60,7 +60,7 @@ describe('the other names of a street (#391)', () => {
     }
     await duckdbExec(`COPY (${register.map(row).join(' UNION ALL ')}) TO '${join(stageDir(buildDir, country), 'overture-addresses.parquet')}' (FORMAT parquet)`)
     const places = join(root, `${name}-places.parquet`)
-    await duckdbExec(`COPY (SELECT * FROM (VALUES ${businesses.map(([street, number, metres], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${street} ${number}`)}, 'country': '${country}'}], [{'dataset': 'meta'}], {'xmin': ${at.lon}::DOUBLE, 'xmax': ${at.lon}::DOUBLE, 'ymin': ${at.lat + metres * M}::DOUBLE, 'ymax': ${at.lat + metres * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${businesses.map(([street, number, metres], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${street} ${number}`)}, 'country': '${country}', 'postcode': ''}], [{'dataset': 'meta'}], {'xmin': ${at.lon}::DOUBLE, 'xmax': ${at.lon}::DOUBLE, 'ymin': ${at.lat + metres * M}::DOUBLE, 'ymax': ${at.lat + metres * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
     await conflateCountry({ buildDir, country, sources: sourceTable([{ slug: `overture-${country.toLowerCase()}`, provider: 'overture' }]) })
     return { buildDir, country, overtureRelease: RELEASE, places }
   }
