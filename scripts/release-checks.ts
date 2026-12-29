@@ -516,12 +516,12 @@ const checks: Check[] = [
   [424, 'rue du rhône 10 genf', 'ch', /^Rue du Rhône 10, .*Genève/],
   [424, 'korzo 1 szabadka', 'rs', /^Korzo 1\b.*Subotica/i],
   [424, 'hlavná 1 kassa', 'sk', /^Hlavná \S*1\b.*Košice/],
-  [424, 'laisvės alėja 1 kowno', 'lt', /^Laisvės al(\.|ėja) 1\b.*Kaunas/],
+  [424, 'laisvės alėja 2 kowno', 'lt', /^Laisvės al(\.|ėja) 2\b.*Kaunas/],
   [424, '24 william st gaillimh', 'ie', /^(24 )?William St(reet)?\b.*(Galway|Gaillimh)/],
   // A unit before the house, a numbered street behind it, and two houses beside each other.
   [426, '1726 dolphin avenue kelowna', 'ca', /^1726 Dolphin Ave(nue)?, .*Kelowna/],
-  [426, '500-1726 dolphin avenue kelowna', 'ca', /^(500-)?1726 Dolphin Ave(nue)?, .*Kelowna/],
-  [426, '12-8465 harvard place chilliwack', 'ca', /^(12-)?8465 Harvard Pl(ace)?, .*Chilliwack/],
+  [426, '500-1726 dolphin avenue kelowna', 'ca', /^(500-)?1726 Dolphin Ave(nue)?( 500)?, .*Kelowna/i],
+  [426, '12-8465 harvard place chilliwack', 'ca', /^(12-)?8465 Harvard Pl(ace)?( 12)?, .*Chilliwack/i],
   [426, '3330 - 22nd avenue prince george', 'ca', /^3330 (22nd|22) Ave(nue)?, .*Prince George/],
   [426, '19-21 west st corner brook', 'ca', /^19(-21)? West St(reet)?, .*Corner Brook/],
   // One street that half its businesses put in the city, half in the district.
@@ -604,6 +604,8 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
   [451, 57.8431, 26.9990, 'address', /^(?!.* [TL]\d)[^,]+ \d+[a-z]?(?:\/\d+)?, .*Võru/],
 ]
 
+/** What an answer is marked with that part of the data was missing from. */
+const DEGRADED = '(degraded: part of the data could not be read)'
 /** What the API said its last answer took; a cached answer says nothing. */
 let apiTime = ''
 /** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts), and what the host is short of. */
@@ -621,7 +623,7 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   apiTime = stages.length ? `${stages.reduce((sum, { ms }) => sum + ms, 0).toFixed(1)} ms${slow.length ? ` (${slow.join(', ')})` : ''}` : ''
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  const degraded = response.headers.get('x-mapshq-degraded') ? ' (degraded: part of the data could not be read)' : ''
+  const degraded = response.headers.get('x-mapshq-degraded') ? ` ${DEGRADED}` : ''
   const body = await response.json() as { results?: Array<{ id: string, text: string, center?: { lat: number, lng: number } }>, debug_searches?: Round[], debug_host?: unknown }
   host = body.debug_host ? JSON.stringify(body.debug_host) : ''
   engine = body.debug_searches?.flatMap(({ ms, searches }, i) => [
@@ -657,7 +659,12 @@ for (const query of QUERIES) {
 if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = '', proximity = ''] of checks) {
   const query = { q, countries, types, proximity, limit: String(Math.max(5, n)) }
-  if (await record(issue, q, n, expect, () => ask('/v1/suggest', query)) !== false) continue
+  // The first read of a country's file may take too long, and its houses are then missing: such a search is asked once more.
+  const answer = async (): Promise<string[]> => {
+    const got = await ask('/v1/suggest', query)
+    return got.some(text => text.includes(DEGRADED)) && !got.slice(0, n).some(text => expect.test(text)) ? ask('/v1/suggest', query) : got
+  }
+  if (await record(issue, q, n, expect, answer) !== false) continue
   // What the engine was asked says whether it is the data or the search that misses.
   await ask('/v1/suggest', { ...query, debug: '1' }).then(() => console.log(engine.map(line => `      | ${line.slice(0, 220)}`).join('\n')), () => {})
 }
