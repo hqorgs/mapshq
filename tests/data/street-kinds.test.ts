@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { greekKindWrittenOut, kindWrittenOut } from '../../app/Data/StreetKinds'
+import { greekKindWrittenOut, kindOnce, kindWrittenOut } from '../../app/Data/StreetKinds'
 
 describe('the kind of a street written out', () => {
   it.each([
@@ -41,5 +41,12 @@ describe('the kind of a street written out', () => {
   it('leaves Greek names that are something else', () => {
     for (const name of ['Πάροδος Λεωφ. Ειρήνης', 'Παρασκευοπούλου', 'Πλαταιών', 'Λεωφ.', '2ης Παρ. Φιλικής'])
       expect(greekKindWrittenOut(name)).toBe(name)
+  })
+
+  it('says a kind once that a register gives twice (#430)', () => {
+    expect(['Rua Rua das Vinhas', 'Allée allée les ombrees', 'Strada strada 4', 'Zone Zone d\'Activités de Bel-Air', 'calea Calea Borsului'].map(kindOnce))
+      .toEqual(['Rua das Vinhas', 'Allée les ombrees', 'Strada 4', 'Zone d\'Activités de Bel-Air', 'Calea Borsului'])
+    for (const name of ['Village Village', 'Rua da Rua', 'Travessa da Travessa', 'Place Placette', 'Rue Rue', 'Rua R. Martins de Freitas'])
+      expect(kindOnce(name)).toBe(name)
   })
 })
