@@ -31,7 +31,9 @@
 -- 2026-11-18.0 right: the place must repeat what follows the number in the street, then name a house and a town.
 --
 -- Estonia gives a small place in a village as one name, `Külitse alevik,Ülase väikekoht` (42,710 rows):
--- the place is where another address has its street (#293).
+-- the place is where another address has its street (#293). Its register names the land of a road too, where
+-- others have a house number: `Kase tänav L2`, `Narva maantee T100`, `39 Tartu-Jõgeva-Aravete tee` (about 70,000 rows).
+-- That is the street, and no house on it (#451).
 --
 -- Portugal has `N 11` (número) in 4,526 rows for number 11 (#294). A mailbox stands for the house number of a
 -- rural address (`CCI 103`, `CP 1450`; about 9,900 rows), and `S N` is no number. Its register shortens the street's type and the titles
@@ -219,6 +221,8 @@ WITH source AS (
   FROM accented
 ), housed AS (
   SELECT *,
+    CASE WHEN country = 'EE' AND nullif(trim(street), '') IS NULL
+      THEN nullif(regexp_extract(trim(number), '^(?:\d+ )?(\S.* (?:tänav|tee|maantee|puiestee|põik|allee|plats|väljak|külatee|jalgtee|kõnnitee|kergtee|kergliiklustee|teerada|tn|mnt|pst))(?: [A-Z]\d+)?$', 1), '') END AS ee_road,
     regexp_extract(us_line, '^(.+?) ((?:(?:(?:APT|UNIT|STE|SUITE|SPC|SPACE|BLDG|BUILDING|TRLR|TRAILER|LOT)(?: ?#? ?[A-Z]{0,2}-?\d[\w\-/]*| #?[A-Z])|# ?(?:[A-Z]{0,2}-?\d[\w\-/]*|[A-Z]))(?: |$))+)$', ['street', 'unit'], 'i') AS flat,
     CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) -?(\d+[A-Z]?|[A-Z]-?\d+|(?:SPC|SPACE|STE|SUITE|APT|UNIT|BLDG|LOT|TRLR|RM|CASITA) .+)$', ['house', 'unit'], 'i')
       WHEN country = 'MX' THEN regexp_extract(trim(number), '^(\d+[A-Z]?)(?:[ -]*)((?:MZA? ?\w+ ?)?LOTE ?\w+|MZA? ?\w+|LOCAL ?\w+|ALTOS|BAJOS)$', ['house', 'unit'])
@@ -333,7 +337,7 @@ SELECT
   -- Finland's register writes `00000` where it knows no postcode.
   -- American registers write `7510432`, `34461-`, `-7` and `TEXAS`, and Mexico's `ND`: five digits, and a ZIP code's four more (#407).
   nullif(regexp_replace(CASE WHEN country IN ('US', 'MX') THEN regexp_extract(trim(postcode), '^\d{5}(-\d{4}$)?') ELSE trim(postcode) END, '^0+$', ''), '') AS postcode,
-  CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
+  CASE WHEN country = 'EE' THEN coalesce(nullif(trim(street), ''), ee_road, nullif(trim(split_part(address_levels[len(address_levels)].value, ',', 2)), ''))
     WHEN country = 'CZ' AND nullif(trim(street), '') IS NULL
     THEN CASE WHEN lower(trim(postal_city)) <> lower(trim(address_levels[len(address_levels)].value)) THEN nullif(trim(postal_city), '') END
     WHEN country = 'ES' THEN nullif(regexp_replace(es_street, ' *; *(\p{L}.*)$', ' (\1)'), '')
@@ -360,6 +364,7 @@ SELECT
       '^(\d+[a-z]?) (?:rte|route)( [nsew])?$', 'Route \1\2', 'i'), '')
     ELSE nullif(trim(coalesce(pt_street, street)), '') END AS street,
   CASE WHEN misread.house <> '' THEN misread.house
+    WHEN ee_road IS NOT NULL THEN NULL
     WHEN country = 'CZ' AND nullif(trim(unit), '') IS NOT NULL AND nullif(trim(number), '') IS NOT NULL
     THEN trim(number) || '/' || trim(unit)
     -- One building with the numbers of two or more: `98 100` (19,000 rows), which most rows write `98-100`.
