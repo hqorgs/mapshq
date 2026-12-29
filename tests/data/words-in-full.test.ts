@@ -31,6 +31,12 @@ describe('words a register shortens, written in full (#472)', () => {
     expect(wordsInFull(name, 'ES', postcode)).toBe(shown)
   })
 
+  it('writes the Catalan l·l with its own dot, where Catalan is spoken', () => {
+    expect(wordsInFull('Plaza de Ca la Marcel.la', 'ES', '17244')).toBe('Plaza de Ca la Marcel·la')
+    expect(wordsInFull('Avinguda Paral.lel', 'ES', '08015')).toBe('Avinguda Paral·lel')
+    for (const [name, postcode] of [['Portiel.la', '33812'], ['Carrer L.L. Zamenhof', '08012'], ['Plaza Marcel.la', null]] as const) expect(wordsInFull(name, 'ES', postcode)).toBe(name)
+  })
+
   it('leaves what may be Catalan or Galician, a place or another word', () => {
     // Nostra Senyora in Catalonia, Nosa Señora in Galicia, and no telling without a postcode.
     for (const postcode of ['43719', '32001', null])
@@ -76,6 +82,15 @@ describe('words a register shortens, written in full (#472)', () => {
     ['Via Ing.G. Scolari', 'Via Ingegner G. Scolari'],
     ['Via Cap. E. Leoni', 'Via Capitano E. Leoni'],
     ['Strada Prov.le Manduria Per Oria', 'Strada Provinciale Manduria Per Oria'],
+    ['Strada Vici.le Speca', 'Strada Vicinale Speca'],
+    ['Strada.da Comunale di Nocchi', 'Strada Comunale di Nocchi'],
+    ['Via M.te Sei Busi', 'Via Monte Sei Busi'],
+    ['Piazza L.da Vinci', 'Piazza Leonardo da Vinci'],
+    ['Via G.da Verrazzano', 'Via Giovanni da Verrazzano'],
+    ['Via G.da Pordenone', 'Via G.da Pordenone'],
+    ['Via Priv.ta Francesco De Roberto', 'Via Privata Francesco De Roberto'],
+    ['Via della Nocetta - Loc.ta\' Valle Verde', 'Via della Nocetta - Località Valle Verde'],
+    ['Via S.ta Margherita', 'Via Santa Margherita'],
     ['Strada Vic.le Mulino', 'Strada Vicinale Mulino'],
   ])('IT: %s is %s', (name, shown) => {
     expect(wordsInFull(name, 'IT')).toBe(shown)

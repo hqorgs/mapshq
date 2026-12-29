@@ -98,7 +98,7 @@ const MEXICAN_ORDINAL = /(?<![\p{L}\d])(\d{1,2})(ERA?|D[AO]|RA|RO|TA|TO|MA|MO|VA
 const MEXICAN_ORDINAL_LETTER = new RegExp(`(?<![\\p{L}\\d])(\\d{1,2})([AO])(?=\\.? (?:de )?(?:${COUNTED})(?!\\p{L}))`, 'giu')
 
 /** Titles stand before a name of Italian streets; South Tyrol's `Dr.-Streiter-Gasse` is German. */
-const ITALIAN_KIND = /^(?:contrada|corso|frazione|galleria|largo|località|lungomare|parco|piazza|piazzale|piazzetta|salita|strada|traversa|via|viale|vico|vicolo) /iu
+const ITALIAN_KIND = /^(?:contrada|corso|frazione|galleria|largo|località|lungomare|parco|piazza|piazzale|piazzetta|salita|strada(?:\.da)?|tratto|traversa|via|viale|vico|vicolo) /iu
 const ITALY: readonly InFull[] = [
   before('mons', 'Monsignor', '\\p{L}'),
   before('gen', 'Generale', '\\p{L}'),
@@ -111,11 +111,11 @@ const ITALY: readonly InFull[] = [
   before('card', 'Cardinale', '\\p{L}'),
   // `Cap` without a dot is a peak in the Alps.
   [/(?<![\p{L}\p{M}\d'’.-])cap\. ?(?=\p{L})/giu, 'Capitano '],
-  [/(?<![\p{L}\p{M}\d'’.-])gen[./]le(?!\p{L})\.?/giu, 'Generale'],
-  [/(?<![\p{L}\p{M}\d'’.-])prov\.le(?!\p{L})\.?/giu, 'Provinciale'],
-  [/(?<![\p{L}\p{M}\d'’.-])stat\.le(?!\p{L})\.?/giu, 'Statale'],
-  [/(?<![\p{L}\p{M}\d'’.-])com\.le(?!\p{L})\.?/giu, 'Comunale'],
-  [/(?<![\p{L}\p{M}\d'’.-])vic\.le(?!\p{L})\.?/giu, 'Vicinale'],
+  ...Object.entries({
+    'gen[./]le': 'Generale', 'prov\\.le': 'Provinciale', 'stat\\.le': 'Statale', 'com\\.le': 'Comunale', 'vici?\\.le': 'Vicinale', 'priv\\.ta': 'Privata',
+    'card\\.le': 'Cardinale', 'com\\.te': 'Comandante', 'm\\.te': 'Monte', 's\\.ta': 'Santa', 'loc\\.t[aà]\'?': 'Località', 'strada\\.da': 'Strada',
+    'l\\.da(?= vinci)': 'Leonardo da', 'g\\.da(?= verrazzano)': 'Giovanni da',
+  }).map(([short, full]): InFull => [new RegExp(`(?<![\\p{L}\\p{M}\\d'’.-])${short}(?!\\p{L})\\.?`, 'giu'), full]),
 ]
 
 /** Portugal signs `Rua Dr. Alfredo Dias`, so titles stay. */
@@ -126,6 +126,9 @@ const PORTUGAL: readonly InFull[] = [
   before('zn', 'Zona', '\\p{L}'),
   [/(?<=(?<!\p{L})zona )ind(?!\p{L})\.?/giu, 'Industrial'],
 ]
+
+/** Catalan's l·l with a full stop for its dot: `Plaza Marcel.la`. Asturias writes another letter so (`Portiel.la`). */
+const L_GEMINADA = /(?<=\p{L}l)\.(?=l\p{L})/giu
 
 function written(name: string, words: readonly InFull[]): string {
   let full = name
@@ -140,7 +143,7 @@ export function wordsInFull(name: string, country: string, postcode?: string | n
     case 'ES': {
       const area = postcode?.slice(0, 2) ?? ''
       const spanish = area !== '' && !CATALAN_AREAS.has(area) && !GALICIAN_AREAS.has(area)
-      return written(written(name, SPAIN), spanish ? SPANISH_ONLY : [])
+      return written(written(CATALAN_AREAS.has(area) ? name.replace(L_GEMINADA, '·') : name, SPAIN), spanish ? SPANISH_ONLY : [])
     }
     case 'MX':
       return written(name, MEXICO)

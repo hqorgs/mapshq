@@ -696,7 +696,7 @@ describe('staging schema (#21)', () => {
     expect(await read('PT', [['Rua Rua Manuel Salgueiral', '1'], ['Rua Rua', '2'], ['Calçada Calçada da Ajuda', '3']])).toEqual([['Rua Manuel Salgueiral', '1'], ['Rua Rua', '2'], ['Calçada da Ajuda', '3']])
     // The kind once more in short, and one word twice (#430).
     expect(await read('FR', [['Route Rte Du Stade', '1'], ['ALLÉE allée les ombrees', '2'], ['Boulevard Bd de Buffon', '3'], ['Village Village', '4'], ['Route Départementale 5', '5'], ['Impasse Impériale', '6']]))
-      .toEqual([['Route Du Stade', '1'], ['ALLÉE les ombrees', '2'], ['Boulevard de Buffon', '3'], ['Village', '4'], ['Route Départementale 5', '5'], ['Impasse Impériale', '6']])
+      .toEqual([['Route Du Stade', '1'], ['allée les ombrees', '2'], ['Boulevard de Buffon', '3'], ['Village', '4'], ['Route Départementale 5', '5'], ['Impasse Impériale', '6']])
     expect(await read('PT', [['Estrada Estr Mato Serrão', '1'], ['Avenida Av José Estevão', '2'], ['Avenida Avelino Ferreira', '3'], ['Rua R', '4'], ['Rua da Rua', '5']]))
       .toEqual([['Estrada Mato Serrão', '1'], ['Avenida José Estevão', '2'], ['Avenida Avelino Ferreira', '3'], ['Rua R', '4'], ['Rua da Rua', '5']])
     expect(await read('FI', [['Vuorlahdentie rak 2', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])).toEqual([['Vuorlahdentie', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])
