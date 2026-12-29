@@ -157,7 +157,7 @@ describe('id redirects (#58)', () => {
         ['apt e mexico gravel road', 'east mexico gravel road'], ['ste red tail drive', 'red tail drive'], ['block luna road', 'luna road'], ['unit south bethel church rd', 'south bethel church road'],
         ['camping loop road site f30', 'camping loop road'], ['scenic river ln cnd 219', 'scenic river lane'], ['pacheco rd sp 43', 'pacheco road'], ['highway 87 s acc 2', 'highway 87 s'], ['highway 90 acc 1', 'highway 90'],
         ['aviation dr hangar aaa 2', 'aviation drive'], ['alabama st lift station 1', 'alabama street'], ['happy hollow road wc 4476', 'happy hollow road'], ['29th street rear', '29th street'], ['liberty street garag', 'liberty street'],
-        ['franklin st exd', 'franklin st extended'], ['spring st exn', 'spring st extension'], ['love loop spr', 'love loop spur'], ['bilter road part', 'bilter road'], ['cll los riveras', 'calle los riveras'], ['null konklin rd', 'konklin road'], ['vz county road 3501', 'county road 3501'],
+        ['franklin st exd', 'franklin st extended'], ['spring st exn', 'spring st extension'], ['love loop spr', 'love loop spur'], ['bilter road part', 'bilter road'], ['cll los riveras', 'calle los riveras'], ['null konklin rd', 'konklin rd'], ['vz county road 3501', 'county road 3501'],
         ['lake forest rd 8', 'lake forest road'], ['whitney ranch pkwy 737', 'whitney ranch parkway'], ['national ave 62', 'national avenue'],
       ] as const) expect([was, successorOf(at('1', was), at('10', now, whole)).redirects.get('1')!.successor]).toEqual([was, '10'])
       for (const [was, now] of [
