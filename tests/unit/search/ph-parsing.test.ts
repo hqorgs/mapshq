@@ -204,6 +204,18 @@ describe('Philippines (PH) address parsing, normalization, and formatting (#406)
     expect(katipunan.unit).toBeUndefined()
     expect(katipunan.postcode).toBe('1108')
     expect(katipunan.search.text).toBe('katipunan ave loyola heights quezon city 1108')
+    expect(katipunan.withoutNeighbourhood?.map(w => w.text)).toContain('katipunan ave quezon city 1108')
+
+    // Unlabelled subdivision, village, or district segments between street and city populate withoutNeighbourhood.
+    const salcedo = buildHypotheses('6766 Ayala Ave, Salcedo Village, Makati', { countries: ['PH'] })[0]!
+    expect(salcedo.withoutNeighbourhood?.map(w => w.text)).toEqual(['ayala ave makati'])
+    const staCruz = buildHypotheses('123 Rizal Ave, Sta. Cruz, Manila 1003', { countries: ['PH'] })[0]!
+    expect(staCruz.withoutNeighbourhood?.map(w => w.text)).toEqual(['rizal ave manila 1003', 'rizal ave manila'])
+    const bfHomes = buildHypotheses('Blk 5 Lot 12 Sampaguita St, BF Homes Subd, Parañaque 1720', { countries: ['PH'] })[0]!
+    expect(bfHomes.withoutNeighbourhood?.map(w => w.text)).toEqual(['sampaguita st paranaque 1720', 'sampaguita st paranaque'])
+    // Leading barangay place queries and plain 2-segment street+city queries stay untouched.
+    expect(brgy176.withoutNeighbourhood).toBeUndefined()
+    expect(buildHypotheses('6766 Ayala Ave, Makati', { countries: ['PH'] })[0]!.withoutNeighbourhood).toBeUndefined()
 
     const bgcHash = buildHypotheses('#9 32nd St, BGC, Taguig', { countries: ['PH'] })[0]!
     expect(bgcHash.houseNumber?.number).toBe('9')
@@ -214,7 +226,9 @@ describe('Philippines (PH) address parsing, normalization, and formatting (#406)
     const megamall = buildHypotheses('2F SM Megamall, EDSA cor Julia Vargas Ave, Ortigas Center, Mandaluyong', { countries: ['PH'] })
     expect(megamall[0]!.houseNumber).toBeUndefined()
     expect(megamall[0]!.unit?.value).toBe('2')
-    expect(megamall.some(h => h.reason === 'without-name' && h.search.text === 'edsa cor julia vargas ave ortigas center mandaluyong')).toBe(true)
+    const megamallStreet = megamall.find(h => h.reason === 'without-name' && h.search.text === 'edsa cor julia vargas ave ortigas center mandaluyong')
+    expect(megamallStreet).toBeDefined()
+    expect(megamallStreet?.withoutNeighbourhood?.map(w => w.text)).toContain('edsa cor julia vargas ave mandaluyong')
 
     // Leading unit + floor + building before an unnumbered street emits `without-name` for the street.
     const ayalaTower = buildHypotheses('Unit 14B, 14/F Ayala Tower One, Ayala Ave, Makati', { countries: ['PH'] })

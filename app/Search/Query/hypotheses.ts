@@ -803,12 +803,25 @@ function hypothesisFrom(
       behind = kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
     }
     else if (profile.code === 'PH') {
-      // Philippine addresses place the barangay (`Brgy. Poblacion`) between the street and the city,
+      // Philippine addresses place the barangay, subdivision, or village between the street
+      // and the city (`88 Kalye Mabini, Brgy. Poblacion, Makati` or `6766 Ayala Ave, Salcedo Village, Makati`),
       // while business-derived streets carry only the city (#406).
       const marker = kept.findIndex(({ word }, idx) => idx > 0 && word === 'brgy')
       if (marker > 0) {
         street = kept.slice(0, marker).map(({ word }) => word)
         behind = kept.slice(marker).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+      }
+      else if (kept.length > 2 && kept[0]!.word !== 'brgy') {
+        const streetSegment = reading.houseNumber ? tokens[reading.houseNumber.token]!.segment : tokens[kept[0]!.i]!.segment
+        const split = kept.findIndex(({ i }) => tokens[i]!.segment > streetSegment)
+        if (split > 0) {
+          const after = kept.slice(split).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+          // Only when at least two segments follow the street (`<street>, <subdivision/village>, <city>`).
+          if (after.length >= 2 && after.some(w => w.segment !== after[0]!.segment)) {
+            street = kept.slice(0, split).map(({ word }) => word)
+            behind = after
+          }
+        }
       }
     }
     const without = withoutNeighbourhood(street, behind)
