@@ -1,7 +1,7 @@
 import type { GoldenRow } from '../../../app/Search/golden'
 import type { SuggestDeps } from '../../../app/Search/suggest'
 import { beforeAll, describe, expect, it } from 'bun:test'
-import { evaluateGolden, judgeGolden } from '../../../app/Search/golden'
+import { evaluateGolden, expandRows, judgeGolden } from '../../../app/Search/golden'
 import { readGoldenFile } from '../../../app/Search/goldenSearch'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
 import { reverse } from '../../../app/Search/reverse'
@@ -128,8 +128,8 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
     expect(byProximity.body.results[0]?.text).toContain('6766 Ayala Avenue')
   })
 
-  it('passes every row of tests/golden/ph.jsonl (clean, prefix, and typo)', async () => {
-    const rows = readGoldenFile('tests/golden/ph.jsonl')
+  it('passes every row of tests/golden/ph.jsonl expanded into clean, prefix, and typo variants', async () => {
+    const rows = expandRows(readGoldenFile('tests/golden/ph.jsonl'), 1)
     const search = async ({ q, countries, types, proximity }: Pick<GoldenRow, 'q' | 'countries' | 'types' | 'proximity'>) => {
       const { body } = await ask(q, { ...(countries ? { countries } : {}), ...(types ? { types } : {}), ...(proximity ? { proximity } : {}) })
       return body.results.map(r => ({ id: r.id, text: r.text }))
@@ -138,6 +138,16 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
     const misses = reports.flatMap(r => r.failures.map(f => `${f.class} ${JSON.stringify(f.q)} rank ${f.rank ?? '-'}`))
     expect(misses).toEqual([])
     expect(judgeGolden(reports, { clean: 1, typo: 1 }).ok).toBe(true)
+
+    for (const [query, expected] of [
+      ['ayalla ave makati', 'Ayala Avenue'],
+      ['katipunn ave quezon city', 'Katipunan Avenue'],
+      ['osmena boulvard cebu city', 'Osmeña Boulevard'],
+      ['brgy poblacoin makati', 'Brgy. Poblacion, Makati'],
+    ] as const) {
+      const { body } = await ask(query, { countries: ['PH'] })
+      expect(body.results[0]?.text, query).toContain(expected)
+    }
   })
 
   it('reverse-geocodes Metro Manila, Cebu City, and Davao City coordinates to rooftop addresses', async () => {
