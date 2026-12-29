@@ -83,9 +83,10 @@ import { freshWriter } from './sink'
  * 17: a street written with and without its small words is one, #418;
  * 18: and one with its kind in Spanish and in Catalan or Galician, #418;
  * 19: a Portuguese street has the houses with a villa's name behind it, #435;
- * 20: names with the same letters are one street wherever the words break, #456).
+ * 20: names with the same letters are one street wherever the words break, #456;
+ * 21: a street keeps the other names its duplicates have, #435).
  */
-export const CONFLATION_VERSION = 20
+export const CONFLATION_VERSION = 21
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -275,10 +276,13 @@ ranked AS (
     row_number() OVER w AS pos,
     first_value(lat) OVER w AS a_lat,
     first_value(lon) OVER w AS a_lon,
-    first_value(source_slug) OVER w AS a_slug
+    first_value(source_slug) OVER w AS a_slug,
+    first_value(street) OVER w AS a_street
   FROM keyed
   WINDOW w AS (
-    PARTITION BY cut, country, CASE WHEN coalesce(postcode, '') <> '' THEN ${postcodeKey('postcode')} ELSE locality_fold END, street_fold, num, un
+    PARTITION BY cut, country, CASE WHEN coalesce(postcode, '') <> '' THEN ${postcodeKey('postcode')} ELSE locality_fold END, street_fold, num, un,
+      -- A row without a number says only that its street is there, and by which name: each name stays (#435).
+      CASE WHEN number IS NULL THEN concat_ws('|', lower(strip_accents(street)), street_alt) END
     ORDER BY ${placementRankSql()}, source_rank, source_slug, source_id
   )
 ),
@@ -290,14 +294,18 @@ measured AS (
 flagged AS (
   SELECT *,
     pos > 1 AND d <= ${DUPLICATE_RADIUS_M} AS duplicate,
-    number IS NOT NULL AND max(CASE WHEN d > ${DUPLICATE_RADIUS_M} THEN 1 ELSE 0 END) OVER (PARTITION BY cut, country, CASE WHEN pc <> '' THEN pc ELSE locality_fold END, street_fold, num, un) = 1 AS ambiguous
+    min(street_alt) FILTER (WHERE d <= ${DUPLICATE_RADIUS_M}) OVER same AS any_alt,
+    min(street) FILTER (WHERE d <= ${DUPLICATE_RADIUS_M} AND lower(strip_accents(street)) <> lower(strip_accents(a_street))) OVER same AS any_street,
+    number IS NOT NULL AND max(CASE WHEN d > ${DUPLICATE_RADIUS_M} THEN 1 ELSE 0 END) OVER same = 1 AS ambiguous
   FROM measured
+  WINDOW same AS (PARTITION BY cut, country, CASE WHEN pc <> '' THEN pc ELSE locality_fold END, street_fold, num, un)
 )
 SELECT
   street_id, source_slug, source_id, a_slug AS anchor_slug, duplicate,
   ambiguous AND NOT duplicate AS ambiguous,
   cut, country, region, district, locality, postal_city, post_town, postcode, street, number, unit, lat, lon, placement,
-  street_alt, street_fold, locality_fold
+  -- The one that is kept takes over the other name a duplicate of it has.
+  CASE WHEN pos = 1 AND number IS NOT NULL THEN coalesce(street_alt, any_alt, any_street) ELSE street_alt END AS street_alt, street_fold, locality_fold
 FROM flagged
 ${CONFLATED_ORDER}
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 1000000)`
