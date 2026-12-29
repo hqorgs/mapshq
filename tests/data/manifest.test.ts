@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildManifest, classifyReleaseFile, currentVersions, latestPointer, manifestProblems, ManifestError, parseLatestPointer, readManifest, verifyRelease, withFiles, writeManifest } from '../../app/Data/Manifest'
+import { buildManifest, classifyReleaseFile, currentVersions, hashFile, latestPointer, manifestProblems, ManifestError, parseLatestPointer, readManifest, verifyRelease, withFiles, writeManifest } from '../../app/Data/Manifest'
 
 const root = mkdtempSync(join(tmpdir(), 'mapshq-manifest-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -96,6 +96,24 @@ describe('release manifest (#39)', () => {
     expect(classifyReleaseFile('timezones.sqlite')).toEqual({ kind: 'timezones', shard: 'all' })
     expect(classifyReleaseFile('streets.jsonl')).toBeNull()
     expect(classifyReleaseFile('manifest.json')).toBeNull()
+  })
+})
+
+describe('checking a release on a host that answers searches (#41)', () => {
+  it('rests between reads, and finds the same', async () => {
+    const file = join(dir, 'large.bin')
+    writeFileSync(file, Buffer.alloc(300_000, 'maps'))
+    const rests: number[] = []
+    const gentle = await hashFile(file, { gently: true, readForMs: 0, rest: async (ms) => { rests.push(ms) } })
+    expect(gentle).toEqual(await hashFile(file))
+    expect(gentle.bytes).toBe(300_000)
+    expect(rests.length).toBeGreaterThan(1)
+  })
+
+  it('does not rest where nobody waits for the disk', async () => {
+    const file = join(dir, 'large.bin')
+    writeFileSync(file, Buffer.alloc(300_000, 'maps'))
+    await hashFile(file, { readForMs: 0, rest: async () => { throw new Error('rested') } })
   })
 })
 

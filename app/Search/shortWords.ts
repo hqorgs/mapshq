@@ -69,7 +69,16 @@ const SHORT_NAME_ENDINGS: Readonly<Partial<Record<Language, Readonly<Record<stri
 const JOINED_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = {
   en: ['d', 'de', 'la', 'le', 'mac', 'mc', 'o', 'van'],
   fr: ['d', 'de', 'du', 'la', 'le', 'mac'],
-  it: ['d', 'de', 'di', 'la', 'lo'],
+  it: ['d', 'de', 'di', 'la', 'lo', 'monte'],
+}
+
+/**
+ * Those of them that are also written apart where people type one word, folded:
+ * Milan's register has Via Monte Napoleone, its metro and its shops
+ * Montenapoleone (#467).
+ */
+const APART_WORDS: Readonly<Partial<Record<Language, readonly string[]>>> = {
+  it: ['monte'],
 }
 
 /** Letters of the word after such a small word. */
@@ -179,10 +188,29 @@ function joinedSpellings(words: readonly string[], languages: readonly Language[
   }).slice(0, MAX_JOINED_SPELLINGS)
 }
 
-/** The words of a query with two of them written together as a street's name has them (`la fayette`, `lafayette`), or null when it has none like that. */
+/** The two words that one of a query is made of (`APART_WORDS`), or null. */
+function apart(word: string, languages: readonly Language[]): [string, string] | null {
+  const first = languages.flatMap(language => APART_WORDS[language] ?? []).find(first => word.startsWith(first) && word.length >= first.length + MIN_JOINED_LETTERS)
+  return first === undefined ? null : [first, word.slice(first.length)]
+}
+
+/** The words with one of them written as two, each by itself. The last may still be typed: `via montenapo`. */
+function apartSpellings(words: readonly string[], languages: readonly Language[]): string[][] {
+  return words.flatMap((word, at) => {
+    const two = apart(word, languages)
+    return two ? [words.toSpliced(at, 1, ...two)] : []
+  }).slice(0, MAX_JOINED_SPELLINGS)
+}
+
+/** The words of a query with two of them written together as a street's name has them (`la fayette`, `lafayette`), or one apart (`montenapoleone`, `monte napoleone`), or null when it has none like that. */
 export function joinedAsNamed(words: readonly string[], name: string, country: string): string[] | null {
   const profile = profileFor(country)
   const inName = name.split(' ')
+  for (const [at, word] of words.entries()) {
+    const two = profile && apart(word, profile.languages)
+    if (two && ` ${name}`.includes(` ${two.join(' ')}`))
+      return words.toSpliced(at, 1, ...two)
+  }
   const at = words.findIndex((word, i) => i < words.length - 1 && inName.includes(word + words[i + 1]!))
   return profile && at >= 0 && joinedSpellings(words.slice(at, at + 2), profile.languages).length ? joinedAt(words, at) : null
 }
@@ -199,7 +227,10 @@ export function otherSpellings(text: string, country: string, typing: boolean): 
   const done = typing ? words.slice(0, -1) : words
   if (!profile)
     return []
-  const joined = joinedSpellings(done, profile.languages).map(spelled => [...spelled, ...words.slice(done.length)].join(' '))
+  const joined = [
+    ...joinedSpellings(done, profile.languages).map(spelled => [...spelled, ...words.slice(done.length)].join(' ')),
+    ...apartSpellings(words, profile.languages).map(spelled => spelled.join(' ')),
+  ]
   const shortened = shortenedIn(done, profile.languages)
   if (!shortened.length)
     return joined

@@ -390,6 +390,23 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     }
   })
 
+  it('stops a search that is not done when its caller stops waiting (#41)', async () => {
+    const own = SqlitePrefixStreetIndex.open(dbPath, 'r1')
+    // Two searches fit before the time is up, and a third would not be read by anybody.
+    let now = 1_000
+    const clock = spyOn(Date, 'now').mockImplementation(() => now++)
+    try {
+      await expect(own.search(Array.from({ length: 50 }, () => ({ text: 'rue' })), { deadline: 1_002 })).rejects.toThrow(IndexTimeoutError)
+      expect(now).toBeLessThan(1_010)
+      // The next search has a deadline of its own, or none.
+      expect((await own.search([{ text: 'rue' }]))[0]!.length).toBeGreaterThan(0)
+    }
+    finally {
+      clock.mockRestore()
+      own.close()
+    }
+  })
+
   it('falls back to degradedIndex in suggest() when Tier 1 throws IndexUnavailableError', async () => {
     const failingPrimary = {
       ...index,

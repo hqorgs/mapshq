@@ -159,13 +159,28 @@ export function classifyReleaseFile(name: string): { kind: ManifestFileKind, sha
   return fixed[name] ? { kind: fixed[name]!, shard: name === 'gate.md' ? 'md' : 'all' } : null
 }
 
-/** sha256 and size of a file, streamed. */
-export async function hashFile(file: string): Promise<{ sha256: string, bytes: number }> {
+/** How long a gentle read goes on before it rests, in ms. */
+const READ_FOR_MS = 50
+
+/**
+ * sha256 and size of a file, streamed. `gently` rests half as long as it reads,
+ * which leaves a disk that also answers searches a third of its time: read
+ * without a pause, a release kept it at its limit for three minutes and some
+ * searches of a rollback were refused (#41).
+ */
+export async function hashFile(file: string, options: { gently?: boolean, readForMs?: number, rest?: (ms: number) => Promise<void> } = {}): Promise<{ sha256: string, bytes: number }> {
   const hasher = new Bun.CryptoHasher('sha256')
+  const { readForMs = READ_FOR_MS, rest = Bun.sleep } = options
   let bytes = 0
+  let since = performance.now()
   for await (const chunk of createReadStream(file)) {
     hasher.update(chunk as Buffer)
     bytes += (chunk as Buffer).length
+    const read = performance.now() - since
+    if (options.gently && read >= readForMs) {
+      await rest(read / 2)
+      since = performance.now()
+    }
   }
   return { sha256: hasher.digest('hex'), bytes }
 }
@@ -422,6 +437,8 @@ export interface VerifyOptions {
   checksums?: boolean
   /** Check only files of these kinds (default every file): a host leaves out what its engine does not read. */
   kinds?: readonly ManifestFileKind[]
+  /** Leave the disk time for others while hashing (`hashFile`): for a host that answers searches meanwhile. */
+  gently?: boolean
 }
 
 /** Every way the files in `dir` differ from `manifest`; empty when they match. */
@@ -441,7 +458,7 @@ export async function verifyRelease(dir: string, manifest: ReleaseManifest, opti
       continue
     }
     if (options.checksums !== false) {
-      const { sha256 } = await hashFile(file)
+      const { sha256 } = await hashFile(file, { gently: options.gently })
       if (sha256 !== f.sha256)
         problems.push(`${f.path} has sha256 ${sha256.slice(0, 12)}…, the manifest says ${f.sha256.slice(0, 12)}…`)
     }

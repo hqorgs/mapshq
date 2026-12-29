@@ -10,7 +10,7 @@ import { SqlitePrefixStreetIndex } from './SqlitePrefixStreetIndex'
 
 declare const self: Worker
 
-/** `deadline` (epoch ms) is when the caller stops waiting: a lookup still queued then is not run. */
+/** `deadline` (epoch ms) is when the caller stops waiting: a lookup still queued then is not run, and a search still running stops. */
 export type PrefixWorkerRequest = { deadline?: number } & (
   | { type: 'open', req: number, file: string, release: string }
   | { type: 'search', req: number, hypotheses: StreetHypothesis[], explain?: boolean }
@@ -55,7 +55,7 @@ async function answer(msg: PrefixWorkerRequest): Promise<unknown> {
   if (!index)
     throw Object.assign(new Error(openError ?? 'Degraded prefix index is not open'), { name: 'IndexUnavailableError' })
   switch (msg.type) {
-    case 'search': return index.search(msg.hypotheses, msg.explain ? { explain: true } : {})
+    case 'search': return index.search(msg.hypotheses, { ...(msg.explain ? { explain: true } : {}), ...(msg.deadline !== undefined ? { deadline: msg.deadline } : {}) })
     case 'get': return index.get(msg.ids)
     case 'nearest': return index.nearest(msg.query)
     case 'stats': return index.stats()
