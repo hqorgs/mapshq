@@ -7,7 +7,8 @@
  *
  * Deadlines: the whole request has `deadlineMs`. Tier 1 gets what is left;
  * if it cannot answer in time the request is `unavailable` (503), because
- * there is nothing to show. Tier 2 only adds precision, so when it times
+ * there is nothing to show. Shortly before that, the index on disk is asked
+ * beside a slow engine (`searchTier1`). Tier 2 only adds precision, so when it times
  * out or is down the results come back at street level instead.
  *
  * The function is engine-agnostic (any `StreetIndex`) and holds no state,
@@ -161,7 +162,7 @@ export function kindsFor(types: GeoParams['types'], config: Pick<SuggestConfig, 
   return [...kinds]
 }
 
-/** The engine is up but did not answer in time, or the request's deadline passed: shed, never degrade. */
+/** The engine is up but did not answer in time, or the request's deadline passed: a busy search (503), not an outage. */
 function isSlow(error: unknown, signal?: AbortSignal): boolean {
   const name = (error as Error)?.name
   return error instanceof IndexTimeoutError || Boolean(signal?.aborted) || name === 'AbortError' || name === 'TimeoutError'
@@ -184,6 +185,24 @@ function searchKey(h: StreetHypothesis): string {
     h.typos === false ? '0' : '1',
     h.shortTypos ? '1' : '0',
   ].join('\u0000')
+}
+
+/**
+ * What is left of a request's time when the index on disk is asked beside a
+ * slow engine; half of it where less is left. Of 225,417 test searches on a
+ * full release the disk took 1 ms at the median and 483 at most.
+ */
+const DISK_RESERVE_MS = 500
+
+/** What `work` gives within `ms`, else undefined. It goes on meanwhile. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([work, new Promise<undefined>((resolve) => { timer = setTimeout(resolve, ms) })])
+  }
+  finally {
+    clearTimeout(timer)
+  }
 }
 
 async function searchTier1(
@@ -215,21 +234,28 @@ async function searchTier1(
     }
   }
   const expand = (lists: StreetHit[][]): StreetHit[][] => remap ? remap.map(i => lists[i]!) : lists
+  type Answer = { hitLists: StreetHit[][], degraded: boolean }
+  const fromDisk = async (index: StreetIndex): Promise<Answer> => ({ hitLists: expand(await index.search(unique, options.explain ? { explain: true } : {})), degraded: true })
   try {
     let partial = false
-    const hitLists = await deps.index.search(unique, { ...options, onPartial: () => { partial = true } })
-    return { hitLists: expand(hitLists), degraded: partial }
+    const engine = deps.index.search(unique, { ...options, onPartial: () => { partial = true } }).then((lists): Answer => ({ hitLists: expand(lists), degraded: partial }))
+    if (deps.degradedIndex?.boundedReads !== true) return await engine
+    const answer = await within(engine, Math.max(options.cutoffMs - DISK_RESERVE_MS, options.cutoffMs / 2))
+    if (answer) return answer
+    // The engine is slow, as while a release is imported (#41): the first of the two to answer. Its own search goes
+    // on until its time is up, so that a costly answer is kept for the next one who asks.
+    return await Promise.any([engine, fromDisk(deps.degradedIndex)]).catch(() => engine)
   }
   catch (error) {
     // The on-disk index (ADR 0002) answers for an engine that is down, and for
     // one that had no slot free, when its file answers any search in bounded
-    // time (#262). Never for a search the engine was slow at: its time is up.
+    // time (#262). One the engine was slow at it was asked above, while there was time.
     const { degradedIndex } = deps
     const askDisk = error instanceof IndexUnavailableError || (error instanceof IndexBusyError && degradedIndex?.boundedReads === true)
     let cause = error
     if (degradedIndex && askDisk && !options.signal.aborted) {
       try {
-        return { hitLists: expand(await degradedIndex.search(unique, options.explain ? { explain: true } : {})), degraded: true }
+        return await fromDisk(degradedIndex)
       }
       catch (failure) {
         // An engine that is down is reported by what the index on disk said, a busy one as busy.

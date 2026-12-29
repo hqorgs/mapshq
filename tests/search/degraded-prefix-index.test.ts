@@ -15,7 +15,7 @@ import {
   SqlitePrefixStreetIndex,
 } from '../../app/Search/SqlitePrefixStreetIndex'
 import { IndexBusyError, IndexTimeoutError, IndexUnavailableError } from '../../app/Search/StreetIndex'
-import { suggest } from '../../app/Search/suggest'
+import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../app/Search/suggest'
 import { WorkerPrefixStreetIndex } from '../../app/Search/WorkerPrefixStreetIndex'
 import { freshBillingState } from '../fixtures/billing'
 import { testKey } from '../fixtures/keys'
@@ -493,6 +493,54 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     // An older file can take seconds for one letter, and a file that fails is no worse than none.
     await expect(ask(false)).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
     await expect(ask(true, async () => { throw new IndexUnavailableError() })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+  })
+
+  it('asks a file that bounds its reads beside an engine that is slow, while there is time (#41)', async () => {
+    const asked = { disk: 0, finished: 0 }
+    /** An engine that answers after `ms`, and a file that answers at once. */
+    const ask = (ms: number, options: { boundedReads?: boolean, disk?: StreetIndex['search'] } = {}) => {
+      const slow = {
+        ...index,
+        engine: 'typesense',
+        search: async (...args: Parameters<typeof index.search>) => {
+          if (ms < 0) {
+            await Bun.sleep(-ms)
+            throw new IndexTimeoutError()
+          }
+          await Bun.sleep(ms)
+          asked.finished++
+          return index.search(...args)
+        },
+      } as unknown as StreetIndex
+      const disk = options.disk ?? (async (...args: Parameters<typeof index.search>) => {
+        asked.disk++
+        return index.search(...args)
+      })
+      return suggest(
+        { q: 'rue de riv', params: { limit: 5 } },
+        { index: slow, degradedIndex: { ...index, boundedReads: options.boundedReads ?? true, search: disk } as unknown as StreetIndex, release: 'r1', attribution: () => 'Test attribution' },
+        { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 400 },
+      )
+    }
+    const quick = await ask(1)
+    expect([quick.degraded, asked.disk]).toEqual([false, 0])
+
+    // Past half of its time the file answers, marked. The engine still finishes, for the next one who asks.
+    asked.finished = 0
+    const late = await ask(350)
+    expect(late.body.results[0]!.text.toLowerCase()).toContain('rue de rivoli')
+    expect([late.degraded, asked.disk > 0, asked.finished]).toEqual([true, true, 0])
+    await Bun.sleep(300)
+    expect(asked.finished).toBeGreaterThan(0)
+
+    // A file that fails or is slower takes nothing from an engine that answers after all.
+    const failing = await ask(250, { disk: async () => { throw new IndexUnavailableError() } })
+    expect(failing.degraded).toBe(false)
+    // An older file is never asked, and an engine and a file that both fail are a busy search.
+    asked.disk = 0
+    await expect(ask(-250, { boundedReads: false })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+    expect(asked.disk).toBe(0)
+    await expect(ask(-250, { disk: async () => { throw new IndexUnavailableError() } })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
   })
 
   it('serves HTTP /v1/suggest and /v1/search with X-MapsHQ-Degraded: 1 during Tier 1 outage', async () => {
