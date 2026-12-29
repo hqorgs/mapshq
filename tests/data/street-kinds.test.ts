@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { greekKindWrittenOut, kindOnce, kindWrittenOut } from '../../app/Data/StreetKinds'
+import { bulgarianKindOnce, greekKindWrittenOut, kindOnce, kindWrittenOut } from '../../app/Data/StreetKinds'
 
 describe('the kind of a street written out', () => {
   it.each([
@@ -48,5 +48,11 @@ describe('the kind of a street written out', () => {
       .toEqual(['Rua das Vinhas', 'Allée les ombrees', 'Strada 4', 'Zone d\'Activités de Bel-Air', 'Calea Borsului'])
     for (const name of ['Village Village', 'Rua da Rua', 'Travessa da Travessa', 'Place Placette', 'Rue Rue', 'Rua R. Martins de Freitas'])
       expect(kindOnce(name)).toBe(name)
+  })
+
+  it('says a kind once in Mexico and Italy, and in Bulgaria by its register', () => {
+    expect(['Avenida Avenida Juárez', 'Calle Calle 5', 'Via Via Roma'].map(kindOnce)).toEqual(['Avenida Juárez', 'Calle 5', 'Via Roma'])
+    expect(['Улица ул. Никола Петков', 'Улица бул. Фритьоф Нансен'].map(bulgarianKindOnce)).toEqual(['Улица Никола Петков', 'Булевард Фритьоф Нансен'])
+    for (const name of ['Улица Улпия', 'Улица Булаир', 'Площад Площад']) expect(bulgarianKindOnce(name)).toBe(name)
   })
 })

@@ -34,11 +34,18 @@ export function kindWrittenOut(name: string, country: string): string {
 }
 
 /** Words a street or a place opens with, that a few registers and businesses give twice. */
-const SAID_TWICE = /^(all[ée]e|avenue|boulevard|chemin|[ée]cluse|impasse|parvis|place|quai|route|rue|sente|zone|avenida|beco|estrada|largo|praça|rua|travessa|aleea|bulevardul|calea|strada) \1 (?=\S)/iu
+const SAID_TWICE = /^(all[ée]e|avenue|boulevard|chemin|[ée]cluse|impasse|parvis|place|quai|route|rue|sente|zone|avenida|beco|estrada|largo|praça|rua|travessa|aleea|bulevardul|calea|strada|calle|callejón|cerrada|privada|via|viale|vicolo|piazza|corso) \1 (?=\S)/iu
 
 /** `Rua Rua das Vinhas` as Rua das Vinhas (#430). `Village Village` has no other word, and stays. */
 export function kindOnce(name: string): string {
   return name.replace(SAID_TWICE, (_, kind: string) => `${capital(kind)} `)
+}
+
+const BULGARIAN_KINDS: Readonly<Record<string, string>> = { ул: 'Улица', бул: 'Булевард', пл: 'Площад' }
+
+/** `Улица ул. Никола Петков` as Улица Никола Петков, and `Улица бул. Фритьоф Нансен` as Булевард Фритьоф Нансен: the short kind is the register's own. */
+export function bulgarianKindOnce(name: string): string {
+  return name.replace(/^(?:Улица|Булевард|Площад) (ул|бул|пл)\. ?(?=[\p{L}\d"„])/iu, (_, kind: string) => `${BULGARIAN_KINDS[kind.toLowerCase()]} `)
 }
 
 const GREEK_KINDS: Readonly<Record<string, string>> = { Λεωφ: 'Λεωφόρος', Πλ: 'Πλατεία', Παρ: 'Πάροδος' }
