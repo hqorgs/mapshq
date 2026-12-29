@@ -87,4 +87,16 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(joinedAsNamed(['rue', 'la', 'fayette', 'toulouse'], 'rue lafayette', 'FR')).toEqual(['rue', 'lafayette', 'toulouse'])
     expect(joinedAsNamed(['rue', 'la', 'fayette', 'paris'], 'rue la fayette', 'FR')).toBeNull()
   })
+
+  it('knows Philippine expressway acronyms, titles, and paired initials (#406)', () => {
+    expect(otherSpellings('epifanio de los santos ave quezon city', 'PH', false)[0]).toBe('edsa quezon city')
+    expect(otherSpellings('edsa quezon city', 'PH', false)[0]).toBe('epifanio de los santos ave quezon city')
+    expect(otherSpellings('j p laurel ave davao city', 'PH', false)).toContain('jp laurel ave davao city')
+    expect(otherSpellings('jose p laurel ave davao city', 'PH', false)).toContain('jp laurel ave davao city')
+    expect(otherSpellings('jp laurel ave davao city', 'PH', false)).toContain('j p laurel ave davao city')
+    expect(otherSpellings('t m kalaw st manila', 'PH', false)).toContain('tm kalaw st manila')
+    expect(joinedAsNamed(['t', 'm', 'kalaw', 'st', 'manila'], 'tm kalaw st', 'PH')).toEqual(['tm', 'kalaw', 'st', 'manila'])
+    expect(otherSpellings('engr santos st makati', 'PH', false)).toContain('engineer santos st makati')
+    expect(otherSpellings('atty cruz ave quezon city', 'PH', false)).toContain('attorney cruz ave quezon city')
+  })
 })
