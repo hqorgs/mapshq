@@ -392,14 +392,40 @@ function indexSpelling(words: readonly string[], country: string | undefined): r
   return spelled
 }
 
-/** What the names count for as a phrase of the query, 0 to 0.5 (`agreementOf`). */
-function nameAgreement(words: readonly string[], names: readonly string[], doc: { country?: string, locality?: string[] }): number {
-  if (names.some(n => nameInQuery(words, n)))
+/**
+ * Whether the last word begins a name of which a later word was typed before:
+ * `pärnu maante tallinn` is not Tallinna maantee being typed in Pärnu, since
+ * its `maantee` is not still to come.
+ */
+function restTypedBefore(words: readonly string[], name: string, country: string | undefined): boolean {
+  const parts = name.split(' ')
+  const last = words.at(-1)
+  if (!last || parts.length < 2 || phraseInQuery(words, name, parts.length))
+    return false
+  const links = linkWordsOf((country ? profileFor(country)?.languages : undefined) ?? [])
+  return parts.some((part, at) => {
+    const before = words.length - 1 - at
+    if (before < 0 || part === last || !part.startsWith(last) || !parts.slice(0, at).every((other, i) => words[before + i] === other))
+      return false
+    return parts.slice(at + 1).some(rest => !links.has(rest) && words.slice(0, before).some(word => word === rest
+      || (word.length >= MIN_MISSPELLED && rest.length >= MIN_MISSPELLED && editDistance(word, rest, 1) === 1)))
+  })
+}
+
+/**
+ * What the names count for as a phrase of the query, 0 to 0.5 (`agreementOf`).
+ * With `onlyWhole`, none of them is still being typed or lacks a word, since
+ * the query has that word elsewhere (`restTypedBefore`).
+ */
+function nameAgreement(words: readonly string[], names: readonly string[], doc: { country?: string, locality?: string[] }, onlyWhole: boolean): number {
+  if (names.some(n => nameInQuery(words, n) && (!onlyWhole || phraseInQuery(words, n, n.split(' ').length))))
     return 0.5
   if (!doc.country)
     return 0
   if (names.some(n => linkWordsLeftOut(words, n, doc.country!)))
     return 0.5
+  if (onlyWhole)
+    return 0
   return names.some(n => typeLeftOut(words, n, doc.country!) || firstNameLeftOut(words, n, doc.country!, doc.locality ?? [])) ? PART_LEFT_OUT : 0
 }
 /**
@@ -482,12 +508,13 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   }
   else {
     const indexed = indexSpelling(words, doc.country)
-    score = Math.max(nameAgreement(words, names, doc), nameAgreement(indexed, names, doc))
+    const onlyWhole = names.some(n => restTypedBefore(words, n, doc.country) || restTypedBefore(indexed, n, doc.country))
+    score = Math.max(nameAgreement(words, names, doc, onlyWhole), nameAgreement(indexed, names, doc, onlyWhole))
     if (score === 0) {
       for (const name of names) {
         const spelled = spelledAs(indexed, name)
         if (spelled)
-          score = Math.max(score, MISSPELLED * nameAgreement(spelled, [name], doc))
+          score = Math.max(score, MISSPELLED * nameAgreement(spelled, [name], doc, onlyWhole))
       }
     }
     // `gl kongevej` names Gammel Kongevej as much as the word written out does (#333),
@@ -496,10 +523,10 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
       for (const name of names) {
         for (const spelled of [spelledAsNamed(indexed, name, doc.country), joinedAsNamed(indexed, name, doc.country)]) {
           if (spelled)
-            score = Math.max(score, nameAgreement(spelled, [name], doc))
+            score = Math.max(score, nameAgreement(spelled, [name], doc, onlyWhole))
         }
         for (const other of firstNamesAsNamed(indexed, name, doc.country))
-          score = Math.max(score, nameAgreement(other, [name], doc))
+          score = Math.max(score, nameAgreement(other, [name], doc, onlyWhole))
       }
     }
   }
@@ -529,6 +556,28 @@ const WHOLE_NAME = 0.95
 function isWholeName(words: readonly string[], names: readonly string[], doc: { country?: string, kind?: StreetHit['document']['kind'] }): boolean {
   return doc.kind !== 'place' && words.length > 1 && (names.includes(words.join(' ')) || names.includes(indexSpelling(words, doc.country).join(' ')))
 }
+
+/**
+ * Whether all of the query is a street's name, its last word still begun or not:
+ * `rue de clich` is Rue de Clichy in Paris before Rue de Paris in Clichy, and
+ * `oxford stre` Oxford Street before Oxford Avenue in St Albans. More than one
+ * word, since one may as well begin a town.
+ */
+function beginsName(addressed: readonly string[], doc: StreetHit['document']): boolean {
+  if (addressed.length < 2)
+    return false
+  const last = addressed.at(-1)!
+  const mayGoOn = last.length >= MIN_BEGUN && !/\d/.test(last)
+  const indexed = indexSpelling(addressed, doc.country)
+  // Not one that goes on after a whole word: `oxford street` is no more Oxford Street North than before.
+  return allNames(doc).some(name => [addressed, indexed].some((typed) => {
+    const text = typed.join(' ')
+    return name === text || (mayGoOn && name.startsWith(text) && name[text.length] !== ' ')
+  }))
+}
+
+/** Fewer letters begin too many names, and may be a region (`via roma mi`). */
+const MIN_BEGUN = 4
 
 /**
  * Whether a street's name, its towns and its region are all the query says,
@@ -1023,10 +1072,11 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
     const beforeRegion = isPlace && isTop(doc)
-    const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
+    const begun = !isPlace && hasQuery && beginsName(addressed, doc)
+    const agrees = hasQuery ? Math.max(agreementOf(wordsFor(c.hypothesis), doc), begun ? WHOLE_NAME : 0) : 0
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
-    if (isPlace ? isAllOfPlace(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+    if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(c.hit) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
@@ -1080,8 +1130,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isTop(doc)
-      const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
-      if (isPlace ? isAllOfPlace(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+      const begun = !isPlace && hasQuery && beginsName(addressed, doc)
+      const agrees = hasQuery ? Math.max(agreementOf(wordsFor(entry.hypothesis), doc), begun ? WHOLE_NAME : 0) : 0
+      if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(entry.hit) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)

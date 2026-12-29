@@ -47,6 +47,8 @@ function sessionSegment(value: string): string {
 export const settingsApi = {
   /** The current team, the member's role and permissions, and every team they are in. */
   teamContext: (): SettingsRequest => ({ method: 'GET', path: '/api/team' }),
+  /** Create a new team (`POST /api/teams`), assign the caller as owner, and pin it in `active_team`. */
+  createTeam: (name: string): SettingsRequest => ({ method: 'POST', path: '/api/teams', body: { name } }),
   /** Name, default project, early usage warnings, the two-factor rule and the projects. */
   teamSettings: (): SettingsRequest => ({ method: 'GET', path: '/api/team/settings' }),
   updateTeamSettings: (changes: { default_project?: string | null, usage_warnings?: boolean }): SettingsRequest => ({ method: 'PATCH', path: '/api/team/settings', body: { ...changes } }),

@@ -112,6 +112,30 @@ describe('one street with and without its small words (#418)', () => {
     expect(streets).toEqual([{ street_fold: 'rua amoreiras', numbers: ['1', '3', '5', '7'] }, { street_fold: 'rua da amoreiras', numbers: ['1'] }])
   })
 
+  it('keeps the name of a villa or a house that is there twice (#435)', async () => {
+    const rows: Array<[string, string, string | null, number, number]> = [
+      ['a1', 'Rua José Régio', '148', 38.72992, -8.96812],
+      // The street without a number, and the villa 64 m from it.
+      ['a2', 'Rua José Régio', null, 38.73122, -8.96902],
+      ['a3', 'Rua José Régio Casa da Courela', null, 38.73065, -8.96858],
+      // The same row again is still one.
+      ['a4', 'Rua José Régio Casa da Courela', null, 38.73065, -8.96858],
+      // One house under both names: once, and it keeps the other name.
+      ['b1', 'Rua Mina', '3', 38.73500, -8.96900],
+      ['b2', 'Rua da Mina', '3', 38.73501, -8.96900],
+    ]
+    const dir = join(root, 'villa')
+    const stage = join(dir, 'stage', 'country=PT')
+    mkdirSync(stage, { recursive: true })
+    const values = rows.map(([id, street, number, lat, lon]) =>
+      `('reg-pt', ${lit(id)}, 'PT', NULL::VARCHAR, NULL::VARCHAR, 'São Francisco', NULL::VARCHAR, '2890-314', ${lit(street)}, ${number ? lit(number) : 'NULL::VARCHAR'}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'rooftop', false, NULL::VARCHAR)`).join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
+    const { report } = await conflateCountry({ buildDir: dir, country: 'PT', sources: sourceTable([{ slug: 'reg-pt', provider: 'national' }]) })
+    expect(report).toMatchObject({ rowsIn: 6, addresses: 2, streets: 2, duplicatesRemoved: 2 })
+    const names = await Array.fromAsync(duckdbRows<{ names: string[] }>(`SELECT list_sort(list_distinct(list(street) || list(street_alt) FILTER (WHERE street_alt IS NOT NULL))) AS names FROM read_parquet('${conflatedFile(dir, 'PT')}') WHERE NOT duplicate GROUP BY street_fold ORDER BY 1`))
+    expect(names.map(row => row.names)).toEqual([['Rua José Régio', 'Rua José Régio Casa da Courela'], ['Rua Mina', 'Rua da Mina']])
+  })
+
   it('is found by either name', () => {
     const at = { lat: 39.2339, lon: -9.0655, min_lat: 39.2338, min_lon: -9.0655, max_lat: 39.2341, max_lon: -9.0655 }
     const doc = toDocument({ id: '1', country: 'PT', street: 'Rua Amoreiras', spellings: ['Rua Amoreiras', 'Rua das Amoreiras'], locality: 'Lamas', region: null, postcode: '2550-368', localities: ['Lamas'], postal_cities: null, districts: null, regions: null, postcodes: ['2550-368'], n_addr: 4, locality_addresses: 5, source: 'reg-pt', ...at })

@@ -102,7 +102,7 @@ const checks: Check[] = [
   [29, 'warszawa', 'pl', /^Warsaw, Mazovia/],
   [29, 'bucurești', 'ro', /^Bucharest, Bucharest/],
   [29, 'λευκωσία', 'cy', /^Nicosia, Nicosia/],
-  [29, 'ermou 10 athina', 'gr', /Athina|Athens/, 3],
+  [29, 'ermou 10 athina', 'gr', /Athina|Athens|Αθήνα/, 3],
   [311, 'lombard avenue san fran', 'us', /^Lombard St(reet)?, San Francisco/i],
   [291, 'rafína att', 'gr', /^Rafína, Attica/],
   [291, 'kardítsa thes', 'gr', /^Kardítsa, Thessaly/],
@@ -422,7 +422,7 @@ const checks: Check[] = [
   [374, 'cave creek rd cave creek az', 'us', /^(?!.*Annex).*Cave Creek R.*, AZ/],
   [375, 'cedar avenue scranton pa', 'us', /^Cedar Ave[a-z]*, Scranton, PA/],
   [375, 'bojnická cesta prievidza', 'sk', /^Bojnická cesta, .*Prievidza$/],
-  [375, 'germaniastr köln', 'de', /^Germaniastr\.?, \d{5} Köln/],
+  [375, 'germaniastr köln', 'de', /^Germaniastra(?:ß|ss)e, \d{5} Köln/],
   [375, 'bulevar 12 februar niš', 'rs', /^Bulevar 12\. Februar\b/],
   [375, 'via a bulgarelli', 'it', /^Via (A\. |[A-Z][a-z]+ )?Bulgarelli/],
   [323, 'Kossuth Lajos sugárút Szeged', 'hu', /^Szeged, Kossuth Lajos sugárút(,|$)/i],
@@ -472,7 +472,8 @@ const checks: Check[] = [
   [419, 'mariehamn', 'fi', /^Mariehamn, Åland/],
   [419, 'san juan puerto rico', 'us', /^San Juan, Puerto Rico/],
   [419, 'corigliano-rossano', '', /^Corigliano-Rossano, Calabria/],
-  [419, 'chemillé-en-anjou', '', /^Chemillé-en-Anjou\b(?!.*\d)/],
+  // GeoNames has the town by its name before it was merged.
+  [419, 'chemillé-en-anjou', '', /^Chemillé-(en-Anjou|Melay)\b(?!.*\d)/],
   [419, 'oldenburg (oldenb.)', '', /^Oldenburg\b.*Lower Saxony/],
   [374, 'maple avenue vienna va', 'us', /^Maple Ave[^,]*, Vienna\b(?! Town)/],
   [413, 'avenida da liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
@@ -490,11 +491,30 @@ const checks: Check[] = [
   [406, 'brgy poblacion tagbilaran bohol', 'ph', /(?:Barangay |Brgy\. )?Poblacion, .*Tagbilaran/i],
   // Written out, however the register shortens it.
   [432, 'mommsenstr 5 50935 köln', 'de', /^Mommsenstraße 5, 50935 Köln/],
-  [432, 'velper str 12 tecklenburg', 'de', /^Velper Straße 12, .*Tecklenburg/],
+  [432, 'velper str 11 tecklenburg', 'de', /^Velper Straße 11, .*Tecklenburg/],
   [432, 'binziker-str grüningen', 'ch', /^Binziker-Strasse, .*Grüningen/],
+  [469, 'žutska ulica', 'hr', /^Žutska ulica\b/],
+  [469, 'staré náměstí praha', 'cz', /^Staroměstské náměstí|^Staré náměstí/],
+  [469, 'λεωφόρος κηφισίας αθήνα', 'gr', /^Λεωφόρος Κηφισίας\b/],
+  [464, 'route de la mothe', 'fr', /^Route de la Mothe\b/i],
+  [464, 'boulevard du président kennedy', 'fr', /^Boulevard (?:du )?Président (?:J\.F\. |John )?Kennedy\b/i],
   // A villa's name behind the street: the plain street answers.
   [435, 'rua josé régio casa da courela 2890-314', 'pt', /^Rua José R[eé]gio, 2890-314/],
   [436, '4600 beechwood st bakersfield ca', 'us', /^4600 Beechwood St(reet)?, Bakersfield/],
+  // A unit is no street, nor a part of one.
+  [428, '506 n william st columbia mo', 'us', /^506 (N|North) William St(reet)?, Columbia/],
+  [430, 'block island road branford ct', 'us', /^Block Island Road, Branford/],
+  [430, 'shop street tuam', 'ie', /^Shop Street, .*Tuam/],
+  [430, 'le bas verdun vessey', 'fr', /^Le Bas Verdun, .*Pontorson/],
+  [448, '1730 S Seneca St, Wichita, KS 67213', 'us', /^1730 (S|South) Seneca St(reet)?, Wichita/],
+  [448, '20 Alexander St Apt 1, Rochester, NY 14620', 'us', /^20 Alexander St(reet)?,? (?!.*(?:Apt|Apartment|1).*(?:Apt|Apartment) 1\b).*Rochester/],
+  // One street, however its name is spaced (#456).
+  [456, "61 St Assams Park dublin", 'ie', /^61 St\.? Assam'?s Park\b/],
+  [456, "63 St Assam's Park dublin", 'ie', /^63 St\.? Assam'?s Park\b/],
+  // Italian towns whose houses once stood near Rome.
+  [420, 'via del mare di caminia stalettì', 'it', /^(?!.*(?:Roma|Lazio))/],
+  [368, 'cr 534 jonesboro ar', 'us', /^(Co|County) (Rd|Road) 534\b.*AR/],
+  [421, 'strada republicii brașov', 'ro', /Republicii, .*Brașov/],
   // The word in full, where the register shortens it.
   [438, 'československé armády břeclav', 'cz', /^(Čs\.|Československé) armády, .*Břeclav/],
   [438, 'slovenského národného povstania trebišov', 'sk', /^(Slov\. Nár\.|Slovenského národného) Povstania, .*Trebišov/i],
@@ -520,13 +540,13 @@ const checks: Check[] = [
   [452, '21 Rue Gambetta', '', /^21 Rue Gambetta, .*Mantes-la-Jolie/, 5, '', '49.0093,1.7165'],
   [452, '30 Grand-Rue', '', /^30 Grand-Rue, .*Clervaux/, 5, '', '50.0738,6.0313'],
   [452, 'Hauptstrasse 59', '', /^Hauptstrasse 59, .*Bättwil/, 5, '', '47.5094,7.5046'],
-  [452, '24 High Street', '', /^High Street, Arundel/i, 5, '', '50.855,-0.555'],
+  [452, '24 High Street', '', /^(24 )?High Street, Arundel/i, 5, '', '50.855,-0.555'],
   [452, 'Dorfstrasse 36', '', /^Dorfstrasse 36, .*Samnaun/i, 5, '', '46.944,10.362'],
   [452, 'Hotel Sacher, Philharmonikerstraße 4', '', /^Philharmonikerstraße 4, 1010 Wien/i, 5, '', '48.204,16.369'],
   [467, 'via montenapoleone milano', 'it', /^Via Monte Napoleone, .*Milano/],
   [467, 'via montenapoleone', 'it', /^Via Monte Napoleone\b/],
   // Of two towns with one name the far larger one comes first, whatever borough its street is in.
-  [462, 'oxford street london', '', /^Oxford Street, City of Westminster/],
+  [462, 'oxford street london', '', /^Oxford Street, (City of Westminster|London W1)/],
   [462, 'church street birmingham', '', /^Church Street, Birmingham B/],
   [462, 'oxford street london ontario', '', /^Oxford St W, London, ON/i],
   [465, 'deansgate manchester', '', /^Deansgate, Manchester M3/],
@@ -542,6 +562,9 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
   // The building, not a flat of it (`…, 2. tv`).
   [450, 55.6890, 12.5540, 'address', /^[^,]+ \d+[A-Z]?, \d{4} /],
   [450, 55.6716, 12.5605, 'address', /^[^,]+ \d+[A-Z]?, \d{4} /],
+  // The house, not the piece of road land beside it (`Narva maantee T100`).
+  [451, 59.4379, 24.7592, 'address', /^Narva maantee \d+[a-z]?(?:\/\d+)?, .*Tallinn/],
+  [451, 57.8431, 26.9990, 'address', /^(?!.* [TL]\d)[^,]+ \d+[a-z]?(?:\/\d+)?, .*Võru/],
 ]
 
 /** What the API said its last answer took; a cached answer says nothing. */

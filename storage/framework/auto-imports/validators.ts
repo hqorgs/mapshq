@@ -5,7 +5,13 @@
 // validator modules eagerly at runtime.
 export const validators = {
   'CurrencyCode': '@stacksjs/defaults/app/Validators/CurrencyCode.ts',
+  'Domain': '@stacksjs/defaults/app/Validators/Domain.ts',
+  'E164Phone': '@stacksjs/defaults/app/Validators/E164Phone.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'Handle': '@stacksjs/defaults/app/Validators/Handle.ts',
+  'HexColor': '@stacksjs/defaults/app/Validators/HexColor.ts',
+  'IpAddress': '@stacksjs/defaults/app/Validators/IpAddress.ts',
+  'IsoDate': '@stacksjs/defaults/app/Validators/IsoDate.ts',
   'MinorUnits': '@stacksjs/defaults/app/Validators/MinorUnits.ts',
   'ReleaseId': '../../../app/Validators/ReleaseId.ts',
   'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
@@ -19,7 +25,13 @@ export const validators = {
 
 export interface ValidatorTypeMap {
   'CurrencyCode': typeof import('@stacksjs/defaults/app/Validators/CurrencyCode.ts')['default']
+  'Domain': typeof import('@stacksjs/defaults/app/Validators/Domain.ts')['default']
+  'E164Phone': typeof import('@stacksjs/defaults/app/Validators/E164Phone.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'Handle': typeof import('@stacksjs/defaults/app/Validators/Handle.ts')['default']
+  'HexColor': typeof import('@stacksjs/defaults/app/Validators/HexColor.ts')['default']
+  'IpAddress': typeof import('@stacksjs/defaults/app/Validators/IpAddress.ts')['default']
+  'IsoDate': typeof import('@stacksjs/defaults/app/Validators/IsoDate.ts')['default']
   'MinorUnits': typeof import('@stacksjs/defaults/app/Validators/MinorUnits.ts')['default']
   'ReleaseId': typeof import('../../../app/Validators/ReleaseId.ts')['default']
   'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']

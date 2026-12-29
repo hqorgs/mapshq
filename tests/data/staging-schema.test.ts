@@ -553,6 +553,11 @@ describe('staging schema (#21)', () => {
       ['AVENIDA AV.VILLA DEL CARBÓN', '1', 'AVENIDA VILLA DEL CARBÓN', '1'],
       ['CALLEJÓN CALLEJON FELIPA GARCIA', '1', 'CALLEJÓN FELIPA GARCIA', '1'],
       ['CALLE C. 102', '1', 'CALLE 102', '1'],
+      // February in full, and no other word that begins so (#438).
+      ['CALLE 5 DE FEB.', '1', 'CALLE 5 DE FEBRERO', '1'],
+      ['AVENIDA 5 DE FEB NORTE', '1', 'AVENIDA 5 DE FEBRERO NORTE', '1'],
+      ['CALLE 5 DE FEBRERO', '1', 'CALLE 5 DE FEBRERO', '1'],
+      ['CALLE FEB', '1', 'CALLE FEB', '1'],
       // What the street really is, and the register's name for search.
       ['CALLE AVENIDA MORELOS', '1', 'AVENIDA MORELOS', '1', 'CALLE AVENIDA MORELOS'],
       ['CALLE BLVD. UNIVERSITARIO', '1', 'BOULEVARD UNIVERSITARIO', '1', 'CALLE BLVD. UNIVERSITARIO'],

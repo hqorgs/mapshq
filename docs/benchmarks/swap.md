@@ -176,7 +176,7 @@ too. The setting is not in production yet, as it takes a restart of the engine.
 | Run | With | `maps:publish` | Written | Minutes at the disk's limit | Failed in the publish | p95 (ms) | p99 (ms) | Failed in the rollback |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | 20261229t070817z | nothing new | 44.6 min | 269 GB | 22.1 | 20 of 53,569 | 311 | 619 | 2 of 3,551 |
-| 20261229t091303z | the buffer | 36.1 min | 97 GB | | 16 of 43,330 | 175 | 523 | 4 of 3,561 |
+| 20261229t091303z | the buffer | 36.1 min | 97 GB | 4.6 | 16 of 43,330 | 175 | 523 | 4 of 3,561 |
 | 20261229t091445z | the buffer, and files checked gently | 34.9 min | 96 GB | 4.4 | 22 of 41,828 | 163 | 479 | 0 of 3,531 |
 | 20261229t103315z | both, and no search on disk that nobody waits for | 35.4 min | 97 GB | 4.6 | 17 of 42,463 | 169 | 512 | 0 of 3,661 |
 

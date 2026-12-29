@@ -291,7 +291,7 @@ WITH source AS (
   FROM unlettered
 ), mexican AS (
   SELECT *, CASE WHEN country = 'MX'
-    THEN str_split(regexp_replace(regexp_replace(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '^(\S+ \p{L}{1,4}\.)(\p{L}{2})', '\1 \2'), '\s+', ' ', 'g'), ' ') END AS mx
+    THEN str_split(regexp_replace(regexp_replace(regexp_replace(regexp_replace(trim(street), '^(OTRO|SIN REFERENCIA) ', '', 'i'), '^(\S+ \p{L}{1,4}\.)(\p{L}{2})', '\1 \2'), '(\d DE )FEB\.?( |$)', '\1FEBRERO\2', 'i'), '\s+', ' ', 'g'), ' ') END AS mx
   FROM in_words
 ), mexican_type AS (
   SELECT *, CASE WHEN len(mx) > 2 THEN coalesce(MAP {'C.': 'CALLE', 'AV': 'AVENIDA', 'AV.': 'AVENIDA', 'AVE': 'AVENIDA', 'AVE.': 'AVENIDA', 'BLVD': 'BOULEVARD', 'BLVD.': 'BOULEVARD', 'CALZ': 'CALZADA', 'CALZ.': 'CALZADA',
