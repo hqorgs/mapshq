@@ -132,7 +132,7 @@ describe('one street with and without its small words (#418)', () => {
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
     const { report } = await conflateCountry({ buildDir: dir, country: 'PT', sources: sourceTable([{ slug: 'reg-pt', provider: 'national' }]) })
     expect(report).toMatchObject({ rowsIn: 6, addresses: 2, streets: 2, duplicatesRemoved: 2 })
-    const names = await Array.fromAsync(duckdbRows<{ names: string[] }>(`SELECT list_sort(list_distinct(list(street) || list(street_alt) FILTER (WHERE street_alt IS NOT NULL))) AS names FROM read_parquet('${conflatedFile(dir, 'PT')}') WHERE NOT duplicate GROUP BY street_fold ORDER BY 1`))
+    const names = await Array.fromAsync(duckdbRows<{ names: string[] }>(`SELECT list_sort(list_distinct(list_concat(list(street), list(street_alt) FILTER (WHERE street_alt IS NOT NULL)))) AS names FROM read_parquet('${conflatedFile(dir, 'PT')}') WHERE NOT duplicate GROUP BY street_fold ORDER BY 1`))
     expect(names.map(row => row.names)).toEqual([['Rua José Régio', 'Rua José Régio Casa da Courela'], ['Rua Mina', 'Rua da Mina']])
   })
 

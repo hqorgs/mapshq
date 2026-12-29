@@ -390,12 +390,76 @@ class AlikeSearch {
   }
 }
 
+/** What Navarre's register wrote between the two names of a street: `calle karrika rochapea arrotxapea` (#418). */
+const BASQUE_KIND = /(?:^| )(?:karrika|kalea?|kalexka|zeharkalea|etorbidea|errepidea|ibilbidea|parkea|pasealekua|enparantza|plaza)(?: |$)/
+
+/** Not the ones of one letter: `calle a` and `calle e` of an estate are two streets. */
+const SPANISH_SMALL_WORDS = new Set(['as', 'da', 'das', 'de', 'del', 'do', 'dos', 'el', 'els', 'la', 'las', 'les', 'los', 'os'])
+
+/** Spain's `cabuea es` for `cabuenes`: an ñ in the wrong encoding, folded, is an `a` and a space before a vowel. At most two. */
+function withEnye(name: string): string[] {
+  const at = [...name.matchAll(/a (?=[aeiou])/g)].map(match => match.index).slice(0, 4)
+  const put = (text: string, index: number): string => `${text.slice(0, index)}n${text.slice(index + 2)}`
+  // The later one first, so the place of the other stays what it was.
+  return at.flatMap((first, i) => [put(name, first), ...at.slice(i + 1).map(second => put(put(name, second), first))])
+}
+
+/**
+ * What a name of an older release may be in the words of today, where a register
+ * or our reading of it wrote more than the street, or something else (#418):
+ *
+ * - Spain: the parish behind a hamlet (`lugar chao o pq dornas`), `puerto 8437`
+ *   for the Balearic `carrer 8437`, a kind in two words, an ñ read wrongly.
+ * - Germany: the houses a part of a street has (`hamel str 22 68`), and Cologne's `wss`.
+ * - France: the postcode and town once more (`rue pasteur 50170 pontorson`).
+ * - Belgium: the district of Charleroi or Kruisem.
+ */
+function formerReadings(name: string, country: string): string[] {
+  const readings: string[] = []
+  switch (country) {
+    case 'ES':
+      readings.push(
+        name.replace(/ pq (?=.)/, ' '),
+        name.replace(/^puerto (?=.)/, 'calle '),
+        name.replace(/^(?:(calleja) cjon|(pasaje) pasadizo|(rincon) rinconada) (?=.)/, '$1$2$3 '),
+        name.replace(/^diseminados (?=diseminado$)/, ''),
+        ...withEnye(name),
+      )
+      break
+    case 'DE':
+      // `strasse 5` is that street's name.
+      readings.push(name.replace(/^((?!(?:str|strasse|weg|platz|pl|gasse|allee|haus|block) \d)\S.{3,}?)(?: hs nr)?(?: \d{1,3}[a-z]?)+$/, '$1'), name.replace(/ wss$/, ''))
+      break
+    case 'FR':
+      readings.push(name.replace(/(?<=\S \S.*) \d{5} \D+$/, ''))
+      break
+    case 'BE':
+      readings.push(name.replace(/(?<=\S \S.*) (?:rte|kru)$/, ''))
+      break
+  }
+  return readings.filter(reading => reading !== name)
+}
+
+/** One key for `laferte` and `la ferte`, `kiers bridge` and `kier s bridge`; none for a short name or one with a number. */
+const joined = (name: string): string[] => name.length >= 7 && name.includes(' ') && !/\d/.test(name) ? [`=${name.replaceAll(' ', '')}`] : /^[a-z]{7,}$/.test(name) ? [`=${name}`] : []
+
+/** One key for `calle torre` and `calle de la torre`, in the two countries whose registers leave the small words out. */
+function withoutSmallWords(name: string, country: string): string[] {
+  if (country !== 'ES' && country !== 'PT')
+    return []
+  const words = name.split(' ').filter(word => !SPANISH_SMALL_WORDS.has(word))
+  return words.length > 1 ? [`~${bagOf(words)}`] : []
+}
+
+/** A way to say a dropped street's name. `whole`: it leaves nothing of the name out, so the place needs no more proof. */
+interface Key { bag: string, whole: boolean }
+
 /**
  * Finds the streets `SuccessorSearch` did not: those a source used to write in
  * another way. Its keys are many, so it is only told of the streets left over.
  */
 class RewordedSearch {
-  private readonly dropped: Array<{ doc: Dropped, bags: string[] }> = []
+  private readonly dropped: Array<{ doc: Dropped, keys: Key[] }> = []
   private readonly bags = new Set<string>()
   private readonly byPlace = new Map<string, Array<{ id: string, box: Box }>>()
   private readonly alike = new AlikeSearch()
@@ -404,12 +468,15 @@ class RewordedSearch {
     this.alike.drop(doc)
     const [country, name] = doc.names[0]!.split('\u0000') as [string, string]
     const words = name.split(' ')
-    const bags = words.slice(0, MAX_LEADING_WORDS + 1).map((_, leading) => `${country}\u0000${bagOf(words.slice(leading))}`)
-    for (const bag of bags) {
+    const keys = [
+      ...[name, ...formerReadings(name, country)].flatMap(reading => [bagOf(reading.split(' ')), ...joined(reading), ...withoutSmallWords(reading, country)]).map(bag => ({ bag, whole: true })),
+      ...words.slice(1, MAX_LEADING_WORDS + 1).map((_, leading) => ({ bag: bagOf(words.slice(leading + 1)), whole: false })),
+    ].map(({ bag, whole }) => ({ bag: `${country}\u0000${bag}`, whole }))
+    for (const { bag } of keys) {
       this.bags.add(bag)
       this.byPlace.set(this.placeKey(bag, cellOf(doc.location.lng), cellOf(doc.location.lat)), [])
     }
-    this.dropped.push({ doc, bags })
+    this.dropped.push({ doc, keys })
   }
 
   get size(): number {
@@ -425,7 +492,12 @@ class RewordedSearch {
       return
     this.alike.offer(doc, box, [west, south, east, north])
     const country = doc.country.toUpperCase()
-    const bags = [...new Set([doc.name, ...doc.name_alt ?? []].map(name => `${country}\u0000${bagOf(foldText(name).split(' '))}`))].filter(bag => this.bags.has(bag))
+    const names = [doc.name, ...doc.name_alt ?? []].map(foldText)
+    const said = names.flatMap(name => [bagOf(name.split(' ')), ...joined(name), ...withoutSmallWords(name, country)])
+    // The Spanish name and the Basque one beside it are the two of one old name.
+    if (country === 'ES')
+      said.push(...names.slice(1).filter(name => BASQUE_KIND.test(name)).map(name => bagOf(`${names[0]} ${name}`.split(' '))))
+    const bags = [...new Set(said.map(bag => `${country}\u0000${bag}`))].filter(bag => this.bags.has(bag))
     for (const bag of bags) {
       for (let x = west; x <= east; x++) {
         for (let y = south; y <= north; y++)
@@ -435,18 +507,18 @@ class RewordedSearch {
   }
 
   * results(): Generator<{ doc: Dropped, successor: string | null }> {
-    for (const { doc, bags } of this.dropped)
-      yield { doc, successor: this.find(doc, bags) ?? this.alike.find(doc.id) }
+    for (const { doc, keys } of this.dropped)
+      yield { doc, successor: this.find(doc, keys) ?? this.alike.find(doc.id) }
   }
 
   /** The fewest words left out first, then the most ground in common. */
-  private find(doc: Dropped, bags: readonly string[]): string | null {
-    for (const [leading, bag] of bags.entries()) {
+  private find(doc: Dropped, keys: readonly Key[]): string | null {
+    for (const { bag, whole } of keys) {
       const found = (this.byPlace.get(this.placeKey(bag, cellOf(doc.location.lng), cellOf(doc.location.lat))) ?? [])
         .filter(({ box }) => contains(box, doc.location))
         .map(({ id, box }) => ({ id, shared: overlap(box, doc.box) }))
         // Fewer words say less, so the street must also be where the old one was.
-        .filter(({ shared }) => leading === 0 || shared >= RENAMED_OVERLAP)
+        .filter(({ shared }) => whole || shared >= RENAMED_OVERLAP)
         .sort((a, b) => b.shared - a.shared || (a.id < b.id ? -1 : 1))
       if (found[0])
         return found[0].id
