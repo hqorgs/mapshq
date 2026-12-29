@@ -24,6 +24,9 @@ import { IndexTimeoutError, IndexUnavailableError } from './StreetIndex'
 
 type Call = PrefixWorkerRequest extends infer R ? R extends { req: number } ? Omit<R, 'req' | 'deadline'> : never : never
 
+/** The part of a call's time its worker may use: what it has found by then still has to be read and sent before the caller leaves. */
+const WORKER_SHARE = 0.85
+
 interface Waiting { resolve: (value: unknown) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }
 
 /** One worker with a handle of its own on the file, and the calls it has not answered yet. */
@@ -41,7 +44,7 @@ class Lane {
       this.waiting.delete(event.data.req)
       clearTimeout(waiting.timer)
       if (event.data.type === 'ok') waiting.resolve(event.data.value)
-      else waiting.reject(event.data.unavailable ? new IndexUnavailableError(event.data.message) : new Error(event.data.message))
+      else waiting.reject(new (event.data.unavailable ? IndexUnavailableError : event.data.late ? IndexTimeoutError : Error)(event.data.message))
     }
     this.worker.onerror = event => this.fail(event.message || 'worker error')
     this.worker.addEventListener('close', () => this.fail('worker exited'))
@@ -74,7 +77,7 @@ class Lane {
         reject(new IndexTimeoutError(`The degraded prefix index did not answer within ${timeoutMs} ms`))
       }, timeoutMs > 0 ? timeoutMs : 2 ** 31 - 1)
       this.waiting.set(req, { resolve: resolve as (value: unknown) => void, reject, timer })
-      this.worker.postMessage({ ...message, req, ...(timeoutMs > 0 ? { deadline: Date.now() + timeoutMs } : {}) } as PrefixWorkerRequest)
+      this.worker.postMessage({ ...message, req, ...(timeoutMs > 0 ? { deadline: Date.now() + timeoutMs * WORKER_SHARE } : {}) } as PrefixWorkerRequest)
     })
   }
 

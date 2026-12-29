@@ -390,13 +390,51 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     }
   })
 
-  it('stops a search that is not done when its caller stops waiting (#41)', async () => {
+  it('answers with what it found when its time is up (#41)', async () => {
     const own = SqlitePrefixStreetIndex.open(dbPath, 'r1')
-    // Two searches fit before the time is up, and a third would not be read by anybody.
     let now = 1_000
     const clock = spyOn(Date, 'now').mockImplementation(() => now++)
     try {
-      await expect(own.search(Array.from({ length: 50 }, () => ({ text: 'rue' })), { deadline: 1_002 })).rejects.toThrow(IndexTimeoutError)
+      let partial = 0
+      const lists = await own.search(Array.from({ length: 50 }, () => ({ text: 'rue' })), { deadline: 1_004, onPartial: () => { partial++ } })
+      expect(now).toBeLessThan(1_010)
+      expect(partial).toBe(1)
+      expect(lists).toHaveLength(50)
+      expect(lists[0]!.length).toBeGreaterThan(0)
+      expect(lists.at(-1)).toEqual([])
+      // The next search has a deadline of its own, or none.
+      now = 1_000_000
+      partial = 0
+      expect((await own.search([{ text: 'rue' }, { text: 'rue' }], { onPartial: () => { partial++ } })).every(hits => hits.length > 0)).toBe(true)
+      expect(partial).toBe(0)
+    }
+    finally {
+      clock.mockRestore()
+      own.close()
+    }
+  })
+
+  it('tells a worker that ran out of time from one that failed (#41)', async () => {
+    const late = new WorkerPrefixStreetIndex(dbPath, 'r1', 1000)
+    try {
+      expect((await late.health()).ok).toBe(true)
+      // Misses all the way, so there is nothing to hand over when the time is up.
+      const letters = (i: number): string => i.toString(36).replace(/\d/g, digit => 'abcdefghij'[Number(digit)]!)
+      const failure = await late.search(Array.from({ length: 50_000 }, (_, i) => ({ text: `zzqx${letters(i)} wwvk${letters(i)}` }))).catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(IndexTimeoutError)
+      expect((failure as Error).message).toBe('The degraded prefix index ran out of time')
+    }
+    finally {
+      late.close()
+    }
+  })
+
+  it('stops a search that is not done and has found nothing when its time is up (#41)', async () => {
+    const own = SqlitePrefixStreetIndex.open(dbPath, 'r1')
+    let now = 1_000
+    const clock = spyOn(Date, 'now').mockImplementation(() => now++)
+    try {
+      await expect(own.search(Array.from({ length: 50 }, () => ({ text: 'rue' })), { deadline: 999 })).rejects.toThrow(IndexTimeoutError)
       expect(now).toBeLessThan(1_010)
       // The next search has a deadline of its own, or none.
       expect((await own.search([{ text: 'rue' }]))[0]!.length).toBeGreaterThan(0)

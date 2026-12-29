@@ -10,7 +10,7 @@ import { SqlitePrefixStreetIndex } from './SqlitePrefixStreetIndex'
 
 declare const self: Worker
 
-/** `deadline` (epoch ms) is when the caller stops waiting: a lookup still queued then is not run, and a search still running stops. */
+/** `deadline` (epoch ms) is just before the caller stops waiting: a lookup still queued then is not run, and a search still running answers with what it has. */
 export type PrefixWorkerRequest = { deadline?: number } & (
   | { type: 'open', req: number, file: string, release: string }
   | { type: 'search', req: number, hypotheses: StreetHypothesis[], explain?: boolean }
@@ -26,7 +26,7 @@ export interface PrefixWorkerOpened { boundedReads: boolean }
 
 export type PrefixWorkerReply =
   | { type: 'ok', req: number, value: unknown }
-  | { type: 'error', req: number, message: string, unavailable: boolean }
+  | { type: 'error', req: number, message: string, unavailable: boolean, late: boolean }
 
 let index: SqlitePrefixStreetIndex | null = null
 let openError: string | null = null
@@ -67,7 +67,7 @@ self.onmessage = (event: MessageEvent<PrefixWorkerRequest>) => {
   const msg = event.data
   // Its caller has been told already, and running it would make the next one late too.
   if (msg.deadline !== undefined && Date.now() > msg.deadline)
-    return reply({ type: 'error', req: msg.req, message: 'Its caller stopped waiting', unavailable: false })
+    return reply({ type: 'error', req: msg.req, message: 'The degraded prefix index was too busy to begin in time', unavailable: false, late: true })
   answer(msg).then(
     value => reply({ type: 'ok', req: msg.req, value }),
     (error: unknown) => reply({
@@ -75,6 +75,7 @@ self.onmessage = (event: MessageEvent<PrefixWorkerRequest>) => {
       req: msg.req,
       message: error instanceof Error ? error.message : String(error),
       unavailable: (error as Error)?.name === 'IndexUnavailableError',
+      late: (error as Error)?.name === 'IndexTimeoutError',
     }),
   )
 }

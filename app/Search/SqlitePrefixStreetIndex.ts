@@ -483,15 +483,36 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     }
   }
 
-  /** A search that is not done by its `deadline` (epoch ms) stops there: nobody reads its answer, and others wait for its worker. */
+  /**
+   * A search that is not done by its `deadline` (epoch ms) stops there, as others wait for its worker. What the searches
+   * before it found is the answer then, as the engine's is that ran out of time (`onPartial`); with nothing found it throws.
+   */
   async search(hypotheses: StreetHypothesis[], options: SearchOptions & { deadline?: number } = {}): Promise<StreetHit[][]> {
     if (this.closed)
       throw new IndexUnavailableError('Degraded prefix index is closed')
     this.deadline = options.deadline ?? Infinity
-    return hypotheses.map(h => this.searchOne(h, options))
+    const lists: StreetHit[][] = []
+    for (const h of hypotheses) {
+      try {
+        lists.push(this.searchOne(h, options))
+      }
+      catch (error) {
+        if (!(error instanceof IndexTimeoutError) || !lists.some(hits => hits.length))
+          throw error
+        options.onPartial?.()
+        return hypotheses.map((_, i) => lists[i] ?? [])
+      }
+    }
+    return lists
+  }
+
+  private stopWhenLate(): void {
+    if (Date.now() > this.deadline)
+      throw new IndexTimeoutError('The degraded prefix index ran out of time')
   }
 
   private searchOne(h: StreetHypothesis, options: SearchOptions): StreetHit[] {
+    this.stopWhenLate()
     const limit = Math.max(1, Math.min(200, h.limit ?? 30))
     const fields = h.fields?.length ? h.fields : [...STREET_FIELDS]
     const tokens = ftsTokens(h.text)
@@ -646,8 +667,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
 
   /** The first `wanted` documents matching the FTS5 terms and the filters, which are terms as well when `tagged`. */
   private matching(match: string[], h: StreetHypothesis, wanted: number, tagged: boolean): Candidate[] {
-    if (Date.now() > this.deadline)
-      throw new IndexTimeoutError('The degraded prefix index stopped a search nobody waits for')
+    this.stopWhenLate()
     const clauses: string[] = []
     const binds: (string | number)[] = []
     const among = (column: string, values: readonly string[]): void => {

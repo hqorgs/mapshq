@@ -186,3 +186,23 @@ too. The setting is not in production yet, as it takes a restart of the engine.
 - **The load typed them as nobody does.** One address came after another, 20 letters a second, so all the prefixes of a costly
   one arrived within a second and waited for each other. From the next run on, four people type side by side, five letters a
   second each, as in `maps:loadtest` (#343). The searches are the same; figures from then on are not to be compared with these.
+
+## Typed at a person's speed, 2026-12-29
+
+Run 20261229t121658z: the same machine type, releases and load, 128 MB of memory per write buffer, and four people who type
+five letters a second each, instead of one address after another at 20 letters a second.
+
+| Phase | Took | Requests | Failed | Degraded | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| before | 2.0 min | 2,401 | 0 | 3 | 8.3 | 139 | 473 |
+| publish | 35.5 min | 42,624 | 1 | 149 | 9.2 | 125 | 400 |
+| published | 2.0 min | 2,400 | 0 | 3 | 8.4 | 112 | 510 |
+| rollback | 2.9 min | 3,531 | 0 | 6 | 8.7 | 128 | 480 |
+| rolled back | 2.0 min | 2,400 | 0 | 4 | 8.5 | 135 | 457 |
+| engine killed | 18.4 min | 22,028 | 0 | 21,157 | 7.0 | 33 | 116 |
+| engine back | 2.0 min | 2,400 | 0 | 7 | 7.0 | 128 | 400 |
+
+- **Searches are as fast during the publish as before it.**
+- **One search failed: `144 west cvanton st`**, mistyped, with five earlier and later prefixes of the same address running beside
+  it and the processors 91 to 97% busy. The engine and the index on disk were both out of time, and the index threw away what it
+  had found. Since then it answers with that, marked as degraded, as the engine already did. The next run shows whether that is enough.
