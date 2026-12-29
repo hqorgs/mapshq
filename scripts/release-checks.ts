@@ -503,11 +503,26 @@ const checks: Check[] = [
   [451, 'aheri tee raudsepa küla', 'ee', /^Aheri tee, .*Raudsepa/],
   [451, 'lauri tee änglema küla', 'ee', /^Lauri tee, .*Änglema/],
   [469, 'λεωφόρος κηφισίας αθήνα', 'gr', /^Λεωφόρος Κηφισίας,/],
+  [473, 'λεωφόρος κηφισίας 306 χαλάνδρι', 'gr', /^Λεωφόρος Κηφισίας 306, .*Χαλάνδρι/],
+  [473, 'λεωφόρος πεντέλης 72 χαλάνδρι', 'gr', /^Λεωφόρος Πεντέλης 72, .*Χαλάνδρι/],
   [464, 'route de la mothe', 'fr', /^Route de la Mothe\b/i],
   [464, 'boulevard du président kennedy', 'fr', /^Boulevard (?:du )?Président (?:J\.F\. |John )?Kennedy\b/i],
   // A villa's name behind the street: the plain street answers.
   [435, 'rua josé régio casa da courela 2890-314', 'pt', /^Rua José R[eé]gio, 2890-314/],
   [436, '4600 beechwood st bakersfield ca', 'us', /^4600 Beechwood St(reet)?, Bakersfield/],
+  [435, 'rua mindelo casa das pinhas colares', 'pt', /^Rua Mindelo, .*Colares/],
+  [435, 'rua de paris casa romão palmela', 'pt', /^Rua de Paris, .*Palmela/],
+  // A town by its name in another language (#256 has the ones kept by hand).
+  [424, 'rue du rhône 10 genf', 'ch', /^Rue du Rhône 10, .*Genève/],
+  [424, 'korzo 1 szabadka', 'rs', /^Korzo 1\b.*Subotica/i],
+  [424, 'hlavná 1 kassa', 'sk', /^Hlavná \S*1\b.*Košice/],
+  [424, 'laisvės alėja 1 kowno', 'lt', /^Laisvės al(\.|ėja) 1\b.*Kaunas/],
+  [424, '24 william st gaillimh', 'ie', /^(24 )?William St(reet)?\b.*(Galway|Gaillimh)/],
+  // One street that half its businesses put in the city, half in the district.
+  [478, 'fabriksvägen 2 hagalund', 'se', /^Fabriksvägen 2, 171 48/],
+  [478, 'fabriksvägen 2 solna', 'se', /^Fabriksvägen 2, 171 48/],
+  [478, 'östra malmskogen 1 linköping', 'se', /^Östra Malmskogen 1, 582 72/],
+  [478, 'östra malmskogen 1 tallboda', 'se', /^Östra Malmskogen 1, 582 72/],
   // A unit is no street, nor a part of one.
   [428, '506 n william st columbia mo', 'us', /^506 (N|North) William St(reet)?, Columbia/],
   [430, 'block island road branford ct', 'us', /^Block Island Road, Branford/],
@@ -556,7 +571,7 @@ const checks: Check[] = [
   [467, 'viale montegrappa milano', 'it', /^Viale Monte Grappa, .*Milano/],
   [467, 'viale montenero milano', 'it', /^Viale Monte Nero, .*Milano/],
   [471, '2 rue de l\'escalier bruxelles', 'be', /^Rue de l'Escalier 2, 1000 Bruxelles/],
-  [471, 'via della scala firenze', 'it', /^Via della Scala, Firenze/],
+  [471, 'via della scala firenze', 'it', /^Via della Scala, (\d{5} )?Firenze/],
   [411, '10 rue saint-denis montréal', '', /^rue Saint-Denis, Montréal/],
   // Of two towns with one name the far larger one comes first, whatever borough its street is in.
   [462, 'oxford street london', '', /^Oxford Street, (City of Westminster|London W1)/],

@@ -737,9 +737,9 @@ COPY (
   SELECT h.id AS source_id, h.country, n.shown AS locality, CASE WHEN h.own <> h.main THEN o.shown WHEN n.latin <> n.shown THEN n.latin WHEN h.town <> n.shown THEN h.town END AS postal_city, CASE WHEN h.country IN ('SE', 'MT') THEN left(h.area, 3) || ' ' || substr(h.area, 4) ELSE h.area END AS postcode,
     s.street, coalesce(h.written, CASE WHEN s.street_alt <> s.street THEN s.street_alt END) AS street_alt, h.number, round(h.lat, 6)::DOUBLE AS lat, round(h.lon, 6)::DOUBLE AS lon
   FROM houses h JOIN streets s USING (country, main, street_key) JOIN town_names n ON n.country = h.country AND n.town_key = h.main
-    LEFT JOIN town_names o ON o.country = h.country AND o.town_key = h.own
     -- \`Аджуд\` is Adjud, but no business in it writes both, so nothing says so: such a town is left out (#421).
     AND (n.${ownAlphabet.slice(1, -1)} OR NOT regexp_matches(n.shown, '[\\p{Cyrillic}\\p{Greek}]'))
+    LEFT JOIN town_names o ON o.country = h.country AND o.town_key = h.own
   -- A house whose businesses give two postcodes is one house, with the postcode most give. Far apart they are two:
   -- a big town has several streets of one name.
   WHERE h.together AND NOT EXISTS (SELECT 1 FROM houses o WHERE o.together AND o.country = h.country AND o.main = h.main AND o.street_key = h.street_key AND o.number = h.number
