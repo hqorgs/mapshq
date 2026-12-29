@@ -1,10 +1,12 @@
-{{-- The team switcher in the dashboard sidebar (#114, #125).
+{{-- The team switcher in the dashboard sidebar (#114, #125, #444).
 
   It loads `GET /api/team` in the browser: the current team, and every team
   the person belongs to with their role in it. Choosing another team sends
   `POST /api/teams/{id}/switch`, which pins it in the `active_team` cookie,
-  then reloads the page so everything on it follows the new team. Requests
-  are in resources/components/SettingsApi.ts.
+  then reloads the page so everything on it follows the new team. Creating a
+  team sends `POST /api/teams`, which makes the caller its owner and pins the
+  new team in `active_team`, then reloads into it. Requests are in
+  resources/components/SettingsApi.ts.
 
   Props, both optional and shown until the request answers: `team`, the
   current team's name, and `teams`, as { name, href } (an item with an
@@ -18,7 +20,7 @@ defineClientPayload({ team, teams })
 </script>
 
 <script client>
-import { responseMessage, roleLabel, sendSettingsRequest, settingsApi } from './SettingsApi'
+import { fieldError, responseMessage, roleLabel, sendSettingsRequest, settingsApi } from './SettingsApi'
 
 interface SwitcherTeam {
   id: number
@@ -39,7 +41,44 @@ const list = state<SwitcherTeam[]>(teams.map((item: { name?: string, href?: stri
 const switching = state(0)
 const switchError = state('')
 
+const createOpen = state(false)
+const createName = state('')
+const creating = state(false)
+const createError = state('')
+
 const badge = () => (current().name[0] || '?').toUpperCase()
+
+function openCreate(): void {
+  createName.set('')
+  createError.set('')
+  createOpen.set(true)
+}
+
+function closeCreate(): void {
+  if (creating())
+    return
+  createOpen.set(false)
+}
+
+async function createTeam(event: Event): Promise<void> {
+  event.preventDefault()
+  if (creating())
+    return
+  const name = createName().trim()
+  if (!name) {
+    createError.set('Give the team a name.')
+    return
+  }
+  creating.set(true)
+  createError.set('')
+  const { status, data } = await sendSettingsRequest(settingsApi.createTeam(name))
+  if (status !== 201) {
+    creating.set(false)
+    createError.set(fieldError(data, 'name') || responseMessage(data, 'Could not create the team.'))
+    return
+  }
+  location.reload()
+}
 
 async function load(): Promise<void> {
   // Signed out is the page's to handle; the switcher just keeps what it was given.
@@ -101,6 +140,34 @@ load()
         </div>
       </div>
       <p :if="switchError()" role="alert" class="px-4 py-2 text-danger text-xs">{{ switchError() }}</p>
+      <div class="py-1 border-line border-t">
+        <DropdownItem as="button" type="button" @click="openCreate" className="flex gap-2 items-center px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover" data-team-switcher="create">
+          <span class="shrink-0 size-4 text-fg-soft i-hugeicons-add-01" aria-hidden="true"></span>
+          <span>Create a team</span>
+        </DropdownItem>
+      </div>
     </DropdownItems>
   </Dropdown>
+
+  <Dialog :open="createOpen()" @close="closeCreate">
+    <DialogBackdrop />
+    <DialogPanel className="max-w-md w-full">
+      <DialogTitle>Create a team</DialogTitle>
+      <DialogDescription>Give the team a name. You become its owner and land in it at once.</DialogDescription>
+      <form @submit="createTeam" class="flex flex-col gap-4 mt-4" data-team-switcher="create-form">
+        <div :if="createError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ createError() }}</div>
+        <div>
+          <label for="switcher-create-team-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Team name</label>
+          <input id="switcher-create-team-name" type="text" required maxlength="100" autocomplete="organization" placeholder="Acme Engineering" :model="createName" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
+        </div>
+        <div class="flex gap-3 justify-end">
+          <button type="button" @click="closeCreate" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
+          <button type="submit" :disabled="creating() || createName().trim() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">
+            <span :if="!creating()">Create team</span>
+            <span :if="creating()">Creating...</span>
+          </button>
+        </div>
+      </form>
+    </DialogPanel>
+  </Dialog>
 </div>

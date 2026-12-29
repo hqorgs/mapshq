@@ -42,16 +42,20 @@ describe('team switcher (#125): rendering', () => {
   it('renders in the dashboard layout without any props from the page', () => {
     expect(page).toContain('data-team-switcher')
     expect(page).toContain('data-team-switcher="teams"')
+    expect(page).toContain('data-team-switcher="create"')
+    expect(page).toContain('Create a team')
   })
 
-  it('loads the teams on the client and switches through the framework route, then reloads', () => {
+  it('loads the teams on the client, switches and creates teams through framework routes, then reloads', () => {
     expect(component).toContain('sendSettingsRequest(settingsApi.teamContext())')
     expect(component).toContain('sendSettingsRequest(settingsApi.switchTeam(item.id))')
+    expect(component).toContain('sendSettingsRequest(settingsApi.createTeam(name))')
     expect(component).toContain('location.reload()')
     // The bundle the browser runs carries the request definitions.
     expect(page).toContain('// resources/components/SettingsApi.ts')
     expect(settingsApi.teamContext()).toEqual({ method: 'GET', path: '/api/team' })
     expect(settingsApi.switchTeam(9)).toEqual({ method: 'POST', path: '/api/teams/9/switch', body: {} })
+    expect(settingsApi.createTeam('Northstar Maps')).toEqual({ method: 'POST', path: '/api/teams', body: { name: 'Northstar Maps' } })
   })
 
   it('lists each team with the role held in it and marks the current one', () => {
@@ -113,5 +117,28 @@ describe('team switcher (#125): the endpoints behind it', () => {
     expect((await actingAs(person).post(`/api/teams/${elsewhere}/switch`)).status).toBe(403)
     const missing = Number((await db.selectFrom('teams').select(db.fn.max('id').as('id')).executeTakeFirst() as { id: number }).id) + 100
     expect((await actingAs(person).post(`/api/teams/${missing}/switch`)).status).toBe(403)
+  })
+
+  it('creates a team through POST /api/teams, assigns the caller as owner, and lands them in it (#444)', async () => {
+    const created = await actingAs(person).post('/api/teams', { name: 'Northstar Maps' })
+    expect(created.status).toBe(201)
+    const body = await created.json() as { id: number, name: string, role: string, current: boolean }
+    expect(body).toMatchObject({ name: 'Northstar Maps', role: 'owner', current: true })
+    expect(body.id).toBeGreaterThan(0)
+
+    const cookie = (created.headers.get('set-cookie') ?? '').split(';')[0]!
+    expect(cookie).toContain(`=${body.id}`)
+
+    const { data } = await (await actingAs(person).withHeaders({ cookie }).get('/api/team')).json() as { data: any }
+    expect(data.team).toMatchObject({ id: body.id, name: 'Northstar Maps' })
+    expect(data.role).toBe('owner')
+    expect(data.teams.find((t: any) => t.id === body.id)).toMatchObject({ name: 'Northstar Maps', role: 'owner', current: true })
+  })
+
+  it('refuses an empty team name with 422 on POST /api/teams (#444)', async () => {
+    const blank = await actingAs(person).post('/api/teams', { name: '   ' })
+    expect(blank.status).toBe(422)
+    const body = await blank.json() as { errors?: { name?: string[] } }
+    expect(body.errors?.name?.length).toBeGreaterThan(0)
   })
 })
