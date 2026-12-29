@@ -45,9 +45,12 @@ const SIDE = 'N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST'
 const UNIT_KIND = '^(?:apt|ste|suite|rm|trlr|lot|unit|bldg)\\.? +(\\S+ +\\S.*)$'
 /** Carrollton in Texas lists its blocks among its houses: `Block Luna Road` (#430). Elsewhere it is a name: Block Island Road. */
 const CARROLLTON_LOCALITY = '(^| )carrollton($|[, ]+(tx|texas|\\d{5})\\b)'
-const BLOCK_STREET = '^block +\\S+ +\\S'
+const BLOCK_STREET = '^block +\\S'
+/** `Block Road` is a road called Block, there too. */
+const BLOCK_ROAD = `^block +(${NUMBERED})\\.?$`
 const CARROLLTON = `region = 'TX' AND regexp_matches(trim(locality), '${CARROLLTON_LOCALITY}', 'i')`
-const BLOCK = `${CARROLLTON} AND regexp_matches(street, '${BLOCK_STREET}', 'i')`
+const isBlock = (expr: string): string => `${CARROLLTON} AND regexp_matches(${expr}, '${BLOCK_STREET}', 'i') AND NOT regexp_matches(${expr}, '${BLOCK_ROAD}', 'i')`
+const BLOCK = isBlock('street')
 /** Missouri's saint. */
 const SAINTE = '^ste\\.? +(genevieve|marie|anne)\\b'
 
@@ -55,6 +58,7 @@ const UNIT_KIND_RE = new RegExp(UNIT_KIND, 'i')
 const SAINTE_RE = new RegExp(SAINTE, 'i')
 const CARROLLTON_RE = new RegExp(CARROLLTON_LOCALITY, 'i')
 const BLOCK_STREET_RE = new RegExp(BLOCK_STREET, 'i')
+const BLOCK_ROAD_RE = new RegExp(BLOCK_ROAD, 'i')
 
 /**
  * Strip a Boone County unit-kind prefix (`Apt`, `Ste`, `Rm`, `Trlr`, `Lot`,
@@ -70,14 +74,14 @@ export function stripMissouriUnitKind(street: string, region: string): string {
 
 /** Whether a Texas row names a Carrollton block placeholder (`Block Luna Road`, #430). */
 export function isCarrolltonBlock(street: string, region: string, locality: string): boolean {
-  return region.toUpperCase() === 'TX' && CARROLLTON_RE.test(locality.trim()) && BLOCK_STREET_RE.test(street.trim())
+  return region.toUpperCase() === 'TX' && CARROLLTON_RE.test(locality.trim()) && BLOCK_STREET_RE.test(street.trim()) && !BLOCK_ROAD_RE.test(street.trim())
 }
 
 const stripMoSql = (expr: string): string =>
   `CASE WHEN region = 'MO' AND regexp_matches(${expr}, '${UNIT_KIND}', 'i') AND NOT regexp_matches(${expr}, '${SAINTE}', 'i') THEN regexp_extract(${expr}, '${UNIT_KIND}', 1, 'i') ELSE ${expr} END`
 
 const carrolltonBlockSql = (expr: string): string =>
-  `CASE WHEN ${CARROLLTON} AND regexp_matches(${expr}, '${BLOCK_STREET}', 'i') THEN 'Unnamed Road' ELSE ${expr} END`
+  `CASE WHEN ${isBlock(expr)} THEN 'Unnamed Road' ELSE ${expr} END`
 
 /** What the name of a street ends with: its type, a side or a number. A label stands behind one of them. */
 const STREET_END = `(?:${NUMBERED}|PKWY|PARKWAY|PIKE|HWY|HIGHWAY|SQ|SQUARE|PLZ|PLAZA|AV|BL|CV|COVE|PW|WY|TR|CI|AL|ALY|ALLEY|${SIDE}|\\d+)\\.?`
