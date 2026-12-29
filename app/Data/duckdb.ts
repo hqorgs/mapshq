@@ -89,9 +89,19 @@ function binary(): string {
   return Bun.which('duckdb') ?? local
 }
 
+/**
+ * DuckDB reading its statements from its input, and stopping at the first that
+ * fails. As an argument, Linux refuses a query over 128 KB (`E2BIG`), and that
+ * of the United States is longer (#457).
+ */
+function run(sql: string, options: DuckDbOptions, stdout: 'ignore' | 'pipe', flags: string[] = []): Bun.Subprocess<Uint8Array, 'ignore' | 'pipe', 'pipe'> {
+  const setUp = ['-cmd', '.output /dev/null', '-cmd', prelude(options), '-cmd', '.output']
+  return Bun.spawn([binary(), '-batch', '-bail', ...setUp, ...flags], { stdin: new TextEncoder().encode(`${sql}\n;\n`), stdout, stderr: 'pipe' })
+}
+
 /** Run statements; throws with DuckDB's message on failure. */
 export async function duckdbExec(sql: string, options: DuckDbOptions = {}): Promise<void> {
-  const proc = Bun.spawn([binary(), '-cmd', '.output /dev/null', '-cmd', prelude(options), '-cmd', '.output', '-c', sql], { stdout: 'ignore', stderr: 'pipe' })
+  const proc = run(sql, options, 'ignore')
   const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
   if (code !== 0)
     throw new Error(`duckdb exited ${code}: ${err.trim()}`)
@@ -99,7 +109,7 @@ export async function duckdbExec(sql: string, options: DuckDbOptions = {}): Prom
 
 /** The plan DuckDB makes for a query, as text: a `NL_JOIN` in it compares every row with every row. */
 export async function duckdbPlan(sql: string): Promise<string> {
-  const proc = Bun.spawn([binary(), '-cmd', '.output /dev/null', '-cmd', prelude({}), '-cmd', '.output', '-c', `EXPLAIN ${sql}`], { stdout: 'pipe', stderr: 'pipe' })
+  const proc = run(`EXPLAIN ${sql}`, {}, 'pipe') as Bun.Subprocess<Uint8Array, 'pipe', 'pipe'>
   const [plan, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   if (code !== 0)
     throw new Error(`duckdb exited ${code}: ${err.trim()}`)
@@ -109,7 +119,7 @@ export async function duckdbPlan(sql: string): Promise<string> {
 /** Stream the rows of one query. */
 export async function* duckdbRows<T>(sql: string, options: DuckDbOptions = {}): AsyncGenerator<T> {
   // Run the prelude with `.output /dev/null` so `CREATE SECRET` never emits `{"Success":true}` before the query's rows.
-  const proc = Bun.spawn([binary(), '-cmd', '.output /dev/null', '-cmd', prelude(options), '-cmd', '.output', '-jsonlines', '-c', sql], { stdout: 'pipe', stderr: 'pipe' })
+  const proc = run(sql, options, 'pipe', ['-jsonlines']) as Bun.Subprocess<Uint8Array, 'pipe', 'pipe'>
   const stderr = new Response(proc.stderr).text()
   const decoder = new TextDecoder()
   let rest = ''
