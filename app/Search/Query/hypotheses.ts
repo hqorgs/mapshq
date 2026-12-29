@@ -16,6 +16,7 @@ import type { Language } from '../profiles/languages'
 import type { WithoutNeighbourhood, WordBehindNumber } from '../neighbourhood'
 import type { LatLng, StreetHypothesis } from '../StreetIndex'
 import type { ClassifiedQuery, ClassifiedToken, HouseNumber, TokenizedQuery } from './types'
+import type { ClosingRegion } from './closingRegion'
 import type { UnitTail } from './unitTail'
 import { canonicalText, withoutShortEndings } from '../CountryProfile'
 import { editDistance } from '../MemoryStreetIndex'
@@ -28,6 +29,7 @@ import { COMPOUND_SUFFIXES, FRENCH_DIRECTIONALS, linkWordsOf, MIN_COMPOUND_STEM,
 import { isDateNumber, otherNumeral } from '../streetNumerals'
 import { synonymsFor } from '../Synonyms'
 import { classify } from './classify'
+import { plainRegion } from './closingRegion'
 import { countryAt } from './countryAt'
 import { countryNamed } from './countryNamed'
 import { dropNumberSign, joinNumberParts, streetsOwnNumber, tidied } from './numberParts'
@@ -105,6 +107,8 @@ export interface Hypothesis {
   alsoIn?: string
   /** The searches without what may be the name of a neighbourhood, where the country writes one (`neighbourhood.ts`, #434). */
   withoutNeighbourhood?: WithoutNeighbourhood[]
+  /** The region that closes the query, where it was written another way than it is searched by (`closingRegion.ts`, #455). */
+  closing?: ClosingRegion
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
   classified: ClassifiedQuery
@@ -1100,7 +1104,8 @@ function withoutUnit(typed: TokenizedQuery, profile: CountryProfile): UnitTail {
   return tail.unit || !floor.unit ? tail : { ...tail, unit: floor.unit }
 }
 
-function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis[] {
+function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis[] {
+  const { query, closing } = plainRegion(whole, context.countries)
   const lang = context.countries?.length ? undefined : (queryLanguage(query) ?? null)
   const spokenIn = countriesSpeaking(lang ?? undefined, context)
   const [primary, secondary] = selectProfilesWith(query, context, lang)
@@ -1115,7 +1120,7 @@ function readings(query: TokenizedQuery, context: HypothesisContext): Hypothesis
         return
       }
     }
-    out.push(spokenIn ? { ...h, spokenIn } : h)
+    out.push({ ...h, ...(spokenIn ? { spokenIn } : {}), ...(closing ? { closing } : {}) })
   }
 
   const { query: joined, unit } = withoutUnit(tidied(query, primary!.profile), primary!.profile)

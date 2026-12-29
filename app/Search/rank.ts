@@ -650,6 +650,14 @@ function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'],
   })
 }
 
+/** Whether the query is a known town and the code of its region: `york pa` is York in Pennsylvania, though there is a York Park (#454). */
+function isKnownTownBeforeCode(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country' | 'importance'>): boolean {
+  if (doc.kind !== 'place' || doc.importance < KNOWN_TOWN_IMPORTANCE)
+    return false
+  const region = regionOfCode(queryText.slice(queryText.lastIndexOf(' ') + 1), doc.country)
+  return !!region && !!doc.region?.includes(region) && namesBeforeRegion(doc).includes(queryText.slice(0, queryText.lastIndexOf(' ')))
+}
+
 /** Whether the query is, in full, the name of a big city or region, alone or followed by its region ("london", "london england"). */
 export function isNamedCity(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'importance'>): boolean {
   if ((doc.kind !== 'place' && doc.kind !== 'region') || doc.importance < NAMED_CITY_IMPORTANCE)
@@ -908,7 +916,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   // Two letters begin a region, or the next word of a street's name: `regent st` is Regent Street, not a Regent in Staffordshire.
   const goesOn = !isPlaceName && words.at(-1)?.length === 2 && candidates.some(({ hit: { document: doc } }) => doc.kind === 'street' && allNames(doc).some(name => ` ${name}`.includes(` ${queryText}`)))
   const isTownTyped = (doc: StreetHit['document']): boolean => !!ctx.town && (isCalled(ctx.town, doc) || isPlaceBeforeRegion(ctx.town, doc))
-  const isBeforeRegion = (doc: StreetHit['document']): boolean => isTownTyped(doc) || (isPlaceName ? (isCity ? isCityOf(queryText, doc) : isCalled(queryText, doc)) : !goesOn && isPlaceBeforeRegion(queryText, doc))
+  const isBeforeRegion = (doc: StreetHit['document']): boolean => isTownTyped(doc) || (isPlaceName ? (isCity ? isCityOf(queryText, doc) : isCalled(queryText, doc)) : (!goesOn || isKnownTownBeforeCode(queryText, doc)) && isPlaceBeforeRegion(queryText, doc))
   // The town begun or misspelt, where none is called what was typed.
   const meant = isPlaceName || hasNumber ? undefined : townMeant(queryText, words, candidates, unfinished)
   const isTop = (doc: StreetHit['document']): boolean => isBeforeRegion(doc) || !!meant?.fits(doc)
