@@ -194,6 +194,27 @@ function searchKey(h: StreetHypothesis): string {
  */
 const DISK_RESERVE_MS = 500
 
+/** Searches the index on disk has at once for a slow engine: it reads one after another, and all of them come in the same moment. */
+const MAX_BESIDE_SLOW = 16
+const besideSlowNow = new WeakMap<StreetIndex, number>()
+
+/**
+ * The first of a slow engine and the index on disk to answer. The disk knows
+ * fewer misspellings, so where it finds nothing the engine is waited for until
+ * its time is up, and where it fails the engine can still answer.
+ */
+async function besideSlow<T extends { hitLists: StreetHit[][] }>(engine: Promise<T>, index: StreetIndex, fromDisk: (index: StreetIndex) => Promise<T>): Promise<T> {
+  const running = besideSlowNow.get(index) ?? 0
+  if (running >= MAX_BESIDE_SLOW) return engine
+  besideSlowNow.set(index, running + 1)
+  const disk = fromDisk(index).finally(() => besideSlowNow.set(index, besideSlowNow.get(index)! - 1))
+  const found = disk.then((answer) => {
+    if (!answer.hitLists.some(hits => hits.length)) throw new Error('nothing on disk')
+    return answer
+  })
+  return Promise.any([engine, found]).catch(() => disk.catch(() => engine))
+}
+
 /** What `work` gives within `ms`, else undefined. It goes on meanwhile. */
 async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -242,9 +263,9 @@ async function searchTier1(
     if (deps.degradedIndex?.boundedReads !== true) return await engine
     const answer = await within(engine, Math.max(options.cutoffMs - DISK_RESERVE_MS, options.cutoffMs / 2))
     if (answer) return answer
-    // The engine is slow, as while a release is imported (#41): the first of the two to answer. Its own search goes
-    // on until its time is up, so that a costly answer is kept for the next one who asks.
-    return await Promise.any([engine, fromDisk(deps.degradedIndex)]).catch(() => engine)
+    // The engine is slow, as while a release is imported (#41). Its own search goes on until its time is up, so that a
+    // costly answer is kept for the next one who asks.
+    return await besideSlow(engine, deps.degradedIndex, fromDisk)
   }
   catch (error) {
     // The on-disk index (ADR 0002) answers for an engine that is down, and for

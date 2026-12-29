@@ -533,14 +533,40 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     await Bun.sleep(300)
     expect(asked.finished).toBeGreaterThan(0)
 
-    // A file that fails or is slower takes nothing from an engine that answers after all.
-    const failing = await ask(250, { disk: async () => { throw new IndexUnavailableError() } })
-    expect(failing.degraded).toBe(false)
-    // An older file is never asked, and an engine and a file that both fail are a busy search.
+    // A file that fails or finds nothing takes nothing from an engine that answers after all.
+    const nothing = async (searches: Parameters<typeof index.search>[0]) => searches.map(() => [])
+    for (const disk of [nothing, async () => { throw new IndexUnavailableError() }]) {
+      const engine = await ask(250, { disk: disk as StreetIndex['search'] })
+      expect([engine.degraded, engine.body.results.length > 0]).toEqual([false, true])
+    }
+    // Where the engine never does, nothing found is the answer, marked; a file that fails too leaves a busy search.
+    const none = await ask(-250, { disk: nothing as StreetIndex['search'] })
+    expect([none.degraded, none.body.results.length]).toEqual([true, 0])
+    await expect(ask(-250, { disk: async () => { throw new IndexUnavailableError() } })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+    // An older file is never asked.
     asked.disk = 0
     await expect(ask(-250, { boundedReads: false })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
     expect(asked.disk).toBe(0)
-    await expect(ask(-250, { disk: async () => { throw new IndexUnavailableError() } })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+  })
+
+  it('asks the file for no more searches at once than it can read in time (#41)', async () => {
+    const at = { once: 0, most: 0 }
+    const slow = { ...index, engine: 'typesense', search: async (...args: Parameters<typeof index.search>) => { await Bun.sleep(300); return index.search(...args) } } as unknown as StreetIndex
+    const degradedIndex = {
+      ...index,
+      boundedReads: true,
+      search: async (...args: Parameters<typeof index.search>) => {
+        at.most = Math.max(at.most, ++at.once)
+        await Bun.sleep(20)
+        at.once--
+        return index.search(...args)
+      },
+    } as unknown as StreetIndex
+    const outcomes = await Promise.all(Array.from({ length: 40 }, () => suggest({ q: 'rue de riv', params: { limit: 5 } }, { index: slow, degradedIndex, release: 'r1', attribution: () => 'Test attribution' }, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 400 })))
+    expect(at.most).toBe(16)
+    // The others waited for the engine, and everyone has an answer.
+    expect(outcomes.every(outcome => outcome.body.results.length > 0)).toBe(true)
+    expect(outcomes.some(outcome => !outcome.degraded)).toBe(true)
   })
 
   it('serves HTTP /v1/suggest and /v1/search with X-MapsHQ-Degraded: 1 during Tier 1 outage', async () => {
