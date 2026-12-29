@@ -125,13 +125,34 @@ export function bulgarianInLatin(text: string): string {
 /** One spelling for the ways a Bulgarian name is written in either alphabet: `Щъркел`, `Shtarkel`, `Shturkel`. */
 const bulgarianKey = (text: string): string => foldText(bulgarianInLatin(text)).replace(/ks/g, 'x').replace(/ou|w/g, 'u').replace(/iya|ija|iia/g, 'ia').replace(/alexander/g, 'alexandar').replace(/[yj]/g, 'i').replace(/i+/g, 'i').replace(/[ua]/g, 'a')
 
+type Rewrites = ReadonlyArray<readonly [RegExp, string]>
+const rewritten = (text: string, rules: Rewrites): string => rules.reduce((name, [found, one]) => name.replace(found, one), text)
+
+/** What a Bulgarian street's name has in Latin letters where the Act has another, folded: titles cut short or in English, `ц` as `tz` or `c`, `х` as `kh`, `ъ` as `y` (#459). */
+const BULGARIAN_SPELLINGS: Rewrites = [
+  [/\b(?:d r|dr|doctor)\b/g, 'doktor'], [/\bprof(?:essor)?\b/g, 'profesor'], [/\b(?:inzh|ing|injener)\b/g, 'inzhener'], [/\bgen\b/g, 'general'], [/\bpolk\b/g, 'polkovnik'],
+  [/\bakad\b/g, 'akademik'], [/\b(?:arh|arch|architect)\b/g, 'arhitekt'], [/\bpor\b/g, 'poruchik'], [/\bkap\b/g, 'kapitan'],
+  [/\b(\d+) ?(?:ti|ta|ma|ra|ri|tri|mi|vi|th|st|nd|rd)\b/g, '$1'], [/\bseptember\b/g, 'septemvri'], [/\bmarch\b/g, 'mart'],
+  [/\beurop[ae]\b/g, 'evropa'], [/\bprague\b/g, 'praga'], [/\bmacedonia\b/g, 'makedonia'], [/\bpeter\b/g, 'petar'],
+  [/\bcar\b/g, 'tsar'], [/ca\b/g, 'tsa'], [/c(?=[ei])/g, 'ts'], [/tz/g, 'ts'], [/kh/g, 'h'], [/ct/g, 'kt'], [/dj/g, 'dzh'], [/(?<=[bcdfghklmnprstvz])y(?=[bcdfghklmnprstvz])/g, 'a'],
+]
+const bulgarianStreetKey = (street: string): string => bulgarianKey(rewritten(foldText(bulgarianInLatin(street)), BULGARIAN_SPELLINGS)).replace(/([a-z])\1+/g, '$1')
+
 /** One spelling for the ways a Greek name is written in either alphabet: `Αγίας Φυλάξεως`, `Ayias Phylaxeos`. */
 const greekKey = (text: string): string => foldText(text)
-  .replace(/\b(?:agi|ayi|ai)(?=[aou])/g, 'agi').replace(/ph/g, 'f').replace(/ch/g, 'h').replace(/ou/g, 'u').replace(/\b(a|e)[fv](?=[a-z])/g, '$1u').replace(/[eo]i/g, 'i').replace(/ai/g, 'e').replace(/ks/g, 'x').replace(/w/g, 'o').replace(/[yj]/g, 'i')
+  .replace(/\b(?:agi|ayi|ai)(?=[aou])/g, 'agi').replace(/ph/g, 'f').replace(/ch/g, 'h').replace(/c/g, 'k').replace(/oy\b/g, 'ou').replace(/ou/g, 'u').replace(/\b(a|e)[fv](?=[a-z])/g, '$1u').replace(/[eo]i/g, 'i').replace(/a[ie]/g, 'e').replace(/ks/g, 'x').replace(/w/g, 'o').replace(/[yj]/g, 'i')
   .replace(/mp/g, 'b').replace(/nt/g, 'd').replace(/gk|gg/g, 'g').replace(/([a-z])\1+/g, '$1')
 
+/** Dates in English or the other way round, and streets with an English name beside the Greek one, folded (#459). */
+const CYPRIOT_SPELLINGS: Rewrites = [
+  [/\b(\d+) ?(?:th|st|nd|rd|is|hs|i)\b/g, '$1'], [/\b(april|march|october|july)\s(\d+)\b/g, '$2 $1'],
+  [/\bapril\b/g, 'apriliou'], [/\bmarch\b/g, 'martiou'], [/\boctober\b/g, 'oktovriou'], [/\bjuly\b/g, 'iouliou'],
+  [/\b(?:john|tzon|j) (?:f )?ken+en?[dt][iy]\b/g, 'kennedy'], [/\bstrovolos\b/g, 'strovolou'], [/\b(?:limassol|lemesos)\b/g, 'lemesou'], [/\blarnaca\b/g, 'larnakos'], [/\bstadium\b/g, 'stadiou'],
+  [/\bhermes\b/g, 'ermou'], [/\bledras?\b/g, 'lidras'], [/\bdem(?:ocracy|[ok]+ratias)\b/g, 'dimokratias'], [/\bdiagoras\b/g, 'diagorou'], [/\bkanaris\b/g, 'kanari'],
+]
+
 /** Most Cypriots leave the word for a street out, and write Archbishop Makarios III in many ways. */
-const cypriotStreetKey = (street: string): string => greekKey(foldText(street)
+const cypriotStreetKey = (street: string): string => greekKey(rewritten(foldText(street), CYPRIOT_SPELLINGS)
   .replace(/\b(?:odos|leoforos|leof|street|str|st|avenue|ave|av|road|rd)\b/g, ' ').replace(/\barch(?:iep|bishop)?\b/g, 'archiepiskopou').replace(/\bmakarios\b/g, 'makariou').replace(/\bfragklinou\b/g, 'franklin').replace(/\broosevelt\b/g, 'rousvelt').replace(/\biii\b/g, 'g').replace(/\bii\b/g, 'b').replace(/\s+/g, ' ').trim())
 
 /** Names in English that are more than the Greek one in Latin letters. */
@@ -214,13 +235,15 @@ const RULES: Readonly<Record<string, StreetRules>> = {
   BG: {
     typeFirst: true,
     street: /^(?:улица|булевард|площад|ulitsa|bulevard|ploshtad)\s/u,
-    never: /(?:^|\s)(?:жк|ж\.к\.?|кв\.?|квартал|блок|blok|бл\.?|вх\.?|ет\.?|мол|zh\.?k\.?|kv\.?|bl\.?|km|км|lane)(?=\s|$)|^(?:гр\.|град|село|с\.|gr\.)/u,
+    never: /(?:^|\s)(?:жк\.?|ж-к|ж\.к\.?|g\.k\.?|кв\.?|квартал|блок|blok|бл\.?|вх\.?|ет\.?|мол|zh\.?k\.?|kv\.?|bl\.?|km|км|lane)(?=\s|$)|^(?:гр\.|град|село|с\.|gr\.)|^(?:магазин|офис|кантора|зала|каб|ателие|сграда|magazin|ofis|kantora|zala|kab|atelie|nivo|studio|kashta|sgrada|block|terminal|unnamed)(?=[\s.]|$)/u,
     writtenOut: [
+      // `ulitsaIglika`, `Ulista Neptun`, `utilisa Trakia`.
+      [/^(?:[Uu](?:litsa|lista|tilisa|lisa|litza|litca))(?=\p{Lu})/u, 'Улица '], [/^(?:ulista|utilisa|ulisa|ulitza|ulitca)\s+/iu, 'Улица '], [/^[Bb]ulevard(?=\p{Lu})/u, 'Булевард '],
       [/^(?:ул|ul)\.?\s*(?=[\s"„“”«\p{L}])(?!ица|itsa|ica)/iu, 'Улица '], [/^(?:ulitsa|ulica)\s+/iu, 'Улица '], [/^(?:бул|bul|blvd|boulevard|bulevard)\.?\s+/iu, 'Булевард '], [/^бул\.(?=\p{L})/iu, 'Булевард '],
       [/(?<=\s)(?:свети св\.|св\.\s?св\.|св\.\s?свети)\s*/iu, 'Св. св. '], [/^(?:пл|pl)\.?\s+/iu, 'Площад '], [/^(?:ploshtad)\s+/iu, 'Площад '], [/^(.+?)\s+(?:st|str|street)\.?$/iu, 'Улица $1'], [/^(.+?)\s+(?:blvd|boulevard)\.?$/iu, 'Булевард $1'], [/^(.+?)\s+(?:sq|square)\.?$/iu, 'Площад $1'], [/^(.+?)\s+(?:rd|road)\.?$/iu, '$1'], [/^(.+?)\s+улица$/iu, 'Улица $1'],
     ],
     postcode: /^\d{4}$/,
-    streetKey: bulgarianKey,
+    streetKey: bulgarianStreetKey,
     townKey: bulgarianKey,
     otherTownName: bulgarianInLatin,
   },
@@ -287,7 +310,8 @@ const OWN_ALPHABET = /[\p{Script=Cyrillic}\p{Script=Greek}]/u
 const WITH_OWN_ALPHABET = ['BG', 'CY', 'GR']
 
 const profileOf = (country: string) => profileFor(country) ?? (country === 'PH' ? phProfile : undefined)!
-const matchKey = (country: string, street: string): string => RULES[country]!.streetKey?.(street) ?? canonicalText(street, profileOf(country))
+/** What a street's spellings share: those with one key in one town are one street. */
+export const matchKey = (country: string, street: string): string => RULES[country]!.streetKey?.(street) ?? canonicalText(street, profileOf(country))
 const townKey = (country: string, town: string): string => RULES[country]!.townKey?.(town) ?? foldText(town)
 
 const NUMBER = String.raw`\d{1,4}(?:\s?(?:bis|\p{L})(?!\p{L}))?`
@@ -423,7 +447,9 @@ function readLine(country: string, text: string): BusinessLine | null {
   if (country === 'RO')
     street = street.replace(/^((?:strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)\s\S.*?)\s(?:street|str\.?|st\.?)$/iu, '$1')
   if (country === 'BG') {
-    street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1')
+    street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1').replace(/^Улица (?=(?:Булевард|Площад) \S)/iu, '')
+      // `Ulitsa Pozitano St`, and the type of `улица Кръстю` as a sign has it.
+      .replace(/^((?:Улица|Булевард|Площад)\s\S.*?)\s(?:st|str|street|ul|ул|blvd|bul|бул)\.?$/iu, '$1').replace(/^(?:улица|булевард|площад)(?=\s)/u, type => type.charAt(0).toUpperCase() + type.slice(1))
     // A name in Latin letters keeps them, its type too.
     if (!CYRILLIC.test(street.replace(/^\S+/, '')))
       street = bulgarianInLatin(street)

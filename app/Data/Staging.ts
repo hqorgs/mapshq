@@ -58,7 +58,7 @@ import { readBackSql } from './WrongLetters'
  * and no unit or remark behind an American one, #436; 26: the land of an Estonian road is the road, #451,
  * and an American flat is named once, #448).
  */
-export const STAGING_VERSION = 26
+export const STAGING_VERSION = 27
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
