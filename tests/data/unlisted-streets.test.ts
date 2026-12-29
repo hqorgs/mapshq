@@ -38,7 +38,7 @@ describe('streets only businesses name (#390)', () => {
     mkdirSync(stageDir(buildDir, 'PT'), { recursive: true })
     const places = join(root, `${name}.parquet`)
     await duckdbExec(`COPY (SELECT street, number, 'PT-11' AS region, NULL::VARCHAR AS district, 'Lisboa' AS locality, NULL::VARCHAR AS postal_city, lat, lon FROM (VALUES ${addresses.map(([s, n, m]) => `(${quoted(s)}, ${quoted(n)}, ${LAT + m * M}::DOUBLE, ${LON}::DOUBLE)`).join(', ')}) v(street, number, lat, lon)) TO '${join(stageDir(buildDir, 'PT'), 'ine-pt.parquet')}' (FORMAT parquet);
-COPY (SELECT * FROM (VALUES ${businesses.map(([s, n, m], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${s} ${n}`)}, 'country': 'PT'}], [{'dataset': 'meta'}], {'xmin': ${LON}::DOUBLE, 'xmax': ${LON}::DOUBLE, 'ymin': ${LAT + m * M}::DOUBLE, 'ymax': ${LAT + m * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
+COPY (SELECT * FROM (VALUES ${businesses.map(([s, n, m], i) => `('${read(i)}', {'primary': 'Secret Name'}, [{'freeform': ${quoted(`${s} ${n}`)}, 'country': 'PT', 'postcode': ''}], [{'dataset': 'meta'}], {'xmin': ${LON}::DOUBLE, 'xmax': ${LON}::DOUBLE, 'ymin': ${LAT + m * M}::DOUBLE, 'ymax': ${LAT + m * M}::DOUBLE})`).join(', ')}) t(id, names, addresses, sources, bbox)) TO '${places}' (FORMAT parquet)`)
     return { buildDir, country: 'PT', businesses: places, version: RELEASE }
   }
 

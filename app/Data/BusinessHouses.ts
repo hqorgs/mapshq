@@ -61,14 +61,14 @@ import { canadianLineSql } from './CanadianLines'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { bareStreetKey, looseAmericanKey, looseStreetKey } from './LooseStreets'
-import { boundsFilter, LOST_POINT_STREETS, overturePlacesPath, poiSourceSlug } from './Pois'
+import { boundsFilter, LOST_POINT_STREETS, LOST_POSTCODE_PLACES, overturePlacesPath, poiSourceSlug } from './Pois'
 import { freshWriter } from './sink'
 import { EXTENTS_SOURCE } from './sources/os-open-names'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { usStreetMatcher } from './TigerRanges'
 
 /** Bump when the output changes for the same input. */
-export const BUSINESS_HOUSES_VERSION = 8
+export const BUSINESS_HOUSES_VERSION = 9
 
 /** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
 export const HOUSE_STREET_M = 300
@@ -165,11 +165,11 @@ export function stageBusinessesSql(input: { places: string, country: string, out
   const first = profileFor(country)?.numberPosition !== 'last'
   const street = ['US', 'CA'].includes(country) ? `regexp_replace(part.street, ${quoteSql(UNIT_AFTER)}, '')` : 'part.street'
   return `COPY (
-  WITH houses AS (SELECT upper(replace(part.number, ' ', '')) AS number, trim(${street}) AS street, lat, lon, round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x
+  WITH houses AS (SELECT upper(replace(part.number, ' ', '')) AS number, trim(${street}) AS street, postcode, lat, lon, round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x
   FROM (
-    SELECT regexp_extract(line, ${quoteSql(first ? NUMBER_FIRST : NUMBER_LAST)}, ${first ? `['number', 'street']` : `['street', 'number']`}) AS part, lat, lon
+    SELECT regexp_extract(line, ${quoteSql(first ? NUMBER_FIRST : NUMBER_LAST)}, ${first ? `['number', 'street']` : `['street', 'number']`}) AS part, postcode, lat, lon
     FROM (
-      SELECT ${country === 'CA' ? canadianLineSql('line') : 'line'} AS line, lat, lon FROM (SELECT trim(regexp_replace(regexp_replace(addresses[1].freeform, '\\s+', ' ', 'g'), '(?i)[ ,]+r/c\\b.*$', '')) AS line, round((bbox.ymin + bbox.ymax) / 2, 6)::DOUBLE AS lat, round((bbox.xmin + bbox.xmax) / 2, 6)::DOUBLE AS lon
+      SELECT ${country === 'CA' ? canadianLineSql('line') : 'line'} AS line, postcode, lat, lon FROM (SELECT trim(regexp_replace(regexp_replace(addresses[1].freeform, '\\s+', ' ', 'g'), '(?i)[ ,]+r/c\\b.*$', '')) AS line, coalesce(nullif(trim(addresses[1].postcode), ''), '') AS postcode, round((bbox.ymin + bbox.ymax) / 2, 6)::DOUBLE AS lat, round((bbox.xmin + bbox.xmax) / 2, 6)::DOUBLE AS lon
       FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
       WHERE ${boundsFilter([country])}
         AND upper(addresses[1].country) = ${quoteSql(country)}
@@ -178,11 +178,15 @@ export function stageBusinessesSql(input: { places: string, country: string, out
     )
   )
   WHERE part.number <> '' AND NOT regexp_matches(part.number, '^0') AND length(trim(${street})) > 1),
-  -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql, #392).
+  -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most, and any postcode where most businesses lie on such points (misplacedPoisSql, #392).
   lost AS (
     SELECT y, x FROM (SELECT y, x, left(regexp_replace(strip_accents(lower(street)), '[^\\p{L}\\d]+', '', 'g'), 6) AS begun, count(*) AS n FROM houses GROUP BY ALL)
-    GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n))
-  SELECT DISTINCT number, street, lat, lon FROM houses ANTI JOIN lost USING (y, x)
+    GROUP BY ALL HAVING count(*) >= ${LOST_POINT_STREETS} AND max(n) * 2 <= sum(n)),
+  lost_postcodes AS (
+    SELECT o.postcode FROM (
+      SELECT h.postcode, count(*) AS n FROM houses h JOIN lost USING (y, x) WHERE h.postcode <> '' GROUP BY ALL HAVING count(*) >= ${LOST_POSTCODE_PLACES}
+    ) o JOIN (SELECT postcode, count(*) AS total FROM houses WHERE postcode <> '' GROUP BY ALL) a USING (postcode) WHERE o.n * 2 >= a.total)
+  SELECT DISTINCT number, street, lat, lon FROM houses ANTI JOIN lost USING (y, x) ANTI JOIN lost_postcodes USING (postcode)
   ORDER BY street, number, lat, lon
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd)`
 }

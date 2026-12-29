@@ -21,7 +21,7 @@ import { openStoreFile } from '../../app/Search/tier2/reader'
 // Each case runs several DuckDB processes.
 setDefaultTimeout(60_000)
 
-interface Business { line: string, lat: number, lon: number, country?: string, id?: string, confidence?: number, status?: string, dataset?: string }
+interface Business { line: string, lat: number, lon: number, country?: string, postcode?: string, id?: string, confidence?: number, status?: string, dataset?: string }
 
 const md5 = (text: string): string => new Bun.CryptoHasher('md5').update(text).digest('hex')
 /** An id the build reads (`HELD_OUT` keeps the others from it), or one it does not. */
@@ -36,7 +36,7 @@ async function writePlaces(file: string, businesses: readonly Business[]): Promi
   const rows = businesses.map((b, i) => `(${[
     `'${b.id ?? idOf(`p${i}-`)}'`,
     `{'primary': 'Secret Name'}`,
-    `[{'freeform': '${b.line.replaceAll('\'', '\'\'')}', 'country': '${b.country ?? 'GB'}'}]`,
+    `[{'freeform': '${b.line.replaceAll('\'', '\'\'')}', 'country': '${b.country ?? 'GB'}', 'postcode': '${(b.postcode ?? '').replaceAll('\'', '\'\'')}' }]`,
     b.confidence ?? 0.9,
     b.status ? `'${b.status}'` : 'NULL::VARCHAR',
     `[{'dataset': '${b.dataset ?? 'meta'}'}]`,
@@ -99,14 +99,17 @@ describe('business addresses as house numbers (#322)', () => {
     expect(rows).toEqual(['1', '2', '3', '7'].map(number => ({ number, street: 'High Street', ...at })))
   })
 
-  it('leaves out the point where a geocoder gave up, and keeps a mall written in many ways (#392)', async () => {
+  it('leaves out the point where a geocoder gave up, a corrupted postcode, and keeps a mall written in many ways (#392)', async () => {
     const places = join(dir, 'lost.parquet')
     const out = join(dir, 'lost-staged.parquet')
-    const streets = ['Kirchgasse', 'Mainzer Str.', 'Eichenweg', 'Harzweg', 'Deichweg', 'Bassumer Str.', 'Ringstr.', 'Am Markt', 'Schulstr.', 'Goethestr.']
+    const streets = ['Kirchgasse', 'Mainzer Str.', 'Eichenweg', 'Harzweg', 'Deichweg', 'Bassumer Str.', 'Ringstr.', 'Am Markt', 'Schulstr.', 'Goethestr.', 'Bahnhofstr.', 'Waldweg']
     await writePlaces(places, [
-      ...streets.map((street, i) => ({ line: `${street} ${i + 1}`, country: 'DE', lat: 49.87, lon: 8.92 })),
-      ...streets.map((_, i) => ({ line: `Centerstraße ${i + 1}`, country: 'DE', lat: 49.88, lon: 8.92 })),
-      { line: 'Kirchgasse 1', country: 'DE', lat: 52.5, lon: 13.4 },
+      // 120 businesses of 12 streets at 10 crowded points plus 20 alone in one corrupted postcode (Groß-Umstadt 64823).
+      ...Array.from({ length: 120 }, (_, i) => ({ line: `${streets[i % 12]} ${(i % 10) + 1}`, country: 'DE', postcode: '64823', lat: 49.87 + Math.floor(i / 12) / 1000, lon: 8.92 })),
+      ...Array.from({ length: 20 }, (_, i) => ({ line: `Im Seestall ${i + 1}`, country: 'DE', postcode: '64823', lat: 49.89 + i / 1000, lon: 8.93 })),
+      // A mall at one point on one street stays, and a normal city postcode stays.
+      ...streets.slice(0, 10).map((_, i) => ({ line: `Centerstraße ${i + 1}`, country: 'DE', postcode: '45127', lat: 49.88, lon: 8.92 })),
+      { line: 'Kirchgasse 1', country: 'DE', postcode: '10117', lat: 52.5, lon: 13.4 },
     ])
     await duckdbExec(stageBusinessesSql({ places, country: 'DE', out }))
     const rows = await Array.fromAsync(duckdbRows<{ street: string, n: number }>(`SELECT street, count(*)::INTEGER AS n FROM read_parquet('${out}') GROUP BY street ORDER BY street`))
