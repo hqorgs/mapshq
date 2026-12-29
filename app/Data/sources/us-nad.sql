@@ -35,6 +35,16 @@
 --   * The type before the name is also in it: `Highway` and `HIGHWAY 946` (Kentucky, Missouri, #353).
 --   * An empty value reads `<Null>` (74,963 house numbers of release 24, `29860 <Null>`).
 -- A second number in AddNum_Suf is the flat (`1033` and `101`), and 0 there is none.
+--
+-- Five fields name a flat: Building, Floor, Unit, Room, Seat. New York fills two of them with one thing
+-- (`Apartment 1` and `Apartment 1`, a million rows), and Wichita, St. Louis and Annapolis write a floor `0` on
+-- houses (734,239 rows with nothing but zeros). `inside` has each once, and nothing that names no flat (#448):
+--   * A floor's number alone is how high the house is: `1` on 554,452 houses of Scottsdale, Olympia, Medford. In
+--     Texas it is the flat (`101` to `114`), and one county of Wisconsin has some other number there.
+--   * Beside a flat the floor is left out: `1` and `APT A`. It tells 3,435 flats of 846,481 apart, a third of them
+--     in Texas, where it has three digits.
+--   * A building with the house's own number, a flat with it, and a word by itself: `Residence`, `Vacant Parcel`.
+--   * Rooms named after a campground or a bar, and seats, which are businesses in Pennsylvania.
 WITH filler AS (
   SELECT State AS filler_state, County AS filler_county, any_value(Expire) AS filler_expire
   FROM (
@@ -50,7 +60,9 @@ WITH filler AS (
     nullif(trim(regexp_replace(regexp_replace(St_Name, '<null>', ' ', 'gi'), '\s+', ' ', 'g')), '') AS full_name,
     nullif(trim(regexp_replace(St_PosTyp, '<null>', '', 'gi')), '') AS post_type,
     nullif(trim(regexp_replace(St_PosDir, '<null>', '', 'gi')), '') AS post_dir,
-    nullif(regexp_replace(trim(regexp_replace(AddNum_Suf, '<null>', '', 'gi')), '^0+$', ''), '') AS suffix
+    nullif(regexp_replace(trim(regexp_replace(AddNum_Suf, '<null>', '', 'gi')), '^0+$', ''), '') AS suffix,
+    list_transform([Building, Floor, Unit, Room, Seat], lambda c: nullif(regexp_replace(trim(regexp_replace(c, '<null>|\|', '', 'gi')),
+      '^(0[0.]*|n/?a|nn|none|null|[-.#]+|vacant.*|\d+ units?)$', '', 'i'), '')) AS field
   FROM read_parquet({{input}})
 ), typed AS (
   SELECT *, CASE
@@ -58,6 +70,17 @@ WITH filler AS (
       OR list_contains(['ave avenue', 'av avenue', 'st street', 'rd road', 'dr drive', 'ln lane', 'ct court', 'cir circle', 'pl place', 'blvd boulevard', 'trl trail', 'ter terrace', 'hwy highway', 'pkwy parkway', 'lp loop', 'aly alley'], lower(split_part(full_name, ' ', -1) || ' ' || post_type)))
     THEN regexp_replace(full_name, ' \S+$', '') ELSE full_name END AS once_typed
   FROM cleaned
+), inhabited AS (
+  SELECT *, list_filter([
+    CASE WHEN lower(regexp_replace(field[1], '^(building|bldg)\.? *', '', 'i')) = lower(trim(Add_Number)) THEN NULL ELSE field[1] END,
+    CASE WHEN coalesce(field[3], field[4]) IS NOT NULL AND NOT regexp_matches(field[2], '\d{3}') THEN NULL
+      WHEN regexp_matches(field[2], '^[\d.]+ story$', 'i') OR upper(trim(State)) = 'WI' AND regexp_matches(field[2], '^\d+$')
+        OR upper(trim(State)) <> 'TX' AND regexp_matches(field[2], '^-?\d{1,2}(\.\d)?$') THEN NULL ELSE field[2] END,
+    CASE WHEN field[3] = trim(Add_Number) THEN NULL ELSE field[3] END,
+    CASE WHEN ends_with(lower(field[3]), ' ' || lower(field[4])) OR (field[4] LIKE '% %' AND NOT regexp_matches(field[4], '\d|^(room|rm|ofc|office|suite|ste|unit|apt) ', 'i')) THEN NULL ELSE field[4] END,
+    CASE WHEN regexp_matches(field[5], '^[a-z]{1,6}\.? ?#?\d{1,5}[a-z]?$', 'i') THEN field[5] END
+  ], lambda c: c IS NOT NULL) AS filled
+  FROM typed
 ), parts AS (
   SELECT *,
     CASE WHEN lower(pre_dir) = CASE lower(split_part(once_typed, ' ', 1))
@@ -67,8 +90,11 @@ WITH filler AS (
       AND length(split_part(once_typed, ' ', 2)) > 1
     THEN regexp_replace(once_typed, '^\S+ ', '') ELSE once_typed END AS name,
     CASE WHEN lower(post_dir) = lower(pre_dir) OR (post_type IS NULL AND once_typed LIKE '% %' AND lower(post_dir) = lower(split_part(once_typed, ' ', -1)))
-    THEN NULL ELSE post_dir END AS once_post_dir
-  FROM typed
+    THEN NULL ELSE post_dir END AS once_post_dir,
+    -- `Floor 2 Apartment 2` and `Apartment 2`: the longer one says both.
+    list_filter(filled, lambda c, i: list_position(list_transform(filled, lambda d: lower(d)), lower(c)) = i
+      AND NOT (c LIKE '% %' AND len(list_filter(filled, lambda d: ends_with(lower(d), ' ' || lower(c)) OR starts_with(lower(d), lower(c) || ' '))) > 0)) AS inside
+  FROM inhabited
 )
 SELECT
   'nad-us' AS source_key,
@@ -106,14 +132,8 @@ SELECT
     -- A half stands apart: `101` and `1/2` are 101 1/2, not 1011/2.
     CASE WHEN regexp_matches(suffix, '^\d+$') THEN NULL WHEN regexp_matches(suffix, '^\d') THEN ' ' || suffix ELSE suffix END
   )), '^0+([1-9]|$)', '\1'), '') AS number,
-  coalesce(nullif(trim(concat_ws(
-    ' ',
-    nullif(trim(Building), ''),
-    nullif(trim(Floor), ''),
-    nullif(trim(Unit), ''),
-    nullif(trim(Room), ''),
-    nullif(trim(Seat), '')
-  )), ''), nullif(regexp_extract(suffix, '^\d+$'), '')) AS unit,
+  coalesce(nullif(regexp_replace(array_to_string(inside, ' '),
+    '^(residence|residential( duplex)?|building|bldg|apt|apartment|unit|cond|condo|cnd|cn|condo or unit|dupl|duplex|(main )?house|home|single( family)?|lot|parcel|land|spc|space)$', '', 'i'), ''), nullif(regexp_extract(suffix, '^\d+$'), '')) AS unit,
   CAST(Latitude AS DOUBLE) AS lat,
   CAST(Longitude AS DOUBLE) AS lon,
   CASE

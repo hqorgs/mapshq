@@ -1437,8 +1437,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         else if (resolution.unit) {
           matchedUnit = resolution.unit.unit
         }
-        else if (!h.unit && !request.complete && resolution.numberHit === 'exact' && entryUnits?.length && entryUnits.length <= FEW_UNITS_AUTO_EXPAND) {
-          // Small multi-unit building: offer base address (if it is one) plus its units as follow-up suggestions (#147).
+        else if (!h.unit && !request.complete && resolution.numberHit === 'exact' && entryUnits?.length && entryUnits.length <= FEW_UNITS_AUTO_EXPAND && (entryUnits.length > 1 || resolution.entry?.isAddress)) {
+          // Small multi-unit building: offer base address plus its units as follow-up suggestions (#147). The only flat a
+          // house is known by tells nothing apart: `531 Pennsylvania Avenue # 1` is the house (#448).
           expandedUnits = entryUnits.map(u => ({
             unit: u.unit,
             location: { lat: toDegrees(u.latE6), lng: toDegrees(u.lngE6) },
@@ -1455,8 +1456,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
           continue
       }
       if (expandedUnits?.length && resolution) {
-        // Keep the base address first when no unit designator was typed and the base itself is a valid address.
-        if (!h.unit && resolution.entry?.isAddress)
+        // The building comes first when no flat was typed, whether the register lists it or only its flats (#448).
+        if (!h.unit)
           candidates.push({ hit, hypothesis: i, resolution })
         for (const u of expandedUnits)
           candidates.push({ hit, hypothesis: i, resolution: { ...resolution, location: u.location }, unit: u.unit })

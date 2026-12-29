@@ -110,6 +110,25 @@ describe('end-to-end suggest and verify with units (#147)', () => {
     expect(out.body.results.slice(1).map(r => r.properties?.unit)).toEqual(['Apt 4A', 'Apt 4B', 'Ste 200'])
   })
 
+  it('answers the building first where only its flats are known, and the house alone where only one is (#448)', async () => {
+    const at = { postcode: '20500', sourceId: 0, placement: 'rooftop' as const, lngE6: fromDegrees(-77.0365) }
+    const flats = decodeStreet(encodeStreet([
+      ...['A', 'B'].map((unit, i) => ({ ...at, houseNumber: '18', unit: `Unit ${unit}`, latE6: fromDegrees(38.8977 + i / 10_000) })),
+      { ...at, houseNumber: '531', unit: '1', latE6: fromDegrees(38.8987) },
+    ]), ['us-nad'])
+    const base = await makeDeps()
+    const deps = { ...base, store: { ...base.store, lookupStreets: async (refs: ReadonlyArray<{ id: bigint | string, houseNumber?: string }>) => ({
+      status: 'ok' as const,
+      release: 'units-test',
+      streets: refs.map(r => ({ id: String(r.id), found: true, addresses: flats.entries.length, match: findHouseNumber(flats, r.houseNumber ?? '') })),
+    }) } }
+    const units = async (q: string): Promise<unknown[]> => (await suggest({ q, params: { countries: ['US'], limit: 5 } }, deps, DEFAULT_SUGGEST_CONFIG)).body.results.map(r => [r.properties?.house_number, r.properties?.unit])
+    expect(await units('18 Pennsylvania Ave')).toEqual([['18', null], ['18', 'Unit A'], ['18', 'Unit B']])
+    expect(await units('531 Pennsylvania Ave')).toEqual([['531', null]])
+    // Typed, the flat is answered.
+    expect(await units('531 Pennsylvania Ave # 1')).toEqual([['531', '1']])
+  })
+
   it('validates units in verifyAddress, confirming known units as rooftop and unknown units as interpolated', async () => {
     const deps = await makeDeps()
     const confirmed = await verifyAddress(
