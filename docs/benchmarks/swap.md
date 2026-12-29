@@ -29,6 +29,26 @@ throughout, every prefix of the golden queries:
   7.5 GB soft limit, but the rest of it was page cache, given back with 0.4 s of waiting in all.
 - **The switch took 0.3 to 1.3 s.** The rest of a rollback is checking the files and asking the canary.
 
+## With the index on disk beside a slow engine, 2026-12-29
+
+The same benchmark (r7g.xlarge, 20 requests a second), with the index on disk asked once the engine has been silent for a
+second (490915b9):
+
+| Phase | Took | Requests | Failed | Degraded | From 2026-12-16.16 | From 2026-12-16.17 | p50 (ms) | p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| before | 2.0 min | 2,401 | 0 | 16 | 2,401 | 0 | 9 | 229 |
+| publish | 45.0 min | 54,009 | 158 | 2,092 | 53,840 | 11 | 15 | 528 |
+| published | 2.0 min | 2,400 | 0 | 4 | 0 | 2,400 | 9 | 159 |
+| rollback | 3.0 min | 3,633 | 3 | 30 | 14 | 3,616 | 9 | 212 |
+| rolled back | 2.0 min | 2,400 | 0 | 13 | 2,400 | 0 | 9 | 212 |
+| engine killed | 20.0 min | 23,997 | 0 | 23,056 | 23,997 | 0 | 7 | 41 |
+| engine back | 2.0 min | 2,400 | 0 | 4 | 2,400 | 0 | 9 | 141 |
+
+- **Half as many failures in the publish**, 0.3% of its requests, and still not none.
+- **Both indexes were late in these.** They failed after 2.0 seconds at the median: one waiting for the engine, and one
+  that the index on disk may take. Without an engine and without an import it failed none of 23,997 requests.
+- **What is not known yet** is whether a few long halts cause them or the import all along. The benchmark records that now.
+
 ## The same two trial builds with reasons, 2026-12-29
 
 The benchmark of 28 December again (r7g.xlarge, 20 requests a second), now recording why a request failed:
