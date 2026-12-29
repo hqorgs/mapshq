@@ -201,6 +201,60 @@ describe('USDOT NAD direct ingest (#23)', () => {
     expect(rows.map(row => [row.street, row.number, row.unit])).toEqual(cases.map(([, ...expected]) => expected))
   })
 
+  it('names a flat once, and none where every field says 0 (#448)', async () => {
+    type Fields = Parameters<typeof nadRow>[0]
+    const cases: Array<[Fields, string | null]> = [
+      [{ Building: 'Apartment 1', Unit: 'Apartment 1' }, 'Apartment 1'],
+      [{ Building: 'OFFICE', Unit: 'Office' }, 'OFFICE'],
+      [{ Building: '2', Floor: '2', Unit: 'UNIT 203' }, '2 UNIT 203'],
+      [{ Floor: '0' }, null],
+      [{ Building: '00', Floor: '0', Unit: '<Null>' }, null],
+      [{ Floor: '0', Unit: 'APT 1' }, 'APT 1'],
+      [{ Floor: '0', AddNum_Suf: '101' }, '101'],
+      // How high the house is, and a floor beside a flat.
+      [{ Floor: '1' }, null],
+      [{ Floor: '1.5 STORY' }, null],
+      [{ Building: '2', Floor: '3' }, '2'],
+      [{ Floor: '1', Unit: 'APT A' }, 'APT A'],
+      [{ Floor: 'Floor 2' }, 'Floor 2'],
+      [{ State: 'TX', Floor: '101' }, '101'],
+      [{ State: 'TX', Floor: '3', Unit: '' }, '3'],
+      [{ State: 'TX', Floor: '1603', Unit: '16' }, '1603 16'],
+      [{ State: 'WI', Floor: '14379' }, null],
+      // The longer of two says both.
+      [{ Building: 'Floor 2 Apartment 2', Unit: 'Apartment 2' }, 'Floor 2 Apartment 2'],
+      [{ Unit: 'UNIT 208', Room: '208' }, 'UNIT 208'],
+      // The house's own number, words that name no flat, and what is neither a room nor a seat.
+      [{ Building: 'Building 1' }, null],
+      [{ Building: '1', Unit: 'APT 54' }, 'APT 54'],
+      [{ Unit: '1' }, null],
+      [{ Building: 'RESIDENCE' }, null],
+      [{ Building: 'VACANT PARCEL' }, null],
+      [{ Floor: '1', Unit: 'APT' }, null],
+      [{ Building: 'APT', Unit: '2' }, 'APT 2'],
+      [{ Building: '0.0000', Unit: '2|||' }, '2'],
+      [{ Room: 'Paradise Pines Bar and Grill' }, null],
+      [{ Room: 'ROOM B' }, 'ROOM B'],
+      [{ Unit: 'Unit 100', Seat: 'National Communication X-Change' }, 'Unit 100'],
+      [{ Seat: 'SPC 143' }, 'SPC 143'],
+      // These say two things, or a number with a zero in it.
+      [{ Building: 'A', Unit: '10' }, 'A 10'],
+      [{ Unit: '0A' }, '0A'],
+      [{ Unit: '100' }, '100'],
+      [{}, null],
+    ]
+    const csv = join(root, 'flats.csv')
+    await Bun.write(csv, [
+      US_NAD_COLUMNS.join(','),
+      ...cases.map(([fields], i) => nadRow({ OID_: String(i), UUID: `flat-${String(i).padStart(2, '0')}`, State: 'NE', Inc_Muni: 'Fremont', Zip_Code: '68025', St_Name: 'Main', St_PosTyp: 'Street', Add_Number: '1', Latitude: '41.44', Longitude: '-96.49', ...fields })),
+    ].join('\n'))
+    const input = await prepareUsNad({ version: '2026-09-30', dir: join(root, 'src', 'flats'), localPath: csv })
+    const buildDir = join(root, 'flats')
+    await stageCountry({ buildDir, country: 'US', mapping: SOURCE_MAPPINGS['us-nad']!, input, version: '2026-09-30', knownSlugs: new Set(['nad-us']), blockedSlugs: [] })
+    const rows = await Array.fromAsync(duckdbRows<{ unit: string | null }>(`SELECT unit FROM read_parquet(${quoteSql(stagedFile(buildDir, 'US', 'us-nad'))}) ORDER BY source_id`))
+    expect(rows.map(row => row.unit)).toEqual(cases.map(([, unit]) => unit))
+  })
+
   it('drops an address that expired, not a county whose every row carries one filler date', async () => {
     const row = (id: string, County: string, Expire: string): string => nadRow({ OID_: id, UUID: id, State: 'MN', County, Inc_Muni: 'Town', Zip_Code: '55401', St_Name: 'Main', St_PosTyp: 'Street', Add_Number: '1', Expire, Latitude: '44.9800', Longitude: '-93.2700' })
     const many = (prefix: string, county: string, n: number, expire: string): string[] => Array.from({ length: n }, (_, i) => row(`${prefix}-${i}`, county, expire))
