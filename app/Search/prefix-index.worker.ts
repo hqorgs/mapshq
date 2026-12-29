@@ -12,7 +12,7 @@ declare const self: Worker
 
 /** `deadline` (epoch ms) is just before the caller stops waiting: a lookup still queued then is not run, and a search still running answers with what it has. */
 export type PrefixWorkerRequest = { deadline?: number } & (
-  | { type: 'open', req: number, file: string, release: string }
+  | { type: 'open', req: number, file: string, release: string, queued: Int32Array<SharedArrayBuffer> }
   | { type: 'search', req: number, hypotheses: StreetHypothesis[], explain?: boolean }
   | { type: 'get', req: number, ids: string[] }
   | { type: 'nearest', req: number, query: NearestQuery }
@@ -30,6 +30,9 @@ export type PrefixWorkerReply =
 
 let index: SqlitePrefixStreetIndex | null = null
 let openError: string | null = null
+/** How many calls wait for a worker, kept by the main thread. */
+let queued: Int32Array<SharedArrayBuffer> | null = null
+const othersWait = (): boolean => queued !== null && Atomics.load(queued, 0) > 0
 
 function reply(message: PrefixWorkerReply): void {
   self.postMessage(message)
@@ -37,6 +40,7 @@ function reply(message: PrefixWorkerReply): void {
 
 async function answer(msg: PrefixWorkerRequest): Promise<unknown> {
   if (msg.type === 'open') {
+    queued = msg.queued
     try {
       index = SqlitePrefixStreetIndex.open(msg.file, msg.release)
       openError = null
@@ -55,7 +59,7 @@ async function answer(msg: PrefixWorkerRequest): Promise<unknown> {
   if (!index)
     throw Object.assign(new Error(openError ?? 'Degraded prefix index is not open'), { name: 'IndexUnavailableError' })
   switch (msg.type) {
-    case 'search': return index.search(msg.hypotheses, { ...(msg.explain ? { explain: true } : {}), ...(msg.deadline !== undefined ? { deadline: msg.deadline } : {}) })
+    case 'search': return index.search(msg.hypotheses, { ...(msg.explain ? { explain: true } : {}), ...(msg.deadline !== undefined ? { deadline: msg.deadline } : {}), othersWait })
     case 'get': return index.get(msg.ids)
     case 'nearest': return index.nearest(msg.query)
     case 'stats': return index.stats()

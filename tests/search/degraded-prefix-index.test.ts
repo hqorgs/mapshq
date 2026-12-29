@@ -458,6 +458,46 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     }
   })
 
+  it('stops at its share of the time once it has an answer and others wait (#41)', async () => {
+    const own = SqlitePrefixStreetIndex.open(dbPath, 'r1')
+    let now = 1_000
+    const clock = spyOn(Date, 'now').mockImplementation(() => now += 100)
+    const ask = async (texts: string[], waiting: boolean): Promise<{ found: number, partial: number }> => {
+      let partial = 0
+      const lists = await own.search(texts.map(text => ({ text })), { othersWait: () => waiting, onPartial: () => { partial++ } })
+      expect(lists).toHaveLength(texts.length)
+      return { found: lists.filter(hits => hits.length).length, partial }
+    }
+    try {
+      const many = Array.from({ length: 50 }, () => 'rue')
+      expect(await ask(many, true)).toEqual({ found: 1, partial: 1 })
+      expect(await ask(many, false)).toEqual({ found: 50, partial: 0 })
+      // With nothing found yet it goes on: a share that ends in no answer helps nobody.
+      expect(await ask(['zzqxv wwvkj', 'zzqxw wwvkk', 'rue', 'rue'], true)).toEqual({ found: 1, partial: 1 })
+    }
+    finally {
+      clock.mockRestore()
+      own.close()
+    }
+  })
+
+  it('gives a waiting search to the first worker that is free, not to one a slow search holds (#41)', async () => {
+    const pool = new WorkerPrefixStreetIndex(dbPath, 'r1', 3000, 2)
+    try {
+      await Promise.all([pool.search([{ text: 'baker' }]), pool.search([{ text: 'baker' }])])
+      const letters = (i: number): string => i.toString(36).replace(/\d/g, digit => 'abcdefghij'[Number(digit)]!)
+      let slowIsDone = false
+      const slow = pool.search(Array.from({ length: 200_000 }, (_, i) => ({ text: `zzqx${letters(i)} wwvk${letters(i)}` }))).catch(() => {}).finally(() => { slowIsDone = true })
+      const quick = await Promise.all(Array.from({ length: 8 }, () => pool.search([{ text: 'rue de riv' }])))
+      expect(slowIsDone).toBe(false)
+      expect(quick.every(([hits]) => hits!.length > 0)).toBe(true)
+      await slow
+    }
+    finally {
+      pool.close()
+    }
+  })
+
   it('tells a worker that ran out of time from one that failed (#41)', async () => {
     const late = new WorkerPrefixStreetIndex(dbPath, 'r1', 1000)
     try {
