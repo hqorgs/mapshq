@@ -882,6 +882,10 @@ describe('suggest pipeline (#53)', () => {
       doc('9141', 'place', 'US', 'New York City', 'New York City', [40.71, -74.01], ['new york'], 990_000), { ...doc('9142', 'place', 'US', 'York', 'York', [40.87, -97.59], ['nebraska'], 480_000), name_alt: ['new york'] },
       doc('9143', 'street', 'US', 'New York Avenue', 'Brooklyn', [40.66, -73.95], ['ny'], 700_000),
       doc('9144', 'place', 'US', 'Carson City', 'Carson City', [39.16, -119.77], ['nevada'], 700_000), doc('9145', 'place', 'US', 'Carson', 'Carson', [33.83, -118.28], ['california'], 590_000),
+      // A known town and the code of its state, beside streets whose names go on with those letters (#454).
+      doc('9151', 'place', 'US', 'York', 'York', [39.96, -76.73], ['pennsylvania'], 640_000), doc('9152', 'street', 'US', 'York Park Street', 'York', [34.99, -81.24], ['south carolina'], 700_000),
+      doc('9153', 'place', 'US', 'Hartford', 'Hartford', [41.76, -72.68], ['connecticut'], 760_000), doc('9154', 'street', 'US', 'Hartford Ct', 'Dover', [39.16, -75.52], ['delaware'], 700_000),
+      doc('9155', 'place', 'US', 'Salem', 'Salem', [41.49, -72.27], ['connecticut'], 430_000), doc('9156', 'street', 'US', 'Salem Ct', 'Dover', [39.17, -75.53], ['delaware'], 700_000),
       // A part of a town with the name of its street.
       doc('9110', 'place', 'GB', 'Piccadilly', 'Piccadilly', [51.51, -0.14]), doc('9111', 'street', 'GB', 'Piccadilly', 'London', [51.51, -0.14]),
     ]
@@ -894,7 +898,7 @@ describe('suggest pipeline (#53)', () => {
     const find = async (q: string, country: string, proximity?: { lat: number, lng: number }) => (await suggest({ q, params: params({ countries: [country], ...(proximity ? { proximity } : {}) }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const [q, country, id] of [
       ['fgura', 'MT', '9121'], ['żabbar', 'MT', '9123'], ['clichy', 'FR', '9125'],
-      ['lodi', 'IT', '9131'], ['new york', 'US', '9141'], ['New York, NY', 'US', '9141'], ['new york new york', 'US', '9141'], ['carson', 'US', '9145'],
+      ['lodi', 'IT', '9131'], ['new york', 'US', '9141'], ['New York, NY', 'US', '9141'], ['york pa', 'US', '9151'], ['York, PA', 'US', '9151'], ['hartford ct', 'US', '9153'], ['new york new york', 'US', '9141'], ['carson', 'US', '9145'],
       ['gudja', 'MT', '9101'], ['gudjq', 'MT', '9101'], ['san ġil', 'MT', '9103'], ['san ġiljn', 'MT', '9103'],
       ['murça vila re', 'PT', '9104'], ['murça vila real', 'PT', '9104'], ['murçm vila real', 'PT', '9104'], ['murça vila rela', 'PT', '9104'],
     ] as const)
@@ -905,6 +909,7 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('piccadilly', 'GB'))[0]).toBe('mhq:street:9111')
     expect((await find('cavour', 'IT'))[0]).toBe('mhq:street:9134')
     expect((await find('new york avenue brooklyn', 'US'))[0]).toBe('mhq:street:9143')
+    expect((await find('salem ct', 'US'))[0]).toBe('mhq:street:9156')
     expect((await find('vinohrady', 'CZ'))[0]).toBe('mhq:street:9136')
     expect((await find('lodi', 'IT', { lat: 45.44, lng: 9.2 }))[0]).toBe('mhq:street:9132')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
