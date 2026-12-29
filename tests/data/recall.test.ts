@@ -26,7 +26,11 @@ describe('real addresses found (#319)', () => {
 
   it('asks the way an address is written, with the state where people write one', () => {
     expect(recallQuery(address())).toBe('Unter den Linden 77, 10117 Berlin')
-    expect(recallQuery(address({ country: 'US', line: '350 5th Ave', town: 'New York', postcode: '10118', region: 'NY' }))).toBe('350 5th Ave, 10118 New York, NY')
+    expect(recallQuery(address({ country: 'US', line: '350 5th Ave', town: 'New York', postcode: '10118', region: 'US-NY' }))).toBe('350 5th Ave, New York, NY 10118')
+    expect(recallQuery(address({ country: 'CA', line: '10 Rte Morissette', town: 'Colombier', postcode: null, region: 'CA-QC' }))).toBe('10 Rte Morissette, Colombier, QC')
+    expect(recallQuery(address({ country: 'IT', line: 'Via Dante, 4', town: 'Milano', postcode: '20123', region: 'IT-MI' }))).toBe('Via Dante, 4, 20123 Milano MI')
+    expect(recallQuery(address({ country: 'IT', line: 'Via Dante, 4', town: 'Milano', postcode: '20123', region: 'IT-25' }))).toBe('Via Dante, 4, 20123 Milano')
+    expect(recallQuery(address({ country: 'ES', line: 'Calle De Covadonga 2', town: 'Oviedo', postcode: '33002', region: 'ES-AS' }))).toBe('Calle De Covadonga 2, 33002 Oviedo')
     expect(recallQuery(address({ postcode: null }))).toBe('Unter den Linden 77, Berlin')
   })
 

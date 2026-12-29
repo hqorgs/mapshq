@@ -141,9 +141,16 @@ export function isClose(address: RecallAddress, answers: readonly RecallAnswer[]
   return answers.some(answer => answer.placeType === 'address' && haversineMeters(address, answer.center) <= HOUSE_METERS)
 }
 
-/** What the person would type to find it. */
+/** What the person would type to find it, in the order their country writes it. */
 export function recallQuery(address: RecallAddress): string {
-  return [address.line, [address.postcode, address.town].filter(Boolean).join(' '), ['US', 'CA'].includes(address.country) ? address.region : null].filter(Boolean).join(', ')
+  const { country, line, town, postcode } = address
+  // The places name a region `US-CA` or `CA`; some Italian ones by a number, which nobody writes.
+  const region = address.region?.replace(`${country}-`, '') ?? ''
+  const code = /^[A-Z]{2}$/.test(region) ? region : null
+  const words = (...parts: Array<string | null>): string => parts.filter(Boolean).join(' ')
+  if (country === 'US' || country === 'CA')
+    return [line, town, words(code, postcode)].filter(Boolean).join(', ')
+  return [line, words(postcode, town, country === 'IT' ? code : null)].filter(Boolean).join(', ')
 }
 
 /** How much of a street's own name the address must name for the house to be the one meant: people leave out first names and titles. */

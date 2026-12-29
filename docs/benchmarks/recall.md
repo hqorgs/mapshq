@@ -8,6 +8,10 @@ says how the addresses are drawn. The build never reads the businesses asked for
 A house counts as found when an answer has its number within 300 m. "Street only" means that the answers have
 the street, but not that house.
 
+The figures below were measured with American and Canadian addresses written `1230 S State St, 92543 Hemet, US-CA`,
+as the places data names a state. Runs since write `1230 S State St, Hemet, CA 92543`, and `20123 Milano MI` where an
+Italian place gives its province. Compare those three countries only between runs of the same form.
+
 ## Result
 
 Three trial builds of all 38 countries, each with the search code of its day: 2026-12-16.8 of 26 December,
