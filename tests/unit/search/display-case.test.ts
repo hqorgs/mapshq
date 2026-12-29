@@ -106,8 +106,22 @@ describe('display case for names in capitals only (#52)', () => {
     expect(['STRADA PROV.LE TIMMARI', 'VIA M.TE SEI BUSI', 'VIA CAV.C. SCOLARI'].map(name => displayCase(name, ['it']))).toEqual(['Strada Prov.le Timmari', 'Via M.te Sei Busi', 'Via Cav.C. Scolari'])
     expect(['CALLE DINAMARCA-A.H.', 'CALLE C.T.M.', 'PLAZA PADRE ALONSO S.J.'].map(name => displayCase(name, ['es']))).toEqual(['Calle Dinamarca-A.H.', 'Calle C.T.M.', 'Plaza Padre Alonso S.J.'])
     expect(displayCase('RUA Q.TA DO BOM RETIRO', ['pt'])).toBe('Rua Q.ta do Bom Retiro')
-    expect(displayCase('M.A.DE RUIJTERLAAN', ['nl'])).toBe('M.A.de Ruijterlaan')
+    expect(displayCase('M.A.DE RUIJTERLAAN', ['nl'])).toBe('M.A. de Ruijterlaan')
     expect(displayCase('J.N.A.', ['sr'])).toBe('J.N.A.')
+  })
+
+  it('gives a small word behind a dot its space, and initials their capitals (#375)', () => {
+    for (const [languages, was, now] of [
+      [['es', 'ca', 'gl', 'eu'], 'CALLE PTO.DE PAJARES', 'Calle Pto. de Pajares'], [['es'], 'LUGAR FRACC.LA CARRASCOSA', 'Lugar Fracc. la Carrascosa'], [['es'], 'Calle U.A.la Cruz', 'Calle U.A. la Cruz'],
+      [['it', 'de'], 'PIAZZA A.DE GASPERI', 'Piazza A. De Gasperi'], [['nl'], 'Burg.de Jongplein', 'Burg. de Jongplein'], [['fr', 'nl', 'de'], 'M.A.de Ruijterstraat', 'M.A. de Ruijterstraat'], [['fr'], 'Rue P.de Winter', 'Rue P. de Winter'],
+      [['fr'], 'Avenue Président J.f. Kennedy', 'Avenue Président J.F. Kennedy'], [['fr'], 'Rue du 5ème R.i', 'Rue du 5ème R.I'], [['fr'], 'Rue les Garrigues (z.a.)', 'Rue les Garrigues (z.a.)'], [['en'], 'B.v.d. Avenue', 'B.V.D. Avenue'],
+      [['el'], '6η Παρ.αγ. Παρασκευής', '6η Παρ. Αγ. Παρασκευής'], [['el'], 'ΠΛ.ΑΓ. ΘΕΟΔΩΡΩΝ', 'Πλ. Αγ. Θεοδωρων'],
+    ] as const) expect([was, displayCase(was, languages)]).toEqual([was, now])
+    // An abbreviation's last letters, a Catalan l·l and Dutch or German small words stay as they are.
+    for (const [languages, name] of [
+      [['it', 'de'], 'Strada Prov.le del Bosco'], [['it', 'de'], 'Via M.te Sei Busi'], [['es', 'ca'], 'Calle Vil.la Romana'], [['es', 'ca'], 'Carrer Compostel.la Vell'], [['es'], 'Lugar Burgas Sta.eu'],
+      [['nl'], 'Peter v.d. Voortstraat'], [['de'], 'A.v. Droste-Hülshoff-Weg'], [['de'], 'Zw. Gillbach u.d. Weg'], [['bg'], 'ж.к. Лагера'], [['fr'], 'Place S.t-Jacques'],
+    ] as const) expect([name, displayCase(name, languages)]).toEqual([name, name])
   })
 
   it('cases a name without any capital, where names have them (#375)', () => {
