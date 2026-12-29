@@ -285,8 +285,8 @@ async function searchTier1(
         return await fromDisk(degradedIndex)
       }
       catch (failure) {
-        // An engine that is down is reported by what the index on disk said, a busy one as busy.
-        if (error instanceof IndexUnavailableError) cause = failure
+        // An engine that is down is reported by what the index on disk said, a busy one as busy, with what the disk said.
+        cause = error instanceof IndexUnavailableError ? failure : new IndexBusyError(`${(error as Error).message}; on disk: ${(failure as Error)?.message ?? failure}`)
       }
     }
     if (isSlow(cause, options.signal))

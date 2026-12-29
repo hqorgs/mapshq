@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { Storage } from '@stacksjs/storage'
-import { tryAgain } from './Downloads'
+import { tryAgain, steadily } from './Downloads'
 import { hashFile, LATEST_FILE, latestPointer, MANIFEST_FILE, manifestText, parseLatestPointer, parseManifest, writeManifest } from './Manifest'
 
 export const ARTIFACT_DISK = 'artifacts'
@@ -81,7 +81,7 @@ export async function downloadVerified(disk: StorageAdapter, key: string, local:
     // Gigabytes: a connection that closes on the way goes on where it stopped (#453).
     const got = await tryAgain(key, async () => {
       if (typeof disk.downloadTo === 'function')
-        return (await disk.downloadTo(key, partial, { expectedChecksum: sha256, algorithm: 'sha256', resume: true })).checksum
+        return (await steadily(halfWritten, () => disk.downloadTo!(key, partial, { expectedChecksum: sha256, algorithm: 'sha256', resume: true }))).checksum
       if (typeof disk.getStream !== 'function')
         throw new ArtifactError(`the ${ARTIFACT_DISK} disk cannot stream downloads`)
       await Bun.write(partial, new Response(await disk.getStream(key)))

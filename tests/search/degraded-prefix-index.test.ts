@@ -492,7 +492,10 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     expect(answered.degraded).toBe(true)
     // An older file can take seconds for one letter, and a file that fails is no worse than none.
     await expect(ask(false)).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
-    await expect(ask(true, async () => { throw new IndexUnavailableError() })).rejects.toMatchObject({ code: 'unavailable', retryAfter: 1 })
+    const both = await ask(true, async () => { throw new IndexUnavailableError('the file is on a busy disk') }).catch(error => error)
+    expect(both).toMatchObject({ code: 'unavailable', retryAfter: 1 })
+    // The log says that the file was asked too, and what became of it (#41).
+    expect(both.cause.message).toBe('The search engine had no slot free; on disk: the file is on a busy disk')
   })
 
   it('asks a file that bounds its reads beside an engine that is slow, while there is time (#41)', async () => {
