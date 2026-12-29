@@ -80,12 +80,19 @@ const SHORTENED = new Set(['BVD', 'CJN', 'CMN', 'KPT', 'PSJ', 'SKPT'])
 const RUN_ON = /(?<=[\p{L}\d]\.)(?=\p{L}{3})/gu
 /** Small words of a language that stand by themselves behind a dot, too short for the rule above: `PTO.DE PAJARES`. Not Italy's `PROV.LE`. */
 const SMALL_RUN_ON: Partial<Record<Language, string>> = { es: 'de|del|la|las|los|el', fr: 'de|du|des|la|le|les', it: 'de|di|del|della|la', nl: 'de|den|van' }
+/**
+ * Two letters behind a dot in Spanish, where a register cut a word short: `URB.PI S JUST`, `S.UR. LA CREUETA`.
+ * The end of a word (`STA.MA`, `PEDR.RO`), doubled letters (`EE.UU.`) and Catalan's `Vil.la` are none.
+ */
+const SPANISH_CUT_SHORT = /(?<=\p{L}\.)(?<!\p{L}l\.)(?<!(?:^|\P{L})(?:EE|CC|FF|RR|PP|AA|JJ|HH)\.)(?=(?!(?:ma|mo|ro|ra|to|ta|do|da|no|na|co|ca)(?!\p{L}))(\p{L})(?!\1)\p{L}(?![\p{L}\d'’·]))/giu
 /** Greece's saint and road behind another short form: `ΠΑΡ.ΑΓ. ΠΑΡΑΣΚΕΥΗΣ`. */
 const GREEK_RUN_ON = /(?<=\p{L}\.)(?:αγ|οδ)(?=\.|\s)/giu
 /** Initials of which only the first kept its capital: `J.f. Kennedy`, `Rue du 5ème R.i`. */
 const HALF_INITIALS = /(?<![\p{L}.])\p{Lu}(?:\.\p{Ll})+(?![\p{L}'’-])/gu
 /** A letter by itself beside a dot is an initial (`J.T`, `S.A`, `J.N.A`); two are the end of a word (`PROV.LE`, `Q.TA`). */
 const INITIAL = /^\p{L}\.|\.\p{L}(?:\.|$)/u
+/** Spanish doubles the letters of a plural: the United States, trade unions, railways, Catholic kings. */
+const PLURAL_INITIALS = /^(?:EE\.UU|CC\.OO|FF\.CC|RR\.CC|AA\.VV|JJ\.OO|FF\.AA)$/
 /** Three letters alone say little; these are street names. */
 const SHORT_NAMES = new Set(['ANN', 'ASH', 'BAY', 'BIG', 'DRY', 'ELK', 'ELM', 'FIR', 'FOX', 'IVY', 'JAY', 'LEE', 'OAK', 'OLD', 'OWL', 'RAY', 'RED', 'RIO', 'SKY', 'SUN'])
 /** Road classes written as a code before the road's number (`FM 1960`, `CR 12`). */
@@ -144,6 +151,8 @@ function caseBare(word: string, first: boolean, languages: readonly Language[], 
     return word
   if (CONSONANTS.test(word) && !SHORTENED.has(word) && languages.some(l => SAID_BY_LETTER.includes(l)))
     return word
+  if (languages.includes('es') && PLURAL_INITIALS.test(word))
+    return word
   if (INITIAL.test(word))
     return word.split('.').map((part, i) => [...part].length < 2 ? part : i ? part.toLowerCase() : caseBare(part, first, languages, joining, next)).join('.')
   const lower = word.toLowerCase()
@@ -188,6 +197,8 @@ function besideDots(text: string, languages: readonly Language[]): string {
   const small = smallRunOn(languages)
   if (small)
     spaced = spaced.replace(small, ' ')
+  if (languages[0] === 'es')
+    spaced = spaced.replace(SPANISH_CUT_SHORT, ' ')
   if (languages.includes('el'))
     spaced = spaced.replace(GREEK_RUN_ON, word => ` ${word[0]!.toUpperCase()}${word.slice(1)}`)
   return languages[0] === 'en' || languages[0] === 'fr' ? spaced.replace(HALF_INITIALS, letters => letters.toUpperCase()) : spaced

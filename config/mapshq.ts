@@ -621,12 +621,10 @@ const mapshq = {
     reverseTimeoutMs: 500,
     /**
      * Budget for one degraded-mode search (ADR 0002), answered by the
-     * prefix index's own worker while the engine is down or slow; past it
-     * the request is shed with 503 rather than left waiting on the disk. A
-     * slow engine has it asked 600 ms into the request, so both give up at
-     * two seconds (#41).
+     * prefix index's own worker while the engine is down; past it the
+     * request is shed with 503 rather than left waiting on the disk.
      */
-    prefixTimeoutMs: 1400,
+    prefixTimeoutMs: 1000,
     /**
      * How many of those searches may run at once in one API process. The
      * index answers from the disk, so a rare slow one (a single letter) would
