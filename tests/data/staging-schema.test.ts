@@ -650,6 +650,19 @@ describe('staging schema (#21)', () => {
     expect(await read('MX', 'Chetumal', ['CALLE CEDR0', 'CALLE LAG0 DE CATEMACO', 'CALLE 10', 'CALLE GIRAS0LES'])).toEqual(['CALLE CEDRO', 'CALLE LAGO DE CATEMACO', 'CALLE 10', 'CALLE GIRASOLES'])
   })
 
+  it('leaves out the marks some French towns put around a street (#477)', async () => {
+    const read = async (town: string, streets: string[]): Promise<string[]> => {
+      const file = join(root, `marks-${town}.parquet`)
+      await writeOverture(file, streets.map((street, i) => [`t${i}`, 'FR', street, '1', [town], 'fr/49/statewide', 1.2, 47.4]))
+      const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'FR' })
+      return (await Array.fromAsync(duckdbRows<{ street: string }>(`SELECT street FROM (${sql}) ORDER BY source_id`))).map(row => row.street)
+    }
+    expect(await read('Cholet', ['Rue de la Vendée Psb', 'Rue de Pontoise Abd', 'quai danton abd', 'None la Combrie', 'Rue Abd El Kader', 'Rue Abd', 'Avenue du Système Métrique']))
+      .toEqual(['Rue de la Vendée', 'Rue de Pontoise', 'quai danton', 'la Combrie', 'Rue Abd El Kader', 'Rue Abd', 'Avenue du Système Métrique'])
+    expect(await read('Trets', ['Avenue Cambois métrique', 'Chemin de la Grande Pugère Metrique'])).toEqual(['Avenue Cambois', 'Chemin de la Grande Pugère'])
+    expect(await read('Marseille', ['Impasse charmasson ramifiee', 'Boulevard de brazza ramifie'])).toEqual(['Impasse charmasson', 'Boulevard de brazza'])
+  })
+
   it('takes the village, the postcode and the town off a street of Pontorson, and keeps the village (#430)', async () => {
     const file = join(root, 'pontorson.parquet')
     const streets = ['Le Haut Verdun - Vessey 50170 Pontorson', 'Rue de la Plaine - Pontorson -50170 Pontorson', 'Rue de la Plaine - 50170 Pontorson', 'Rue du Pont-Neuf 50170 Pontorson', 'Le Domaine de l’Est - Voie de la Croix Lorin 50170 Pontorson', 'Rue du 8 Mai 1945', 'Rue Couesnon - Bas']
@@ -714,6 +727,11 @@ describe('staging schema (#21)', () => {
       ['AVENIDA ARAGO D\'', 'Sant Boi de Llobregat', 'AVENIDA D\'ARAGO', null],
       ['CALLE ESCORIAL DE L\'', 'Moià', 'CALLE DE L\'ESCORIAL', null],
       ['CALLE LOMA (DE LA)', 'Benahavís', 'CALLE DE LA LOMA', null],
+      ['CALLE SALINES DE LES', 'Sitges', 'CALLE DE LES SALINES', null],
+      ['PLAZA TORRE DE SA', 'Sóller', 'PLAZA DE SA TORRE', null],
+      ['CALLE GREMI (DELS)', 'Llíria', 'CALLE DELS GREMI', null],
+      ['CALLE FLORS (DE LES)', 'Llíria', 'CALLE DE LES FLORS', null],
+      ['CALLE CARPIO TAJO SA', 'Escalona', 'CALLE CARPIO TAJO SA', null],
       ['CALLE COVA SANTA / CUEVA SANTA', 'València', 'CALLE COVA SANTA', 'CALLE CUEVA SANTA'],
       ['CALLE / KALEA SANTIAGO / DONE JAKUE', 'Pueyo/Puiu', 'CALLE SANTIAGO', 'DONE JAKUE KALEA'],
       ['CALLE / KALEA ARALAR', 'Pamplona/Iruña', 'CALLE ARALAR', 'ARALAR KALEA'],

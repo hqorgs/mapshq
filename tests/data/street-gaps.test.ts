@@ -36,11 +36,13 @@ describe('comparing US street names (#270)', () => {
     const key = usStreetMatcher()
     for (const name of ['5th Ave', '5 Avenue', 'Fifth Avenue']) expect(key(name)).toBe('5 ave')
     expect(key('Main Street')).toBe('main st')
+    for (const [census, written] of [['Franklin St Exd', 'Franklin Street Extended'], ['Love Loop Spr', 'Love Loop Spur'], ['Spring St Exn', 'Spring St Extension'], ['Cll Seis', 'Calle Seis']]) expect(key(census!)).toBe(key(written!))
   })
 
   it('has one key for a numbered road however it is written, and keeps kinds of road apart', () => {
     const key = usStreetMatcher()
     for (const name of ['Co Rd 210', 'CR 210', 'County Road 210']) expect(key(name)).toBe('county rd 210')
+    for (const name of ['Vz County Road 3501', 'County Road 3501']) expect(key(name)).toBe('county rd 3501')
     for (const name of ['US Hwy 60', 'US 60', 'U.S. Highway 60']) expect(key(name)).toBe('us hwy 60')
     for (const name of ['State Hwy 60', 'STH 60', 'NC 60 Hwy', 'State Highway 60 Highway']) expect(key(name)).toBe('state hwy 60')
     for (const name of ['CTH MM', 'Co Hwy Mm', 'County Road MM', 'County Trunk Highway MM']) expect(key(name)).toBe('county rd mm')

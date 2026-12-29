@@ -72,7 +72,7 @@ import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 8
+export const TIGER_RANGES_VERSION = 9
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -268,9 +268,13 @@ export function usStreetMatcher(): (street: string) => string {
 
 const DIRECTIONS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
 
+/** What the Census Bureau's files write behind a street and no table lists (`NorthAmericanNames.ts` writes them out, #477). */
+const CENSUS_ENDINGS: ReadonlyMap<string, string> = new Map([['exd', 'extended'], ['spr', 'spur']])
+
 /** A folded name with the short forms that open and close it written out; a name of one word is that word. */
 function writtenOut(street: string, nameEndings: ReadonlyMap<string, string>): string {
-  const words = foldText(street).split(' ')
+  // Two counties of Texas stand before their roads' names: `Vz County Road 3501`.
+  const words = foldText(street).replace(/^(?:vz|rs) (?=county (?:rd|road) \d)/, '').split(' ')
   const first = words.length > 2 && DIRECTIONS.has(words[0]!) ? 1 : 0
   const last = words.length > 2 && DIRECTIONS.has(words.at(-1)!) ? words.length - 2 : words.length - 1
   if (last > first) {
@@ -278,7 +282,7 @@ function writtenOut(street: string, nameEndings: ReadonlyMap<string, string>): s
     words[first] = words[first] === 'avenida' ? 'avenue' : US_TYPES_BEFORE.get(words[first]!) ?? words[first]!
     // `Co Rd Cv` is Dane County's highway CV, and no cove.
     if (!(words[last]!.length <= 2 && /^(?:rd|road|hwy|highway|cth)$/.test(words[last - 1]!)))
-      words[last] = US_TYPES_AFTER.get(words[last]!) ?? US_TYPES_IN_REGISTERS.get(words[last]!) ?? nameEndings.get(words[last]!) ?? words[last]!
+      words[last] = US_TYPES_AFTER.get(words[last]!) ?? US_TYPES_IN_REGISTERS.get(words[last]!) ?? nameEndings.get(words[last]!) ?? CENSUS_ENDINGS.get(words[last]!) ?? words[last]!
   }
   return words.join(' ')
 }

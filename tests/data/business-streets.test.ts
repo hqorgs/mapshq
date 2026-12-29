@@ -65,6 +65,7 @@ describe('reading a business address (#323)', () => {
     // A type and no name, doubled types, and the town twice (#430).
     ['RO', 'Strada . 12', null],
     ['RO', 'Bulevardul . 3', null],
+    ['RO', 'Strada Victoriei Strada 11', 'Strada Victoriei | 11'],
     ['RO', 'Strada Strada 5', null],
     ['RO', 'Str. Str. Unirii 5', 'Strada Unirii | 5'],
     ['RO', 'Strada Strada Unirii 5', 'Strada Unirii | 5'],
@@ -131,6 +132,14 @@ describe('reading a business address (#323)', () => {
       return found ? `${found.street} | ${found.number}` : undefined
     }
     expect(inTown('CY', 'Democratias 21 Ayia Napa', 'Αγία Νάπα')).toBe('Democratias | 21')
+    // The town or its district before a Hungarian street (#477).
+    expect(inTown('HU', 'Budapest Gádor utca 12', 'Budapest')).toBe('Gádor utca | 12')
+    expect(inTown('HU', '16 Arany János utca 4', 'Budapest')).toBe('Arany János utca | 4')
+    expect(inTown('HU', '11 Október utca 4', 'Budapest')).toBe('11 Október utca | 4')
+    expect(inTown('HU', 'Szeged Kossuth Lajos sugárút 9', 'Szeged')).toBe('Kossuth Lajos sugárút | 9')
+    expect(inTown('HU', 'Budapest út 9', 'Budapest')).toBe('Budapest út | 9')
+    expect(inTown('HU', 'Szegedi út 9', 'Szeged')).toBe('Szegedi út | 9')
+    expect(inTown('HU', 'Budapest Gádor utca 12', 'Szeged')).toBe('Budapest Gádor utca | 12')
     expect(inTown('MT', '187, High Street Hamrun', 'Ħamrun')).toBe('High Street | 187')
     expect(inTown('MT', '228 Triq is-Santwarju Ħaż-Żabbar', 'Żabbar')).toBe('Triq is-Santwarju | 228')
     expect(inTown('MT', '97 Triq Ħal Tarxien', 'Tarxien')).toBe('Triq Ħal Tarxien | 97')

@@ -398,6 +398,22 @@ interface ReadLine extends BusinessLine { line: string, town: string, key: strin
  * Липа 2`): what follows is read when it says it is a street. What came before is dropped.
  */
 export function readBusinessLine(country: string, line: string, town?: string): BusinessLine | null {
+  const found = readParts(country, line, town)
+  return found && country === 'HU' && town ? { ...found, street: withoutTownBefore(found.street, town) } : found
+}
+
+/** A district of Budapest before the street, but no day: `11 Október 23. utca`. */
+const DISTRICT_BEFORE = /^(?:0?[1-9]|1\d|2[0-3])\.? (?!(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)(?!\p{L}))(?=\S+ \S)/iu
+
+/** The street without the town or Budapest's district that many Hungarian businesses write before it: `Budapest Gádor utca`, `16 Arany János utca` (#477). `Budapest út` is a street. */
+function withoutTownBefore(street: string, town: string): string {
+  const key = townKey('HU', town)
+  const first = /^(\S+) (?=\S+ \S)/u.exec(street)
+  const bare = first && townKey('HU', first[1]!) === key ? street.slice(first[0].length) : street
+  return key === townKey('HU', 'Budapest') ? bare.replace(DISTRICT_BEFORE, '') : bare
+}
+
+function readParts(country: string, line: string, town?: string): BusinessLine | null {
   const rules = RULES[country]
   if (!rules)
     return null
@@ -506,7 +522,7 @@ function readLine(country: string, text: string): BusinessLine | null {
       .replace(/^Strada\s+str\.?\s+(?=\S)/iu, 'Strada ')
       .replace(/^Bulevardul\s+(?:bd|bdul|b-dul|bvd|blvd|bulevard|bul)\.?\s+(?=\S)/iu, 'Bulevardul ')
       .replace(/^Șoseaua\s+(?:[sșş]os|soseaua|şoseaua)\.?\s+(?=\S)/iu, 'Șoseaua ')
-      .replace(/^((?:strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)\s\S.*?)\s(?:street|str\.?|st\.?)$/iu, '$1')
+      .replace(/^((?:strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)\s\S.*?)\s(?:street|strada|str\.?|st\.?)$/iu, '$1')
   }
   if (country === 'BG') {
     street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1').replace(/^Улица (?=(?:Булевард|Площад) \S)/iu, '')

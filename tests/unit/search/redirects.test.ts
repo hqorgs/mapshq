@@ -137,7 +137,7 @@ describe('id redirects (#58)', () => {
         ['ES', 'calle karrika san pedro done petri', 'calle san pedro', 'done petri karrika'], ['ES', 'trva zeharkalea zariquiegui zarikiegi', 'trva zariquiegui', 'travesia zariquiegui', 'zarikiegi zeharkalea'],
         ['ES', 'calle torre', 'calle la torre'], ['ES', 'pl constitucion', 'pl de la constitucion'], ['PT', 'rua amoreiras', 'rua das amoreiras'],
         ['DE', 'hamel str 22 68', 'hamel str'], ['DE', 'bundes str 101 116', 'bundes str 1 45', 'bundes str'], ['DE', 'effengrube 14', 'effengrube'], ['DE', 'kant str wss', 'kant str'],
-        ['FR', 'rue pasteur 50170 pontorson', 'rue pasteur'], ['FR', 'rue de laferte', 'rue de la ferte'], ['FR', 'mont bel', 'montbel'], ['GB', 'kiers bridge cl', 'kier s bridge cl'],
+        ['FR', 'rue pasteur 50170 pontorson', 'rue pasteur'], ['FR', 'rue de laferte', 'rue de la ferte'], ['FR', 'mont bel', 'montbel'], ['FR', 'rue de pontoise abd', 'rue de pontoise'], ['ES', 'calle les salines de', 'calle de les salines'], ['CA', 'park st exten', 'park st extension'], ['GB', 'kiers bridge cl', 'kier s bridge cl'],
         ['BE', 'chee de gilly rte', 'chee de gilly'], ['BE', 'churchill str winston kru', 'winston churchill str'],
       ] as const) expect([was, successorOf(at('1', was, country), at('10', now, country, whole, [...alt])).redirects.get('1')!.successor]).toEqual([was, '10'])
       for (const [country, was, now, ...alt] of [
@@ -157,6 +157,7 @@ describe('id redirects (#58)', () => {
         ['apt e mexico gravel road', 'east mexico gravel road'], ['ste red tail drive', 'red tail drive'], ['block luna road', 'luna road'], ['unit south bethel church rd', 'south bethel church road'],
         ['camping loop road site f30', 'camping loop road'], ['scenic river ln cnd 219', 'scenic river lane'], ['pacheco rd sp 43', 'pacheco road'], ['highway 87 s acc 2', 'highway 87 s'], ['highway 90 acc 1', 'highway 90'],
         ['aviation dr hangar aaa 2', 'aviation drive'], ['alabama st lift station 1', 'alabama street'], ['happy hollow road wc 4476', 'happy hollow road'], ['29th street rear', '29th street'], ['liberty street garag', 'liberty street'],
+        ['franklin st exd', 'franklin st extended'], ['spring st exn', 'spring st extension'], ['love loop spr', 'love loop spur'], ['bilter road part', 'bilter road'], ['cll los riveras', 'calle los riveras'], ['null konklin rd', 'konklin road'], ['vz county road 3501', 'county road 3501'],
         ['lake forest rd 8', 'lake forest road'], ['whitney ranch pkwy 737', 'whitney ranch parkway'], ['national ave 62', 'national avenue'],
       ] as const) expect([was, successorOf(at('1', was), at('10', now, whole)).redirects.get('1')!.successor]).toEqual([was, '10'])
       for (const [was, now] of [

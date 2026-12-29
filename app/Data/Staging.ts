@@ -62,9 +62,10 @@ import { readBackSql } from './WrongLetters'
  * 30: American labels of two letters, and those behind a comma or a number sign, #436, Carrollton's
  * blocks of one word, #430, and no Romanian town that is only written in Cyrillic, #421;
  * 31: `5 DE FEB.` in Mexico is February, #438, and `Unname Rd`, `N/A` and `Hwy` are no American street, #302,
- * nor `(Hs.Nr. 1-52)` a part of a German one, #405).
+ * nor `(Hs.Nr. 1-52)` a part of a German one, #405; 32: no word of the register's own around a street of the
+ * United States, Canada, France and Hungary, and `SALINES DE LES` turned round whole, #477).
  */
-export const STAGING_VERSION = 31
+export const STAGING_VERSION = 32
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
