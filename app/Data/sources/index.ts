@@ -143,10 +143,12 @@ export function checkOvertureSchemaVersion(metadata: Readonly<Record<string, str
  * `Avenue` or `Street East`, and 15,000 in Colorado on `Rd` (#307). A `Boulevard` or `Parkway` can be a name.
  * Kern County, California, has the town in the street's place: `, KERN COUNTY`.
  * `Unnamed Driveway`, `Tbd Miller Road` and `Unk` are none either (#302). `Unknown Soldier Road` is a name.
+ * Nor are `Unname Rd`, `N/A` and `Hwy` (#302); `Private Road` is what people on one write.
  */
 export const US_NAMELESS_STREET = '^((NORTH|SOUTH|EAST|WEST|N|S|E|W) )?(UNNAMED|UNKNOWN|NOT YET NAMED|NOT NAMED)( (ROAD|RD|STREET|ST|DRIVE|DR|LANE|LN|AVENUE|AVE|COURT|CT|SEGMENT|UNNAMED|\\(?\\d[\\d -]*\\)?))*$|^UNASSIGNED( |$)|^[,(]'
   + '|^(AVENUE|AVE|STREET|ST|ROAD|RD|DRIVE|DR|LANE|LN|PLACE|PL|CIRCLE|CIR|COURT|CT|WAY)$|^(AVENUE|STREET|ROAD|DRIVE) (NORTH|SOUTH|EAST|WEST)(EAST|WEST)?$'
   + '|^((NORTH|SOUTH|EAST|WEST|N|S|E|W) )?\\(?UNNAMED\\b|^(TBD|UNK|TO BE NAMED)\\b|^UNKNOWN (STREET )?NAME$'
+  + '|^(UNNAME|UNMAMED|UNAMED) (ROAD|RD|STREET|ST|DRIVE|DR|LANE|LN)$|^(N/A|HWY|HIGHWAY|COUNTY|PRIVATE|ACCESS|EASEMENT|RAMP|AV|MM)$'
 
 export const SOURCE_MAPPINGS: Readonly<Record<string, SourceMapping>> = {
   'overture-addresses': {

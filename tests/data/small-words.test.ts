@@ -118,8 +118,8 @@ describe('one street with and without its small words (#418)', () => {
       // The street without a number, and the villa 64 m from it.
       ['a2', 'Rua José Régio', null, 38.73122, -8.96902],
       ['a3', 'Rua José Régio Casa da Courela', null, 38.73065, -8.96858],
-      // The same row again is still one.
-      ['a4', 'Rua José Régio Casa da Courela', null, 38.73065, -8.96858],
+      // The street's own row again is still one.
+      ['a4', 'Rua José Régio', null, 38.73122, -8.96902],
       // One house under both names: once, and it keeps the other name.
       ['b1', 'Rua Mina', '3', 38.73500, -8.96900],
       ['b2', 'Rua da Mina', '3', 38.73501, -8.96900],

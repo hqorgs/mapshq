@@ -61,7 +61,7 @@ import { readBackSql } from './WrongLetters'
  * 29: case-insensitive Estonian road-land and Italian region checks plus Carrollton and Pontorson edge cases, #451, #430, #420;
  * 30: American labels of two letters, and those behind a comma or a number sign, #436, Carrollton's
  * blocks of one word, #430, and no Romanian town that is only written in Cyrillic, #421;
- * 31: `5 DE FEB.` in Mexico is February, #438).
+ * 31: `5 DE FEB.` in Mexico is February, #438, and `Unname Rd`, `N/A` and `Hwy` are no American street, #302).
  */
 export const STAGING_VERSION = 31
 
