@@ -146,16 +146,22 @@ const UNKNOWN_NUMBER_SCORE = 0.5
  * A number that the street does not have is a mistake in the number, or a new
  * house. `10 rue saint-denis montréal` comes before number 10 of the Rue de
  * Montréal in Saint-Léger-du-Bourg-Denis, which is called nothing like it, but
- * after a house in a street that shares its name or its town.
+ * after a house in a street that shares its name or its town. That takes a town
+ * that was typed: `av miguel angel de quevedo 4040` names none, and the house is
+ * on the Calle of that name in Veracruz (#411).
  */
 const NUMBER_SCORE_AS_NAMED = { interpolated: 0.95, unknown: 0.9, none: 0.3 } as const
 
-function numberScore(c: RankCandidate, agreement: number): number {
+function numberScore(c: RankCandidate, agreement: number, words: readonly string[], begun: boolean): number {
   const hit = c.resolution?.numberHit ?? 'none'
   const asNamed = agreement >= STREET_AND_TOWN_NAMED
   if (hit === 'none' && c.numberUnknown)
     return asNamed ? NUMBER_SCORE_AS_NAMED.unknown : UNKNOWN_NUMBER_SCORE
-  return hit !== 'exact' && asNamed ? NUMBER_SCORE_AS_NAMED[hit] : NUMBER_SCORE[hit]
+  if (hit === 'exact' || !asNamed)
+    return NUMBER_SCORE[hit]
+  if (hit === 'none' && (begun || isWholeName(words, allNames(c.hit.document), c.hit.document)))
+    return NUMBER_SCORE.none
+  return NUMBER_SCORE_AS_NAMED[hit]
 }
 
 function candidateId(c: RankCandidate): string {
@@ -1083,7 +1089,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     // `rue de clichy paris` is not Rue de Paris in Clichy.
     if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(c.hit) ? 1 : 0)
-    const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
+    const number = hasNumber && !isPlace ? numberScore(c, agrees, wordsFor(c.hypothesis), begun) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
     const d = c.hit.distanceMeters
     const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
@@ -1139,7 +1145,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const agrees = hasQuery ? Math.max(agreementOf(wordsFor(entry.hypothesis), doc), begun ? WHOLE_NAME : 0) : 0
       if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(entry.hit) ? 1 : 0)
-      const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
+      const number = hasNumber && !isPlace ? numberScore(entry, agrees, wordsFor(entry.hypothesis), begun) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)
       const d = entry.hit.distanceMeters
       const distance = hasProximity && d !== undefined ? 1 / (1 + d * invHalfMeters) : 0
