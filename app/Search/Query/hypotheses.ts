@@ -792,14 +792,26 @@ function hypothesisFrom(
   }
   if (regionCode)
     hypothesis.regionCode = regionCode
-  if (profile.neighbourhoods && reading.houseNumber) {
+  if (profile.neighbourhoods) {
     const at = (i: number): number => tokenOf[i] ?? tokens.length - 1
     const kept = words.flatMap((word, i) => optional.has(i) ? [] : [{ word, i: at(i) }])
     const kindOf = (word: string, i: number): WordBehindNumber['kind'] => i === reading.postcode ? 'postcode' : profile.regionShortForms.get(tokens[i]!.text) === word ? 'region' : 'word'
-    const without = withoutNeighbourhood(
-      kept.filter(({ i }) => i < reading.houseNumber!.token).map(({ word }) => word),
-      kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) })),
-    )
+    let street: string[] = []
+    let behind: WordBehindNumber[] = []
+    if (reading.houseNumber && profile.numberPosition === 'last') {
+      street = kept.filter(({ i }) => i < reading.houseNumber!.token).map(({ word }) => word)
+      behind = kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+    }
+    else if (profile.code === 'PH') {
+      // Philippine addresses place the barangay (`Brgy. Poblacion`) between the street and the city,
+      // while business-derived streets carry only the city (#406).
+      const marker = kept.findIndex(({ word }, idx) => idx > 0 && word === 'brgy')
+      if (marker > 0) {
+        street = kept.slice(0, marker).map(({ word }) => word)
+        behind = kept.slice(marker).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+      }
+    }
+    const without = withoutNeighbourhood(street, behind)
     if (without.length)
       hypothesis.withoutNeighbourhood = without
   }

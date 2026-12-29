@@ -85,6 +85,10 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
     expect(kalye.body.results[0]?.text).toContain('88 Kalye Mabini')
     expect(kalye.body.results[0]?.properties?.district).toBe('Brgy. Poblacion')
     expect(kalye.body.results[0]?.properties?.confidence).toBe('rooftop')
+
+    const kalyeNoComma = await ask('88 kalye mabini brgy poblacion makati', { countries: ['PH'] })
+    expect(kalyeNoComma.body.results[0]?.text).toContain('88 Kalye Mabini')
+    expect(kalyeNoComma.body.results[0]?.properties?.city).toBe('Makati')
   })
 
   it('disambiguates identical barangay names across Makati, Cebu City, Davao City, and Bohol', async () => {

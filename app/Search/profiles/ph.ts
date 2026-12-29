@@ -26,6 +26,7 @@ export default defineProfile({
   numberPosition: 'first',
   numberParts: 'lot',
   numberedStreets: true,
+  neighbourhoods: true,
   template: '{unit}, {number} {street}, {district}, {city}, {state} {postcode}',
   townName,
   words: {
