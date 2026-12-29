@@ -909,15 +909,15 @@ const MIN_POSSESSIVE = 5
 
 /** The search text with its town as the register names it (`CountryProfile.townNames`), or undefined. Never the word that opens it: that is the street's. */
 function withRegisterTown(text: string, profile: CountryProfile): string | undefined {
-  let found: { at: number, other: string, town: string } | undefined
-  for (const [other, town] of profile.townNames) {
-    if (` ${text} `.includes(` ${town} `))
-      continue
-    const at = `${text} `.lastIndexOf(` ${other} `)
-    if (at > 0 && (!found || at > found.at || (at === found.at && other.length > found.other.length)))
-      found = { at, other, town }
+  // By the words typed, the last first and the longest name from each: a country has thousands of names to look through.
+  for (let at = text.lastIndexOf(' '); at > 0; at = text.lastIndexOf(' ', at - 1)) {
+    for (let end = text.length; end > at; end = text.lastIndexOf(' ', end - 1)) {
+      const town = profile.townNames.get(text.slice(at + 1, end))
+      if (town && !` ${text} `.includes(` ${town} `))
+        return `${text.slice(0, at)} ${town}${text.slice(end)}`
+    }
   }
-  return found && `${text.slice(0, found.at)} ${found.town}${text.slice(found.at + 1 + found.other.length)}`
+  return undefined
 }
 
 /**
