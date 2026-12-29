@@ -1541,11 +1541,14 @@ export class TypesenseStreetIndex implements StreetIndex {
           // every street of the United States for `reno nv`, 420 ms. So those are left out, unless others fill the page.
           const beside = String(search.filter_by ?? '').split(' && ')
           const others = (['country', 'kind'] as const).filter(field => beside.some(filter => filter.startsWith(`${field}:`)))
+          // With the words found as typed, no other spelling is needed where the letters' few records are all elsewhere (`elko nv`).
+          const { h, tokens } = entry.p.engine
+          const spelled = this.toHits((results[i]?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true).some(isWhole)
           const withLetter: Asked = entry.p.hint!.length > 1 && others.length === beside.length
             ? {
                 i,
                 search: { ...filtered, filter_by: letter },
-                more: result => this.crowdedOut(entry.p.engine.h, others, result, true).length ? [{ i, search: filtered }] : [],
+                more: result => this.crowdedOut(h, others, result, !spelled).length ? [{ i, search: filtered }] : [],
               }
             : { i, search: filtered }
           // The page may be full of the streets of a town with that word (Oak Park for "oak s"), so the names are

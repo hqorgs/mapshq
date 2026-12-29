@@ -329,9 +329,11 @@ describe('Typesense adapter (#46)', () => {
     }
     expect(await asked('reno nv', ['US'], [doc(2, 'US'), doc(3, 'MX')])).toEqual({ ids: ['US2'], filters: ['letters'] })
     expect(await asked('reno nv', ['US'], [])).toEqual({ ids: [], filters: ['letters'] })
-    // Another country's on the whole page, and more behind it; or nothing but those.
+    // Another country's on the whole page, and more behind it.
     expect(await asked('reno nv', ['US'], Array.from({ length: 50 }, (_, n) => doc(n, 'MX')), 700)).toEqual({ ids: ['US9'], filters: ['letters', 'both'] })
+    // Nothing but another country's: other spellings are looked for, unless the town was found as typed.
     expect(await asked('reno nv', ['US'], [doc(3, 'MX')])).toEqual({ ids: ['US9'], filters: ['letters', 'both'] })
+    expect(await asked('elko nv', ['US'], [doc(3, 'MX', 'Elko')])).toEqual({ ids: ['US1'], filters: ['letters'] })
     // One letter begins too many words for that.
     expect((await asked('reno n', ['US'], [])).filters).toEqual(['both'])
   })
