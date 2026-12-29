@@ -84,13 +84,14 @@ const STREET_END = `(?:${NUMBERED}|PKWY|PARKWAY|PIKE|HWY|HIGHWAY|SQ|SQUARE|PLZ|P
 const VALUE = '#?(?:[A-Z]{0,3}-?\\d+[A-Z]?|[A-Z])'
 /** A unit's label by itself. */
 const BARE_UNIT = 'REAR|GARAG|LAUNDRY(?: ROOM)?|HANGAR|OFFICE|LIFT STATION'
-const UNIT = `(?:APT|UNIT|STE|SUITE|BLDG|LOT|SITE|RM|CAMPER|LIFT STATION|POOLHOUSE|OFFICE|TRLR) ${VALUE}|HANGAR (?:${VALUE}|[A-Z]{1,3}(?:-\\d+)?)|${BARE_UNIT}`
+const UNIT = `(?:APT|UNIT|STE|SUITE|BLDG|LOT|SITE|RM|CAMPER|LIFT STATION|POOLHOUSE|OFFICE|TRLR) ${VALUE}|BLDG [A-Z]{2}|HANGAR (?:${VALUE}|[A-Z]{1,3}(?:-\\d+)?)|${BARE_UNIT}`
 /** Labels one register uses, by its state: elsewhere they may be the street's name. */
 const UNIT_IN: Readonly<Record<string, string>> = { CA: `(?:SP|CND) ${VALUE}`, FL: 'ACC \\d+', WY: 'SHOP|TRLR|TRAILER|HOUSE \\d+' }
 /** Labels that are no unit. */
 const REMARK_IN: Readonly<Record<string, string>> = { AR: 'WC \\d+', IL: 'PM|BARN|METER', TN: 'CELL TOWER' }
 
-const behind = (label: string): string => `^(.*\\S ${STREET_END}) (${label})$`
+/** Behind the street's type, or after a comma or a number sign, which set a label off by themselves: `Paseo Del Pueblo Norte, Unit 4`, `Pacific St #Bldg G`. */
+const behind = (label: string): string => `^(.*\\S ${STREET_END} |.*\\S, |.*\\S,? #)(${label})$`
 const labelled = (label: string, state?: string): string => `${state ? `region = '${state}' AND ` : ''}number IS NOT NULL AND regexp_matches(street, '${behind(label)}', 'i')`
 const UNITS: ReadonlyArray<[label: string, state?: string]> = [[UNIT], ...Object.entries(UNIT_IN).map(([state, label]): [string, string] => [label, state])]
 const LABELS = [...UNITS, ...Object.entries(REMARK_IN).map(([state, label]): [string, string] => [label, state])]
@@ -105,7 +106,7 @@ const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || 
     THEN ${carrolltonBlockSql(stripMoSql(rest))}
     WHEN region = 'MO' AND regexp_matches(street, '${UNIT_KIND}', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i') THEN regexp_extract(street, '${UNIT_KIND}', 1, 'i')
     WHEN ${BLOCK} THEN 'Unnamed Road'
-    ${LABELS.map(([label, state]) => `WHEN ${labelled(label, state)} THEN regexp_extract(street, '${behind(label)}', 1, 'i')`).join('\n    ')}
+    ${LABELS.map(([label, state]) => `WHEN ${labelled(label, state)} THEN rtrim(regexp_extract(street, '${behind(label)}', 1, 'i'), ' ,#')`).join('\n    ')}
     WHEN ${TOWN_AGAIN} THEN left(street, length(street) - length(regexp_replace(locality, ' (CITY|TOWN)$', '', 'i')) - 1)
     WHEN ends_with(street, '*') THEN rtrim(street, '* ')
     WHEN regexp_matches(street, '\\S\\([A-Z .]+\\)$') THEN regexp_replace(street, '\\([A-Z .]+\\)$', '')
