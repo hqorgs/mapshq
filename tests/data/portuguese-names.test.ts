@@ -34,6 +34,12 @@ describe('Portuguese street names (#413)', () => {
     expect(nameParts('Rua Dr. António de Sá')?.key).toBe('doutor antonio sa')
   })
 
+  it('shows a type once that a register has twice (#464)', () => {
+    expect(portugueseStreet('Fte Fonte Boa')).toBe('Fonte Boa')
+    expect(portugueseStreet('Crzt Cruzamento Baiuca')).toBe('Cruzamento Baiuca')
+    expect(portugueseStreet('Fte Santa')).toBe('Fte Santa')
+  })
+
   it('has a list of names with small words, each of them once', async () => {
     const file = await Bun.file(portugueseNamesFile()).json() as PortugueseNamesFile
     expect(file.licence).toBe('CDLA-Permissive-2.0')
