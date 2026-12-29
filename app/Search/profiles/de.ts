@@ -35,6 +35,7 @@ export default defineProfile({
     ST: ['Sachsen-Anhalt', 'Saxony-Anhalt'],
     TH: ['Thüringen', 'Thuringia'],
   },
+  townRegions: { BE: ['State of Berlin'] },
   // Berlin's register names the district (`Mitte`) and never the city.
   townName: (name, within) => CITY_STATES[within?.region ?? ''] ?? name.replace(TITLE, '').replace(TITLE_FIRST, ''),
   townNames: {

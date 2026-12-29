@@ -55,7 +55,7 @@ import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, areasWithTown, besidePostcode, findAreas, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
 import { tokenize } from './Query/tokenize'
-import { goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, nameInQuery, rank, regionOfCode, sharesNameWord, tellingWords } from './rank'
+import { goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, nameInQuery, rank, regionsOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { otherTypes, otherTypesInTown } from './otherType'
 import { fitsNeighbourhood } from './neighbourhood'
@@ -492,8 +492,8 @@ function stateTyped(words: readonly string[], country: string): { code: string, 
 
 /** Whether a record is in the state with this code: streets have the code, and places the name. */
 function isInState({ region, country }: StreetDocument, code: string): boolean {
-  const name = regionOfCode(code, country)
-  return !!region?.some(own => own === code || own === name)
+  const names = regionsOfCode(code, country)
+  return !!region?.some(own => own === code || names.includes(own))
 }
 
 /** How far from the town typed its post office may deliver: a street is registered in the township around it. */
@@ -744,12 +744,12 @@ const FEW_STREETS = 5
  * streets found lie in a town called that: `mértola be` finds those that begin
  * with `be` there, and Mértola is in Beja.
  */
-function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns?: BigTowns): Array<{ town: string, region: string, misspelt?: boolean }> {
+function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns?: BigTowns): Array<{ town: string, region: string | readonly string[], misspelt?: boolean }> {
   if (reading.houseNumber || reading.postcode)
     return []
   const words = search.text.split(' ')
-  const coded = words.length > 1 ? regionOfCode(words.at(-1)!, reading.country) : undefined
-  if (coded)
+  const coded = words.length > 1 ? regionsOfCode(words.at(-1)!, reading.country) : []
+  if (coded.length)
     return [{ town: words.slice(0, -1).join(' '), region: coded }]
   const half = words.slice(0, words.length / 2).join(' ')
   // Not where the double name is the name: Baden-Baden, Walla Walla.
@@ -1265,7 +1265,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   if (!tier1Result.degraded && !settled && (!kinds || kinds.includes('place'))) {
     const asked = searches.flatMap((search, i) => {
       const hits = hitLists[i] ?? []
-      const typed: Array<{ town: string, region?: string, text?: string, misspelt?: boolean, ofStreets?: true } | undefined> = [
+      const typed: Array<{ town: string, region?: string | readonly string[], text?: string, misspelt?: boolean, ofStreets?: true } | undefined> = [
         ...townsBeforeRegion(hypotheses[i]!, search, hits, deps.towns), townNamed(townOfPostcode && i === 0 ? townOfPostcode : typedText, hypotheses[i]!, hits, i === 0 && !!townOfPostcode),
         ...townsOfStreets(typedText, hypotheses[i]!, search, hits, deps.towns).map(town => ({ town, ofStreets: true as const })),
       ]
@@ -1277,7 +1277,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         asked.forEach(({ i, town, region, misspelt, ofStreets }, n) => {
           // By its exact name, or as the query means it with a letter wrong in the town or its region.
           const named = more.hitLists[n]!.filter(({ document }) => ((ofStreets || region !== undefined) && meansTown(typedText, document))
-            || (!ofStreets && !misspelt && (isCalled(town, document) || goesBy(town, document)) && (region === undefined || !!document.region?.some(name => name.startsWith(region)))))
+            || (!ofStreets && !misspelt && (isCalled(town, document) || goesBy(town, document)) && (region === undefined || !!document.region?.some(name => [region].flat().some(typed => name.startsWith(typed))))))
             // Every word typed is in it, also where the first search had it without its region.
             .map(hit => ({ ...hit, textScore: 1 }))
           const ids = new Set(named.map(hit => hit.document.id))

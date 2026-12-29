@@ -79,6 +79,12 @@ export interface CountryProfile {
    * words are not read as these codes, since `by` and `st` are words.
    */
   readonly regionNames: Readonly<Record<string, readonly string[]>>
+  /**
+   * What the index calls the region of a town, by the code people type after
+   * the town (`zürich zh`, #460), where the country's streets have no region.
+   * Read only behind the name of a town in it.
+   */
+  readonly townRegions: Readonly<Record<string, readonly string[]>>
   /** Folded region code to region code. */
   readonly regionCodes: ReadonlyMap<string, string>
   /**
@@ -237,6 +243,8 @@ export interface ProfileDefinition {
   regions?: Record<string, string>
   /** See `CountryProfile.regionNames`. */
   regionNames?: Record<string, readonly string[]>
+  /** See `CountryProfile.townRegions`. */
+  townRegions?: Record<string, readonly string[]>
   /** See `CountryProfile.regionShortForms`. */
   regionShortForms?: Record<string, string>
   /** See `CountryProfile.regionPhrases`, here the short form by its phrases. */
@@ -360,6 +368,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     numberSuffixes: new Set([...gather(NUMBER_SUFFIXES), ...(def.numberSuffixes ?? [])]),
     regions,
     regionNames: def.regionNames ?? {},
+    townRegions: def.townRegions ?? {},
     regionCodes,
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
     streetsByRegionCode: def.streetsByRegionCode ?? false,

@@ -1575,6 +1575,29 @@ describe('suggest pipeline (#53)', () => {
     expect(await first('rue foch pont de vaux', 'FR')).toBe('mhq:place:9953')
   })
 
+  it('answers a town typed with the code of its canton or state (#460)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, country: string, region: string, importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: region ? [foldText(region)] : [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('cantons')
+    await index.import('cantons', [
+      doc('9961', 'place', 'Zürich', 'Zürich', 'CH', 'Zurich', 900_000), doc('9962', 'place', 'Wetzikon', 'Wetzikon', 'CH', 'Zurich', 500_000),
+      doc('9963', 'place', 'Lausanne', 'Lausanne', 'CH', 'Vaud', 800_000), doc('9964', 'street', 'Rue de Lausanne', 'Renens VD', 'CH', '', 600_000),
+      doc('9965', 'place', 'Buchs', 'Buchs', 'CH', 'Aargau', 500_000), doc('9966', 'place', 'Buchs', 'Buchs', 'CH', 'Zurich', 510_000),
+      doc('9967', 'street', 'Bahnhofstrasse', 'Buchs ZH', 'CH', '', 500_000),
+      doc('9968', 'place', 'München', 'München', 'DE', 'Bavaria', 900_000), doc('9969', 'street', 'Münchenstraße', 'Bayreuth', 'DE', 'by', 500_000),
+      doc('9970', 'place', 'Magdeburg', 'Magdeburg', 'DE', 'Saxony-Anhalt', 700_000), doc('9971', 'street', 'Magdeburg Straße', 'Barby', 'DE', 'st', 500_000),
+    ])
+    await index.activate('cantons')
+    const first = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    const wanted = [['Zürich ZH', 'CH', 'place:9961'], ['lausanne vd', 'CH', 'place:9963'], ['buchs ag', 'CH', 'place:9965'], ['buchs zh', 'CH', 'place:9966'], ['bahnhofstrasse buchs zh', 'CH', 'street:9967'], ['münchen by', 'DE', 'place:9968'], ['magdeburg st', 'DE', 'street:9971']] as const
+    for (const [q, country, id] of wanted)
+      expect([q, await first(q, country)]).toEqual([q, `mhq:${id}`])
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })
