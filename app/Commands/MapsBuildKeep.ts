@@ -7,12 +7,12 @@ import { ExitCode } from '@stacksjs/types'
 import { buildConfig, parseSteps } from '../Data/BuildProgress'
 import { keepBuild, restoreBuild } from '../Data/KeptBuilds'
 import type { KeptFile } from '../Data/KeptBuilds'
-import { MANIFEST_FILE } from '../Data/Manifest'
+import { builderCommit, MANIFEST_FILE } from '../Data/Manifest'
 import { countryDone } from '../Data/Orchestration'
 import IndexBuild from '../Models/IndexBuild'
 import { releaseDir } from '../Search/release'
 
-interface Options { release?: string, database: string, restore?: boolean }
+interface Options { release?: string, database?: string, restore?: boolean }
 
 const GB = 1024 ** 3
 
@@ -20,10 +20,13 @@ export default defineCommand((cli) => {
   cli
     .command('maps:build:keep', 'Keep what a failed build had finished in the bucket for 30 days, or put it back')
     .option('--release <id>', 'Build release id (default: the pinned Overture release)')
-    .option('--database <file>', 'The builder\'s SQLite database', { default: process.env.DB_DATABASE_PATH ?? '' })
+    .option('--database <file>', 'The builder\'s SQLite database')
     .option('--restore', 'Download the kept build into this machine\'s build folder')
     .action(async (options: Options) => {
       try {
+        const { database } = options
+        if (!database)
+          throw new Error('Give the builder\'s database with --database')
         const release = options.release ?? buildConfig().overtureRelease
         const started = performance.now()
         const onFile = (file: KeptFile): void => {
@@ -42,8 +45,8 @@ export default defineCommand((cli) => {
           log.info(`Build ${release}: keeping ${done.length} finished countries`)
         }
         const { files, commit } = options.restore
-          ? await restoreBuild(release, { database: options.database, onFile })
-          : await keepBuild(release, { database: options.database, commit: process.env.MAPS_BUILDER_COMMIT, onFile })
+          ? await restoreBuild(release, { database, onFile })
+          : await keepBuild(release, { database, commit: builderCommit(), onFile })
         const size = (files.reduce((sum, file) => sum + file.bytes, 0) / GB).toFixed(1)
         log.success(`Build ${release}: ${files.length.toLocaleString()} files, ${size} GB, ${options.restore ? `put back; made at ${commit ?? 'an unknown commit'}` : 'kept for 30 days'}; ${Math.round((performance.now() - started) / 1000)} s`)
         process.exitCode = ExitCode.Success

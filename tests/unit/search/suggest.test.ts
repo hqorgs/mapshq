@@ -1556,6 +1556,25 @@ describe('suggest pipeline (#53)', () => {
     expect(other('la rochelle', 'rue du port la rochelle', 'FR')).toBe(false)
   })
 
+  it('answers the town typed when it has no such street, not one called like the street\'s type (#458)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, country: string) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes: [], importance: 500_000, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('types')
+    await index.import('types', [
+      doc('9951', 'place', 'Rue', 'Rue', 'FR'), doc('9952', 'place', 'Nancy', 'Nancy', 'FR'), doc('9953', 'place', 'Pont de Vaux', 'Pont de Vaux', 'FR'),
+      doc('9954', 'street', 'Rue de Lattre', 'Lyon', 'FR'), doc('9955', 'place', 'Stuttgart', 'Stuttgart', 'DE'), doc('9956', 'place', 'Hamburg', 'Hamburg', 'DE'),
+    ])
+    await index.activate('types')
+    const first = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await first('rue de lattre nancy', 'FR')).toBe('mhq:place:9952')
+    expect(await first('strasse am stadt park hamburg', 'DE')).toBe('mhq:place:9956')
+    expect(await first('rue foch pont de vaux', 'FR')).toBe('mhq:place:9953')
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })
