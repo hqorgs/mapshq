@@ -1,5 +1,6 @@
 import type { GeoParams } from '../../../app/Search/params'
 import { beforeAll, describe, expect, it } from 'bun:test'
+import { toPoiDocument } from '../../../app/Data/Pois'
 import { toSearchDocument } from '../../../app/Data/StreetDocument'
 import { decodeFeatureId, encodeFeatureId } from '../../../app/Search/FeatureId'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
@@ -99,5 +100,54 @@ describe('points of interest in search (#145)', () => {
     const id = encodeFeatureId({ kind: 'poi', id: POIS[1]!.id })
     expect(id).toBe(`mhq:poi:${POIS[1]!.id}`)
     expect(decodeFeatureId(id)).toEqual({ kind: 'poi', id: POIS[1]!.id })
+  })
+
+  it('formats Canadian POIs from dashed business lines with clean house numbers and street names (#426)', async () => {
+    const docs = [
+      toPoiDocument({
+        id: 'ca-poi-brochu',
+        name: 'Boulangerie Brochu',
+        alt_names: [],
+        brand: null,
+        category: 'bakery',
+        path: ['food_and_drink', 'bakery'],
+        confidence: 0.95,
+        sources: 2,
+        street_line: '201-391 av Brochu',
+        locality: 'Sept-Iles',
+        region: 'QC',
+        postcode: 'G4R 2W9',
+        country: 'CA',
+        lat: 50.21,
+        lng: -66.38,
+      }, 'CA')!,
+      toPoiDocument({
+        id: 'ca-poi-calgary',
+        name: 'Tenth Street Coffee',
+        alt_names: [],
+        brand: null,
+        category: 'cafe',
+        path: ['food_and_drink', 'cafe'],
+        confidence: 0.95,
+        sources: 2,
+        street_line: '618 - 10 Street',
+        locality: 'Calgary',
+        region: 'AB',
+        postcode: 'T2N 1W5',
+        country: 'CA',
+        lat: 51.05,
+        lng: -114.08,
+      }, 'CA')!,
+    ]
+    const caIndex = new MemoryStreetIndex()
+    await caIndex.createRelease('ca-pois')
+    await caIndex.import('ca-pois', docs.map(toSearchDocument))
+    await caIndex.activate('ca-pois')
+
+    const brochu = (await suggest({ q: 'boulangerie brochu', params: params({ types: ['poi'], countries: ['CA'] }) }, { index: caIndex, store: null, attribution }, CONFIG)).body.results[0]!
+    expect(brochu.properties).toMatchObject({ house_number: '391', street: 'av Brochu', city: 'Sept-Iles', country_code: 'ca' })
+
+    const calgary = (await suggest({ q: 'tenth street coffee', params: params({ types: ['poi'], countries: ['CA'] }) }, { index: caIndex, store: null, attribution }, CONFIG)).body.results[0]!
+    expect(calgary.properties).toMatchObject({ house_number: '618', street: '10 Street', city: 'Calgary', country_code: 'ca' })
   })
 })

@@ -117,6 +117,13 @@ describe('points of interest from Overture places (#145)', () => {
     expect(splitAddressLine('Main Street', 'US')).toEqual({ number: '', street: 'Main Street' })
     // A number where the country does not write it stays part of the street.
     expect(splitAddressLine('77 Unter den Linden', 'DE')).toEqual({ number: '', street: '77 Unter den Linden' })
+    // Canadian dashed business lines drop unit numbers and never leave a leading dash (#426).
+    expect(splitAddressLine('201-391 av Brochu', 'CA')).toEqual({ number: '391', street: 'av Brochu' })
+    expect(splitAddressLine('2005-928 Richards St', 'CA')).toEqual({ number: '928', street: 'Richards St' })
+    expect(splitAddressLine('618 - 10 Street', 'CA')).toEqual({ number: '618', street: '10 Street' })
+    expect(splitAddressLine('17115 - 100th Avenue NW', 'CA')).toEqual({ number: '17115', street: '100th Avenue NW' })
+    expect(splitAddressLine('618 - 10e Rue Ouest', 'CA')).toEqual({ number: '618', street: '10e Rue Ouest' })
+    expect(splitAddressLine('5-7 rue Principale', 'CA')).toEqual({ number: '5-7', street: 'rue Principale' })
     const us = toPoiDocument(row({ country: 'US', region: 'NY', locality: 'New York', postcode: '10019', street_line: '30 Rockefeller Plaza' }), 'US')!
     expect(us.d_region).toBe('New York')
     expect(us.region).toEqual(['new york'])

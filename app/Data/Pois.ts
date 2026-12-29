@@ -33,6 +33,7 @@ import { foldText } from '../Search/normalize'
 import { publicCategoryOf } from '../Search/Query/CategoryDetector'
 import { profileFor } from '../Search/profiles'
 import { countryAt } from '../Search/Query/countryAt'
+import { normalizeCanadianLine } from './CanadianLines'
 import { localityList } from './Clustering'
 import { COUNTRY_BOUNDS } from './CountryBounds'
 import { IMPORTANCE_MAX } from './Importance'
@@ -359,7 +360,8 @@ const NUMBER_LAST = new RegExp(`^(\\S.*?),?\\s+(${NUMBER})$`, 'i')
  * no number is where the country writes it.
  */
 export function splitAddressLine(line: string, country: string): { number: string, street: string } {
-  const text = line.replace(/\s+/g, ' ').trim()
+  const trimmed = line.replace(/\s+/g, ' ').trim()
+  const text = country.toUpperCase() === 'CA' ? normalizeCanadianLine(trimmed) : trimmed
   const profile = profileFor(country)
   const first = profile?.numberPosition !== 'last'
   const match = (first ? NUMBER_FIRST : NUMBER_LAST).exec(text)
