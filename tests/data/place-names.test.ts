@@ -70,7 +70,7 @@ describe('place names per language (#29, #149)', () => {
       calls.push(String(url))
       return new Response(status === 200 ? await Bun.file(zip).arrayBuffer() : null, { status })
     }) as unknown as typeof fetch
-    await expect(downloadAlternateNames(cache, answer(503))).rejects.toThrow('503')
+    await expect(downloadAlternateNames(cache, answer(403))).rejects.toThrow('403')
     const file = await downloadAlternateNames(cache, answer(200))
     expect(await downloadAlternateNames(cache, answer(500))).toBe(file)
     expect(calls).toEqual([ALTERNATE_NAMES_URL, ALTERNATE_NAMES_URL])

@@ -148,6 +148,6 @@ describe('countries, regions and districts from GeoNames (#29)', () => {
     expect(await downloadAdmin2(dir, get)).toBe(ADMIN2)
     expect(await downloadAdmin2(dir, get)).toBe(ADMIN2)
     expect(calls).toBe(1)
-    await expect(downloadAdmin2(join(dir, 'other'), (async () => new Response('', { status: 503 })) as unknown as typeof fetch)).rejects.toThrow('answered 503')
+    await expect(downloadAdmin2(join(dir, 'other'), (async () => new Response('', { status: 404 })) as unknown as typeof fetch)).rejects.toThrow('answered 404')
   })
 })

@@ -11,6 +11,7 @@
 
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
+import { downloadFile } from './Downloads'
 import { findZipEntry, zipEntryStream } from './ZipEntry'
 
 export const ALTERNATE_NAMES_URL = 'https://download.geonames.org/export/dump/alternateNamesV2.zip'
@@ -29,11 +30,8 @@ export async function downloadAlternateNames(cacheDir: string, fetchImpl: typeof
   if (existsSync(file))
     return file
   mkdirSync(cacheDir, { recursive: true })
-  const response = await fetchImpl(ALTERNATE_NAMES_URL)
-  if (!response.ok)
-    throw new Error(`GeoNames alternate names: download answered ${response.status}`)
   const partial = `${file}.part`
-  await Bun.write(partial, response)
+  await downloadFile(ALTERNATE_NAMES_URL, partial, 'GeoNames alternate names: download', { fetch: fetchImpl })
   renameSync(partial, file)
   return file
 }

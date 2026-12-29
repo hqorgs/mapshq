@@ -133,6 +133,24 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
   return { buildId, countries, dispatched: pending, batchId: batch.id }
 }
 
+/** Whether the countries are built in this process, as on a builder, and not by a queue's workers. */
+const runsHere = (): boolean => (config.queue?.default ?? 'sync') === 'sync'
+
+/**
+ * Builds the countries that did not finish once more, where they were built in
+ * this process: no worker gives a failed one its second try there, and a
+ * builder's disk is gone, with every country on it, when the command ends
+ * (#453). Not those of a build staff cancelled.
+ */
+export async function tryUnfinishedAgain(started: StartedBuild, options: StartBuildOptions): Promise<StartedBuild> {
+  const build = IndexBuild.find(started.buildId)!
+  const left = pendingCountries(parseSteps(build.steps), started.countries)
+  if (!runsHere() || !left.length || build.cancelledAt)
+    return started
+  log.warn(`Build ${options.release}: ${String(build.error ?? '')} Trying ${left.join(', ')} once more`)
+  return startBuild({ ...options, resume: true })
+}
+
 /** Runs one step for `countries` in this process (`--only`). */
 async function runStep(step: Step, release: string, countries: string[]): Promise<void> {
   const overture = buildConfig().overtureRelease
@@ -217,11 +235,12 @@ export default defineCommand((cli) => {
           ...(options.coverage === false ? { coverage: false } : {}),
           ...(options.upload === false ? { upload: false } : {}),
         }
-        const started = await startBuild({ release, countries, resume: options.resume, without: parseWithout(options.without), gate, ...(options.input ? { inputs: { 'overture-addresses': options.input } } : {}) })
+        const asked: StartBuildOptions = { release, countries, resume: options.resume, without: parseWithout(options.without), gate, ...(options.input ? { inputs: { 'overture-addresses': options.input } } : {}) }
+        const started = await tryUnfinishedAgain(await startBuild(asked), asked)
         const skipped = started.countries.filter(c => !started.dispatched.includes(c))
         log.info(`Build ${release} (#${started.buildId}): ${started.dispatched.length ? `${started.dispatched.join(', ')} dispatched as batch ${started.batchId}` : 'nothing left to build'}${skipped.length ? `; ${skipped.join(', ')} already done` : ''}`)
         const build = IndexBuild.find(started.buildId)!
-        if ((config.queue?.default ?? 'sync') === 'sync') {
+        if (runsHere()) {
           const state = String(build.status)
           if (state === 'failed') {
             log.error(`Build ${release} failed: ${String(build.error ?? '')}`)

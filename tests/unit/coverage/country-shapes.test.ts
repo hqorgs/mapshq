@@ -65,7 +65,7 @@ describe('country outlines (#128)', () => {
 
   it('fails the step when the download fails, without caching the failure', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'shapes-'))
-    const failing = (async () => new Response('nope', { status: 503 })) as unknown as typeof fetch
-    await expect(buildCountryShapes({ codes: ['FR'], outDir: dir, cacheDir: join(dir, 'cache'), fetch: failing })).rejects.toThrow(/HTTP 503/)
+    const failing = (async () => new Response('nope', { status: 404 })) as unknown as typeof fetch
+    await expect(buildCountryShapes({ codes: ['FR'], outDir: dir, cacheDir: join(dir, 'cache'), fetch: failing })).rejects.toThrow(/answered 404/)
   })
 })

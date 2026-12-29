@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
+import { downloadFile } from './Downloads'
 import { placeImportance } from './Importance'
 import { toPlaceDocument } from './Places'
 import { homeCountry, PARTS } from './Territories'
@@ -51,12 +52,9 @@ export async function downloadAdmin2(cacheDir: string, fetchImpl: typeof fetch =
   const file = join(cacheDir, 'admin2Codes.txt')
   if (!existsSync(file)) {
     mkdirSync(cacheDir, { recursive: true })
-    const response = await fetchImpl(ADMIN2_URL)
-    if (!response.ok)
-      throw new Error(`GeoNames districts: download answered ${response.status}`)
     // Two countries' jobs can fetch at once: a half-written file must never be read.
     const partial = `${file}.${process.pid}.part`
-    await Bun.write(partial, response)
+    await downloadFile(ADMIN2_URL, partial, 'GeoNames districts: download', { fetch: fetchImpl })
     renameSync(partial, file)
   }
   return Bun.file(file).text()

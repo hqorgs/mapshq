@@ -7,7 +7,7 @@ import { db } from '@stacksjs/database'
 import { Storage } from '@stacksjs/storage'
 import { emailsTo, mailFake, restoreMail } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
-import { startBuild } from '../../app/Commands/MapsBuild'
+import { startBuild, tryUnfinishedAgain } from '../../app/Commands/MapsBuild'
 import { ARTIFACT_DISK, readLatest } from '../../app/Data/Artifacts'
 import { alreadyPassed } from '../../app/Data/BuildState'
 import { markStep, parseSteps } from '../../app/Data/BuildProgress'
@@ -173,7 +173,11 @@ describe('maps:build (#37)', () => {
     datasets.LU = [{ pattern: 'lu/*', slug: 'overture-lu' }]
     const work = join(root, 'builds', release)
     const frStaged = statSync(stagedFile(work, 'FR', 'overture-addresses')).mtimeMs
-    const second = await startBuild({ ...options, resume: true })
+    // On a builder the command does so itself, before its disk is gone (#453); not for a build staff cancelled.
+    await build.update({ cancelledAt: new Date().toISOString() })
+    expect(await tryUnfinishedAgain(first, options)).toBe(first)
+    await IndexBuild.find(first.buildId)!.update({ cancelledAt: null })
+    const second = await tryUnfinishedAgain(first, options)
     expect(second.dispatched).toEqual(['LU'])
     expect(statSync(stagedFile(work, 'FR', 'overture-addresses')).mtimeMs).toBe(frStaged)
 
@@ -211,6 +215,7 @@ describe('maps:build (#37)', () => {
     // Every country done: a further --resume goes straight to assembly and the gate.
     const third = await startBuild({ ...options, resume: true })
     expect(third.dispatched).toEqual([])
+    expect(await tryUnfinishedAgain(third, options)).toBe(third)
     expect(IndexBuild.find(first.buildId)!.status).toBe('gating')
   })
 })
