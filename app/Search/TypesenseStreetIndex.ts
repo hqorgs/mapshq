@@ -69,6 +69,14 @@ export function proximityCells(lat: number, lng: number): number[] {
   return out
 }
 
+/** How far beside a point its nearest streets are looked for, in degrees: 11 km north and south. */
+const BESIDE = 0.1
+
+/** The cell of a point, and those next to it that it lies within `BESIDE` of: one to four. */
+export function cellsBeside({ lat, lng }: { lat: number, lng: number }): number[] {
+  return [...new Set([-BESIDE, BESIDE].flatMap(dLat => [-BESIDE, BESIDE].map(dLng => geoCell(lat + dLat, lng + dLng))))]
+}
+
 /** Above this many cells a bbox is left to the caller's exact filter rather than sent to the engine. */
 const MAX_BBOX_CELLS = 512
 
@@ -322,6 +330,9 @@ const MAX_LETTER_PAGES = 5
 
 /** Pages that take the engine no longer than the first: it keeps the 250 best as it goes. */
 const MAX_QUICK_PAGES = 5
+
+/** Streets nearest the point that join the most important ones around it (#452). */
+const NEAREST = 10
 
 /** How long the engine takes for so many pages, going by the first: four times as long for each past those. */
 const readingMs = (first: { processingTimeMs: number }, pages: number): number =>
@@ -1311,7 +1322,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
-    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean, named?: Named }> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean, named?: Named, nearest?: number }> = []
     const later = new Map<number, Array<'country' | 'kind'>>()
     const push = (p: typeof searchable[number], cells: readonly number[] | undefined): number => {
       const idx = searches.length
@@ -1382,6 +1393,40 @@ export class TypesenseStreetIndex implements StreetIndex {
       }
       catch (error) {
         // The streets on the first page are still an answer, only not one to keep.
+        if (!(error instanceof IndexTimeoutError) && !options.signal?.aborted) throw error
+        outOfTime = { error }
+      }
+    }
+
+    // The engine gives the most important first, so where more streets around the point have the name than a page holds,
+    // those of the small towns next to it are not on it: `Marktplatz 6` beside Münsingen listed Ulm (#452). Once the
+    // name is typed out, those next to the point are read as well, and the nearest of them join.
+    const cut = plan.flatMap((entry) => {
+      const { p, indices, hinted } = entry
+      const near = indices[0]!
+      const read = results[near]
+      const total = totalHits(read)
+      if (indices.length < 2 || hinted || p.h.prefix !== false || !p.h.proximity || !read || read.error || total <= (read.hits?.length ?? 0)) return []
+      const filter = String(searches[near]!.filter_by).replace(/cell:=\[[^\]]*\]/, `cell:=[${cellsBeside(p.h.proximity).join(',')}]`)
+      return [{ entry, near, read, point: p.h.proximity, search: { ...searches[near]!, filter_by: filter, limit: Math.min(total, this.settings.maxPerPage * MAX_QUICK_PAGES) } }]
+    })
+    if (cut.length) {
+      try {
+        const beside = await this.guarded('search', signal => this.askPages(cut.map(({ search }) => search), signal, options), options.signal)
+        cut.forEach(({ entry, near, read, point }, n) => {
+          const known = new Set((read.hits as Array<Record<string, any>>).map(hit => hit.id))
+          const { kinds, countries } = entry.p.h
+          const nearest = ((beside.results[n]?.hits ?? []) as Array<Record<string, any>>)
+            .filter(hit => !known.has(hit.id) && (!kinds?.length || kinds.includes(hit.kind)) && (!countries?.length || countries.includes(hit.country)))
+            .map(hit => ({ hit, meters: haversineMeters(point, fromEngine(hit).location) }))
+            .sort((a, b) => a.meters - b.meters)
+            .slice(0, NEAREST)
+          entry.nearest = nearest.length
+          results[near] = { ...read, hits: [...read.hits!, ...nearest.map(({ hit }) => hit)] } as SearchEngineMultiSearchResult
+        })
+      }
+      catch (error) {
+        // The most important ones around are still an answer, only not one to keep.
         if (!(error instanceof IndexTimeoutError) && !options.signal?.aborted) throw error
         outOfTime = { error }
       }
@@ -1619,11 +1664,11 @@ export class TypesenseStreetIndex implements StreetIndex {
         if (full.length) hits = full
       }
       if (entry.rerankProximity && entry.p.h.proximity) {
-        const limit = entry.p.h.limit ?? this.settings.perPage
+        const limit = (entry.p.h.limit ?? this.settings.perPage) + (entry.nearest ?? 0)
         hits.sort((a, b) => compareHits(a, b, this.settings.buckets))
         if (hits.length > limit) hits = hits.slice(0, limit)
       }
-      const { limit = this.settings.perPage } = entry.p.h
+      const limit = (entry.p.h.limit ?? this.settings.perPage) + (entry.nearest ?? 0)
       if (entry.completed || entry.indices.some(i => later.has(i))) hits = hits.slice(0, limit)
       // The towns keep their places: far from the point, the streets near it would take them.
       const towns = begun.get(entry.p.h) ?? []
