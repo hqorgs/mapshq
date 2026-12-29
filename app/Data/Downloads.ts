@@ -6,6 +6,7 @@
  */
 
 import { rmSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { log } from '@stacksjs/logging'
 
 /** Seconds before each further try. */
@@ -49,6 +50,40 @@ export async function tryAgain<T>(what: string, work: () => Promise<T>, options:
       log.warn(`${what}: ${message}; trying again in ${wait} s`)
       await Bun.sleep(wait * 1000)
     }
+  }
+}
+
+/** How long `steadily` lets a file grow before its bytes go to the disk. */
+const FLUSH_EVERY_MS = 100
+
+/** Sends what is written of `file` so far to the disk. A disk that cannot write says so to the writer too, whose error counts. */
+async function flushFile(file: string): Promise<void> {
+  const handle = await open(file, 'r').catch(() => null)
+  await handle?.datasync().catch(() => {})
+  await handle?.close().catch(() => {})
+}
+
+/**
+ * What `work` gives, while the bytes it adds to `file` go to the disk as they
+ * come. Left to itself, Linux keeps a download in memory until it has 1.5 GB
+ * and then writes that at once: for 13 seconds the disk did nothing else, and
+ * searches that had to read from it were refused (#41). `file` may not be
+ * there yet, and may be started again.
+ */
+export async function steadily<T>(file: string, work: () => Promise<T>, flush: (file: string) => Promise<void> = flushFile): Promise<T> {
+  let running = true
+  const flushing = (async () => {
+    while (running) {
+      await Bun.sleep(FLUSH_EVERY_MS)
+      await flush(file)
+    }
+  })()
+  try {
+    return await work()
+  }
+  finally {
+    running = false
+    await flushing
   }
 }
 

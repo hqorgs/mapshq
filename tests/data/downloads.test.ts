@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, ren
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { downloadVerified } from '../../app/Data/Artifacts'
-import { downloadFile, isBrokenConnection, tryAgain } from '../../app/Data/Downloads'
+import { downloadFile, isBrokenConnection, steadily, tryAgain } from '../../app/Data/Downloads'
 
 const dir = mkdtempSync(join(tmpdir(), 'mapshq-downloads-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -70,6 +70,30 @@ describe('downloads of a build (#453)', () => {
     resumed.length = 0
     expect(await downloadVerified(disk(9), 'releases/x/other.jsonl', join(dir, 'other.jsonl'), sha256, 'expected', [0]).catch(error => String(error))).toContain('releases/x/other.jsonl: The socket')
     expect(readdirSync(dir).filter(name => name.startsWith('other'))).toEqual([])
+  })
+
+  it('sends a file to the disk while it grows, and stops with the download (#41)', async () => {
+    const file = join(dir, 'growing.sqlite')
+    const flushed: number[] = []
+    const flush = async (name: string): Promise<void> => { flushed.push(existsSync(name) ? readFileSync(name).length : -1) }
+    const given = await steadily(file, async () => {
+      await Bun.sleep(150)
+      for (let i = 0; i < 4; i++) {
+        appendFileSync(file, 'x'.repeat(10))
+        await Bun.sleep(110)
+      }
+      return 'done'
+    }, flush)
+    expect(given).toBe('done')
+    // Before the file is there, and at least twice on the way.
+    expect(flushed[0]).toBe(-1)
+    expect(new Set(flushed.filter(size => size > 0)).size).toBeGreaterThanOrEqual(2)
+    const times = flushed.length
+    await Bun.sleep(250)
+    expect(flushed.length).toBe(times)
+    // What goes wrong is the download's own error, with the real flush too.
+    expect(await steadily(file, async () => { throw new Error('no space left') }).catch(error => String(error))).toBe('Error: no space left')
+    expect(readFileSync(file, 'utf8')).toHaveLength(40)
   })
 
   it('tries nothing again but a broken connection', async () => {
