@@ -549,6 +549,9 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       return exact.length || h.typos === false ? exact : this.runCorrected(words, fields, prefix, h, limit, options, dropped, h.shortTypos ? MIN_SHORT_TYPO_LETTERS : MIN_TYPO_LETTERS)
     }
     let hits = attempt(tokens, allowPrefix, 0)
+    // A letter too many is no mistake in a word still being typed. Alone and typed to its end, as `balzakn` for Balzan, it is one.
+    if (!hits.length && allowPrefix && tokens.length === 1 && h.typos !== false)
+      hits = this.runCorrected(tokens, fields, false, h, limit, options, 0, MIN_TYPO_LETTERS)
     if (hits.length === 0 && h.dropTokens && tokens.length > 1) {
       // Before a word is given up a short one is corrected too: the other words must match beside it.
       if (h.typos !== false)

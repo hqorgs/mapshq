@@ -258,6 +258,23 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       expect(await found({ text: 'pennsylvania ave pitttsb' })).toEqual([])
     })
 
+    it('reads a word that stands alone as finished when nothing starts so (#224)', async () => {
+      const file = join(root, prefixIndexFileName('alone'))
+      const town = (id: string, name: string): StreetDocument => ({ ...FIXTURE[0]!, id, kind: 'place', name, locality: [name] })
+      await buildPrefixIndex(file, [town('1', 'balzan'), town('2', 'balzers'), town('3', 'mosta')], 'alone')
+      const towns = SqlitePrefixStreetIndex.open(file)
+      const asked = async (h: StreetHypothesis): Promise<Array<[string, number]>> => (await towns.search([h]))[0]!.map(hit => [hit.document.id, hit.typos])
+      try {
+        expect(await asked({ text: 'balzakn' })).toEqual([['1', 1]])
+        expect(await asked({ text: 'balza' })).toEqual([['1', 0]])
+        expect(await asked({ text: 'balzakn', typos: false })).toEqual([])
+        expect(await asked({ text: 'balzakkn' })).toEqual([])
+      }
+      finally {
+        towns.close()
+      }
+    })
+
     it('reads the last word as finished, and a short one as a mistake, before it gives a word up', async () => {
       const street = (id: string, name: string, town: string): StreetDocument => ({ ...FIXTURE[0]!, id, name, locality: [town] })
       const file = join(root, prefixIndexFileName('given-up'))
