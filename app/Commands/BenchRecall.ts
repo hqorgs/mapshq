@@ -10,7 +10,7 @@ import { config } from '@stacksjs/config'
 import { ExitCode } from '@stacksjs/types'
 import { benchKey } from '../Data/bench/benchKey'
 import { BENCH_PORT } from '../Data/bench/localTypesense'
-import { askAgainAfter, engineMs, isClose, judgeRecall, judgeReverse, mapNear, recallMarkdown, recallQuery, recallSampleSql, reverseHasHouse, sameAddressFar, showsStreet, typedSoFar } from '../Data/bench/recall'
+import { askAgainAfter, engineMs, isClose, judgeRecall, judgeReverse, mapNear, recallMarkdown, recallQuery, recallSampleSql, reverseHasHouse, sameAddressFar, showsStreet, streetFound, typedSoFar } from '../Data/bench/recall'
 import { LocalSwapStage } from '../Data/bench/swapStage'
 import { duckdbExec } from '../Data/duckdb'
 
@@ -94,8 +94,9 @@ export default defineCommand((cli) => {
           const reverse = (await ask(stage.baseUrl, key, address, 'reverse')).results
           const letters = i % TYPE_ONE_IN === 0 ? { letters: await lettersToStreet(stage.baseUrl, key, address) } : {}
           const verdict = asked.results ? judgeRecall(address, asked.results) : 'unanswered'
+          const searched = streetFound(address, asked.results ?? [])
           const sameAddress = verdict !== 'house' && !!asked.results && sameAddressFar(address, asked.results)
-          rows.push({ ...address, ...letters, reverse: reverse ? judgeReverse(address, reverse) : 'unanswered', reverseAmong: reverseHasHouse(address, reverse ?? []), gotReverse: reverse?.[0]?.text ?? null, verdict, worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', sameAddress, close: isClose(address, asked.results ?? []), got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs, degraded: asked.degraded, degradedWorldwide: worldwide.degraded })
+          rows.push({ ...address, ...letters, reverse: reverse ? judgeReverse(address, reverse, searched) : 'unanswered', reverseAmong: reverseHasHouse(address, reverse ?? [], searched), gotReverse: reverse?.[0]?.text ?? null, verdict, worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', sameAddress, close: isClose(address, asked.results ?? []), got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs, degraded: asked.degraded, degradedWorldwide: worldwide.degraded })
           if (rows.length % WRITE_EVERY === 0) {
             write()
             log.info(`${rows.length} of ${sample.length} addresses asked`)

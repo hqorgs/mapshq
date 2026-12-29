@@ -210,17 +210,28 @@ COPY (SELECT country, line, town, postcode, region, round(lat, 6) AS lat, round(
   FROM sample LEFT JOIN found USING (k) ORDER BY k) TO ${quoteSql(options.out)} (FORMAT json);`
 }
 
-const isHouse = (address: RecallAddress, { properties }: RecallAnswer): boolean => sameHouseNumber(address.line, properties?.house_number) && onStreet(address, properties?.street)
-const onStreet = ({ country, line }: RecallAddress, street: string | null | undefined): boolean => dataHasHouse({ country, line, street: street ?? null, number: 'any' })
+const onStreet = ({ country, line }: RecallAddress, street: string | null | undefined, searched?: string): boolean => Boolean(street) && street === searched || dataHasHouse({ country, line, street: street ?? null, number: 'any' })
+const isHouse = (address: RecallAddress, { properties }: RecallAnswer, searched?: string): boolean => sameHouseNumber(address.line, properties?.house_number) && onStreet(address, properties?.street, searched)
 
-/** How well the first address at the business's own position is the one it gives (#441). */
-export function judgeReverse(address: RecallAddress, answers: readonly RecallAnswer[]): ReverseVerdict {
+/**
+ * The street a search for the address found it on, as the data writes it. A business writes `Vitosha Blvd`,
+ * `F. R. Kreutzwaldi` or `Nils Grabbegatan` where the register has Булевард Витоша, Friedrich Reinhold
+ * Kreutzwaldi and Nils Grabbenkatu, which no comparison of letters tells.
+ */
+export function streetFound(address: RecallAddress, answers: readonly RecallAnswer[]): string | undefined {
+  const verdict = judgeRecall(address, answers)
+  const found = verdict === 'house' ? answers.find(answer => judgeRecall(address, [answer]) === 'house') : verdict === 'street' ? answers.find(answer => judgeRecall(address, [answer]) === 'street') : undefined
+  return found?.properties?.street ?? undefined
+}
+
+/** How well the first address at the business's own position is the one it gives (#441). `searched` is the street a search found it on. */
+export function judgeReverse(address: RecallAddress, answers: readonly RecallAnswer[], searched?: string): ReverseVerdict {
   const first = answers[0]
   if (!first)
     return 'none'
-  if (isHouse(address, first))
+  if (isHouse(address, first, searched))
     return 'house'
-  if (onStreet(address, first.properties?.street))
+  if (onStreet(address, first.properties?.street, searched))
     return 'street'
   const profile = profileFor(address.country)
   const fold = (town: string): string => profile ? canonicalText(town, profile) : town.toLowerCase()
@@ -228,8 +239,8 @@ export function judgeReverse(address: RecallAddress, answers: readonly RecallAns
 }
 
 /** Whether the business's house is among the addresses at its position. */
-export function reverseHasHouse(address: RecallAddress, answers: readonly RecallAnswer[]): boolean {
-  return answers.some(answer => isHouse(address, answer))
+export function reverseHasHouse(address: RecallAddress, answers: readonly RecallAnswer[], searched?: string): boolean {
+  return answers.some(answer => isHouse(address, answer, searched))
 }
 
 /** Letters after which the suggestions are looked at (#445), then the whole address. */

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RecallAddress, RecallAnswer, RecallRow } from '../../app/Data/bench/recall'
-import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, isClose, judgeRecall, judgeReverse, mapNear, recallMarkdown, recallQuery, recallSampleSql, reverseHasHouse, reverseMarkdown, sameAddressFar, showsStreet, summarizeRecall, typedSoFar, typingMarkdown } from '../../app/Data/bench/recall'
+import { askAgainAfter, dataHasHouse, engineMs, engineTimes, HELD_OUT, isClose, judgeRecall, judgeReverse, mapNear, recallMarkdown, recallQuery, recallSampleSql, reverseHasHouse, reverseMarkdown, sameAddressFar, showsStreet, streetFound, summarizeRecall, typedSoFar, typingMarkdown } from '../../app/Data/bench/recall'
 import { duckdbExec } from '../../app/Data/duckdb'
 
 const address = (over: Partial<RecallAddress> = {}): RecallAddress => ({
@@ -151,6 +151,14 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
     expect(judgeReverse(address(), [at('4', 'Hauptstraße', '14467', 'Potsdam')])).toBe('other')
     expect(judgeReverse(address({ postcode: null }), [at('4', 'Hauptstraße')])).toBe('other')
     expect(judgeReverse(address(), [])).toBe('none')
+    // Written in other letters than the register's: the street a search finds it on says it is the same.
+    const sofia = address({ country: 'BG', line: 'Vitosha Blvd 111', town: 'София', postcode: '1000' })
+    const [house, next] = [at('111', 'Булевард Витоша'), at('99Г', 'Булевард Витоша')]
+    expect(streetFound(sofia, [at('111', 'Улица Далечна'), house].map((a, i) => i ? a : { ...a, center: { lat: 1, lng: 1 } }))).toBe('Булевард Витоша')
+    expect([house, next].map(first => judgeReverse(sofia, [first], 'Булевард Витоша'))).toEqual(['house', 'street'])
+    expect(reverseHasHouse(sofia, [next, house], 'Булевард Витоша')).toBe(true)
+    expect(judgeReverse(sofia, [at('111', 'Улица Солунска')], 'Булевард Витоша')).toBe('other')
+    expect([streetFound(sofia, []), streetFound(sofia, [{ ...house, center: { lat: 1, lng: 1 } }])]).toEqual([undefined, undefined])
     expect(reverseHasHouse(address(), [at('75', 'Unter den Linden'), at('77', 'Unter den Linden')])).toBe(true)
     expect(reverseHasHouse(address(), [at('75', 'Unter den Linden'), at('77', 'Wilhelmstraße')])).toBe(false)
   })
