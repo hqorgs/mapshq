@@ -338,6 +338,20 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
     })
   }
 
+  if (profile.code === 'PH') {
+    // Manila, Caloocan, Pasay and Cavite have hundreds of numbered barangays (`Brgy. 176`, `Barangay 659`):
+    // a number immediately after `brgy`/`bgy`/`barangay` is part of the barangay name, never a house number (#406).
+    for (let i = 0; i < out.length - 1; i++) {
+      const current = out[i]!
+      const next = out[i + 1]!
+      if ((current.text === 'brgy' || current.text === 'bgy' || current.text === 'barangay')
+        && next.segment === current.segment
+        && /^\d{1,4}[a-z]?$/i.test(next.text)) {
+        next.candidates.splice(0, next.candidates.length, { class: 'word', confidence: 0.95, value: next.text })
+      }
+    }
+  }
+
   // Context: a postcode after the house number or at the start of a later segment
   // (`Rue de la Loi 16, 1000 Bruxelles`), the value after a unit designator, and the
   // number after a marker.
@@ -392,6 +406,23 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
       sortCandidates(cands)
     }
     if (designator && !(nextIsFullPostcode && currentRegion) && next.text.length <= 6 && UNIT_VALUE.test(next.text)) {
+      // A leading `#123 Street` in a number-first country with no other house number is a
+      // house-number marker (`#123 Katipunan Ave`, `#123 Main St`), not a unit (`#4B 123 Main St`).
+      const leadingHashHouse = current.shape === 'sign'
+        && !seenNumber
+        && profile.numberPosition === 'first'
+        && (i === 0 || startsSegment)
+        && !!nextNumber
+        && out[i + 2]?.segment === current.segment
+        && !out.slice(i + 2).some(t => t.candidates[0]!.class === 'number' && !!t.candidates[0]!.houseNumber && !(t.segment > current.segment && profile.postcode.full.test(t.text)))
+      if (leadingHashHouse && nextNumber) {
+        cands.unshift({ class: 'number', confidence: 0.95, role: 'marker' })
+        nextNumber.confidence = Math.max(nextNumber.confidence, 0.95)
+        sortCandidates(nextCands)
+        sortCandidates(cands)
+        seenNumber = true
+        continue
+      }
       designator.value = next.text
       designator.confidence = Math.max(designator.confidence, 0.85)
       nextCands.push({ class: 'unit', confidence: 0.95, value: next.text, role: 'value' })

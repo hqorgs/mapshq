@@ -546,7 +546,7 @@ function read(classified: ClassifiedQuery, profile: CountryProfile): Reading {
   const reading: Reading = {}
   // The 3 of `ul. 3 Maja` is the street's, never a house's (#279). A comma ends a name.
   const dated = (i: number): boolean => isDateNumber(tokens.map(t => t.segment === tokens[i]!.segment ? t.text : ''), i, profile)
-  const firstIndex = tokens.findIndex(t => top(t) !== 'unit')
+  const firstIndex = tokens.findIndex(t => top(t) !== 'unit' && t.candidates[0]!.role !== 'marker')
   const first = tokens[firstIndex]
 
   // A leading number: the house number in number-first countries, the postcode in
@@ -1139,7 +1139,9 @@ function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile:
   if (street === undefined || street === first || !followsOrNear(street))
     return undefined
   const before = query.tokens.filter(token => token.segment < street)
-  if (street !== numbered && before.some(token => /\d/.test(token.text)))
+  // Allow unit values (`Unit 14B, 14/F Ayala Tower One, Ayala Ave, Makati`) before an unnumbered street,
+  // while refusing to drop a real leading house number (`5 Oak, Main St, Boston`).
+  if (street !== numbered && classified.tokens.some(token => token.segment < street && /\d/.test(token.text) && token.candidates[0]!.class !== 'unit'))
     return undefined
   return { query: { ...query, tokens: query.tokens.filter(token => token.segment >= street).map((token, index) => ({ ...token, index })) }, left: before.length }
 }

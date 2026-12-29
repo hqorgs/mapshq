@@ -9,7 +9,7 @@ import { tsCloud } from '../../../config/cloud'
 import { PROFILE_COUNTRIES } from '../../../app/Search/profiles'
 import { IndexTimeoutError, IndexUnavailableError } from '../../../app/Search/StreetIndex'
 import { pruneEngineReleases } from '../../../app/Search/publish'
-import { cellsInBbox, collectionName, geoCell, letterHint, onlyCommon, releaseOfCollection, townKey, begunWord, TypesenseStreetIndex } from '../../../app/Search/TypesenseStreetIndex'
+import { cellsInBbox, collectionName, geoCell, letterHint, onlyCommon, releaseOfCollection, townKey, begunWord, TypesenseStreetIndex, wholeName } from '../../../app/Search/TypesenseStreetIndex'
 
 /** A driver that records multi-searches and answers with no hits, or never (until aborted). */
 function fakeDriver(options: { hang?: boolean | ((search: Record<string, unknown>) => boolean), refuse?: boolean, hits?: Array<Record<string, unknown>> | ((search: Record<string, unknown>) => Array<Record<string, unknown>>), found?: number | ((search: Record<string, unknown>) => number), ms?: number } = {}) {
@@ -568,6 +568,37 @@ describe('Typesense adapter (#46)', () => {
     expect((await asked('wien clark mon', 3, clark)).queries[0]).toBe('wien clark mon')
   })
 
+  it('skips allNamed rounds when the prefix ends in a non-closing word or has no exact match on page 1 (#343)', async () => {
+    expect(wholeName(['rue', 'du', 'mont', 'st', 'michel'], true)).toBeUndefined()
+    expect(wholeName(['rue', 'principale', 'st', 'an'], true)).toBeUndefined()
+    expect(wholeName(['avenue', 'charles', 'de', 'gaulle'], true)).toBeUndefined()
+    expect(wholeName(['rue', 'jean', 'de', 'la', 'fontaine'], true)).toBeUndefined()
+    expect(wholeName(['calle', 'virgen', 'del', 'pilar'], true)).toBeUndefined()
+    // Valid street names ending in `st`, `d`, `dos`, or a non-common word stay eligible.
+    expect(wholeName(['main', 'st', 'bo'], true)).toEqual(['main', 'st'])
+    expect(wholeName(['park', 'st', 'bo'], true)).toEqual(['park', 'st'])
+    expect(wholeName(['grand', 'ave', 'd', 'ny'], true)).toEqual(['grand', 'ave', 'd'])
+    expect(wholeName(['calle', 'gran', 'dos', 'ma'], true)).toEqual(['calle', 'gran', 'dos'])
+    expect(wholeName(['rue', 'clark', 'mon'], true)).toEqual(['rue', 'clark'])
+
+    // Even when `wholeName` allows a common trailing word (such as `avenue du mont st`), page 1 keeps
+    // exact-match priority and skips pages 2..N when no exact match exists on page 1.
+    const doc = (n: number, name: string, town: string) => ({ id: `${name}${town}${n}`, kind: 'street', name, locality: [town], country: 'FR', location: [48.625, -1.405], importance: 0.5, _meta: { textMatch: 100 } })
+    const longer = Array.from({ length: 89 }, (_, n) => doc(n, 'Avenue du Mont Saint-Michel', `Town ${n}`))
+    const noExact = fakeDriver({ found: 89, hits: s => longer.slice(Number(s.offset ?? 0), Number(s.offset ?? 0) + Number(s.limit)) })
+    await new TypesenseStreetIndex(noExact.driver, { release: 'r1' }).search([{ text: 'avenue du mont st michel', countries: ['FR'], limit: 20 }])
+    const nameCalls = noExact.calls.flat().filter(s => s.query_by === 'name,name_alt')
+    expect(nameCalls).toHaveLength(1)
+    expect(nameCalls[0]!.prioritize_exact_match).toBeUndefined()
+
+    // When an exact match IS on page 1 (for example `main st`), page 2 is still read so all exact streets are seen.
+    const exacts = [...Array.from({ length: 60 }, (_, n) => doc(n, 'Main St', `Town ${n}`)), doc(61, 'Main St', 'Boston')]
+    const withExact = fakeDriver({ found: 61, hits: s => exacts.slice(Number(s.offset ?? 0), Number(s.offset ?? 0) + Number(s.limit)) })
+    const [boston] = await new TypesenseStreetIndex(withExact.driver, { release: 'r1' }).search([{ text: 'main st bos', countries: ['FR'], limit: 10 }])
+    expect(boston!.map(hit => hit.document.locality[0])).toEqual(['Boston'])
+    expect(withExact.calls.flat().filter(s => s.query_by === 'name,name_alt').map(s => s.offset ?? 0)).toEqual([0, 50])
+  })
+
   it('takes a half-typed letter for a word not typed yet, or where there is none for any (#343)', async () => {
     const doc = (n: number, name: string) => ({ id: `${name}${n}`, kind: 'street', name, locality: ['Lyon'], country: 'FR', location: [45.76, 4.84], importance: 0.5, _meta: { textMatch: 100 } })
     const page = (name: string, count: number) => Array.from({ length: count }, (_, n) => doc(n, name))
@@ -744,6 +775,29 @@ describe('Typesense adapter (#46)', () => {
     expect(await nearby('rue de teheran paris 8e arro', 80)).toEqual({ names: ['Rue de Teheran'], near: 1 })
     // A misspelt word may be a street near by, spelled right.
     expect((await nearby('rue de tehran paris 8e arro', 1)).near).toBe(1)
+
+    // Without a country filter, a 3+ word proximity query with 21..50 global matches still fits on one
+    // full page (`maxPerPage = 50`) and skips both the near-cell and beside-cell follow-up rounds.
+    const streets38 = Array.from({ length: 38 }, (_, n) => ({
+      id: `m${n}`,
+      kind: 'street',
+      name: 'rue du mont st michel',
+      locality: [n === 37 ? 'pontorson' : `town ${n}`],
+      country: 'FR',
+      location: n === 37 ? [48.625, -1.405] : [48.8, 2.3],
+      importance: 100 - n,
+      _meta: { textMatch: 100 },
+    }))
+    const single = fakeDriver({ found: 38, hits: s => streets38.slice(0, Number(s.limit ?? 20)) })
+    const [mont] = await new TypesenseStreetIndex(single.driver, { release: 'r1' }).search([{
+      text: 'rue du mont st michel',
+      proximity: { lat: 48.625, lng: -1.405 },
+      limit: 20,
+    }])
+    expect(single.calls).toHaveLength(1)
+    expect(single.calls[0]!.map(s => [s.q, s.limit, s.filter_by])).toEqual([['rue du mont st michel', 50, undefined]])
+    expect(mont![0]!.document.locality).toEqual(['pontorson'])
+    expect(mont).toHaveLength(20)
   })
 
   it('reads fewer records for a lone letter than for two (#343)', async () => {

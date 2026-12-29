@@ -166,6 +166,37 @@ if (reachable) {
       await adapter.drop('nearest-cut').catch(() => {})
     })
 
+    it('keeps exact street matches on page 1 in allNamed and fits 38 proximity hits in one round (#343)', async () => {
+      const asked: Array<Array<{ q: string, query_by?: string, filter_by?: string, offset?: number }>> = []
+      const counting = new Proxy(driver, { get: (target, key) => key === 'multiSearch'
+        ? async (searches: Array<{ q: string, query_by?: string, filter_by?: string, offset?: number }>, ...rest: unknown[]) => {
+            asked.push(searches.map(s => ({ q: s.q, query_by: s.query_by, filter_by: s.filter_by, offset: s.offset })))
+            return (target.multiSearch as (...args: unknown[]) => Promise<{ results: object[] }>)(searches, ...rest)
+          }
+        : typeof target[key as keyof typeof target] === 'function' ? (target[key as keyof typeof target] as (...args: unknown[]) => unknown).bind(target) : target[key as keyof typeof target] })
+      const adapter = new TypesenseStreetIndex(counting)
+      for (const index of (await driver.metrics()).indexes ?? []) {
+        if (index.name === collectionName('single-round')) await driver.deleteIndex(index.name)
+      }
+      await adapter.createRelease('single-round')
+      await adapter.import('single-round', [
+        ...Array.from({ length: 37 }, (_, n) => ({ id: `far-${n}`, kind: 'street' as const, name: 'rue du mont st michel', locality: [`ville ${n}`], country: 'FR', location: { lat: 48.8, lng: 2.3 }, importance: 500_000 + n })),
+        { id: 'near', kind: 'street', name: 'rue du mont st michel', locality: ['pontorson'], country: 'FR', location: { lat: 48.625, lng: -1.405 }, importance: 1 },
+        ...Array.from({ length: 55 }, (_, n) => ({ id: `ave-${n}`, kind: 'street' as const, name: 'avenue du mont st michel', locality: [`ville ${n}`], country: 'FR', location: { lat: 48.8, lng: 2.3 }, importance: 500_000 + n })),
+      ])
+      await adapter.activate('single-round')
+
+      asked.length = 0
+      const [rue] = await adapter.search([{ text: 'rue du mont st michel', proximity: { lat: 48.625, lng: -1.405 }, limit: 20 }])
+      expect(rue![0]!.document.id).toBe('near')
+      expect(asked).toHaveLength(1)
+
+      asked.length = 0
+      await adapter.search([{ text: 'avenue du mont st michel', countries: ['FR'], limit: 20 }])
+      expect(asked.flat().filter(s => s.query_by === 'name,name_alt')).toHaveLength(1)
+      await adapter.drop('single-round').catch(() => {})
+    })
+
     it('finds the letter after a word too common to look through, beside a country filter (#262)', async () => {
       const adapter = new TypesenseStreetIndex(driver)
       for (const index of (await driver.metrics()).indexes ?? []) {

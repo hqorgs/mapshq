@@ -168,6 +168,25 @@ describe('units and regions', () => {
     expect(tokens.find(t => t.text === '3300')!.candidates[0]).toMatchObject({ class: 'unit', role: 'value' })
   })
 
+  it('reads a leading # before a street as a house number marker when no other house number is present', () => {
+    const hashHouse = run('US', '#123 Main St, New York ')
+    expect(hashHouse[0]!.candidates[0]).toMatchObject({ class: 'number', role: 'marker' })
+    expect(hashHouse[1]!.candidates[0]).toMatchObject({ class: 'number', houseNumber: { number: '123', suffix: '' } })
+
+    const hashOrdinal = run('US', '#350 5th Ave, New York ')
+    expect(hashOrdinal[0]!.candidates[0]).toMatchObject({ class: 'number', role: 'marker' })
+    expect(hashOrdinal[1]!.candidates[0]).toMatchObject({ class: 'number', houseNumber: { number: '350', suffix: '' } })
+
+    // When a real house number follows or precedes `#`, `#` remains a unit designator.
+    const unitAhead = run('US', '#4B 123 Main St, New York ')
+    expect(unitAhead[0]!.candidates[0]).toMatchObject({ class: 'unit', role: 'designator', value: '4b' })
+    expect(unitAhead[2]!.candidates[0]).toMatchObject({ class: 'number', houseNumber: { number: '123', suffix: '' } })
+
+    const unitBehind = run('US', '123 Main St #4B ')
+    expect(unitBehind[0]!.candidates[0]).toMatchObject({ class: 'number', houseNumber: { number: '123', suffix: '' } })
+    expect(unitBehind[3]!.candidates[0]).toMatchObject({ class: 'unit', role: 'designator', value: '4b' })
+  })
+
   it('keeps a region code ambiguous with a plain word', () => {
     const de = run('US', 'main st de ').at(-1)!
     expect(de.candidates.map(c => c.class)).toEqual(expect.arrayContaining(['regionCode', 'word']))

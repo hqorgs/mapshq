@@ -5,6 +5,7 @@ import { toGeocodingResult } from '../../../app/Search/format'
 import ph from '../../../app/Search/profiles/ph'
 import pt from '../../../app/Search/profiles/pt'
 import { floorAsWritten, splitFloor } from '../../../app/Search/Query/floors'
+import { buildHypotheses } from '../../../app/Search/Query/hypotheses'
 import { joinNumberParts, lotForm, numberPartsIn } from '../../../app/Search/Query/numberParts'
 import { tokenize } from '../../../app/Search/Query/tokenize'
 import { decodeStreet, encodeStreet, findHouseNumber, fromDegrees } from '../../../app/Search/tier2/codec'
@@ -184,5 +185,39 @@ describe('Philippines (PH) address parsing, normalization, and formatting (#406)
     expect(result.text).toBe('Unit 12A, 6766 Ayala Avenue, Brgy. San Lorenzo, Makati, Metro Manila 1226')
     expect(result.properties.district).toBe('Brgy. San Lorenzo')
     expect(result.properties.country_code).toBe('ph')
+  })
+
+  it('parses numbered barangays, leading # house numbers, and unnumbered mall/tower floors (#406)', () => {
+    // Numbered barangays (Manila, Caloocan, Pasay): number stays part of the barangay name.
+    const brgy176 = buildHypotheses('Brgy. 176, Bagong Silang, Caloocan', { countries: ['PH'] })[0]!
+    expect(brgy176.houseNumber).toBeUndefined()
+    expect(brgy176.search.text).toBe('brgy 176 bagong silang caloocan')
+
+    const taft = buildHypotheses('123 Taft Ave, Brgy. 659, Manila', { countries: ['PH'] })[0]!
+    expect(taft.houseNumber?.number).toBe('123')
+    expect(taft.search.text).toBe('taft ave brgy 659 manila')
+    expect(taft.withoutNeighbourhood?.map(w => w.text)).toContain('taft ave manila')
+
+    // Leading `#` house number before a street (`#123 Katipunan Ave`, `#123 32nd St`).
+    const katipunan = buildHypotheses('#123 Katipunan Ave, Loyola Heights, Quezon City, 1108', { countries: ['PH'] })[0]!
+    expect(katipunan.houseNumber?.number).toBe('123')
+    expect(katipunan.unit).toBeUndefined()
+    expect(katipunan.postcode).toBe('1108')
+    expect(katipunan.search.text).toBe('katipunan ave loyola heights quezon city 1108')
+
+    const bgcHash = buildHypotheses('#9 32nd St, BGC, Taguig', { countries: ['PH'] })[0]!
+    expect(bgcHash.houseNumber?.number).toBe('9')
+    expect(bgcHash.unit).toBeUndefined()
+
+    // Compact floor on an unnumbered mall (`2F SM Megamall, EDSA cor Julia Vargas Ave, Mandaluyong`)
+    // strips `2F` as floor unit and emits `without-name` starting at the street.
+    const megamall = buildHypotheses('2F SM Megamall, EDSA cor Julia Vargas Ave, Ortigas Center, Mandaluyong', { countries: ['PH'] })
+    expect(megamall[0]!.houseNumber).toBeUndefined()
+    expect(megamall[0]!.unit?.value).toBe('2')
+    expect(megamall.some(h => h.reason === 'without-name' && h.search.text === 'edsa cor julia vargas ave ortigas center mandaluyong')).toBe(true)
+
+    // Leading unit + floor + building before an unnumbered street emits `without-name` for the street.
+    const ayalaTower = buildHypotheses('Unit 14B, 14/F Ayala Tower One, Ayala Ave, Makati', { countries: ['PH'] })
+    expect(ayalaTower.some(h => h.reason === 'without-name' && h.search.text === 'ayala ave makati')).toBe(true)
   })
 })

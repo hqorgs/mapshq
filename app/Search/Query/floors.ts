@@ -137,7 +137,8 @@ export function splitFloor(query: TokenizedQuery, profile: CountryProfile): Unit
     // In PH, `5/F Enterprise Center, 6766 Ayala Ave` or `Unit 12A 5/F Enterprise Center, 6766 Ayala Ave`
     // places the floor ahead of the building name without a comma.
     const closed = tokens[i + length]?.segment !== tokens[i + length - 1]!.segment
-    const phLeadingFloor = profile.code === 'PH' && rest.some(hasDigit)
+    // In PH, malls and office buildings often have no street number (`2F SM Megamall, EDSA cor Julia Vargas Ave, Mandaluyong`).
+    const phLeadingFloor = profile.code === 'PH' && (rest.some(hasDigit) || rest.some(token => token.segment > tokens[i]!.segment))
     const housed = phLeadingFloor || (i > 0 ? tokens.slice(0, i).some(hasDigit) : closed && rest.some(hasDigit))
     if (!housed || !rest.some(token => token.shape === 'word'))
       continue
