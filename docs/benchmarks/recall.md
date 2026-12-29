@@ -73,6 +73,58 @@ the street (at most 6 away) tell which of the two lies wrong:
 Where the neighbours decide, the business is the one in the wrong place in 124 of 134 cases (93%). So the share of
 houses found is a little better than the table says.
 
+## While it is typed
+
+One in three of the addresses, typed into `/v1/suggest` a few letters at a time with the map 2 km away (#445): after how
+many letters the street, or its house, is among the five suggestions. Trial build 2026-12-16.17 with the search code of
+29 December 2026 (`ae81fefa`).
+
+| Country | Typed | Median letters | After 8 | After 12 | After 20 | Not even in full |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FR | 100 | 12 | 10.0% | 50.0% | 91.0% | 4.0% |
+| ES | 100 | 10 | 25.0% | 70.0% | 92.0% | 7.0% |
+| GB | 100 | 10 | 43.0% | 73.0% | 85.0% | 9.0% |
+| LU | 90 | 10 | 30.0% | 66.7% | 90.0% | 4.4% |
+| PT | 100 | 10 | 41.0% | 72.0% | 87.0% | 5.0% |
+| RO | 100 | 10 | 41.0% | 76.0% | 80.0% | 14.0% |
+| BG | 100 | 8 | 57.0% | 79.0% | 83.0% | 11.0% |
+| CA | 100 | 8 | 75.0% | 88.0% | 96.0% | 4.0% |
+| IT | 100 | 8 | 63.0% | 82.0% | 91.0% | 4.0% |
+| MX | 100 | 8 | 53.0% | 75.0% | 80.0% | 12.0% |
+| US | 500 | 8 | 59.0% | 93.2% | 97.4% | 2.4% |
+| AT | 100 | 6 | 85.0% | 89.0% | 97.0% | 3.0% |
+| BE | 100 | 6 | 74.0% | 91.0% | 95.0% | 2.0% |
+| CH | 100 | 6 | 64.0% | 75.0% | 97.0% | 2.0% |
+| DE | 100 | 6 | 84.0% | 93.0% | 97.0% | 1.0% |
+| GR | 100 | 6 | 70.0% | 77.0% | 78.0% | 18.0% |
+| HR | 100 | 6 | 81.0% | 93.0% | 95.0% | 1.0% |
+| IE | 100 | 6 | 60.0% | 76.0% | 78.0% | 12.0% |
+| NL | 100 | 6 | 89.0% | 95.0% | 99.0% | 0.0% |
+| PL | 100 | 6 | 81.0% | 89.0% | 95.0% | 4.0% |
+| RS | 100 | 6 | 76.0% | 79.0% | 91.0% | 5.0% |
+| SI | 100 | 6 | 89.0% | 92.0% | 96.0% | 3.0% |
+| CZ | 100 | 4 | 88.0% | 95.0% | 95.0% | 2.0% |
+| DK | 100 | 4 | 89.0% | 96.0% | 99.0% | 1.0% |
+| EE | 100 | 4 | 93.0% | 94.0% | 99.0% | 0.0% |
+| FI | 100 | 4 | 94.0% | 95.0% | 99.0% | 1.0% |
+| HU | 100 | 4 | 83.0% | 86.0% | 90.0% | 7.0% |
+| IS | 37 | 4 | 94.6% | 94.6% | 94.6% | 0.0% |
+| LT | 100 | 4 | 94.0% | 95.0% | 97.0% | 1.0% |
+| LV | 100 | 4 | 89.0% | 89.0% | 91.0% | 5.0% |
+| NO | 100 | 4 | 91.0% | 92.0% | 99.0% | 0.0% |
+| SE | 100 | 4 | 87.0% | 90.0% | 91.0% | 7.0% |
+| SK | 100 | 4 | 82.0% | 85.0% | 92.0% | 1.0% |
+| All | 3627 | 6 | 69.1% | 85.2% | 92.6% | 4.5% |
+
+- **Half of the streets show after 6 letters, 92.6% after 20.** Before the streets next to the map were looked at
+  first (#452) it was 89.4% after 20.
+- **Of the 3,414 that a search for the full address finds, 86 show only once the town is being typed**, against 162
+  before #452. Most have a name in front of the street: `Trade Mart Brussels, Belgiëplein 20`.
+- **Where it takes longest, the letters come before the name.** France's median is 12 letters, 9 of them the house
+  number and `rue de la`, and 3 of the name itself. In Luxembourg it is 3 of the name, in Romania 3, in Spain and
+  Portugal 4. Germany and the Netherlands start with the name and need 5 and 6. Britain needs 6 of the name, since
+  the number says little and High Street is in every town.
+
 ## What is still missed
 
 - **Ireland, the United Kingdom, Romania, Hungary, Greece, Bulgaria and Sweden** publish no national register of
