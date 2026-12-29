@@ -400,7 +400,9 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * A French compass word is enough of a sign when such a town is typed as well,
  * and so is a street type with a typo in it: `ulic polna warszawa` (#320), or
  * a word its language shortens: `gr. bleichen hamburg` (#333), or a house
- * number after the street: `11 listopada 42, chorzow` (#367).
+ * number after the street: `11 listopada 42, chorzow` (#367). An article that
+ * opens the query is a weaker one, and adds that country only as the second:
+ * `las ramblas barcelona` (#463).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   return selectProfilesWith(query, context)
@@ -491,6 +493,9 @@ function selectProfilesWith(query: TokenizedQuery, context: HypothesisContext, p
     const town = profileFor(countryOfTown(query, profile => compass ? profile.languages.includes('fr') : profile.code !== DEFAULT_COUNTRY && (hasShortenedWord(words, profile) || endsInHouseNumber(query, profile) || !!correctStreetType(classify(query, profile), query, profile)), context.towns) ?? '')
     if (town && town !== choices[0]?.profile)
       choices.push({ profile: town, source: 'town' })
+    const articled = town ? undefined : profileFor(countryOfTown(query, profile => profile.code !== DEFAULT_COUNTRY && profile.optionalWords.articles.has(words[0]!), context.towns) ?? '')
+    if (articled && articled !== choices[0]?.profile)
+      choices.push(...(choices.length ? [] : [{ profile: profileFor(DEFAULT_COUNTRY)!, source: 'default' as const }]), { profile: articled, source: 'town' })
   }
 
   if (!choices.length)

@@ -199,6 +199,16 @@ describe('a large town typed at the end (#296)', () => {
       expect(read(q)[0]).toStartWith('US primary')
   })
 
+  it('reads a query that opens with an article Spain leaves out as Spanish too, in a large town there (#463)', () => {
+    const towns = { countriesOf: (name: string) => ({ 'barcelona': ['ES'], 'madrid': ['ES'], 'los angeles': ['US'], 'wien': ['AT'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
+    expect(read('las ramblas barcelona')).toEqual(['US: las ramblas barcelona', 'ES: ramblas barcelona'])
+    expect(read('las ramblas barcelona', { ipCountry: 'GB' })).toEqual(['GB: las ramblas barcelona', 'ES: ramblas barcelona'])
+    expect(read('las ramblas barcelona', { ipCountry: 'ES' })).toEqual(['ES: ramblas barcelona'])
+    for (const q of ['las vegas', 'la jolla los angeles', 'la mode wien', 'ramblas barcelona', 'barcelona'])
+      expect([q, read(q)]).toEqual([q, [`US: ${q}`]])
+  })
+
   it('names the countries that speak the language of the street type (#320)', () => {
     const spoken = (q: string, context = {}) => buildHypotheses(q, context)[0]!.spokenIn
     expect(spoken('via pontida mil')).toEqual(expect.arrayContaining(['IT']))
