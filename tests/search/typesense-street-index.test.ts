@@ -144,8 +144,8 @@ if (reachable) {
       const doc = (id: string, importance: number, location: StreetDocument['location']): StreetDocument => ({ id, kind: 'street', name: 'marktplatz', locality: [`town ${id}`], country: 'DE', location, importance })
       await adapter.createRelease('nearest-cut')
       await adapter.import('nearest-cut', [
-        // Three pages of them within 30 to 40 km, and the one next door the least important of all.
-        ...Array.from({ length: 140 }, (_, n) => doc(`far-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 + n / 1000 })),
+        // More of them within 40 km than are ever read, and the one next door the least important of all.
+        ...Array.from({ length: 300 }, (_, n) => doc(`far-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 + n / 1000 })),
         doc('next', 1, { lat: 48.41, lng: 9.49 }),
       ])
       await adapter.activate('nearest-cut')
@@ -153,7 +153,7 @@ if (reachable) {
         const [typed] = await adapter.search([{ text: 'marktplatz', prefix: false, proximity: point, ...(countries ? { countries } : {}) }])
         expect(typed![0]!.document.id).toBe('next')
         // The most important ones are still there as well.
-        expect(typed!.some(hit => hit.document.id === 'far-139')).toBe(true)
+        expect(typed!.some(hit => hit.document.id === 'far-299')).toBe(true)
         expect(new Set(typed!.map(hit => hit.document.id)).size).toBe(typed!.length)
       }
       await adapter.drop('nearest-cut').catch(() => {})

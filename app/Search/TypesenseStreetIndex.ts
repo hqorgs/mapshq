@@ -69,6 +69,14 @@ export function proximityCells(lat: number, lng: number): number[] {
   return out
 }
 
+/** How far beside a point its nearest streets are looked for, in degrees: 11 km north and south. */
+const BESIDE = 0.1
+
+/** The cell of a point, and those next to it that it lies within `BESIDE` of: one to four. */
+export function cellsBeside({ lat, lng }: { lat: number, lng: number }): number[] {
+  return [...new Set([-BESIDE, BESIDE].flatMap(dLat => [-BESIDE, BESIDE].map(dLng => geoCell(lat + dLat, lng + dLng))))]
+}
+
 /** Above this many cells a bbox is left to the caller's exact filter rather than sent to the engine. */
 const MAX_BBOX_CELLS = 512
 
@@ -323,7 +331,7 @@ const MAX_LETTER_PAGES = 5
 /** Pages that take the engine no longer than the first: it keeps the 250 best as it goes. */
 const MAX_QUICK_PAGES = 5
 
-/** Streets nearest the point that join the most important ones around it (`nearestCut`). */
+/** Streets nearest the point that join the most important ones around it (#452). */
 const NEAREST = 10
 
 /** How long the engine takes for so many pages, going by the first: four times as long for each past those. */
@@ -1392,26 +1400,29 @@ export class TypesenseStreetIndex implements StreetIndex {
 
     // The engine gives the most important first, so where more streets around the point have the name than a page holds,
     // those of the small towns next to it are not on it: `Marktplatz 6` beside Münsingen listed Ulm (#452). Once the
-    // name is typed out the rest are read as well, and the nearest of them join.
-    const cut = plan.filter(({ p, indices, hinted }) => indices.length > 1 && !hinted && p.h.prefix === false && nearestCut(results[indices[0]!]))
+    // name is typed out, those next to the point are read as well, and the nearest of them join.
+    const cut = plan.flatMap((entry) => {
+      const { p, indices, hinted } = entry
+      const near = indices[0]!
+      const read = results[near]
+      const total = totalHits(read)
+      if (indices.length < 2 || hinted || p.h.prefix !== false || !p.h.proximity || !read || read.error || total <= (read.hits?.length ?? 0)) return []
+      const filter = String(searches[near]!.filter_by).replace(/cell:=\[[^\]]*\]/, `cell:=[${cellsBeside(p.h.proximity).join(',')}]`)
+      return [{ entry, near, read, point: p.h.proximity, search: { ...searches[near]!, filter_by: filter, limit: Math.min(total, this.settings.maxPerPage * MAX_QUICK_PAGES) } }]
+    })
     if (cut.length) {
       try {
-        const pages = await this.guarded('search', signal => this.askPages(cut.map(({ indices: [near] }) => {
-          const read = results[near!]!.hits.length
-          return { ...searches[near!]!, offset: read, limit: Math.min(totalHits(results[near!]), this.settings.maxPerPage * MAX_QUICK_PAGES) - read }
-        }), signal, options), options.signal)
-        cut.forEach((entry, n) => {
-          const rest = pages.results[n]
-          if (!rest || rest.error) return
-          const near = results[entry.indices[0]!]!
-          const point = entry.p.h.proximity!
-          const nearest = (rest.hits as Array<Record<string, any>>)
-            .filter(hit => (!entry.p.h.kinds?.length || entry.p.h.kinds.includes(hit.kind)) && (!entry.p.h.countries?.length || entry.p.h.countries.includes(hit.country)))
+        const beside = await this.guarded('search', signal => this.askPages(cut.map(({ search }) => search), signal, options), options.signal)
+        cut.forEach(({ entry, near, read, point }, n) => {
+          const known = new Set((read.hits as Array<Record<string, any>>).map(hit => hit.id))
+          const { kinds, countries } = entry.p.h
+          const nearest = ((beside.results[n]?.hits ?? []) as Array<Record<string, any>>)
+            .filter(hit => !known.has(hit.id) && (!kinds?.length || kinds.includes(hit.kind)) && (!countries?.length || countries.includes(hit.country)))
             .map(hit => ({ hit, meters: haversineMeters(point, fromEngine(hit).location) }))
             .sort((a, b) => a.meters - b.meters)
             .slice(0, NEAREST)
           entry.nearest = nearest.length
-          results[entry.indices[0]!] = { ...near, hits: [...near.hits, ...nearest.map(({ hit }) => hit)] }
+          results[near] = { ...read, hits: [...read.hits!, ...nearest.map(({ hit }) => hit)] } as SearchEngineMultiSearchResult
         })
       }
       catch (error) {

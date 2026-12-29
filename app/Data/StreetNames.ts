@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import process from 'node:process'
 import { foldText } from '../Search/normalize'
+import { downloadFile } from './Downloads'
 import { duckdbRows } from './duckdb'
 import { quoteSql } from './Staging'
 
@@ -124,14 +125,11 @@ export async function streetNamesFor(country: string, approved: ReadonlySet<stri
   if (existsSync(file))
     return new StreetNames(country, await readStreetNames(file, source), statSync(file).mtime)
   mkdirSync(cacheDir, { recursive: true })
-  const response = await fetchImpl(source.url)
-  if (!response.ok)
-    throw new Error(`${source.slug}: the street names answered ${response.status}`)
   // Kept only once read: a map server sends its errors with status 200, and
   // another job must never read a half-written file.
   const partial = join(cacheDir, `${process.pid}.tmp.${basename(file)}`)
   try {
-    await Bun.write(partial, response)
+    await downloadFile(source.url, partial, `${source.slug}: the street names`, { fetch: fetchImpl })
     const names = new StreetNames(country, await readStreetNames(partial, source))
     renameSync(partial, file)
     return names

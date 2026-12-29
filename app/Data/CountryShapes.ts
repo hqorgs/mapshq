@@ -14,8 +14,9 @@
  * table without the map.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import process from 'node:process'
 
 export const NATURAL_EARTH_VERSION = 'v5.1.2'
 export const NATURAL_EARTH_COUNTRIES_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${NATURAL_EARTH_VERSION}/geojson/ne_50m_admin_0_countries.geojson`
@@ -154,13 +155,11 @@ async function naturalEarth(cacheDir: string, fetchImpl: typeof fetch): Promise<
   const file = join(cacheDir, `natural-earth-${NATURAL_EARTH_VERSION}-admin0-50m.geojson`)
   if (existsSync(file))
     return JSON.parse(readFileSync(file, 'utf8'))
-  const res = await fetchImpl(NATURAL_EARTH_COUNTRIES_URL)
-  if (!res.ok)
-    throw new Error(`Natural Earth countries: HTTP ${res.status} from ${NATURAL_EARTH_COUNTRIES_URL}`)
-  const text = await res.text()
-  const value = JSON.parse(text) as unknown
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, text)
+  const partial = `${file}.${process.pid}.part`
+  await downloadFile(NATURAL_EARTH_COUNTRIES_URL, partial, 'Natural Earth countries: download', { fetch: fetchImpl })
+  const value = JSON.parse(readFileSync(partial, 'utf8')) as unknown
+  renameSync(partial, file)
   return value
 }
 
