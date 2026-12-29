@@ -18,8 +18,8 @@ const PAUSE = Number(process.env.PAUSE ?? 350)
 /** A publishable key answers a site it is meant for; a secret key is refused from any. */
 const ORIGIN: Record<string, string> = KEY.startsWith('mapshq_sk_') ? {} : { Origin: 'https://mapshq.org' }
 
-/** issue, query, countries, what must match, among the first n (default 1), types. */
-type Check = [number, string, string, RegExp, number?, string?]
+/** issue, query, countries, what must match, among the first n (default 1), types, where the map is. */
+type Check = [number, string, string, RegExp, number?, string?, string?]
 const checks: Check[] = [
   [236, 'elm st st charles MO', 'us', /^(?!.*Unincorporated).*Elm St.*(Saint|St\.?) Charles/],
   [236, 'main street queens ny', 'us', /^Main Street, (?!Unincorporated)/, 3],
@@ -498,12 +498,24 @@ const checks: Check[] = [
   [288, 'Μενελάου, 185 43 Πειραιάς', 'gr', /^Μενελάου, 185 43/],
   [288, 'Улица Мелник, 2820 Сандански', 'bg', /Мелник, 2820/],
   [288, 'Αναγεννήσεως, 3052 Λεμεσός', 'cy', /^Αναγεννήσεως, 3052/],
+  // The house, not the flat the register knows it by.
+  [448, '531 pennsylvania avenue medford', 'us', /^531 Pennsylvania Avenue, Medford/],
+  [448, '1524 ne hyde street hillsboro', 'us', /^1524 (NE|Northeast) Hyde Street, Hillsboro/],
+  // Two kilometres from the street, with more important ones of that name around.
+  [452, 'Marktplatz 6', '', /^Marktplatz 6, .*Münsingen/, 5, '', '48.4333,9.4946'],
+  [452, 'Krakowska 10', '', /^Krakowska 10, .*Liszki/, 5, '', '50.0589,19.7700'],
+  [452, '21 Rue Gambetta', '', /^21 Rue Gambetta, .*Mantes-la-Jolie/, 5, '', '49.0093,1.7165'],
+  [452, '30 Grand-Rue', '', /^30 Grand-Rue, .*Clervaux/, 5, '', '50.0738,6.0313'],
+  [452, 'Hauptstrasse 59', '', /^Hauptstrasse 59, .*Bättwil/, 5, '', '47.5094,7.5046'],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [
   [240, 48.871944, 2.316133, 'address', /^8 Rue de Miromesnil/],
   [275, 51.5033, -0.1270, 'street', /Downing Street/],
   [275, 53.4808, -2.2426, 'street', /Manchester/],
+  // The building, not a flat of it (`…, 2. tv`).
+  [450, 55.6890, 12.5540, 'address', /^[^,]+ \d+[A-Z]?, \d{4} /],
+  [450, 55.6716, 12.5605, 'address', /^[^,]+ \d+[A-Z]?, \d{4} /],
 ]
 
 /** What the API said its last answer took; a cached answer says nothing. */
@@ -554,8 +566,8 @@ for (const query of QUERIES) {
   console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
-for (const [issue, q, countries, expect, n = 1, types = ''] of checks) {
-  const query = { q, countries, types, limit: String(Math.max(5, n)) }
+for (const [issue, q, countries, expect, n = 1, types = '', proximity = ''] of checks) {
+  const query = { q, countries, types, proximity, limit: String(Math.max(5, n)) }
   if (await record(issue, q, n, expect, () => ask('/v1/suggest', query)) !== false) continue
   // What the engine was asked says whether it is the data or the search that misses.
   await ask('/v1/suggest', { ...query, debug: '1' }).then(() => console.log(engine.map(line => `      | ${line.slice(0, 220)}`).join('\n')), () => {})
