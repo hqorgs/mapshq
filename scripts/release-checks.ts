@@ -543,6 +543,8 @@ const checks: Check[] = [
   [452, 'Krakowska 10', '', /^Krakowska 10, .*Liszki/, 5, '', '50.0589,19.7700'],
   [452, '21 Rue Gambetta', '', /^21 Rue Gambetta, .*Mantes-la-Jolie/, 5, '', '49.0093,1.7165'],
   [452, '30 Grand-Rue', '', /^30 Grand-Rue, .*Clervaux/, 5, '', '50.0738,6.0313'],
+  [452, '5 Water St', '', /^5 Water Street, Fall River/i, 5, '', '41.715,-71.140'],
+  [452, '15 Market St', '', /^(15 )?Market Street, Kingswinford/, 5, '', '52.512,-2.180'],
   [452, 'Hauptstrasse 59', '', /^Hauptstrasse 59, .*Bättwil/, 5, '', '47.5094,7.5046'],
   [452, '24 High Street', '', /^(24 )?High Street, Arundel/i, 5, '', '50.855,-0.555'],
   [452, 'Dorfstrasse 36', '', /^Dorfstrasse 36, .*Samnaun/i, 5, '', '46.944,10.362'],
