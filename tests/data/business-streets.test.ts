@@ -82,6 +82,9 @@ describe('reading a business address (#323)', () => {
     ['BG', 'Magazin 3', null],
     ['BG', 'Ателие 2', null],
     ['BG', 'g.k. Izgrev 14', null],
+    ['BG', 'Zh.K.Trakiya 32', null],
+    ['BG', 'Ultisa Georgi Rakovski 7', 'Ulitsa Georgi Rakovski | 7'],
+    ['BG', 'Samokovsko Shose Wy 19', 'Samokovsko Shose | 19'],
     ['BG', 'ул. Магазинерска 5', 'Улица Магазинерска | 5'],
     ['BG', '42.0077373, 22.9028913', null],
     ['IE', '40 Dawson St', 'Dawson Street | 40'],
@@ -145,6 +148,16 @@ describe('reading a business address (#323)', () => {
     ['BG', 'Улица Звънче', 'Ulitsa Zvynche'],
     ['BG', 'Булевард 9-ти септември', 'Bulevard 9th September'],
     ['BG', 'Булевард Прага', 'Bulevard Prague'],
+    ['BG', 'Улица Св. св. Кирил и Методий', 'Ulitsa Sv. Sveti Kiril I Metodiy'],
+    ['BG', 'Улица Свети Свети Кирил и Методий', 'Ulitsa St. Saint Kiril and Methodius'],
+    ['BG', 'Улица Отец Паисий', 'Ulitsa Sveti Otets Paisij'],
+    ['BG', 'Булевард Княгиня Мария Луиза', 'Bulevard Knyagina Maria Luisa'],
+    ['BG', 'Улица Уилям Гладстон', 'Ulitsa William Gladstone'],
+    ['BG', 'Улица Фредерик Жолио-Кюри', 'Ulitsa Frederic Joliot-Curie'],
+    ['BG', 'Булевард Джеймс Баучер', 'Bulevard James Bourchier'],
+    ['BG', 'Булевард Братя Бъкстон', 'Bulevard Buxton Brothers'],
+    ['BG', 'Улица Фритьоф Нансен', 'Ulitsa Fridtjof Nansen'],
+    ['BG', 'Улица Леонардо да Винчи', 'Ulitsa Leonardo Da Vinci'],
     ['CY', 'Λεωφόρος 1ης Απριλίου', '1st April'],
     ['CY', '1ης Απριλίου', 'April 1st'],
     ['CY', '28ης Οκτωβρίου', '28 October Avenue'],
@@ -267,6 +280,8 @@ describe('streets from business addresses (#323)', () => {
     // Businesses of sixteen streets on one point: a geocoder gave up there (#392).
     ...['Aspgatan', 'Björkgatan', 'Cedergatan', 'Drakgatan', 'Ekgatan', 'Furugatan', 'Grangatan', 'Hasselgatan', 'Idegatan', 'Järngatan', 'Klippgatan', 'Lindgatan', 'Månegatan', 'Norrgatan', 'Oxgatan', 'Parkgatan'].map((street, n): Place => ['SE', `${street} ${n + 1}`, 'Göteborg', '411 24', GOT[0] + 0.02, GOT[1] + 0.02]),
     ['BG', 'бул. Прага 5', 'София', '1000', SOF[0], SOF[1] + 0.001], ['BG', 'Prague Blvd 7', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1] + 0.001],
+    // One street, written with another type (#459).
+    ['BG', 'ул. Алеко Богориди 25', 'София', '1000', SOF[0], SOF[1] - 0.001], ['BG', 'Aleko Bogoridi Blvd 26', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1] - 0.001],
   ]
 
   it('gives one clean row per house, and stages it as an approximate one', async () => {
@@ -289,7 +304,7 @@ describe('streets from business addresses (#323)', () => {
     ])
     expect(rows.find(r => r.street === 'Storgatan' && r.number === '9')!.postal_city).toBe('Gothenburg')
     expect(of('HU')).toEqual(['1', '2', '3', '4', '5', '8'].map(n => `Kossuth Lajos utca | ${n} | Budapest | 1053`))
-    expect(of('BG')).toEqual([...['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`), ...['5', '7'].map(n => `Булевард Прага | ${n} | София | 1000`)])
+    expect(of('BG')).toEqual([...['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`), ...['5', '7'].map(n => `Булевард Прага | ${n} | София | 1000`), ...['25', '26'].map(n => `Улица Алеко Богориди | ${n} | София | 1000`)])
     expect(rows.filter(r => r.country === 'BG').every(r => r.postal_city === 'Sofia')).toBe(true)
     expect(rows.filter(r => r.street === 'Булевард Витоша').every(r => r.street_alt === 'Bulevard Vitosha')).toBe(true)
     // `Prague Blvd` is Булевард Прага, and still found by the name the business gave (#459).
