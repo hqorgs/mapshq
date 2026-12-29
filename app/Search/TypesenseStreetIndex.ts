@@ -454,6 +454,26 @@ export function onlyCommon(tokens: readonly string[], prefix: boolean): { words:
 const STREET_TYPE_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile => [...profile.streetTypes].flat()).map(foldText))
 
 /**
+ * Common words (`COMMON_WORDS`, where `goesOn` is off) that never close a
+ * street's own name (`avenue charles de`, `rue jean de la`, `calle virgen del`):
+ * reading them in `allNamed` can never settle the query and wastes 1 to 20 rounds.
+ */
+const NON_CLOSING_COMMON: ReadonlySet<string> = new Set([
+  ...PROFILES.flatMap(profile => [...profile.optionalWords.between, ...profile.optionalWords.articles])
+    .map(foldText)
+    .filter(word => word.length > 1 && word !== 'as' && word !== 'os' && word !== 'dos'),
+  'saint', 'sainte', 'sankt', 'santa', 'santo', 'sint', 'sta', 'ste', 'sto',
+])
+
+/** Leading Romance street types after which a trailing `st` is always `Saint`, never English `Street`. */
+const OPENING_ROMANCE_TYPES: ReadonlySet<string> = new Set([
+  'rue', 'impasse', 'chemin', 'quai', 'allee',
+  'calle', 'avenida', 'paseo', 'carretera', 'carrer', 'passeig',
+  'via', 'viale', 'piazza', 'corso', 'vicolo',
+  'rua', 'praca', 'travessa',
+])
+
+/**
  * The words before the last one, where they may be a street's whole name
  * (`allNamed`): a type, a word that tells it from others, and two letters or
  * more of what follows. Without a type a town may come first (`wien ma`),
@@ -461,7 +481,11 @@ const STREET_TYPE_WORDS: ReadonlySet<string> = new Set(PROFILES.flatMap(profile 
  */
 export function wholeName(tokens: readonly string[], prefix: boolean): string[] | undefined {
   const words = tokens.slice(0, -1)
-  return prefix && words.length >= 2 && tokens.at(-1)!.length >= 2 && (words.length >= 4 || words.some(word => STREET_TYPE_WORDS.has(word))) && words.some(word => !COMMON_WORDS.has(word))
+  if (!prefix || words.length < 2 || tokens.at(-1)!.length < 2) return undefined
+  const tail = words.at(-1)!
+  if (NON_CLOSING_COMMON.has(tail) || (tail === 'st' && OPENING_ROMANCE_TYPES.has(words[0]!)))
+    return undefined
+  return (words.length >= 4 || words.some(word => STREET_TYPE_WORDS.has(word))) && words.some(word => !COMMON_WORDS.has(word))
     ? words
     : undefined
 }
@@ -870,9 +894,9 @@ export class TypesenseStreetIndex implements StreetIndex {
     return this.townsIn.kept
   }
 
-  /** A page of the names that have all of `words`, as typed, and more: `NOT_EXACT`. */
-  private namesPage(h: StreetHypothesis, words: string[], cells?: readonly number[], cutoffMs?: number): SearchEngineSearchParams {
-    return { ...this.searchParams({ ...h, fields: nameFields(h), prefix: false, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, words, cells, cutoffMs), ...NOT_EXACT }
+  /** A page of the names that have all of `words`, as typed, and more (`NOT_EXACT` unless `exactFirst`). */
+  private namesPage(h: StreetHypothesis, words: string[], cells?: readonly number[], cutoffMs?: number, exactFirst = false): SearchEngineSearchParams {
+    return { ...this.searchParams({ ...h, fields: nameFields(h), prefix: false, typos: false, dropTokens: false, limit: this.settings.letterHintDepth }, words, cells, cutoffMs), ...(exactFirst ? {} : NOT_EXACT) }
   }
 
   /**
@@ -1165,11 +1189,22 @@ export class TypesenseStreetIndex implements StreetIndex {
       const words = whole ?? (misspelt && tokens.length === 2 ? tokens.slice(0, 1) : undefined)
       if (!words || !nameFields(h).length || h.town !== undefined || h.categories?.length) return []
       const cells = h.bbox ? cellsInBbox(h.bbox) : undefined
-      const names = this.namesPage(h, words, cells, options.cutoffMs)
+      // When the last word before the tail is a common word, `goesOn` is off so only
+      // streets named literally `words` can settle `allNamed`; keep Typesense's exact-match
+      // priority on page 1 so we skip pages 2..20 whenever none on page 1 matches exactly.
+      const exactOnly = !misspelt && COMMON_WORDS.has(words.at(-1)!)
+      const names = this.namesPage(h, words, cells, options.cutoffMs, exactOnly)
       const typos = misspelt ? { num_typos: this.settings.numTypos } : {}
-      return [{ h, tokens, words, search: { index: collection, ...names, ...typos } }]
+      return [{ h, tokens, words, exactOnly, search: { index: collection, ...names, ...typos } }]
     })
     const { letterHintDepth: depth, letterHintPageMs } = this.settings
+    const hasExact = (entry: typeof plan[number], page: SearchEngineMultiSearchResult): boolean =>
+      ((page.hits ?? []) as Array<Record<string, any>>).some((hit) => {
+        const doc = fromEngine(hit)
+        return (!entry.h.countries?.length || entry.h.countries.includes(doc.country))
+          && (!entry.h.kinds?.length || entry.h.kinds.includes(doc.kind))
+          && namesOf(doc).some(called => called.join(' ') === entry.words.join(' '))
+      })
     const settle = (entry: typeof plan[number], pages: SearchEngineMultiSearchResult[]): void => {
       const { h, tokens, words } = entry
       read.set(h, pages)
@@ -1192,6 +1227,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const pages = Math.ceil(totalHits(first) / depth)
       if (pages <= 1) settle(entry, [first])
       if (pages > MAX_NAMED_PAGES) many?.add(entry.h)
+      if (entry.exactOnly && !hasExact(entry, first)) return []
       return pages > 1 && pages <= MAX_NAMED_PAGES && readingMs(first, pages) <= letterHintPageMs ? [{ entry, first, pages }] : []
     })
     if (further.length) {
@@ -1333,11 +1369,13 @@ export class TypesenseStreetIndex implements StreetIndex {
     const searches: SearchEngineMultiSearchQuery[] = []
     const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean, named?: Named, nearest?: number }> = []
     const later = new Map<number, Array<'country' | 'kind'>>()
-    const push = (p: typeof searchable[number], cells: readonly number[] | undefined): number => {
+    const push = (p: typeof searchable[number], cells: readonly number[] | undefined, fullPage = false): number => {
       const idx = searches.length
       const leftOut = this.leftOut(p.engine.h, cells)
       if (leftOut.length) later.set(idx, leftOut)
-      searches.push({ index: collection, ...this.searchParams(p.engine.h, p.engine.tokens, cells, cutoffMs), ...(p.hint ? NOT_EXACT : {}) })
+      const params = this.searchParams(p.engine.h, p.engine.tokens, cells, cutoffMs)
+      const limit = fullPage ? Math.max(Number(params.limit ?? 0), this.settings.maxPerPage) : params.limit
+      searches.push({ index: collection, ...params, limit, ...(p.hint ? NOT_EXACT : {}) })
       return idx
     }
     for (const p of searchable) {
@@ -1351,8 +1389,11 @@ export class TypesenseStreetIndex implements StreetIndex {
       const boxCells = p.h.bbox ? cellsInBbox(p.h.bbox) : undefined
       const nearCells = cellsNear(p.h, boxCells)
       if (nearCells.length) {
-        const nearIdx = push(p, nearCells)
-        const globalIdx = push(p, boxCells)
+        // One full page (`maxPerPage`) costs the engine the same as `perPage` (20) and lets
+        // 3+ word queries with 21..50 global matches skip both the near-cell and beside-cell
+        // follow-up rounds (#343), and nearby queries with 21..50 cell matches skip `cut`.
+        const nearIdx = push(p, nearCells, true)
+        const globalIdx = push(p, boxCells, !p.hint && p.engine.tokens.length > 2)
         plan.push({ p, indices: [nearIdx, globalIdx], rerankProximity: true, hinted: !!p.hint })
       }
       else {
