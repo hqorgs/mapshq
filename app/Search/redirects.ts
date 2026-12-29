@@ -258,7 +258,10 @@ const AMERICAN_UNIT_BEFORE = /^(?:apt|ste|suite|rm|trlr|lot|unit|bldg|block) (?=
 /** What one wrote behind a street and no street is called (#436): `camping loop road site f30`, `munson hwy acc 13`. */
 const AMERICAN_LABEL = /^(?:(?:site|cnd|sp|acc|wc|hangar|camper|house|poolhouse|office|lift station)(?: \S+){1,2}|rear|garag|laundry(?: room)?|hangar|office|lift station|cell tower|shop|trailer|barn|meter|pm)$/
 /** Roads whose number is their name: `County Road 228`. */
-const NUMBERED_ROAD = /^(?:county|co|cr|state|us|forest|fs|farm|ranch|private|township|twp|old|reservation|indian|bia)$/
+const NUMBERED_ROAD = /^(?:county|co|cr|state|us|national|fs|farm|private|township|twp|old|reservation|indian|bia)$/
+/** `Forest Road 8` and Texas's `Ranch Road 12` too, but `Lake Forest Rd #8` is a flat on Lake Forest Road. */
+const NUMBERED_FIRST = /^(?:forest|ranch)$/
+const isNumberedRoad = (words: readonly string[]): boolean => words.some(word => NUMBERED_ROAD.test(word)) || NUMBERED_FIRST.test(words.find(word => !(word in DIRECTIONS)) ?? '')
 
 const MEXICAN_KIND_TWICE = /^(?:(calle) c|(cerrada) cda|(prolongacion) prol|(circuito) cto)(?= .)/
 /** `otro ctra a chicoasen`, `calle po de las palmas`: a kind before the street's own, in the short forms names are kept in. */
@@ -321,7 +324,7 @@ export function saysTheSame(old: string, now: string, country: string): 'same' |
     return 'part'
   if (country === 'US' && is.length > 1 && AMERICAN_LABEL.test(rest.join(' ')) && (FLAT_AFTER.test(is.at(-1)!) || is.at(-1)! in DIRECTIONS || /^(?:hwy|highway|\d+)$/.test(is.at(-1)!)))
     return 'part'
-  if (country === 'US' && rest.length === 1 && is.length > 1 && /^[a-z]?\d+[a-z]?$/.test(rest[0]!) && FLAT_AFTER.test(is.at(-1)!) && !is.some(word => NUMBERED_ROAD.test(word)))
+  if (country === 'US' && rest.length === 1 && is.length > 1 && /^[a-z]?\d+[a-z]?$/.test(rest[0]!) && FLAT_AFTER.test(is.at(-1)!) && !isNumberedRoad(is))
     return 'part'
   // `sw egret cir cir sw`: the direction is there already.
   if (rest.length === 1 && rest[0]! in DIRECTIONS)

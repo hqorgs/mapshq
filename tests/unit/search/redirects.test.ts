@@ -134,10 +134,12 @@ describe('id redirects (#58)', () => {
         ['apt e mexico gravel road', 'east mexico gravel road'], ['ste red tail drive', 'red tail drive'], ['block luna road', 'luna road'], ['unit south bethel church rd', 'south bethel church road'],
         ['camping loop road site f30', 'camping loop road'], ['scenic river ln cnd 219', 'scenic river lane'], ['pacheco rd sp 43', 'pacheco road'], ['highway 87 s acc 2', 'highway 87 s'], ['highway 90 acc 1', 'highway 90'],
         ['aviation dr hangar aaa 2', 'aviation drive'], ['alabama st lift station 1', 'alabama street'], ['happy hollow road wc 4476', 'happy hollow road'], ['29th street rear', '29th street'], ['liberty street garag', 'liberty street'],
+        ['lake forest rd 8', 'lake forest road'], ['whitney ranch pkwy 737', 'whitney ranch parkway'],
       ] as const) expect([was, successorOf(at('1', was), at('10', now, whole)).redirects.get('1')!.successor]).toEqual([was, '10'])
       for (const [was, now] of [
         ['apt rollins road', 'rollins court'], ['lot street', 'street'], ['camping loop road site f30', 'camping road'], ['cell tower road', 'tower road'],
         ['oak office park', 'oak'], ['old barn', 'old'], ['happy hollow road wc 4476', 'happy hollow drive'], ['n shop street', 's street'],
+        ['forest road 8', 'forest road'], ['n forest rd 8', 'n forest road'], ['ranch road 12', 'ranch road'], ['national forest rd 228', 'national forest road'],
       ] as const) expect([was, successorOf(at('1', was), at('10', now, whole)).redirects.get('1')!.successor]).toEqual([was, null])
       // A label is an American register's, and the street must be where the old one was.
       expect(successorOf(at('1', 'happy hollow road wc 4476', here, 'CA'), at('10', 'happy hollow road', whole, 'CA')).redirects.get('1')!.successor).toBeNull()
