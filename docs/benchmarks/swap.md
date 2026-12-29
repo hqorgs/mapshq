@@ -29,6 +29,25 @@ throughout, every prefix of the golden queries:
   7.5 GB soft limit, but the rest of it was page cache, given back with 0.4 s of waiting in all.
 - **The switch took 0.3 to 1.3 s.** The rest of a rollback is checking the files and asking the canary.
 
+## The same two trial builds with reasons, 2026-12-29
+
+The benchmark of 28 December again (r7g.xlarge, 20 requests a second), now recording why a request failed:
+
+| Phase | Took | Requests | Failed | Degraded | From 2026-12-16.16 | From 2026-12-16.17 | p50 (ms) | p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| before | 2.0 min | 2,400 | 2 | 7 | 2,398 | 0 | 8 | 175 |
+| publish | 43.3 min | 51,963 | 319 | 1,589 | 51,631 | 13 | 13 | 443 |
+| published | 2.0 min | 2,400 | 0 | 6 | 0 | 2,400 | 9 | 213 |
+| rollback | 3.0 min | 3,606 | 1 | 3 | 12 | 3,593 | 9 | 173 |
+| rolled back | 2.0 min | 2,400 | 1 | 12 | 2,399 | 0 | 7 | 180 |
+| engine killed | 18.2 min | 21,876 | 0 | 21,015 | 21,876 | 0 | 6 | 35 |
+| engine back | 2.0 min | 2,400 | 0 | 6 | 2,400 | 0 | 7 | 158 |
+
+- **All 323 failures have one reason:** the engine did not answer within the request's 1.5 seconds. None found it
+  without a free slot, and none came from the switch. 319 fell in the import, none of them in its last minute.
+- **What changes:** the index on disk was asked only where the engine was down or had no slot free. It is now also
+  asked beside an engine that is slow, with 500 ms left. That is not measured here yet.
+
 ## Benchmark on two trial builds, 2026-12-28
 
 `bench:swap` on a rented r7g.xlarge (4 vCPUs, 32 GiB) that ran the engine, the API, the publish and the

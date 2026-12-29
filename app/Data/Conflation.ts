@@ -20,6 +20,8 @@
  * two (`joinSpellings`), or the street would be there twice (#331); so does a
  * street whose other name (`street_alt`) is the one the largest has. Names that
  * one source itself tells apart (`Royal Oak PL`, `Royal Oak PLAZA`) stay apart.
+ * Names with the same letters are one street wherever the words break
+ * (`Willow Crest Dr`, `Willowcrest Dr`: app/Data/WordBreaks.ts, #456).
  * In Portugal and Spain two names that differ in small words only are one
  * street too, where their houses stand together (app/Data/SmallWords.ts, #418).
  *
@@ -55,6 +57,7 @@ import { joinSmallWords, spotSql } from './SmallWords'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
+import { joinWordBreaks } from './WordBreaks'
 import { canonicalStreet } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
 import { profileFor } from '../Search/profiles'
@@ -79,9 +82,10 @@ import { freshWriter } from './sink'
  * 16: `post_town` writes McDonough, not `Mcdonough`, #374, and a town has the postcodes its businesses give, #378;
  * 17: a street written with and without its small words is one, #418;
  * 18: and one with its kind in Spanish and in Catalan or Galician, #418;
- * 19: a Portuguese street has the houses with a villa's name behind it, #435).
+ * 19: a Portuguese street has the houses with a villa's name behind it, #435;
+ * 20: names with the same letters are one street wherever the words break, #456).
  */
-export const CONFLATION_VERSION = 19
+export const CONFLATION_VERSION = 20
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -130,8 +134,8 @@ const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${pos
  * town together. `main` says whether the country's largest source has the
  * tuple, `first` and `last` which others do: a list of them would be state
  * that DuckDB cannot spill. `other` is the street's other name there. For a
- * `country` whose registers write streets in two ways also how many addresses
- * have the name, and where they stand (#418).
+ * `country` whose registers write streets in two ways also where its addresses
+ * stand (#418).
  */
 export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}, country = ''): string {
   const spot = spotSql(country, 's')
@@ -140,8 +144,8 @@ export function keyTuplesSql(staged: string, out: string, main: string, supersed
   FROM (
     SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
       bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last,
-      min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other${spot ? `,
-      count(*) AS addresses, list(DISTINCT ${spot}) FILTER (WHERE s.postcode IS NOT NULL) AS spots` : ''}
+      min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other,
+      count(*) AS addresses${spot ? `, list(DISTINCT ${spot}) FILTER (WHERE s.postcode IS NOT NULL) AS spots` : ''}
     FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
   )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
@@ -434,7 +438,9 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     let townKey = ''
     let respelled = 0
     const writeTown = (): void => {
-      const spelled = joinSpellings(town, order, profile)
+      const named = joinSpellings(town, order, profile)
+      const unbroken = joinWordBreaks(named.map((name, i) => ({ street: town[i]!.street, name, addresses: Number(town[i]!.addresses ?? 0), sources: town[i]!.sources })), order, profile)
+      const spelled = named.map(name => unbroken.get(name) ?? name)
       const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), spots: town[i]!.spots ?? [] })), country)
       const streets = spelled.map(name => whole.get(name) ?? name)
       for (const [i, row] of town.entries()) {
