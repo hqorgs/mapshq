@@ -12,6 +12,9 @@
  * Portugal's register also writes the name of a villa, a farm or an annex
  * behind the street, with the street's own number apart (#435): `Rua 5 de
  * Outubro Casa das Hortências`, number 6. Those houses belong to the street.
+ *
+ * Greece's names have no word for a street, and its avenues are written with
+ * theirs and without: `Λεωφ. Κηφισού` and `Κηφισού` (#473).
  */
 
 import { foldText } from '../Search/normalize'
@@ -22,6 +25,7 @@ const words = (list: string): ReadonlySet<string> => new Set(list.split(' '))
 const SMALL: Readonly<Record<string, ReadonlySet<string>>> = {
   ES: words('de del dels da do das dos la las el los les els as os'),
   PT: words('de da do das dos as os'),
+  GR: words('leoforos leof lef'),
 }
 
 /** Spain's register has some streets with their kind in Spanish and in Catalan or Galician: `Avenida Diagonal` and `Avinguda Diagonal`. */
@@ -44,13 +48,14 @@ const CELLS = 500
 
 /**
  * Where a staged row `row` stands, as DuckDB computes it: `postcode area|cell|cell`,
- * null without a postcode; undefined where names are left as they are.
+ * null without a postcode, but for Greece's; undefined where names are left as they are.
  */
 export function spotSql(country: string, row: string): string | undefined {
   if (!SMALL[country])
     return undefined
-  // Portugal gives every side of a block its own last three digits.
-  const area = country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
+  // Portugal gives every side of a block its own last three digits. An avenue
+  // of Greece runs through several areas, and half of its houses have no postcode.
+  const area = country === 'GR' ? `'${country}'` : country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
   return `${area} || '|' || floor(${row}.lat * ${CELLS})::INTEGER || '|' || floor(${row}.lon * ${CELLS})::INTEGER`
 }
 
@@ -74,6 +79,10 @@ export function withoutSmallWords(name: string, country: string): string {
   if (!small)
     return name
   const all = name.split(' ')
+  if (country === 'GR') {
+    const own = all.slice(small.has(all[0]!) ? 1 : 0, small.has(all.at(-1)!) ? -1 : undefined)
+    return own.some(word => /[a-z]{3}/.test(word)) ? own.join(' ') : name
+  }
   if (country === 'ES' && all.length > 1)
     all[0] = KIND_IN_SPANISH[all[0]!] ?? all[0]!
   return all.filter((word, i) => {
@@ -150,14 +159,19 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
 }
 
 /**
- * How a street with several spellings is shown. Portugal's register drops the
+ * How a street with several spellings is shown. An avenue of Greece is shown
+ * as one, whichever half of its houses says so. Portugal's register drops the
  * small words and never adds one, so the name with the most of them is whole. A
  * `de` right behind the kind of street says little: `Rua de Amélia Rey Colaço`.
  */
 export function fullestSpelling(street: string, spellings: readonly string[], country: string): string {
-  if (country !== 'PT' || spellings.length < 2)
+  if ((country !== 'PT' && country !== 'GR') || spellings.length < 2)
     return street
   const key = withoutSmallWords(foldText(street), country)
+  if (country === 'GR') {
+    const isAvenue = (name: string): boolean => foldText(name) !== key && withoutSmallWords(foldText(name), country) === key
+    return isAvenue(street) ? street : [...spellings].sort().find(isAvenue) ?? street
+  }
   const count = (name: string): number => foldText(name).split(' ').filter((word, i) => SMALL.PT!.has(word) && !(i === 1 && word === 'de')).length
   return [street, ...spellings.filter(name => withoutSmallWords(foldText(name), country) === key).sort()]
     .reduce((best, name) => count(name) > count(best) ? name : best)

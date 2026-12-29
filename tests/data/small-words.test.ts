@@ -54,6 +54,21 @@ describe('one street with and without its small words (#418)', () => {
     expect(joinSmallWords([{ name: 'rue paix', addresses: 1, spots: ['75002|1|1'] }, { name: 'rue de la paix', addresses: 2, spots: ['75002|1|1'] }], 'FR').size).toBe(0)
   })
 
+  it('joins a Greek avenue written with its word and without, where the houses stand together (#473)', () => {
+    expect(['leof kifisou', 'leoforos kifisou', 'ionias leof', 'leof 1', 'parodos leof kifisou', 'plateia kyprou'].map(name => withoutSmallWords(name, 'GR')))
+      .toEqual(['kifisou', 'kifisou', 'ionias', 'leof 1', 'parodos leof kifisou', 'plateia kyprou'])
+    // Kifisou of the same municipality is an avenue here, and Dimokratias a street on the other side of it.
+    expect([...joinSmallWords([
+      { name: 'leof kifisou', addresses: 71, spots: ['GR|19004|11845', 'GR|19005|11845'] },
+      { name: 'kifisou', addresses: 111, spots: ['GR|19006|11845', 'GR|19005|11846', 'GR|19020|11845'] },
+      { name: 'leoforos dimokratias', addresses: 5, spots: ['GR|19004|11845'] },
+      { name: 'dimokratias', addresses: 36, spots: ['GR|19040|11800'] },
+    ], 'GR')]).toEqual([['leof kifisou', 'kifisou']])
+    expect(fullestSpelling('Κηφισού', ['Κηφισού', 'Λεωφ. Κηφισού'], 'GR')).toBe('Λεωφ. Κηφισού')
+    expect(fullestSpelling('Λεωφόρος Κηφισού', ['Κηφισού', 'Λεωφ. Κηφισού'], 'GR')).toBe('Λεωφόρος Κηφισού')
+    expect(fullestSpelling('Κηφισού', ['Κηφισού', 'Κηφισου'], 'GR')).toBe('Κηφισού')
+  })
+
   it('knows a house behind the street from a street called after one (#435)', () => {
     expect(withoutHouseName('rua 5 de outubro casa das hortencias')).toEqual(['rua 5 de outubro'])
     expect(withoutHouseName('rua mina anexo')).toEqual(['rua mina'])
@@ -110,6 +125,29 @@ describe('one street with and without its small words (#418)', () => {
     expect(report).toMatchObject({ rowsIn: 6, addresses: 5, streets: 2, respelled: 1 })
     const streets = await Array.fromAsync(duckdbRows<{ street_fold: string, numbers: string[] }>(`SELECT street_fold, list(number ORDER BY number) AS numbers FROM read_parquet('${conflatedFile(root, 'PT')}') WHERE NOT duplicate GROUP BY street_id, street_fold ORDER BY street_fold`))
     expect(streets).toEqual([{ street_fold: 'rua amoreiras', numbers: ['1', '3', '5', '7'] }, { street_fold: 'rua da amoreiras', numbers: ['1'] }])
+  })
+
+  it('makes one avenue of its houses with the word and without, though none has a postcode (#473)', async () => {
+    const rows: Array<[string, string, string | null, number, number]> = [
+      ['a1', 'Λεωφ. Κηφισού', '71', 37.9921, 23.6901],
+      ['a2', 'Λεωφ. Κηφισού', '73', 37.9925, 23.6902],
+      ['b1', 'Κηφισού', '72', 37.9922, 23.6904],
+      ['b2', 'Κηφισού', '74', 37.9926, 23.6905],
+      // The same house by the other name, and a street called so at the other end of the town.
+      ['b3', 'Κηφισού', '73', 37.9925, 23.6902],
+      ['c1', 'Λεωφ. Δημοκρατίας', '1', 37.9921, 23.6901],
+      ['c2', 'Δημοκρατίας', '9', 38.0321, 23.7301],
+    ]
+    const dir = join(root, 'avenue')
+    const stage = join(dir, 'stage', 'country=GR')
+    mkdirSync(stage, { recursive: true })
+    const values = rows.map(([id, street, number, lat, lon]) =>
+      `('reg-gr', ${lit(id)}, 'GR', NULL::VARCHAR, NULL::VARCHAR, 'Αιγάλεω', NULL::VARCHAR, NULL::VARCHAR, ${lit(street)}, ${number ? lit(number) : 'NULL::VARCHAR'}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'rooftop', false, NULL::VARCHAR)`).join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
+    await conflateCountry({ buildDir: dir, country: 'GR', sources: sourceTable([{ slug: 'reg-gr', provider: 'national' }]) })
+    const streets = await Array.fromAsync(duckdbRows<{ numbers: string[], names: string[] }>(`SELECT list_sort(list(number)) AS numbers, list_sort(list(DISTINCT street)) AS names FROM read_parquet('${conflatedFile(dir, 'GR')}') WHERE NOT duplicate GROUP BY street_id ORDER BY len(numbers) DESC, names`))
+    expect(streets.map(street => street.numbers)).toEqual([['71', '72', '73', '74'], ['9'], ['1']])
+    expect(streets[0]!.names).toEqual(['Κηφισού', 'Λεωφ. Κηφισού'])
   })
 
   it('keeps the name of a villa or a house that is there twice (#435)', async () => {

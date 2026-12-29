@@ -48,7 +48,7 @@ export function bulgarianKindOnce(name: string): string {
   return name.replace(/^(?:Улица|Булевард|Площад) (ул|бул|пл)\. ?(?=[\p{L}\d"„])/iu, (_, kind: string) => `${BULGARIAN_KINDS[kind.toLowerCase()]} `)
 }
 
-const GREEK_KINDS: Readonly<Record<string, string>> = { Λεωφ: 'Λεωφόρος', Πλ: 'Πλατεία', Παρ: 'Πάροδος' }
+const GREEK_KINDS: Readonly<Record<string, string>> = { Λεωφ: 'Λεωφόρος', Λεώφ: 'Λεωφόρος', Λεφ: 'Λεωφόρος', Πλ: 'Πλατεία', Παρ: 'Πάροδος' }
 /** A side street is numbered in front, by a number or a letter: `1η Παρ. Κύπρου`, `3 Παρ. Αθηνών`, `Α΄παρ. Σελίνου`. */
 const NUMBERED_SIDE_STREET = /^(\d{1,2}[ηΑ]?|[Α-ΩΆ]η?)(['΄´`’.]?) ?[Ππ]αρ(?:\. ?| )(?=[\p{L}\d])/u
 
@@ -59,6 +59,6 @@ export function greekKindWrittenOut(name: string): string {
   const side = NUMBERED_SIDE_STREET.exec(name)
   if (side)
     return open(`${side[1]}${side[2]} Πάροδος`, name.slice(side[0].length))
-  const [opening, kind] = /^(Λεωφ|Πλ|Παρ)(?:\. ?| )(?=[\p{L}\d])/u.exec(name) ?? []
-  return opening ? open(GREEK_KINDS[kind!]!, name.slice(opening.length)) : name.replace(/ Παρ\.?$/u, ' Πάροδος')
+  const [opening, kind] = /^(Λεωφ|Λεώφ|Λεφ|Πλ|Παρ)(?:\. ?| )(?=[\p{L}\d])/u.exec(name) ?? []
+  return opening ? open(GREEK_KINDS[kind!]!, name.slice(opening.length)) : name.replace(/ Παρ\.?$/u, ' Πάροδος').replace(/ Λε[ωώ]φ\.?$/u, ' Λεωφόρος')
 }
