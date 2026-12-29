@@ -136,9 +136,22 @@ const REGION_BOXES: Readonly<Record<string, Readonly<Record<string, readonly [nu
   },
 }
 
+/** Whether `(lon, lat)` falls outside the checked region box of `country` (#420). */
+export function outsideRegion(country: string, region: string | null | undefined, lon: number, lat: number): boolean {
+  const boxes = REGION_BOXES[country.toUpperCase()]
+  const value = region?.trim().toLowerCase()
+  if (!boxes || !value)
+    return false
+  for (const [name, [south, north, west, east]] of Object.entries(boxes)) {
+    if (value.startsWith(name.toLowerCase()))
+      return lat < south || lat > north || lon < west || lon > east
+  }
+  return false
+}
+
 /** SQL for a position outside the region the row says it is in, or undefined where no region is checked. */
 export function outsideRegionSql(country: string, region = 'region', lon = 'lon', lat = 'lat'): string | undefined {
-  const boxes = REGION_BOXES[country]
+  const boxes = REGION_BOXES[country.toUpperCase()]
   return boxes && `(${Object.entries(boxes).map(([name, [south, north, west, east]]) =>
-    `(starts_with(${region}, '${name.replaceAll('\'', '\'\'')}') AND NOT (${lat} BETWEEN ${south} AND ${north} AND ${lon} BETWEEN ${west} AND ${east}))`).join(' OR ')})`
+    `(starts_with(lower(trim(${region})), '${name.toLowerCase().replaceAll('\'', '\'\'')}') AND NOT (${lat} BETWEEN ${south} AND ${north} AND ${lon} BETWEEN ${west} AND ${east}))`).join(' OR ')})`
 }

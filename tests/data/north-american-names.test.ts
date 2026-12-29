@@ -79,11 +79,27 @@ describe('what American registers write into the wrong column (#307)', () => {
   })
 
   it('leaves out the blocks Carrollton in Texas lists among its houses (#430)', async () => {
-    const rows = [['Block Luna Road', 'TX', 'Carrollton'], ['Luna Road', 'TX', 'Carrollton'], ['Block Road', 'TX', 'Carrollton'], ['Block Island Road', 'CT', 'Branford']]
+    const rows = [
+      ['Block Luna Road', 'TX', 'Carrollton'],
+      ['1200 Block Luna Road', 'TX', 'Carrollton'],
+      ['Block Luna Road', 'TX', 'Carrollton, TX'],
+      ['Block Luna Road', 'TX', 'CARROLLTON 75006'],
+      ['Luna Road', 'TX', 'Carrollton'],
+      ['Block Road', 'TX', 'Carrollton'],
+      ['Block Island Road', 'CT', 'Branford'],
+    ]
       .map(([street, region, town], i) => `(${i}, '1200', ${lit(street!)}, NULL::VARCHAR, ${lit(town!)}, NULL::VARCHAR, ${lit(region!)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
     const sql = classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US', SOURCE_MAPPINGS['us-nad']!.namelessStreets!.US)
     const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street, drop_reason FROM (${sql}) ORDER BY seq`))
-    expect(out.map(row => [row.street, row.drop_reason])).toEqual([['Unnamed Road', 'nameless_street'], ['Luna Road', null], ['Block Road', null], ['Block Island Road', null]])
+    expect(out.map(row => [row.street, row.drop_reason])).toEqual([
+      ['Unnamed Road', 'nameless_street'],
+      ['Unnamed Road', 'nameless_street'],
+      ['Unnamed Road', 'nameless_street'],
+      ['Unnamed Road', 'nameless_street'],
+      ['Luna Road', null],
+      ['Block Road', null],
+      ['Block Island Road', null],
+    ])
   })
 
   it('joins a fraction or a letter to its number', async () => {

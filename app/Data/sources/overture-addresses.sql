@@ -130,7 +130,7 @@ WITH source AS (
         -- `Vuorlahdentie rak 2`: a building of the plot, 205 streets (#430).
         WHEN country = 'FI' AND nullif(trim(number), '') IS NOT NULL AND regexp_matches(trim(street), '\p{L}{4,} rak\.? ?\d+$', 'i') THEN regexp_replace(trim(street), ' rak\.? ?\d+$', '', 'i')
         WHEN village.name <> '' THEN CASE WHEN regexp_matches(village.part, '^(rue|voie|route|chemin|allée|impasse|place|avenue|résidence|lotissement|hameau)\b', 'i') THEN village.name || ' - ' || village.part ELSE village.name END
-        WHEN country IN ('PL', 'FR', 'IT', 'PT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|lotissement|square|passage|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione|rua|avenida|travessa|largo|praceta|praça|bairro|beco|estrada)$', 'i')
+        WHEN country IN ('PL', 'FR', 'IT', 'PT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|lotissement|boulevard|résidence|hameau|voie|quai|cours|sentier|clos|cité|domaine|villa|square|passage|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione|rua|avenida|travessa|largo|praceta|praça|bairro|beco|estrada|calçada|alameda|rotunda|cais|caminho|quinta|urbanização|loteamento|lugar|pátio)$', 'i')
           AND lower(split_part(trim(street), ' ', 1)) = lower(split_part(trim(street), ' ', 2)) AND split_part(trim(street), ' ', 3) <> ''
         THEN substr(trim(street), length(split_part(trim(street), ' ', 1)) + 2)
         ELSE street END AS street,
@@ -138,8 +138,8 @@ WITH source AS (
     CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
   FROM (SELECT *, CASE WHEN country = 'FI' THEN regexp_extract(trim(street), '^(\D*\p{L}{4,}) (\d{1,4} ?[A-Za-z]?)$', ['name', 'house']) END AS fi,
     -- Pontorson writes the village, the postcode and the town behind the street: `Le Haut Verdun - Vessey 50170 Pontorson` (#430).
-    CASE WHEN country = 'FR' AND regexp_matches(street, ' -?\d{5} \p{L}') AND ends_with(lower(trim(street)), ' ' || lower(trim(address_levels[len(address_levels)].value)))
-      THEN regexp_extract(trim(street), '^(\S.*?)(?: - (\p{Lu}[\p{L}''’]*(?:[ -][\p{L}''’]+)*))? -?\d{5} \p{L}\D*$', ['name', 'part']) END AS village,
+    CASE WHEN country = 'FR' AND regexp_matches(street, ' (?:- ?)?\d{5} \p{L}') AND ends_with(lower(trim(street)), ' ' || lower(trim(address_levels[len(address_levels)].value)))
+      THEN regexp_extract(trim(street), '^(\S.*?)(?: - (\p{Lu}[\p{L}''’]*(?:[ -][\p{L}''’]+)*))? (?:- ?)?\d{5} \p{L}\D*$', ['name', 'part']) END AS village,
     coalesce(country = 'FI' AND struct_extract(fi, 'house') <> '' AND (coalesce(trim(number), '') = '' OR lower(replace(number, ' ', '')) = lower(replace(struct_extract(fi, 'house'), ' ', ''))), false) AS fi_house,
     CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route,
     CASE WHEN country = 'DE' AND regexp_matches(trim(number), '^\d') THEN regexp_extract(trim(street), '^(.*\p{L}\.?) (\d+[a-z]?)/$', ['name', 'house']) END AS court,
@@ -222,7 +222,7 @@ WITH source AS (
 ), housed AS (
   SELECT *,
     CASE WHEN country = 'EE' AND nullif(trim(street), '') IS NULL
-      THEN nullif(regexp_extract(trim(number), '^(?:\d+ )?(\S.* (?:tänav|tee|maantee|puiestee|põik|allee|plats|väljak|külatee|jalgtee|kõnnitee|kergtee|kergliiklustee|teerada|tn|mnt|pst))(?: [A-Z]\d+)?$', 1), '') END AS ee_road,
+      THEN nullif(regexp_extract(trim(number), '^(?:\d+ )?(\S.* (?:tänav|tee|maantee|puiestee|põik|allee|plats|väljak|külatee|jalgtee|kõnnitee|kergtee|kergliiklustee|jalgrattatee|kõrvalmaantee|põhimaantee|tugimaantee|ringtee|ühendustee|juurdepääsutee|liiklustee|teerada|käik|kaar|tn|mnt|pst))(?: [A-Z]\d+[A-Za-z]?)?$', 1, 'i'), '') END AS ee_road,
     regexp_extract(us_line, '^(.+?) ((?:(?:(?:APT|UNIT|STE|SUITE|SPC|SPACE|BLDG|BUILDING|TRLR|TRAILER|LOT)(?: ?#? ?[A-Z]{0,2}-?\d[\w\-/]*| #?[A-Z])|# ?(?:[A-Z]{0,2}-?\d[\w\-/]*|[A-Z]))(?: |$))+)$', ['street', 'unit'], 'i') AS flat,
     CASE WHEN country IN ('US', 'CA') THEN regexp_extract(trim(number), '^(\d+) -?(\d+[A-Z]?|[A-Z]-?\d+|(?:SPC|SPACE|STE|SUITE|APT|UNIT|BLDG|LOT|TRLR|RM|CASITA) .+)$', ['house', 'unit'], 'i')
       WHEN country = 'MX' THEN regexp_extract(trim(number), '^(\d+[A-Z]?)(?:[ -]*)((?:MZA? ?\w+ ?)?LOTE ?\w+|MZA? ?\w+|LOCAL ?\w+|ALTOS|BAJOS)$', ['house', 'unit'])
