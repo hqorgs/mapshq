@@ -158,6 +158,19 @@ describe('postcodes for registers without them (#348)', () => {
     expect(split.rows.map(r => r.postcode)).toEqual([null, '48100'])
   })
 
+  it('gives the same answer in whatever order two equally near businesses are read (#369)', async () => {
+    const beside = (code: string, metres: number): Shop => ({ code, lat: 40.63 + metres / 111_195, lon: 22.95 })
+    const asked = async (name: string, shops: Shop[]): Promise<string | null> =>
+      (await conflate(name, 'GR', [{ street: 'ΤΣΙΜΙΣΚΗ', number: '1', town: 'Θεσσαλονίκη', lat: 40.63, lon: 22.95 }], await files(name, 'GR', [], shops))).rows[0]!.postcode
+    const near = [beside('54623', 10), beside('54623', 20)]
+    // Two at one spot: the lower code is the third nearest, which agrees with the others or does not.
+    for (const [name, other, answer] of [['higher', '54624', '54623'], ['lower', '54622', null]] as const) {
+      const tied = [beside('54623', 30), beside(other, 30)]
+      expect(await asked(`tie-${name}`, [...near, ...tied])).toBe(answer)
+      expect(await asked(`tie-${name}-turned`, [...tied.reverse(), ...near])).toBe(answer)
+    }
+  })
+
   it('makes nothing for a country with postcodes, or without both its sources', async () => {
     const options = { cacheDir: join(dir, 'none'), businesses: { places: 'places.parquet', release: '2026-12-16.0' }, fetch: (() => { throw new Error('no download') }) as unknown as typeof fetch }
     expect(await postcodeFiles({ ...options, country: 'FR', approved: new Set(['geonames-global']) })).toBeUndefined()

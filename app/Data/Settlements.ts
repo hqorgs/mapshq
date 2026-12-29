@@ -29,7 +29,7 @@ import { haversineMeters } from '../Search/StreetIndex'
 import { downloadAdmin2, parseDivisions } from './Divisions'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { countryPlaces, geonamesSourceFor } from './GeoNames'
-import { quoteSql } from './Staging'
+import { meanSql, quoteSql } from './Staging'
 
 interface MunicipalityNames {
   /** The level of GeoNames' divisions that is the municipality. */
@@ -137,7 +137,7 @@ export async function writeSettlementTowns(country: string, rows: string, settle
   const byName = Map.groupBy(settlements, settlement => settlement.key)
   const byCell = MUNICIPALITIES[country]?.byNeighbours ? Map.groupBy(settlements, ({ lat, lng }) => `${cellOf(lat)} ${cellOf(lng)}`) : undefined
   const lines: string[] = []
-  for await (const group of duckdbRows<{ locality: string, postcode: string, cell_lat: number, cell_lon: number, lat: number, lon: number }>(`SELECT locality, coalesce(postcode, '') AS postcode, ${settlementCell('lat')} AS cell_lat, ${settlementCell('lon')} AS cell_lon, avg(lat) AS lat, avg(lon) AS lon FROM ${rows} WHERE locality IS NOT NULL GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`)) {
+  for await (const group of duckdbRows<{ locality: string, postcode: string, cell_lat: number, cell_lon: number, lat: number, lon: number }>(`SELECT locality, coalesce(postcode, '') AS postcode, ${settlementCell('lat')} AS cell_lat, ${settlementCell('lon')} AS cell_lon, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon FROM ${rows} WHERE locality IS NOT NULL GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`)) {
     const at = { lat: group.lat, lng: group.lon }
     const key = foldText(profile?.townName(group.locality, { at: group }) ?? group.locality)
     const nearest = (byName.get(key) ?? [])

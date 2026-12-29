@@ -212,3 +212,9 @@ Run 20261229t140827z, the same with that change: **3 of 41,287 failed** (`101 ca
 41 seconds, while the disk took 78 to 149 MB/s of writes: one read of the index then lasts longer than the whole second it
 has, and the time was looked at only between reads. Since then it is looked at after every row, and the rows read by then are
 the answer. They come most important first.
+
+Run 20261229t160153z, the same with that: **1 of 41,644 failed** (`144 west ca`), p95 132 ms, p99 404 ms, and none failed in
+any other phase. It had failed at the same moment of the run before, as the load repeats its order. The disk was not the
+reason: the machine waited for it 2% of the time, and its processors were 80 to 97% busy, with other prefixes of the same
+address running beside it. The index on disk was asked after a second and had one second. Next it is asked after 0.6 seconds
+and has 1.4, while the engine's answer is still taken first for a second.

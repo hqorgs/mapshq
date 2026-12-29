@@ -71,6 +71,12 @@ export const STAGING_VERSION = 33
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
+/**
+ * The mean of a column of degrees. A sum of fractions depends on the order they are added in, which changes from
+ * run to run, so two builds of the same data differed in the last digit (#369). Whole ten-millionths do not.
+ */
+export const meanSql = (degrees: string): string => `(avg(CAST(round(${degrees} * 1e7) AS BIGINT)) / 1e7)`
+
 export function assertCountry(code: string): string {
   if (!/^[A-Z]{2}$/.test(code))
     throw new Error(`Not an ISO 3166-1 alpha-2 code: ${code}`)

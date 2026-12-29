@@ -37,7 +37,7 @@ import { duckdbRows } from './duckdb'
 import { placeImportance, PEOPLE_PER_ADDRESS } from './Importance'
 import { canonicalPostcode, POSTCODE_PATTERNS } from './PostcodePatterns'
 import { writtenTownSql } from './PostTowns'
-import { assertCountry, quoteSql, sha256File, stagedPostcodeFiles } from './Staging'
+import { assertCountry, meanSql, quoteSql, sha256File, stagedPostcodeFiles } from './Staging'
 import { streetIdOfKey } from './StreetKey'
 import { freshWriter } from './sink'
 
@@ -47,9 +47,9 @@ import { freshWriter } from './sink'
  * left out; 3: staged unit postcodes join, #26; 4: towns have the name people
  * write, #246; 5: also in Paris, Lyon, Marseille and Berlin, #252; 6: St Charles is not also Street Charles, #266;
  * 7: an area of Cancún is not shown under its municipality, #299; 8: nor a US one under its town's legal title, #304; 9: a ZIP code has its post town, #314, and a town no register's title, #316; 10: a Norwegian or Slovenian one its post office, #344; 11: a US ZIP code's town without a `City` the post does not write, #375; 12: London postcodes in E, EC, N, NW, SE, SW, W and WC are shown in London, #412;
- * 13: an American town without its legal title or its post office, #374).
+ * 13: an American town without its legal title or its post office, #374; 14: the same from run to run, #369).
  */
-export const POSTCODES_VERSION = 13
+export const POSTCODES_VERSION = 14
 
 /**
  * Addresses a unit postcode stands for when a source gives the unit and not
@@ -132,7 +132,7 @@ export function postcodeGroupsSql(conflated: string): string {
   WHERE NOT duplicate AND postcode IS NOT NULL AND number IS NOT NULL
 ),
 codes AS (
-  SELECT code, count(*)::INTEGER AS n, avg(lat) AS lat, avg(lon) AS lon,
+  SELECT code, count(*)::INTEGER AS n, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon,
     min(lon) AS min_lon, min(lat) AS min_lat, max(lon) AS max_lon, max(lat) AS max_lat
   FROM a WHERE code <> '' GROUP BY code
 ),

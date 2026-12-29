@@ -618,6 +618,14 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     await Bun.sleep(300)
     expect(asked.finished).toBeGreaterThan(0)
 
+    // It is asked sooner, and an engine that still answers in its half of the time is taken first.
+    asked.disk = 0
+    const inTime = await ask(160)
+    expect([inTime.degraded, asked.disk > 0]).toEqual([false, true])
+    // One that takes longer than what is left of the other half is in time all the same.
+    const costly = await ask(320, { disk: async (...args) => { await Bun.sleep(140); return index.search(...args) } })
+    expect([costly.degraded, costly.body.results.length > 0]).toEqual([true, true])
+
     // A file that fails or finds nothing takes nothing from an engine that answers after all.
     const nothing = async (searches: Parameters<typeof index.search>[0]) => searches.map(() => [])
     for (const disk of [nothing, async () => { throw new IndexUnavailableError() }]) {

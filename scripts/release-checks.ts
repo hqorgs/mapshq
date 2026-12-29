@@ -499,7 +499,7 @@ const checks: Check[] = [
   [432, 'binziker-str grüningen', 'ch', /^Binziker-Strasse, .*Grüningen/],
   [469, 'žutska ulica', 'hr', /^Žutska ulica\b/],
   [469, 'staré náměstí praha', 'cz', /^Staroměstské náměstí|^Staré náměstí/],
-  [469, 'λεωφόρος κηφισίας αθήνα', 'gr', /^Λεωφόρος Κηφισίας\b/],
+  [469, 'λεωφόρος κηφισίας αθήνα', 'gr', /^Λεωφόρος Κηφισίας,/],
   [464, 'route de la mothe', 'fr', /^Route de la Mothe\b/i],
   [464, 'boulevard du président kennedy', 'fr', /^Boulevard (?:du )?Président (?:J\.F\. |John )?Kennedy\b/i],
   // A villa's name behind the street: the plain street answers.

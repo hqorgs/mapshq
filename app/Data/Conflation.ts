@@ -85,9 +85,10 @@ import { freshWriter } from './sink'
  * 19: a Portuguese street has the houses with a villa's name behind it, #435;
  * 20: names with the same letters are one street wherever the words break, #456;
  * 21: a street keeps the other names its duplicates have, #435, and a Greek avenue
- * written with its word and without is one street, #473).
+ * written with its word and without is one street, #473;
+ * 22: postcodes by neighbours are the same from run to run, #369).
  */
-export const CONFLATION_VERSION = 21
+export const CONFLATION_VERSION = 22
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75

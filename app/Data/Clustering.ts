@@ -70,7 +70,7 @@ import { streetMunicipalitiesFile } from './LocalityTable'
 import { extractStreetLanguageNames, mergeBilingualStreets } from './Multilingual'
 import { coarsePostcode, compactPostcode } from './PostcodePatterns'
 import { boroughsAt, knownTown, shownTown } from './PostTowns'
-import { assertCountry, quoteSql, sha256File } from './Staging'
+import { assertCountry, meanSql, quoteSql, sha256File } from './Staging'
 import { fullestSpelling, writesTwoWays } from './SmallWords'
 import { accentedStreet } from './StreetAccents'
 import { roadCodes } from './RoadCodes'
@@ -353,7 +353,7 @@ SELECT
   ${otherNames ? 'any_value(other.names)' : 'CAST(NULL AS VARCHAR[])'} AS other_names,
   ${spellings ? 'list(DISTINCT a.street ORDER BY a.street) FILTER (WHERE a.street IS NOT NULL)' : 'CASE WHEN min(a.street) <> max(a.street) THEN [min(a.street), max(a.street)] END'} AS spellings,
   count(a.number) AS n_addr,
-  round(avg(a.lat), 7) AS lat, round(avg(a.lon), 7) AS lon,
+  round(${meanSql('a.lat')}, 7) AS lat, round(${meanSql('a.lon')}, 7) AS lon,
   ${extents ? 'min(least(a.lon, x.west)) AS min_lon, min(least(a.lat, x.south)) AS min_lat, max(greatest(a.lon, x.east)) AS max_lon, max(greatest(a.lat, x.north)) AS max_lat' : 'min(a.lon) AS min_lon, min(a.lat) AS min_lat, max(a.lon) AS max_lon, max(a.lat) AS max_lat'},
   max(loc.n) AS locality_addresses,
   coalesce(bool_or(caps.capitals), false) AS capitals,
