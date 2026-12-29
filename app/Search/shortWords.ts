@@ -40,6 +40,19 @@ const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly stri
   hr: [['sv', 'svetog', 'svete', 'svetoga', 'sveti', 'sveta'], ['dr', 'doktora'], ['kr', 'kralja'], ['kn', 'kneza'], ['gen', 'generala'], ['prof', 'profesora'], ['bl', 'blazenog', 'blazene'], ['set', 'setaliste'], ['ob', 'obala']],
   sl: [['sv', 'svetega', 'svete', 'sveti', 'sveta'], ['dr', 'doktorja'], ['gen', 'generala'], ['prof', 'profesorja'], ['n h', 'narodnega heroja'], ['nh', 'narodnega heroja']],
   sr: [['sv', 'svetog', 'svete', 'sveti', 'sveta'], ['dr', 'doktora'], ['kr', 'kralja'], ['kn', 'kneza'], ['gen', 'generala'], ['prof', 'profesora'], ['vojv', 'vojvode']],
+  tl: [
+    ['edsa', 'epifanio de los santos ave', 'epifanio de los santos'],
+    ['nlex', 'north luzon expy', 'north luzon expressway'],
+    ['slex', 'south luzon expy', 'south luzon expressway'],
+    ['c 5', 'c5', 'circumferential rd 5'],
+    ['jp', 'j p', 'jose p'],
+    ['dr', 'doctor'],
+    ['engr', 'engineer'],
+    ['atty', 'attorney'],
+    ['fr', 'father'],
+    ['sr', 'senior'],
+    ['jr', 'junior'],
+  ],
 }
 
 /** Shortened endings of a glued name that other names end in as well (`Nyhavn`), with the ending in full. */
@@ -152,12 +165,17 @@ function joinedAt(words: readonly string[], at: number): string[] {
   return [...words.slice(0, at), words[at]! + words[at + 1]!, ...words.slice(at + 2)]
 }
 
-/** The words with a small word (`JOINED_WORDS`) and the name after it written together, each such pair by itself. */
+/** The words with a small word (`JOINED_WORDS`) and the name after it written together, or two Philippine initials (`j p` -> `jp`), each pair by itself. */
 function joinedSpellings(words: readonly string[], languages: readonly Language[]): string[][] {
   const small = new Set(languages.flatMap(language => JOINED_WORDS[language] ?? []))
+  const pairInitials = languages.includes('tl')
   return words.flatMap((word, at) => {
     const next = words[at + 1]
-    return small.has(word) && next !== undefined && next.length >= MIN_JOINED_LETTERS && !/\d/.test(next) ? [joinedAt(words, at)] : []
+    if (next === undefined)
+      return []
+    const smallJoin = small.has(word) && next.length >= MIN_JOINED_LETTERS && !/\d/.test(next)
+    const initialJoin = pairInitials && /^[a-z]$/.test(word) && /^[a-z]$/.test(next)
+    return smallJoin || initialJoin ? [joinedAt(words, at)] : []
   }).slice(0, MAX_JOINED_SPELLINGS)
 }
 
@@ -189,7 +207,8 @@ export function otherSpellings(text: string, country: string, typing: boolean): 
     canonicalWords([...replaced(done, which, others => others[n] ?? others[0]), ...words.slice(done.length)], profile, { keepLast: typing }).join(' ')
   // Every such word in its other form, or one alone: the register has `Obala sv. Jurja`.
   const spellings = [spelled(shortened, 0), ...shortened.map(one => spelled([one], 0)), ...Array.from({ length: MAX_OTHER_SPELLINGS - 1 }, (_, n) => spelled(shortened, n + 1))]
-  return [...[...new Set(spellings)].filter(spelling => spelling !== text).slice(0, MAX_OTHER_SPELLINGS), ...joined]
+  const distinct = [...new Set(spellings)].filter(spelling => spelling !== text).slice(0, MAX_OTHER_SPELLINGS)
+  return [...new Set([...distinct, ...joined])].filter(spelling => spelling !== text)
 }
 
 /** The words of a query with those it shortens, or writes out, in the form a street's name has them, or null when that changes nothing. */

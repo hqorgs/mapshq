@@ -39,10 +39,34 @@ function mexican(name: string): string[] {
   return readings.slice(1).map(reading => reading.join(' '))
 }
 
+const PH_NAMES: ReadonlyArray<readonly [string, string]> = [
+  ['epifanio de los santos ave', 'edsa'],
+  ['north luzon expy', 'nlex'],
+  ['south luzon expy', 'slex'],
+]
+const PH_PAIRED_INITIALS = /^(jp|tm|cp|mh|fb|ah|mj|ab) (.+)$/
+
+function philippine(name: string): string[] {
+  const out: string[] = []
+  for (const [full, short] of PH_NAMES) {
+    if (` ${name} `.includes(` ${full} `)) out.push(` ${name} `.replace(` ${full} `, ` ${short} `).trim())
+    if (` ${name} `.includes(` ${short} `)) out.push(` ${name} `.replace(` ${short} `, ` ${full} `).trim())
+  }
+  const spaced = /^([a-z]) ([a-z]) (.+)$/.exec(name)
+  if (spaced)
+    out.push(`${spaced[1]}${spaced[2]} ${spaced[3]}`)
+  const joined = PH_PAIRED_INITIALS.exec(name)
+  if (joined)
+    out.push(`${joined[1]![0]} ${joined[1]![1]} ${joined[2]}`)
+  return [...new Set(out)].filter(form => form !== name)
+}
+
 /** The other spellings of a folded street name in `country`; none for most. */
 export function streetSpellings(name: string, country: string): string[] {
   if (country === 'MX')
     return mexican(name)
+  if (country === 'PH')
+    return philippine(name)
   const pair = NAMES[country]
   if (!pair)
     return []

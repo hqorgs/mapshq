@@ -199,6 +199,37 @@ describe('a large town typed at the end (#296)', () => {
       expect(read(q)[0]).toStartWith('US primary')
   })
 
+  it('reads a street type written out for the country of the large town as well (#466)', () => {
+    const towns = { countriesOf: (name: string) => ({ 'san diego': ['US'], 'lyon': ['FR'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
+    expect(read('el camino real san diego')).toEqual(['MX: el cno real san diego', 'US: el camino real san diego'])
+    expect(buildHypotheses('el camino real san diego', { towns }).map(h => [h.country, h.spokenIn?.includes(h.country) ?? false])).toEqual([['MX', true], ['US', false]])
+    expect(read('el camino real san diego', { ipCountry: 'US' })[0]).toBe('US: el camino real san diego')
+    expect(read('rue de marseille lyon')).toEqual(['FR: rue de marseille lyon'])
+  })
+
+  it('tells which of two countries has the town by the region typed after it (#462)', () => {
+    const towns = { countriesOf: (name: string) => ({ london: ['GB', 'CA'], toronto: ['CA'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string) => buildHypotheses(q, { towns }).map(h => `${h.country}: ${h.search.text}`)
+    expect(read('oxford street london ontario')).toEqual(['CA: oxford st london on'])
+    expect(read('king street toronto ontario')).toEqual(['CA: king st toronto on'])
+    expect(read('oxford street london')).toEqual(['US: oxford st london'])
+    expect(read('king street ontario')).toEqual(['US: king st ontario'])
+  })
+
+  it('believes a large town before a word that only ends like a street type of another language (#465)', () => {
+    const towns = { countriesOf: (name: string) => ({ manchester: ['GB'], leeds: ['GB'], oslo: ['NO'], wien: ['AT'], birmingham: ['GB', 'US'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
+    expect(read('deansgate manchester')).toEqual(['GB: deansgate manchester', 'NO: deans gata manchester'])
+    expect(read('deansgate 10 manchester')[0]).toBe('GB: deansgate manchester')
+    // From the United States both readings ask for the same words, so it is one search.
+    expect(buildHypotheses('briggate leeds', { towns, ipCountry: 'US' }).map(h => [h.country, h.alsoIn, h.search.text])).toEqual([['US', 'GB', 'briggate leeds']])
+    // The town speaks it, the type is a word of its own, no town says anything, or two countries have it.
+    expect(read('storgate oslo')).toEqual(['NO: stor gata oslo'])
+    expect(read('storgate')).toEqual(read('storgate', { towns: undefined }))
+    expect(read('storgate birmingham')).toEqual(['NO: stor gata birmingham'])
+  })
+
   it('reads a query that opens with an article Spain leaves out as Spanish too, in a large town there (#463)', () => {
     const towns = { countriesOf: (name: string) => ({ 'barcelona': ['ES'], 'madrid': ['ES'], 'los angeles': ['US'], 'wien': ['AT'] } as Record<string, string[]>)[name] ?? [] }
     const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
@@ -234,7 +265,8 @@ describe('a large town typed at the end (#296)', () => {
   it('says nothing where two of them have the town, or it is not at the end', () => {
     expect(chosen('calle reforma guadalajara')).toEqual(['MX language'])
     expect(chosen('rue de montréal lyon')).toEqual(['FR language'])
-    expect(chosen('rue wien')).toEqual(['FR language'])
+    // Written out, the type says more than the town, whose country comes second (#466).
+    expect(chosen('rue wien')).toEqual(['FR language', 'AT town'])
     // English is spoken in Canada, but no word here says it is English.
     expect(chosen('12 main montreal')).toEqual(['US default'])
   })
@@ -842,6 +874,32 @@ describe('a name before the address (#341)', () => {
     expect(read('Budapest, Váci utca 10', 'HU')).toEqual([['primary', 'budapest vaci u', 10, undefined]])
     for (const [q, country] of [['Main Street, Springfield, IL', 'US'], ['Vodičkova, Praha 1', 'CZ'], ['Avenida Colón, Calle 21 200', 'MX'], ['Houston, TX', 'US']] as const)
       expect([q, read(q, country).some(([reason]) => reason === 'without-name')]).toEqual([q, false])
+  })
+
+  it('leaves out a leading building, business, or flat before the town is typed when proximity is given (#452)', () => {
+    const towns = { countriesOf: (name: string) => ({ wien: ['AT'], praha: ['CZ'], budapest: ['HU'] } as Record<string, string[]>)[name] ?? [] }
+    const near = { lat: 48.204, lng: 16.369 }
+    const readNear = (q: string, country: string) => buildHypotheses(q, { countries: [country], proximity: near, towns }).map(h => [h.reason, h.search.text, h.houseNumber && Number(h.houseNumber.number), h.nameWords])
+    for (const [q, country, address, number, words] of [
+      ['Hotel Sacher, Philharmonikerstraße 4', 'AT', 'philharmoniker str', 4, 2],
+      ['Museum Ludwig, Heinrich-Böll-Platz', 'DE', 'heinrich boll platz', undefined, 2],
+      ['Room 410, Kaļķu iela 1', 'LV', 'kalku iela', 1, 2],
+      ['Kiosk, Grandagarður 35', 'IS', 'grandagardur', 35, 1],
+      ['4, Strojírenská 396', 'CZ', 'strojirenska', 396, 1],
+      ['Rose Cottage, 5 Main Street', 'GB', 'main street', 5, 2],
+      ['Empire State Building, 350 5th Ave', 'US', '5th ave', 350, 3],
+      ['Acme Corp, Suite 4, 419 Main St', 'US', 'main st', 419, 4],
+    ] as const)
+      expect([q, readNear(q, country)[1]]).toEqual([q, ['without-name', address, number, words]])
+    // City-first countries (HU), leading big towns, numbered big-town districts, and intersections stay untouched.
+    for (const [q, country] of [
+      ['Budapest, Váci utca 10', 'HU'],
+      ['Wien, Philharmonikerstraße 4', 'AT'],
+      ['Vodičkova, Praha 1', 'CZ'],
+      ['Avenida Colón, Calle 21 200', 'MX'],
+      ['Main Street, Springfield', 'US'],
+    ] as const)
+      expect([q, readNear(q, country).some(([reason]) => reason === 'without-name')]).toEqual([q, false])
   })
 })
 

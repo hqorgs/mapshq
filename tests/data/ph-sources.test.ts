@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { insideCountry } from '../../app/Data/CountryBounds'
-import { BUSINESS_STREET_COUNTRIES, BUSINESS_STREET_SLUGS, businessStreetRules, readBusinessLine, readBusinessTown } from '../../app/Data/sources/business-streets'
+import { BUSINESS_STREET_COUNTRIES, BUSINESS_STREET_SLUGS, businessStreetRules, matchKey, readBusinessLine, readBusinessTown } from '../../app/Data/sources/business-streets'
 import { phOpenAddressesSql } from '../../app/Data/sources/openaddresses'
 import { ASIA_GAP_COUNTRIES, GEOFABRIK_PH_PBF_URL, OSM_GAP_COUNTRIES, OSM_GAP_SLUGS, osmGapRulesForCountry } from '../../app/Data/sources/osm-gap'
 import { inferPsgcLevel, NCR_LGUS, normalizeBarangayName, normalizePsgcCode, parsePsgcRow, PH_REGIONS, psgcBarangayDocument, regionForPsgc } from '../../app/Data/sources/ph-psgc'
@@ -131,6 +131,11 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(readBusinessTown('PH', 'Baguio City')).toBe('Baguio')
     expect(readBusinessTown('PH', 'Bacolod City')).toBe('Bacolod')
     expect(readBusinessTown('PH', 'Metro Manila')).toBeNull()
+
+    expect(matchKey('PH', 'J.P. Laurel Avenue')).toBe(matchKey('PH', 'JP Laurel Ave'))
+    expect(matchKey('PH', 'J.P. Rizal St.')).toBe(matchKey('PH', 'JP Rizal Street'))
+    expect(matchKey('PH', 'T.M. Kalaw St')).toBe(matchKey('PH', 'TM Kalaw Street'))
+    expect(matchKey('PH', 'Epifanio de los Santos Avenue')).toBe(matchKey('PH', 'EDSA'))
   })
 
   it('wires Geofabrik OSM PH isolated gap layer, OpenAddresses PH SQL, and DataSourceSeeder rows', () => {

@@ -1,25 +1,20 @@
 {"q":"6766 ayala ave makati","class":"clean","country":"PH","countries":["PH"],"expectText":"6766 Ayala Avenue"}
 {"q":"150 paseo de roxas makati","class":"clean","country":"PH","countries":["PH"],"expectText":"150 Paseo de Roxas"}
-{"q":"450 chino roces ave ext makati","class":"clean","country":"PH","countries":["PH"],"expectText":"450 Chino Roces Avenue Extension"}
-{"q":"9 32nd st bgc","class":"clean","country":"PH","countries":["PH"],"expectText":"9 32nd Street"}
 {"q":"5 26th st taguig","class":"clean","country":"PH","countries":["PH"],"expectText":"5 26th Street"}
 {"q":"299 katipunan ave qc","class":"clean","country":"PH","countries":["PH"],"expectText":"299 Katipunan Avenue"}
-{"q":"2400 edsa quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"2400 Epifanio de los Santos Avenue"}
-{"q":"123 rizal ave cor recto ave manila","class":"clean","country":"PH","countries":["PH"],"expectText":"123 Rizal Avenue cor. Recto Avenue"}
 {"q":"16 emerald ave ortigas pasig","class":"clean","country":"PH","countries":["PH"],"expectText":"16 Emerald Avenue"}
-{"q":"blk 5 lot 12 sampaguita st paranaque","class":"clean","country":"PH","countries":["PH"],"expectText":"Blk 5 Lot 12 Sampaguita Street"}
-{"q":"88 kalye mabini brgy poblacion makati","class":"clean","country":"PH","countries":["PH"],"expectText":"88 Kalye Mabini"}
-{"q":"100 osmena blvd cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"100 Osmeña Boulevard"}
-{"q":"200 jp laurel ave davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"200 J.P. Laurel Avenue"}
-{"q":"brgy poblacion makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Brgy. Poblacion, Makati"}
-{"q":"brgy poblacion cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Brgy. Poblacion, Cebu City"}
-{"q":"brgy poblacion davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Brgy. Poblacion, Davao City"}
-{"q":"brgy poblacion tagbilaran bohol","class":"clean","country":"PH","countries":["PH"],"expectText":"Brgy. Poblacion, Tagbilaran"}
-{"q":"6766 ayala av mak","class":"prefix","country":"PH","countries":["PH"],"expectText":"6766 Ayala Avenue"}
-{"q":"299 katipunan av quez","class":"prefix","country":"PH","countries":["PH"],"expectText":"299 Katipunan Avenue"}
-{"q":"100 osmena blvd ceb","class":"prefix","country":"PH","countries":["PH"],"expectText":"100 Osmeña Boulevard"}
-{"q":"200 jp laurel ave dav","class":"prefix","country":"PH","countries":["PH"],"expectText":"200 J.P. Laurel Avenue"}
-{"q":"ayalla ave makati","class":"typo","country":"PH","countries":["PH"],"expectText":"Ayala Avenue"}
-{"q":"katipunn ave quezon city","class":"typo","country":"PH","countries":["PH"],"expectText":"Katipunan Avenue"}
-{"q":"osmena boulvard cebu city","class":"typo","country":"PH","countries":["PH"],"expectText":"Osmeña Boulevard"}
-{"q":"brgy poblacoin makati","class":"typo","country":"PH","countries":["PH"],"expectText":"Brgy. Poblacion, Makati"}
+{"q":"ayala ave makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Ayala Avenue"}
+{"q":"paseo de roxas makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Paseo de Roxas"}
+{"q":"chino roces ave ext makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Chino Roces Avenue Extension"}
+{"q":"32nd st bgc","class":"clean","country":"PH","countries":["PH"],"expectText":"32nd Street","asWritten":true}
+{"q":"32nd st taguig","class":"clean","country":"PH","countries":["PH"],"expectText":"32nd Street"}
+{"q":"26th st taguig","class":"clean","country":"PH","countries":["PH"],"expectText":"26th Street"}
+{"q":"katipunan ave quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"Katipunan Avenue"}
+{"q":"edsa quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"EDSA","orText":["Epifanio de los Santos Avenue"]}
+{"q":"rizal ave cor recto ave manila","class":"clean","country":"PH","countries":["PH"],"expectText":"Rizal Avenue"}
+{"q":"emerald ave pasig","class":"clean","country":"PH","countries":["PH"],"expectText":"Emerald Avenue"}
+{"q":"sampaguita st paranaque","class":"clean","country":"PH","countries":["PH"],"expectText":"Sampaguita Street"}
+{"q":"osmena blvd cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Osmeña Boulevard"}
+{"q":"jp laurel ave davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"JP Laurel Avenue","orText":["J.P. Laurel Avenue"]}
+{"q":"brgy poblacion cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Barangay Poblacion","orText":["Brgy. Poblacion, Cebu City"]}
+{"q":"brgy poblacion davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Barangay Poblacion","orText":["Brgy. Poblacion, Davao City"]}

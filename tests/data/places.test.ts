@@ -106,4 +106,53 @@ describe('places from GeoNames (#29)', () => {
     expect(makati.region).toEqual(['national capital region', 'metro manila', 'ncr'])
     expect(streetDocumentProblems(makati)).toEqual([])
   })
+
+  it('indexes Philippine ADM3 cities and brgy cross-aliases on GeoNames barangays (#406)', () => {
+    const places = [
+      place({ id: 1693038, name: 'Poblacion', ascii: 'Poblacion', country: 'PH', admin1: 'NCR', lat: 14.565, lng: 121.031, feature: 'PPLX', population: 25_000, timezone: 'Asia/Manila' }),
+      place({ id: 1693040, name: 'Poblacion', ascii: 'Poblacion', country: 'PH', admin1: '07', lat: 9.648, lng: 123.854, feature: 'PPL', population: 12_000, timezone: 'Asia/Manila' }),
+      place({ id: 1693042, name: 'Barangay Poblacion', ascii: 'Barangay Poblacion', country: 'PH', admin1: '07', lat: 10.30, lng: 123.89, feature: 'PPLX', population: 18_000, timezone: 'Asia/Manila' }),
+    ]
+    const admin1 = new Map([['PH.NCR', 'National Capital Region'], ['PH.07', 'Central Visayas']])
+    const counties = new Map([
+      [1693038, countyOf({ country: 'PH', name: 'Southern Manila District' })],
+      [1693040, countyOf({ country: 'PH', name: 'Province of Bohol' })],
+      [1693042, countyOf({ country: 'PH', name: 'Province of Cebu' })],
+    ])
+    const municipalities = new Map([
+      [1693038, 'Makati'],
+      [1693040, 'Tagbilaran City'],
+      [1693042, 'Cebu City'],
+    ])
+    const { documents } = placeDocuments(
+      places,
+      admin1,
+      ['PH'],
+      () => 'geonames-ph',
+      undefined,
+      p => counties.get(p.id),
+      p => municipalities.get(p.id),
+    )
+    const byId = new Map(documents.map(doc => [doc.id, doc]))
+    const makatiPob = byId.get(placeId(1693038))!
+    expect(makatiPob.name).toBe('poblacion')
+    expect(makatiPob.name_alt).toContain('brgy poblacion')
+    expect(makatiPob.d_district).toBe('Makati')
+    expect(makatiPob.region).toEqual(expect.arrayContaining(['metro manila', 'ncr', 'makati', 'makati city']))
+    expect(streetDocumentProblems(makatiPob)).toEqual([])
+
+    const tagbilaranPob = byId.get(placeId(1693040))!
+    expect(tagbilaranPob.name).toBe('poblacion')
+    expect(tagbilaranPob.name_alt).toContain('brgy poblacion')
+    expect(tagbilaranPob.d_district).toBe('Tagbilaran City')
+    expect(tagbilaranPob.region).toEqual(expect.arrayContaining(['bohol', 'tagbilaran city', 'tagbilaran']))
+    expect(streetDocumentProblems(tagbilaranPob)).toEqual([])
+
+    const cebuPob = byId.get(placeId(1693042))!
+    expect(cebuPob.name).toBe('brgy poblacion')
+    expect(cebuPob.name_alt).toContain('poblacion')
+    expect(cebuPob.d_district).toBe('Cebu City')
+    expect(cebuPob.region).toEqual(expect.arrayContaining(['cebu', 'cebu city']))
+    expect(streetDocumentProblems(cebuPob)).toEqual([])
+  })
 })

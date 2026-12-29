@@ -217,6 +217,13 @@ const PH_TOWN_ALIASES: Readonly<Record<string, string>> = {
   'general santos city': 'General Santos',
 }
 
+/** Normalize Philippine paired initials (`J.P.` -> `JP`) and expressway acronyms so business records merge into one street (#406). */
+const phStreetKey = (street: string): string => canonicalText(street, phProfile)
+  .replace(/^epifanio de los santos(?: ave)?\b/, 'edsa')
+  .replace(/^north luzon expy\b/, 'nlex')
+  .replace(/^south luzon expy\b/, 'slex')
+  .replace(/^([a-z]) ([a-z]) (?=[a-z]{2})/, '$1$2 ')
+
 const RULES: Readonly<Record<string, StreetRules>> = {
   SE: {
     street: /(?:gatan?|vägen|väg|gränd(?:en)?|torg(?:et)?|allén?|stigen|stig|backen|leden|plan(?:en)?|platsen?|plats|kajen|gången|esplanaden|kroken|ringen|strand|hamnen|parken|svängen|slingan|bron)$/u,
@@ -300,6 +307,7 @@ const RULES: Readonly<Record<string, StreetRules>> = {
       ...PH_TYPES,
     ],
     postcode: /^(?:[1-8]\d{3}|9[0-7]\d{2}|980\d|981[01])$/,
+    streetKey: phStreetKey,
     townKey: town => foldText(PH_TOWN_ALIASES[foldText(town)] ?? town),
   },
 }

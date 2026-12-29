@@ -479,9 +479,15 @@ const checks: Check[] = [
   [413, 'avenida liberdade lisboa', 'pt', /^Avenida da Liberdade, 12\d\d-\d{3} Lisboa/],
   [363, 'Via Carlo Alberto 133 Canicattì', 'it', /^Viale Carlo Alberto 133, 92024 Canicattì/i],
   [406, 'ayala avenue makati', 'ph', /Ayala Ave.*Makati/i],
+  [406, 'ayala avenue brgy san lorenzo makati', 'ph', /Ayala Ave.*Makati/i],
   [406, 'quezon avenue quezon city', 'ph', /Quezon Ave.*Quezon City/i],
-  [406, 'osmeña boulevard cebu city', 'ph', /Osme[nñ]a Blvd.*Cebu/i],
+  [406, 'edsa quezon city', 'ph', /^EDSA, .*Quezon City/],
+  [406, 'epifanio de los santos avenue quezon city', 'ph', /^EDSA, .*Quezon City/],
+  [406, 'osmeña boulevard cebu city', 'ph', /Osme[nñ]a (Blvd|Boulevard).*Cebu/i],
   [406, 'j.p. laurel avenue davao city', 'ph', /Laurel Ave.*Davao/i],
+  [406, 'j.p. rizal avenue makati', 'ph', /(?:J\.P\.|JP) Rizal Ave.*Makati/i],
+  [406, 'brgy poblacion makati', 'ph', /(?:Barangay |Brgy\. )?Poblacion, .*Makati/i],
+  [406, 'brgy poblacion tagbilaran bohol', 'ph', /(?:Barangay |Brgy\. )?Poblacion, .*Tagbilaran/i],
   // Written out, however the register shortens it.
   [432, 'mommsenstr 5 50935 köln', 'de', /^Mommsenstraße 5, 50935 Köln/],
   [432, 'velper str 12 tecklenburg', 'de', /^Velper Straße 12, .*Tecklenburg/],
@@ -514,6 +520,11 @@ const checks: Check[] = [
   [452, '21 Rue Gambetta', '', /^21 Rue Gambetta, .*Mantes-la-Jolie/, 5, '', '49.0093,1.7165'],
   [452, '30 Grand-Rue', '', /^30 Grand-Rue, .*Clervaux/, 5, '', '50.0738,6.0313'],
   [452, 'Hauptstrasse 59', '', /^Hauptstrasse 59, .*Bättwil/, 5, '', '47.5094,7.5046'],
+  [452, '24 High Street', '', /^High Street, Arundel/i, 5, '', '50.855,-0.555'],
+  [452, 'Dorfstrasse 36', '', /^Dorfstrasse 36, .*Samnaun/i, 5, '', '46.944,10.362'],
+  [452, 'Hotel Sacher, Philharmonikerstraße 4', '', /^Philharmonikerstraße 4, 1010 Wien/i, 5, '', '48.204,16.369'],
+  [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
+  [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

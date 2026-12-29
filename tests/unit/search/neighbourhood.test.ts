@@ -34,6 +34,33 @@ describe('a neighbourhood behind the house number (#434)', () => {
     expect(without('Calle Mayor 5, Centro, 28013 Madrid', 'ES')).toEqual([])
   })
 
+  it('drops a Philippine barangay between the street and the city (#406)', async () => {
+    expect(without('88 Kalye Mabini, Brgy. Poblacion, Makati', 'PH')).toEqual(['kalye mabini makati'])
+    expect(without('88 kalye mabini brgy poblacion makati', 'PH')).toContain('kalye mabini makati')
+    expect(without('6766 Ayala Ave, Brgy. San Lorenzo, Makati 1226', 'PH')).toEqual(['ayala ave makati 1226', 'ayala ave makati'])
+    expect(without('Ayala Ave, Brgy. San Lorenzo, Makati', 'PH')).toEqual(['ayala ave makati'])
+    // A pure barangay query keeps its barangay untouched.
+    expect(without('Brgy. Poblacion, Makati', 'PH')).toEqual([])
+
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const phDoc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string, importance = 500_000) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('PH')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country: 'PH', locality: [foldText(town)], region: [foldText(region)], postcodes: [], importance, display: { street: shown, locality: town, region } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('ph-brgy')
+    await index.import('ph-brgy', [
+      phDoc('9201', 'street', 'Kalye Mabini', 'Makati', 'Metro Manila', 500_000),
+      phDoc('9202', 'street', 'Ayala Avenue', 'Makati', 'Metro Manila', 600_000),
+      phDoc('9203', 'place', 'Makati', 'Makati', 'Metro Manila', 900_000),
+    ])
+    await index.activate('ph-brgy')
+    const first = async (q: string) => (await suggest({ q, params: params({ countries: ['PH'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await first('88 kalye mabini brgy poblacion makati')).toBe('mhq:street:9201')
+    expect(await first('88 Kalye Mabini, Brgy. Poblacion, Makati')).toBe('mhq:street:9201')
+    expect(await first('6766 Ayala Ave, Brgy. San Lorenzo, Makati')).toBe('mhq:street:9202')
+  })
+
   it('finds the street typed, in the place typed', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string, postcodes: string[], importance = 500_000) => {

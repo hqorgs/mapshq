@@ -187,4 +187,12 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('ĸ', ['fr'])).toBe('ĸ')
     expect(displayCase('main street', ['en'])).toBe('Main Street')
   })
+
+  it('keeps Philippine expressway and district acronyms in capitals (#406)', () => {
+    const ph = ['en', 'tl', 'es'] as const
+    expect(displayCase('EDSA', ph)).toBe('EDSA')
+    expect(displayCase('NLEX CONNECTOR ROAD', ph)).toBe('NLEX Connector Road')
+    expect(displayCase('SLEX SERVICE ROAD', ph)).toBe('SLEX Service Road')
+    expect(displayCase('BGC HIGH STREET', ph)).toBe('BGC High Street')
+  })
 })

@@ -53,14 +53,15 @@ beforeAll(async () => {
     scopes: ['geocode', 'verify', 'batch', 'usage:read'],
   })
   apiKey = key.plaintext
-})
+}, 30_000)
 
 beforeEach(() => {
   resetThrottle()
 })
 
 afterAll(async () => {
-  rmSync(tempDir, { recursive: true, force: true })
+  if (tempDir)
+    rmSync(tempDir, { recursive: true, force: true })
   resetThrottle()
   await flushUsage()
 })

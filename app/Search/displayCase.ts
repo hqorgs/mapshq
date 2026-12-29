@@ -60,8 +60,8 @@ const ORDINALS: Partial<Record<Language, readonly string[]>> = {
   fr: ['ER', 'RE', 'E', 'EME', 'ÈME'],
   el: ['Η', 'ΗΣ', 'ΟΥ', 'ΑΣ'],
 }
-/** English initials that are said as letters or as one name, never as a word. */
-const INITIALS = new Set(['US', 'JFK', 'MLK', 'FDR', 'LBJ', 'VFW', 'NASA'])
+/** English and Philippine initials that are said as letters or as one name, never as a word. */
+const INITIALS = new Set(['US', 'JFK', 'MLK', 'FDR', 'LBJ', 'VFW', 'NASA', 'EDSA', 'NLEX', 'SLEX', 'SCTEX', 'TPLEX', 'CALAX', 'BGC'])
 /** Initials with a vowel, which could pass for a word where the rest of a name is written normally (#318). */
 const WORDLIKE_INITIALS = new Set([
   'ACEC', 'AFPA', 'BIA', 'BLM', 'CEA', 'CERN', 'DMC', 'EDF', 'EMS', 'ENSAM', 'IBM', 'IKEA', 'INRA', 'INSA', 'NATO', 'NFS', 'NOAA', 'OPAC', 'OTAN', 'PGA', 'RCA', 'UCLA', 'UNESCO',

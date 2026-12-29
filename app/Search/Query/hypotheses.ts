@@ -338,17 +338,27 @@ const TOWN_WORDS = 3
  * The one country that fits (it speaks the query's language) and has the large
  * town the query ends with (`rue sherbrooke est montréal`), with a province or
  * a postcode after it or not. Undefined where two such countries have the
- * town: Guadalajara.
+ * town: Guadalajara. The name of a region typed after the town tells which of
+ * them it is: `oxford street london ontario` (#462).
  */
 function countryOfTown({ tokens }: TokenizedQuery, fits: (profile: CountryProfile) => boolean, towns: HypothesisContext['towns']): string | undefined {
   if (!towns)
     return undefined
+  const having = (start: number, end: number): string[] => towns.countriesOf(tokens.slice(start, end).map(token => token.text).join(' ')).filter((code) => {
+    const profile = profileFor(code)
+    return !!profile && fits(profile)
+  })
+  for (let at = tokens.length - 1; at > 1 && at >= tokens.length - TOWN_WORDS; at--) {
+    const region = tokens.slice(at).map(token => token.text).join(' ')
+    for (let start = Math.max(1, at - TOWN_WORDS); region.length > 3 && start < at; start++) {
+      const countries = having(start, at).filter(code => Object.values(profileFor(code)!.regions).some(name => foldText(name) === region))
+      if (countries.length === 1)
+        return countries[0]
+    }
+  }
   for (let end = tokens.length; end > 1; end--) {
     for (let start = Math.max(1, end - TOWN_WORDS); start < end; start++) {
-      const countries = towns.countriesOf(tokens.slice(start, end).map(token => token.text).join(' ')).filter((code) => {
-        const profile = profileFor(code)
-        return !!profile && fits(profile)
-      })
+      const countries = having(start, end)
       if (countries.length)
         return countries.length === 1 ? countries[0] : undefined
     }
@@ -402,7 +412,10 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * a word its language shortens: `gr. bleichen hamburg` (#333), or a house
  * number after the street: `11 listopada 42, chorzow` (#367). An article that
  * opens the query is a weaker one, and adds that country only as the second:
- * `las ramblas barcelona` (#463).
+ * `las ramblas barcelona` (#463). A word that only ends like a type says less
+ * than such a town: `deansgate manchester` is English first, then Norwegian (#465).
+ * One written out says more, and the town's country comes second:
+ * `el camino real san diego` (#466).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   return selectProfilesWith(query, context)
@@ -484,8 +497,12 @@ function selectProfilesWith(query: TokenizedQuery, context: HypothesisContext, p
     const town = profileFor(countryOfTown(query, profile => profile.languages.includes(language), context.towns) ?? '')
     if (town && town !== choices[0]?.profile)
       choices.push({ profile: town, source: 'town' })
-    else if (!choices[0]?.profile.languages.includes(language))
-      choices.push({ profile: spoken, source: 'language' })
+    else if (!choices[0]?.profile.languages.includes(language)) {
+      const glued = !script && !languageOfLetters(query) && !query.tokens.some(token => FORM_LANGUAGES.get(token.text)?.includes(language))
+      const elsewhere = script ? undefined : profileFor(countryOfTown(query, profile => !profile.languages.includes(language), context.towns) ?? '')
+      const other: ProfileChoice[] = elsewhere && elsewhere !== choices[0]?.profile ? [{ profile: elsewhere, source: 'town' }] : []
+      choices.push(...(glued ? other : []), { profile: spoken, source: 'language' }, ...(glued ? [] : other))
+    }
   }
   else {
     const compass = hasFrenchCompass(query)
@@ -775,14 +792,26 @@ function hypothesisFrom(
   }
   if (regionCode)
     hypothesis.regionCode = regionCode
-  if (profile.neighbourhoods && reading.houseNumber) {
+  if (profile.neighbourhoods) {
     const at = (i: number): number => tokenOf[i] ?? tokens.length - 1
     const kept = words.flatMap((word, i) => optional.has(i) ? [] : [{ word, i: at(i) }])
     const kindOf = (word: string, i: number): WordBehindNumber['kind'] => i === reading.postcode ? 'postcode' : profile.regionShortForms.get(tokens[i]!.text) === word ? 'region' : 'word'
-    const without = withoutNeighbourhood(
-      kept.filter(({ i }) => i < reading.houseNumber!.token).map(({ word }) => word),
-      kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) })),
-    )
+    let street: string[] = []
+    let behind: WordBehindNumber[] = []
+    if (reading.houseNumber && profile.numberPosition === 'last') {
+      street = kept.filter(({ i }) => i < reading.houseNumber!.token).map(({ word }) => word)
+      behind = kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+    }
+    else if (profile.code === 'PH') {
+      // Philippine addresses place the barangay (`Brgy. Poblacion`) between the street and the city,
+      // while business-derived streets carry only the city (#406).
+      const marker = kept.findIndex(({ word }, idx) => idx > 0 && word === 'brgy')
+      if (marker > 0) {
+        street = kept.slice(0, marker).map(({ word }) => word)
+        behind = kept.slice(marker).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+      }
+    }
+    const without = withoutNeighbourhood(street, behind)
     if (without.length)
       hypothesis.withoutNeighbourhood = without
   }
@@ -1065,9 +1094,10 @@ function isNumbered(part: readonly ClassifiedToken[], profile: CountryProfile): 
  * The query from the part that names its street, where a company, a building
  * or a flat comes before it (#341, #350), and how many words that leaves out.
  * That part has a house number, or a street type and no number before it. A
- * town has to follow: in `Budapest, Váci utca 10` it is what comes before.
+ * town has to follow unless proximity is given on a street-first country (#452):
+ * in `Budapest, Váci utca 10` the town comes before the street.
  */
-function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile: CountryProfile): { query: TokenizedQuery, left: number } | undefined {
+function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile: CountryProfile, context: HypothesisContext): { query: TokenizedQuery, left: number } | undefined {
   let segments = 0
   let lastSeg = -1
   for (let i = 0; i < classified.tokens.length; i++) {
@@ -1078,20 +1108,35 @@ function fromStreet(classified: ClassifiedQuery, query: TokenizedQuery, profile:
         break
     }
   }
-  if (segments < 3)
+  const nearOnly = !!context.proximity && profile.template.indexOf('{city}') > profile.template.indexOf('{street}')
+  if (segments < (nearOnly ? 2 : 3))
     return undefined
   const parts = Map.groupBy(classified.tokens, token => token.segment)
   const [first, ...later] = [...parts.keys()]
   const hasDigit = (segment: number): boolean => parts.get(segment)!.some(token => /\d/.test(token.text))
-  const isTyped = (segment: number): boolean => parts.get(segment)!.some(token => endsInType(token, profile))
+  const isTyped = (segment: number): boolean => parts.get(segment)!.some(token =>
+    endsInType(token, profile)
+    || (token.partial && (profile.streetTypes.has(token.text) || profile.compoundSuffixes.some(suffix => token.text.length > suffix.length + 2 && token.text.endsWith(suffix)))))
   const townFollows = (segment: number): boolean => later.some(other => other > segment && parts.get(other)!.some(token => token.shape === 'word'))
+  const isBigTown = (tokens: readonly ClassifiedToken[]): boolean => {
+    const name = tokens.filter(token => token.shape === 'word').map(token => token.text).join(' ')
+    return !!name && !!context.towns?.countriesOf(name).includes(profile.code)
+  }
   // A flat is a number alone, or a word and a number before a street with its type: `Room 410, Kaļķu iela 1`.
   const isFlat = (segment: number, street: number): boolean => !hasDigit(segment) || (!isTyped(segment) && (isTyped(street) || parts.get(segment)!.every(token => token.shape !== 'word')))
-  const numbered = later.find(segment => isNumbered(parts.get(segment)!, profile) && townFollows(segment))
+  // Without a town after the street, never drop a leading street (`Avenida Colón, Calle 21 200`) or big town (`Wien, Philharmonikerstraße 4`).
+  const followsOrNear = (segment: number): boolean => townFollows(segment) || (nearOnly && !isTyped(first!) && !isBigTown(parts.get(first!)!))
+  const numbered = later.find((segment) => {
+    const part = parts.get(segment)!
+    if (!isNumbered(part, profile) || !followsOrNear(segment))
+      return false
+    // Without a town after it (`Vodičkova, Praha 1`), a numbered district of a big town is not a street.
+    return townFollows(segment) || isTyped(segment) || !isBigTown(part)
+  })
   const street = numbered !== undefined && [first!, ...later].every(segment => segment >= numbered || isFlat(segment, numbered))
     ? numbered
     : [first!, ...later].find(isTyped)
-  if (street === undefined || street === first || !townFollows(street))
+  if (street === undefined || street === first || !followsOrNear(street))
     return undefined
   const before = query.tokens.filter(token => token.segment < street)
   if (street !== numbered && before.some(token => /\d/.test(token.text)))
@@ -1126,7 +1171,7 @@ function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis
         return
       }
     }
-    out.push({ ...h, ...(spokenIn ? { spokenIn } : {}), ...(closing ? { closing } : {}) })
+    out.push({ ...h, ...(spokenIn?.includes(h.country) ? { spokenIn } : {}), ...(closing ? { closing } : {}) })
   }
 
   const { query: joined, unit } = withoutUnit(tidied(query, primary!.profile), primary!.profile)
@@ -1136,7 +1181,7 @@ function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis
   const reading = read(classified, primary!.profile)
   add(withUnit(hypothesisFrom(classified, primary!.profile, reading, primary!, 'primary', context), unit))
 
-  const address = fromStreet(classified, joined, primary!.profile)
+  const address = fromStreet(classified, joined, primary!.profile, context)
   if (address) {
     const alone = classify(address.query, primary!.profile)
     add(withUnit({ ...hypothesisFrom(alone, primary!.profile, read(alone, primary!.profile), primary!, 'without-name', context), nameWords: address.left }, unit))

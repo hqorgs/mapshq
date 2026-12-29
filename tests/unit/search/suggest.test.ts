@@ -1316,8 +1316,9 @@ describe('suggest pipeline (#53)', () => {
     await index.createRelease('named')
     await index.import('named', [
       doc('8701', 'street', 'Philharmonikerstraße', 'Wien', ['1010']), doc('8702', 'place', 'Wien', 'Wien', [], 900_000), doc('8703', 'place', 'Wiener Neustadt', 'Wiener Neustadt', [], 800_000),
-      doc('8704', 'street', 'Hauptstraße', 'Krems', ['3500']), doc('8705', 'street', 'Hauptstraße', 'Mautern', ['3512'], 900_000),
-      doc('8706', 'street', 'Graben', 'Wien', ['1010']), doc('8707', 'street', 'Graben', 'Krems', ['3500'], 900_000),
+      { ...doc('8704', 'street', 'Hauptstraße', 'Krems', ['3500']), location: { lat: 48.41, lng: 15.60 } }, doc('8705', 'street', 'Hauptstraße', 'Mautern', ['3512'], 900_000),
+      doc('8706', 'street', 'Graben', 'Wien', ['1010']), { ...doc('8707', 'street', 'Graben', 'Krems', ['3500'], 900_000), location: { lat: 48.41, lng: 15.60 } },
+      { ...doc('8708', 'street', 'Hotelstraße', 'Wertheim', ['97877'], 900_000), location: { lat: 49.76, lng: 9.51 } },
     ])
     await index.activate('named')
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['AT'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
@@ -1328,6 +1329,13 @@ describe('suggest pipeline (#53)', () => {
     expect(await find('Hotel Sacher, Graben 21, 1010 Wien')).toBe('mhq:street:8706')
     expect(await find('4, Graben 21, 1010 Wien')).toBe('mhq:street:8706')
     expect(await find('Krems, Graben 21, Wien')).toBe('mhq:street:8706')
+    // With proximity, a leading business or flat is found even before the town is typed (#452),
+    // while a typed town before the street still beats a closer street in another town.
+    const findNear = async (q: string) => (await suggest({ q, params: params({ countries: ['AT'], proximity: base.location }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await findNear('Hotel Sacher, Philharmonikerstraße 4')).toBe('mhq:street:8701')
+    expect(await findNear('Hotel Sacher, Graben 21')).toBe('mhq:street:8706')
+    expect(await findNear('4, Graben 21')).toBe('mhq:street:8706')
+    expect(await findNear('Krems, Hauptstraße 5')).toBe('mhq:street:8704')
   })
 
   it('bernau bei berlin: the street in a town typed with more of its name than the register has (#337)', async () => {
@@ -1613,18 +1621,49 @@ describe('suggest pipeline (#53)', () => {
       doc('9983', 'street', 'Oxford Street West', ['London'], 'CA', 700_000), doc('9984', 'street', 'King Street', ['London'], 'CA', 600_000), doc('9985', 'street', 'King Street', ['London'], 'GB', 400_000),
       doc('9986', 'street', 'King Street', ['Cambridge'], 'CA', 600_000), doc('9987', 'street', 'King Street', ['Cambridge'], 'GB', 400_000),
       doc('9988', 'street', 'Dundas Street', ['London'], 'CA', 600_000),
+      doc('9975', 'place', 'Birmingham', ['Birmingham'], 'GB', 739_323),
+      doc('9989', 'street', 'Church Street', ['Birmingham'], 'US', 600_000), doc('9990', 'street', 'Church Street', ['Birmingham'], 'GB', 400_000),
+      { ...doc('9991', 'street', 'Baker Street', ['City of Westminster'], 'GB', 400_000), region: ['england', 'greater london'] }, doc('9992', 'street', 'Baker Street', ['London'], 'CA', 600_000),
+      ...Array.from({ length: 3 }, (_, i) => doc(String(9993 + i), 'place', `Big Town ${i}`, [`Big Town ${i}`], 'US', 900_000 - i * 100_000)),
     ])
     await index.activate('namesakes')
-    const towns = (await loadBigTowns(index, ['GB', 'CA']))!
+    const towns = (await loadBigTowns(index, ['GB', 'CA', 'US']))!
     const first = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
-    for (const [q, id] of [['oxford street london', '9981'], ['oxford street lond', '9981'], ['king street london', '9985'], ['dundas street london', '9988'], ['king street london on', '9984'], ['king street cambridge', '9986']] as const)
+    for (const [q, id] of [['oxford street london', '9981'], ['oxford street lond', '9981'], ['king street london', '9985'], ['dundas street london', '9988'], ['king street london on', '9984'], ['king street cambridge', '9986'], ['church street birmingham', '9990'], ['baker street london', '9991']] as const)
       expect([q, await first(q)]).toEqual([q, `mhq:street:${id}`])
     // A location and a country decide by themselves.
     expect(await first('king street london', { countries: ['CA'] })).toBe('mhq:street:9984')
     expect(await first('king street london', { proximity: { lat: base.location.lat, lng: base.location.lng } })).toBe('mhq:street:9984')
     expect(towns.isFarLarger('london', 'GB', 'CA')).toBe(true)
     expect(towns.isFarLarger('london', 'CA', 'GB')).toBe(false)
-    expect(towns.isFarLarger('london', 'GB', 'US')).toBe(false)
+    // Not among the largest of the United States, so no larger than the smallest of them. None are known for France.
+    expect(towns.isFarLarger('birmingham', 'GB', 'US')).toBe(true)
+    expect(towns.isFarLarger('cambridge', 'GB', 'US')).toBe(false)
+    expect(towns.isFarLarger('london', 'GB', 'FR')).toBe(false)
+  })
+
+  it('finds Spanish-named streets in American cities without a country, including round-two typo recovery (#466)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'US')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string, country: string, importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: [foldText(region)], postcodes: [], importance, addresses: 0, display: { locality: town, region, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('spanish-us')
+    await index.import('spanish-us', [
+      doc('9961', 'place', 'San Diego', 'San Diego', 'California', 'US', 900_000),
+      doc('9962', 'place', 'Albuquerque', 'Albuquerque', 'New Mexico', 'US', 800_000),
+      doc('9963', 'street', 'El Camino Real', 'San Diego', 'CA', 'US', 500_000),
+      doc('9964', 'street', 'Paseo del Norte', 'Albuquerque', 'NM', 'US', 500_000),
+      doc('9965', 'street', 'Camino Real', 'San Diego de la Unión', 'Guanajuato', 'MX', 300_000),
+    ])
+    await index.activate('spanish-us')
+    const towns = (await loadBigTowns(index, ['US', 'MX']))!
+    const first = async (q: string) => (await suggest({ q, params: params() }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
+    expect(await first('el camino real san diego')).toBe('mhq:street:9963')
+    expect(await first('paseo del norte albuquerque')).toBe('mhq:street:9964')
+    // Round-two short-word typo on the secondary US reading must not inherit the Spanish spokenIn country filter.
+    expect(await first('el camino rael san diego')).toBe('mhq:street:9963')
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
