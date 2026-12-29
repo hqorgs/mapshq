@@ -1174,7 +1174,7 @@ describe('suggest pipeline (#53)', () => {
     expect(searches).toBe(1)
   })
 
-  it('rue la fayette toulouse: the street whose name is written in one word (#411)', async () => {
+  it('rue la fayette toulouse: the street whose name is written in one word (#411), via montenapoleone: in two (#467)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', country: string, shown: string, town: string, importance = 500_000) => {
       const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
@@ -1186,11 +1186,14 @@ describe('suggest pipeline (#53)', () => {
       doc('8451', 'street', 'FR', 'Rue Lafayette', 'Toulouse'), doc('8452', 'street', 'FR', 'Rue la Fayette', 'Paris', 700_000), doc('8453', 'place', 'FR', 'Rue', 'Rue', 600_000),
       doc('8454', 'street', 'FR', 'Place Duguesclin', 'Nîmes'), doc('8455', 'street', 'FR', 'Place du Guesclin', 'Dinan'), doc('8456', 'place', 'FR', 'Nîmes', 'Nîmes', 900_000),
       doc('8457', 'street', 'US', 'McKinney Avenue', 'Dallas'), doc('8458', 'place', 'US', 'Dallas', 'Dallas', 900_000),
+      doc('8459', 'street', 'IT', 'Via Monte Napoleone', 'Milano'), doc('8460', 'street', 'IT', 'Via Montegrappa', 'Inveruno', 600_000), doc('8461', 'street', 'IT', 'Via Monte Grappa', 'Monza'),
+      doc('8462', 'place', 'IT', 'Milano', 'Milano', 900_000), doc('8463', 'place', 'IT', 'Monza', 'Monza', 800_000), doc('8464', 'place', 'IT', 'Inveruno', 'Inveruno', 400_000),
     ])
     await index.activate('joined')
     const first = async (q: string, country: string) =>
       (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
-    for (const [q, country, id] of [['rue la fayette toulouse', 'FR', '8451'], ['rue la fayette paris', 'FR', '8452'], ['place du guesclin nimes', 'FR', '8454'], ['place du guesclin dinan', 'FR', '8455'], ['mc kinney ave dallas', 'US', '8457']] as const)
+    for (const [q, country, id] of [['rue la fayette toulouse', 'FR', '8451'], ['rue la fayette paris', 'FR', '8452'], ['place du guesclin nimes', 'FR', '8454'], ['place du guesclin dinan', 'FR', '8455'], ['mc kinney ave dallas', 'US', '8457'],
+      ['via montenapoleone milano', 'IT', '8459'], ['via montenapo', 'IT', '8459'], ['via montegrappa monza', 'IT', '8461'], ['via monte grappa inveruno', 'IT', '8460']] as const)
       expect([q, await first(q, country)]).toEqual([q, `mhq:street:${id}`])
   })
 

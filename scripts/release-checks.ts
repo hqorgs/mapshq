@@ -523,6 +523,8 @@ const checks: Check[] = [
   [452, '24 High Street', '', /^High Street, Arundel/i, 5, '', '50.855,-0.555'],
   [452, 'Dorfstrasse 36', '', /^Dorfstrasse 36, .*Samnaun/i, 5, '', '46.944,10.362'],
   [452, 'Hotel Sacher, Philharmonikerstraße 4', '', /^Philharmonikerstraße 4, 1010 Wien/i, 5, '', '48.204,16.369'],
+  [467, 'via montenapoleone milano', 'it', /^Via Monte Napoleone, .*Milano/],
+  [467, 'via montenapoleone', 'it', /^Via Monte Napoleone\b/],
   [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
   [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
 ]

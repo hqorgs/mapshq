@@ -88,6 +88,17 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(joinedAsNamed(['rue', 'la', 'fayette', 'paris'], 'rue la fayette', 'FR')).toBeNull()
   })
 
+  it('writes a word apart that names have in one word or two (#467)', () => {
+    expect(otherSpellings('via montenapoleone milano', 'IT', false)).toEqual(['via monte napoleone milano'])
+    expect(otherSpellings('via montenapo', 'IT', true)).toEqual(['via monte napo'])
+    expect(otherSpellings('via monte grappa monza', 'IT', false)).toEqual(['via montegrappa monza'])
+    // Too little is left of `montesi`, and the word is Italian.
+    expect(otherSpellings('via montesi roma', 'IT', false)).toEqual([])
+    expect(otherSpellings('rue montenapoleone paris', 'FR', false)).toEqual([])
+    expect(joinedAsNamed(['via', 'montenapoleone', 'milano'], 'via monte napoleone', 'IT')).toEqual(['via', 'monte', 'napoleone', 'milano'])
+    expect(joinedAsNamed(['via', 'montegrappa', 'monza'], 'via montegrappa', 'IT')).toBeNull()
+  })
+
   it('knows Philippine expressway acronyms, titles, and paired initials (#406)', () => {
     expect(otherSpellings('epifanio de los santos ave quezon city', 'PH', false)[0]).toBe('edsa quezon city')
     expect(otherSpellings('edsa quezon city', 'PH', false)[0]).toBe('epifanio de los santos ave quezon city')
