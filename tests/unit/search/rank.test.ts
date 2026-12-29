@@ -466,6 +466,23 @@ describe('a street named without its type (#247)', () => {
     expect(typeLeftOut(['main', 'boston'], 'north main st', 'US')).toBe(false)
   })
 
+  it('takes no name for one being typed when its other words were typed before', () => {
+    const road = (name: string, town: string) => ({ name: `${name} mnt`, name_alt: [`${name} maantee`], country: 'EE', kind: 'street' as const, locality: [town] })
+    for (const text of ['parnu maante tallinn', 'parnu maantee tallinn', 'parnu mnt tallinn', '43a parnu maante tallinn']) {
+      expect(agreementOf(text.split(' '), road('tallinna', 'parnu'))).toBe(0.5)
+      expect(agreementOf(text.split(' '), road('parnu', 'tallinn'))).toBeGreaterThanOrEqual(0.9)
+    }
+    // Here it is still to come, or typed in full.
+    expect(agreementOf(['parnu', 'tallinn'], road('tallinna', 'parnu'))).toBe(1)
+    expect(agreementOf(['parnu', 'tallinna', 'maantee'], road('tallinna', 'parnu'))).toBe(1)
+    const known = hit('known', 1, { ...road('parnu', 'tallinn'), importance: 916_221 })
+    const other = hit('other', 0.99999999992, { ...road('tallinna', 'parnu'), importance: 674_761 })
+    for (const queryText of ['43a parnu maante tallinn', '43a parnu maantee tallinn']) {
+      const out = rank([{ hit: other, resolution: res('interpolated') }, { hit: known, resolution: res('exact') }], { limit: 5, hasNumber: true, number: '43a', hasProximity: false, queryText })
+      expect(out[0]!.hit).toBe(known)
+    }
+  })
+
   it('puts Viru tänav in Tallinn above Tallinna maantee in Ida-Viru', () => {
     const narva = hit('narva', 1, { name: 'tallinna mnt', name_alt: [], country: 'EE', locality: ['narva linn'], display: { street: 'Tallinna maantee', locality: 'Narva linn' }, importance: 480_000 })
     const viru = hit('viru', 1, { name: 'viru tn', name_alt: [], country: 'EE', locality: ['kesklinna linnaosa', 'tallinn'], display: { street: 'Viru tänav', locality: 'Kesklinna linnaosa' }, importance: 420_000 })
