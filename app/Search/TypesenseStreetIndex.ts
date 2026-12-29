@@ -377,6 +377,10 @@ const MAX_TOWNS_BEGUN = 5
  */
 const mayBeRegion = (word: string, fields: readonly string[]): boolean => word.length > 1 && fields.includes('locality')
 
+/** Whether `word` is a state's code in one of `countries`, or in any country without them, where streets are filed by it (`reno nv`). */
+const isStateCode = (word: string, countries?: readonly string[]): boolean => PROFILES.some(({ code, streetsByRegionCode, regions }) =>
+  streetsByRegionCode === true && (!countries?.length || countries.includes(code)) && Object.hasOwn(regions ?? {}, word.toUpperCase()))
+
 /**
  * Whether a word of `fields` begins with `letter`, as Typesense matches a
  * one-letter prefix there. Not one of the words `typed` before it: for
@@ -1520,8 +1524,13 @@ export class TypesenseStreetIndex implements StreetIndex {
         const letter = prefixFilter(entry.p.hint!, prefixFields(entry.p.h))
         for (const i of entry.indices.filter(i => !fillsAnswer(entry, i))) {
           const search = searches[i]!
+          // Found as typed, perhaps without the last words, which no other spelling has either. Where the state has none of
+          // them, the engine tried other spellings in every field, 430 ms (`reno nv`, `lake st reno nv`).
+          const { h, tokens } = entry.p.engine
+          const asSpelled = isStateCode(entry.p.hint!, h.countries) && this.toHits((results[i]?.hits ?? []) as Array<Record<string, any>>, h, tokens, 1, true).some(hit => hit.matchedFields !== undefined && !hit.typos)
           const filtered = {
             ...search,
+            ...(asSpelled ? { num_typos: 0 } : {}),
             filter_by: and(search.filter_by, letter),
             // As many words as the search tries itself: its default is 4, and 1,024 took 6 to 14 s at 6M documents.
             max_filter_by_candidates: this.settings.maxCandidates,

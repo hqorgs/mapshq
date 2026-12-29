@@ -303,6 +303,23 @@ describe('Typesense adapter (#46)', () => {
     expect(slow.calls.map(c => c[0]!.q)).toEqual(['one'])
   })
 
+  it('looks for no other spelling of a town typed before a state\'s code (#343)', async () => {
+    const doc = (name: string, town: string) => ({ id: name + town, kind: 'street', name, locality: [town], country: 'US', region: ['OR'], location: [44, -121], importance: 0.5, _meta: { textMatch: 100 } })
+    const typosIn = async (text: string, hit: ReturnType<typeof doc>, countries: string[] | undefined = ['US']) => {
+      const { driver, calls } = fakeDriver({ found: 4000, hits: s => String(s.filter_by ?? '').includes('*') ? [] : [hit] })
+      await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, countries, dropTokens: true }])
+      return calls.flat().filter(s => String(s.filter_by ?? '').includes(`: ${text.split(' ').at(-1)}*`)).map(s => s.num_typos)
+    }
+    const town = doc('Main Street', 'Reno')
+    expect(await typosIn('reno nv', town)).toEqual([0])
+    // Only `main street` is found, and no other spelling of the rest.
+    expect(await typosIn('main street sparks nv', town)).toEqual([0])
+    // Misspelt itself, no state's code, or a country whose streets are not filed by one.
+    expect(await typosIn('remo nv', town)).toEqual([1])
+    expect(await typosIn('reno nv', { ...town, country: 'CA' }, ['CA'])).toEqual([1])
+    expect(await typosIn('reno lu', town)).toEqual([1])
+  })
+
   it('names the letter a query ends in after whole words (#6)', () => {
     expect(letterHint(['hopeman', 'c'], true)).toBe('c')
     expect(letterHint(['15', 'rue', 'de', 'la', 'baume', 'p'], true)).toBe('p')
