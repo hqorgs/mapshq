@@ -65,12 +65,12 @@ describe('what American registers write into the wrong column (#307)', () => {
     expect(await read([
       ['Camping Loop Road Site B14', 'NY', 'Carlton'], ['SWANNER RD RM 9', 'FL', 'MILTON', 'RM 9'], ['N AIRPORT RD HANGAR DD-5', 'FL', 'MILTON'], ['HIGHWAY 90 LAUNDRY ROOM', 'FL', 'PACE'],
       ['ALEX REED TR ACC 1', 'FL', 'JAY'], ['CALCUTTA DR SP 25', 'CA', 'BAKERSFIELD'], ['11th Avenue Rear', 'IL', 'Rock Island'], ['State Hwy 64 Lot 1', 'MO', 'X'], ['BELL LN OFFICE 1', 'FL', 'PACE'],
-      ['ALBANY ROAD WC 3248', 'AR', 'X'], ['Jackson Road Cell Tower', 'TN', 'X'], ['Anton Drive PM', 'IL', 'Aurora'], ['AQUA DRIVE IUKA', 'MS', 'Iuka'], ['2ND AVE MORTON', 'MS', 'MORTON CITY'],
+      ['ALBANY ROAD WC 3248', 'AR', 'X'], ['Jackson Road Cell Tower', 'TN', 'X'], ['Anton Drive PM', 'IL', 'Aurora'], ['BILTER Road PART', 'IL', 'Aurora'], ['Ferry Road 2M', 'IL', 'Aurora'], ['AQUA DRIVE IUKA', 'MS', 'Iuka'], ['2ND AVE MORTON', 'MS', 'MORTON CITY'],
       ['BERRYHILL RD BLDG CC', 'FL', 'PACE'], ['Pacific St #Bldg G', 'CA', 'Rocklin'], ['Paseo Del Pueblo Norte, Unit 4', 'NM', 'El Prado'], ['Camino Comienzo Bello, Unit A', 'NM', 'El Prado'], ['N Lake Blvd #Office', 'CA', 'Carnelian Bay'],
     ])).toEqual([
       ['Camping Loop Road', 'SITE B14'], ['SWANNER RD', 'RM 9'], ['N AIRPORT RD', 'HANGAR DD-5'], ['HIGHWAY 90', 'LAUNDRY ROOM'],
       ['ALEX REED TR', 'ACC 1'], ['CALCUTTA DR', 'SP 25'], ['11th Avenue', 'REAR'], ['State Hwy 64', 'LOT 1'], ['BELL LN', 'OFFICE 1'],
-      ['ALBANY ROAD', null], ['Jackson Road', null], ['Anton Drive', null], ['AQUA DRIVE', null], ['2ND AVE', null],
+      ['ALBANY ROAD', null], ['Jackson Road', null], ['Anton Drive', null], ['BILTER Road', null], ['Ferry Road', null], ['AQUA DRIVE', null], ['2ND AVE', null],
       ['BERRYHILL RD', 'BLDG CC'], ['Pacific St', 'BLDG G'], ['Paseo Del Pueblo Norte', 'UNIT 4'], ['Camino Comienzo Bello', 'UNIT A'], ['N Lake Blvd', 'OFFICE'],
     ])
     const names: Array<[string, string, string]> = [
@@ -79,6 +79,29 @@ describe('what American registers write into the wrong column (#307)', () => {
       ['Tehachapi-Willow Spr Rd Sp Gs', 'CA', 'Tehachapi'], ['Fairfax Street Acc', 'VA', 'Radford'],
     ]
     expect(await read(names)).toEqual(names.map(([street]) => [street, null]))
+  })
+
+  it('leaves out a word of the register around the name (#477)', async () => {
+    const read = async (rows: Array<[street: string, region: string]>): Promise<string[]> => {
+      const values = rows.map(([street, region], i) => `(${i}, NULL::VARCHAR, ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+      const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US')}) ORDER BY seq`))
+      return out.map(row => row.street!)
+    }
+    expect(await read([['Vz County Road 3501', 'TX'], ['Rs County Road 1301', 'TX'], ['Null Konklin Rd', 'CA'], ['Null Road 35 1/2', 'CA'], ['12th Lane Fi', 'WA'], ['Canon Rd Cp', 'CA']]))
+      .toEqual(['County Road 3501', 'County Road 1301', 'Konklin Rd', 'Road 35 1/2', '12th Lane', 'Canon Rd'])
+    const kept: Array<[string, string]> = [['Null Road', 'CA'], ['Null Hollow Road', 'KY'], ['Vz Ranch Road', 'TX'], ['Semper Fi', 'WA'], ['Girl Scout Cp', 'CA'], ['Rs County Road 5', 'OK'], ['Rotten Row', 'IL'], ['Bilter Road Part', 'IL']]
+    expect(await read(kept)).toEqual(kept.map(([street]) => street))
+  })
+
+  it('writes out what a road goes on as (#477)', async () => {
+    const read = async (country: string, streets: string[]): Promise<string[]> => {
+      const values = streets.map((street, i) => `(${i}, NULL::VARCHAR, ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, 'NH', -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+      const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, country)}) ORDER BY seq`))
+      return out.map(row => row.street!)
+    }
+    expect(await read('US', ['Franklin St Exd', 'Spring St Exn', 'Love Loop Spr', 'BRAGG ST SPR', 'Cll Seis', 'N Cll Seis', 'Cold Spr', 'Cll']))
+      .toEqual(['Franklin St Extended', 'Spring St Extension', 'Love Loop Spur', 'BRAGG ST SPUR', 'Calle Seis', 'N Calle Seis', 'Cold Spr', 'Cll'])
+    expect(await read('CA', ['Park Street EXTEN', 'PARK ST EXTEN', 'Goldenville EXTEN', 'Franklin St Exd'])).toEqual(['Park Street Extension', 'PARK ST EXTENSION', 'Goldenville Extension', 'Franklin St Exd'])
   })
 
   it('leaves out the blocks Carrollton in Texas lists among its houses (#430)', async () => {

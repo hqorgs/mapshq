@@ -134,6 +134,12 @@ WITH source AS (
         WHEN country IN ('PL', 'FR', 'IT', 'PT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|lotissement|boulevard|résidence|hameau|voie|quai|cours|sentier|clos|cité|domaine|villa|square|passage|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione|rua|avenida|travessa|largo|praceta|praça|bairro|beco|estrada|calçada|alameda|rotunda|cais|caminho|quinta|urbanização|loteamento|lugar|pátio)$', 'i')
           AND lower(split_part(trim(street), ' ', 1)) = lower(split_part(trim(street), ' ', 2)) AND split_part(trim(street), ' ', 3) <> ''
         THEN substr(trim(street), length(split_part(trim(street), ' ', 1)) + 2)
+        -- Marks of a few towns' files, and no part of the name (#477): `Rue de Pontoise Abd`, Cholet's `Psb`, `None la Combrie`.
+        WHEN country = 'FR' AND regexp_matches(trim(street), '^\S+ .*\S (abd|psb)$', 'i') THEN regexp_replace(trim(street), ' \S+$', '')
+        WHEN country = 'FR' AND trim(street) LIKE 'None _%' THEN substr(trim(street), 6)
+        -- Trets numbers its lanes by the metre, and Marseille has the side arms of a street apart.
+        WHEN country = 'FR' AND address_levels[len(address_levels)].value ILIKE 'trets' AND regexp_matches(trim(street), ' m[ée]trique$', 'i') THEN regexp_replace(trim(street), ' \S+$', '')
+        WHEN country = 'FR' AND address_levels[len(address_levels)].value ILIKE 'marseille%' AND regexp_matches(trim(street), ' ramifi[ée]+$', 'i') THEN regexp_replace(trim(street), ' \S+$', '')
         ELSE street END AS street,
       CASE WHEN fi_house THEN replace(fi.house, ' ', '') WHEN court.name <> '' THEN court.house || '/' || trim(number) ELSE number END AS number),
     CASE WHEN country = 'HR' THEN instr(' ' || trim(street) || ' ', ' ' || trim(number) || ' ') ELSE 0 END AS number_at
@@ -174,12 +180,12 @@ WITH source AS (
     WHEN regexp_matches(es.name, '^[^,;()]+, ?[\p{L}.]+(?: [\p{L}.]+)* (?:DE|DEL|DELS|DES|DE LA|DE LOS|DE LAS|DE LES|DO|DA|DOS|DAS|D'')$')
       OR regexp_matches(strip_accents(es.name), '^[^,;()]+, ?(?:(?:JOSE|JUAN|JOAN|JAUME|JOSEP|LUIS|PEDRO|PABLO|PAU|MANUEL|MIGUEL|ANTONIO|ANTONI|FRANCISCO|FRANCESC|FCO|RAFAEL|RAMON|FERNANDO|FEDERICO|CARLOS|ENRIQUE|EDUARDO|EMILIO|ANGEL|ANDRES|ALFONSO|ALEJANDRO|ALBERTO|JOAQUIN|JOAQUIM|JORGE|JULIO|JULIAN|GABRIEL|GREGORIO|GUILLERMO|IGNACIO|ISAAC|JACINTO|MARIANO|MARTIN|NICOLAS|PIO|RICARDO|SALVADOR|SANTIAGO|SEBASTIAN|TOMAS|VICENTE|VICTOR|MARIA|ANA|CARMEN|CLARA|CONCEPCION|EMILIA|ISABEL|ROSALIA|TERESA|BENITO|DIEGO|DOMINGO|FELIPE|RAMIRO|LEOPOLDO|AGUSTIN|ADOLFO|BLAS|CRISTOBAL|HERNAN|LOPE|GASPAR|GONZALO|GUSTAVO|JAIME|LEON|MARCELINO|SEVERO)\b[.\p{L} ]*|DOCTORA?|DR|GENERAL|PADRE|MAESTRO|POETA|PINTOR|ESCULTOR|CAPITAN|ALCALDE|PROFESORA?|OBISPO|CARDENAL|HERMANOS|MARQUES|CONDE|DON|DOÑA|DONA|SAN|SANTA|SANT|SANTO|INGENIERO|ARQUITECTO|COMANDANTE|CORONEL|ALMIRANTE)[.]?$')
     THEN replace(regexp_replace(es.name, '^([^,]+), ?(.+)$', '\2 \1'), ''' ', '''')
-    WHEN regexp_matches(es.name, '^[^()]+ ?\((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|O|A|OS|AS)\)$|^[^()]+ ?\((?:DE|DEL|DA|DO|DAS|DOS)\)$')
+    WHEN regexp_matches(es.name, '^[^()]+ ?\((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|LES|ELS|O|A|OS|AS)\)$|^[^()]+ ?\((?:DE|DEL|DELS|DA|DO|DAS|DOS)\)$')
     THEN regexp_replace(es.name, '^([^()]+?) ?\((.+)\)$', '\2 \1')
     WHEN es.name LIKE '%,%'
     THEN replace(regexp_replace(es.name, '^([^,]+), ?((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|LES|ELS|ES|SA|SES|O|A|OS|AS)|DE|DEL|DELS|DES|DA|DO|DAS|DOS|D''|DE L''|L'')( ?- .*| \(.*)?$', '\2 \1\3'), ''' ', '''')
     WHEN regexp_matches(es.name, '^\S.* (?:D|L|DE L)''$') THEN regexp_replace(es.name, '^(.+?) (D|L|DE L)''$', '\2''\1')
-    WHEN length(es.name) < 24 THEN regexp_replace(es.name, '^(.+?) ((?:DE )?(?:LA|EL|LAS|LOS)|DE|DEL|DELS|DES|LES|ELS|SES|DA|DO)$', '\2 \1')
+    WHEN length(es.name) < 24 THEN regexp_replace(es.name, '^(.+?) ((?:DE )?(?:LA|EL|LAS|LOS|LES|ELS|SES)|DE SA|DE NA|DE|DEL|DELS|DES|DA|DO)$', '\2 \1')
     ELSE es.name END AS es_name
   FROM spanish
 ), named AS (

@@ -431,7 +431,14 @@ function formerReadings(name: string, country: string): string[] {
       readings.push(name.replace(/^((?!(?:str|strasse|weg|platz|pl|gasse|allee|haus|block) \d)\S.{3,}?)(?: hs nr)?(?: \d{1,3}[a-z]?)+$/, '$1'), name.replace(/ wss$/, ''))
       break
     case 'FR':
-      readings.push(name.replace(/(?<=\S \S.*) \d{5} \D+$/, ''))
+      readings.push(name.replace(/(?<=\S \S.*) \d{5} \D+$/, ''), name.replace(/(?<=\S \S.*) (?:abd|psb|metrique|ramifiee?)$/, ''))
+      break
+    // Labels of the registers, and short forms now written out (#477).
+    case 'US':
+      readings.push(name.replace(/ (?:part|row|2m|fi|cp)$/, ''), name.replace(/^(?:null (?=\S+ \S)|(?:vz|rs) (?=county (?:rd|road) \d))/, ''), name.replace(/ exd$/, ' extended'), name.replace(/ exn$/, ' extension'), name.replace(/ spr$/, ' spur'), name.replace(/^((?:[nsew] )?)cll /, '$1calle '))
+      break
+    case 'CA':
+      readings.push(name.replace(/ exten$/, ' extension'))
       break
     case 'BE':
       readings.push(name.replace(/(?<=\S \S.*) (?:rte|kru)$/, ''))
