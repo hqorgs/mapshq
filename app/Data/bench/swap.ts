@@ -24,10 +24,14 @@ export interface SwapAnswer {
   release: string | null
   /** `X-MapsHQ-Degraded`: answered by the fallback, or without house numbers. */
   degraded: boolean
+  /** What a failed answer says of itself. */
+  reason?: string
 }
 
 export interface SwapRequest extends SwapAnswer {
   phase: SwapPhase
+  /** The search asked for. */
+  q: string
   /** Milliseconds since the load began. */
   sentAt: number
   ms: number
@@ -71,8 +75,9 @@ export function steadyLoad(options: {
         return
       const phase = options.phase()
       const sent = performance.now()
-      const done = (answer: SwapAnswer): SwapRequest => ({ ...answer, phase, sentAt: sent - startedAt, ms: performance.now() - sent })
-      pending.push(options.send(options.queries[i % options.queries.length]!).then(done, () => done({ status: 0, release: null, degraded: false })))
+      const query = options.queries[i % options.queries.length]!
+      const done = (answer: SwapAnswer): SwapRequest => ({ ...answer, phase, q: query.q, sentAt: sent - startedAt, ms: performance.now() - sent })
+      pending.push(options.send(query).then(done, error => done({ status: 0, release: null, degraded: false, reason: `no answer (${(error as Error)?.name ?? error})` })))
     }
   })()
   return {
@@ -166,6 +171,19 @@ function percentile(values: readonly number[], p: number): number {
 
 const seconds = (ms: number): string => ms >= 120_000 ? `${(ms / 60_000).toFixed(1)} min` : `${(ms / 1000).toFixed(1)} s`
 
+/** Why requests failed, for how long each had waited, how many of them came in the phase's last minute, and which searches they were. */
+function failureTable(run: SwapRun): string[] {
+  const failed = Map.groupBy(run.requests.filter(r => r.status !== 200), r => `${r.phase} | ${(r.reason ?? String(r.status)).replaceAll('|', '/')}`)
+  if (!failed.size)
+    return []
+  const rows = [...failed].sort((a, b) => b[1].length - a[1].length).map(([key, requests]) => {
+    const end = run.steps.find(s => s.phase === requests[0]!.phase)?.endedAt ?? Infinity
+    const searches = [...Map.groupBy(requests, r => r.q)].sort((a, b) => b[1].length - a[1].length).slice(0, 5).map(([q, all]) => `\`${q.replaceAll('|', '/')}\` ${all.length}`)
+    return `| ${key} | ${requests.length} | ${percentile(requests.map(r => r.ms), 0.5).toFixed(0)} | ${requests.filter(r => r.sentAt >= end - 60_000).length} | ${searches.join(', ')} |`
+  })
+  return ['', '| Failed in | Why | Requests | After, median (ms) | In the last minute | Searches |', '|---|---|---:|---:|---:|---|', ...rows]
+}
+
 /** The report: a row a phase, what the switch looked like from outside, and the verdict. */
 export function formatSwapMarkdown(run: SwapRun, verdict: SwapVerdict, about: readonly string[] = []): string {
   const rows = SWAP_PHASES.flatMap((phase) => {
@@ -195,6 +213,7 @@ export function formatSwapMarkdown(run: SwapRun, verdict: SwapVerdict, about: re
     `| Phase | Took | Requests | Failed | Degraded | From ${run.from} | From ${run.to} | p50 (ms) | p95 (ms) | p99 (ms) |`,
     '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
     ...rows,
+    ...failureTable(run),
     '',
     `Both releases answered for ${overlap(verdict.overlapMs.publish)} at the publish and ${overlap(verdict.overlapMs.rollback)} at the rollback.`,
     '',
