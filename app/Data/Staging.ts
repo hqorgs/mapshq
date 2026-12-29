@@ -59,7 +59,8 @@ import { readBackSql } from './WrongLetters'
  * and an American flat is named once, #448; 27: Bulgaria's and Cyprus's streets in Latin letters are read with
  * their own script's, #459; 28: dotted and number-prefixed unit kinds before Missouri streets, #428;
  * 29: case-insensitive Estonian road-land and Italian region checks plus Carrollton and Pontorson edge cases, #451, #430, #420;
- * 30: American labels of two letters, and those behind a comma or a number sign, #436).
+ * 30: American labels of two letters, and those behind a comma or a number sign, #436, Carrollton's
+ * blocks of one word, #430, and no Romanian town that is only written in Cyrillic, #421).
  */
 export const STAGING_VERSION = 30
 

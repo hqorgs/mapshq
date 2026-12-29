@@ -87,6 +87,7 @@ describe('what American registers write into the wrong column (#307)', () => {
       ['1200 Block Luna Road', 'TX', 'Carrollton'],
       ['Block Luna Road', 'TX', 'Carrollton, TX'],
       ['Block Luna Road', 'TX', 'CARROLLTON 75006'],
+      ['Block Parkview', 'TX', 'Carrollton'],
       ['Luna Road', 'TX', 'Carrollton'],
       ['Block Road', 'TX', 'Carrollton'],
       ['Block Island Road', 'CT', 'Branford'],
@@ -95,6 +96,7 @@ describe('what American registers write into the wrong column (#307)', () => {
     const sql = classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US', SOURCE_MAPPINGS['us-nad']!.namelessStreets!.US)
     const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street, drop_reason FROM (${sql}) ORDER BY seq`))
     expect(out.map(row => [row.street, row.drop_reason])).toEqual([
+      ['Unnamed Road', 'nameless_street'],
       ['Unnamed Road', 'nameless_street'],
       ['Unnamed Road', 'nameless_street'],
       ['Unnamed Road', 'nameless_street'],

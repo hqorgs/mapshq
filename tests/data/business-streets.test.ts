@@ -289,6 +289,8 @@ describe('streets from business addresses (#323)', () => {
     ...['Morii', 'Turnului', 'Ocnei', 'Avram Iancu', 'Cetății', 'Tribunei', 'Dealului', 'Lungă', 'Viilor', 'Rusciorului', 'Hipodromului', 'Semaforului', 'Rahovei', 'Livezii', 'Fagului', 'Teilor', 'Zorilor', 'Gării', 'Frigoriferului', 'Oțelarilor', 'Măgheranului', 'Dorobanților'].map((name, n): Place => ['RO', `Strada ${name} 4`, 'Sibiu', '550001', 45.79 + n / 1000, 24.15]),
     // Two that write the town in Cyrillic, as a few do in every Romanian city (#421).
     ['RO', 'Strada Turnului 4', 'Сибиу', '550001', 45.791, 24.151], ['RO', 'Strada Turnului 6', 'Сибиу', '550001', 45.7911, 24.151],
+    // A town no business writes in Romanian.
+    ['RO', 'Strada Morii 4', 'Аджуд', '625100', 46.1, 27.18],
     ...[3, 5, 7, 9, 11].map((n): Place => ['RO', `Sibiu ${n}`, 'Sibiu', '550001', 45.79 + n / 1000, 24.151]),
     ...[510, 512, 514, 516, 518].map((n): Place => ['RO', `Moisei ${n}`, 'Moisei', '437195', 47.65 + n / 100_000, 24.54]),
     // Businesses of sixteen streets on one point: a geocoder gave up there (#392).

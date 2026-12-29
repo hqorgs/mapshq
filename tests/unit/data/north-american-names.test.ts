@@ -61,7 +61,9 @@ describe('Carrollton Texas block street guards (#430)', () => {
   })
 
   it('preserves real Block street names in Carrollton and other cities or states', () => {
+    expect(isCarrolltonBlock('Block Parkview', 'TX', 'Carrollton')).toBe(true)
     expect(isCarrolltonBlock('Luna Road', 'TX', 'Carrollton')).toBe(false)
+    expect(isCarrolltonBlock('Block St.', 'TX', 'Carrollton')).toBe(false)
     expect(isCarrolltonBlock('Block Road', 'TX', 'Carrollton')).toBe(false)
     expect(isCarrolltonBlock('Block Island Road', 'CT', 'Branford')).toBe(false)
     expect(isCarrolltonBlock('Block Island Road', 'TX', 'Dallas')).toBe(false)
