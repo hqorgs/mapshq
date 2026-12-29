@@ -309,6 +309,9 @@ const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
  */
 const NOT_EXACT = { prioritize_exact_match: false } as const
 
+/** What tells searches apart that found something: other spellings and fewer words are tried where nothing is found. */
+const foundBy = (search: SearchEngineMultiSearchQuery): string => JSON.stringify({ ...search, num_typos: 0, drop_tokens_threshold: 0 })
+
 /** Whether a street has every word as typed, the last one perhaps begun. Misspelt ones are the engine's to find. */
 const isWhole = (hit: StreetHit): boolean => isNear(hit) && !hit.typos
 
@@ -1212,9 +1215,10 @@ export class TypesenseStreetIndex implements StreetIndex {
    * what is left is the words without it. With `misspelt`, the records with the
    * words almost as typed (`treharme road barri ba`), for those that none has as
    * typed. Not the ones in `many`. `read` gets every hypothesis read to the end,
-   * and `absent` those whose words nothing has, where some may be dropped.
+   * `absent` those whose words nothing has, where some may be dropped, and
+   * `firstPages` the first page of those that too many have, by `foundBy`.
    */
-  private async allWith(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions, read: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, many: ReadonlySet<StreetHypothesis>, absent: Set<StreetHypothesis>, misspelt = false): Promise<Map<StreetHypothesis, Named>> {
+  private async allWith(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions, read: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, many: ReadonlySet<StreetHypothesis>, absent: Set<StreetHypothesis>, firstPages: Map<string, SearchEngineMultiSearchResult>, misspelt = false): Promise<Map<StreetHypothesis, Named>> {
     const answered = new Map<StreetHypothesis, Named>()
     const plan = hypotheses.flatMap((h) => {
       const tokens = tokenize(h.text)
@@ -1226,7 +1230,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const worth = (begun && words.some(word => !COMMON_WORDS.has(word))) || (small && tokens.at(-1)!.length > 1)
       if (h.prefix === false || !words.length || many.has(h) || h.town !== undefined || h.categories?.length || (misspelt && !mayErr) || !worth) return []
       const search = this.searchParams({ ...h, prefix: false, typos: misspelt, dropTokens: false, limit: this.settings.letterHintDepth }, words, h.bbox ? cellsInBbox(h.bbox) : undefined, options.cutoffMs)
-      return [{ h, tokens, mayErr, search: { index: collection, ...search, limit: this.settings.letterHintDepth } }]
+      return [{ h, tokens, mayErr, search: { index: collection, ...search, limit: this.settings.letterHintDepth, ...NOT_EXACT } }]
     })
     if (!plan.length) return answered
     const { letterHintDepth: depth, letterHintPageMs } = this.settings
@@ -1254,6 +1258,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (!first || first.error) return []
       const pages = Math.ceil(totalHits(first) / depth)
       if (pages <= 1) settle(entry, [first])
+      if (pages >= 1) firstPages.set(foundBy(entry.search), first)
       return pages > 1 && pages <= (entry.tokens.at(-1)!.length === 1 ? MAX_LETTER_PAGES : MAX_NAMED_PAGES) && readingMs(first, pages) <= letterHintPageMs ? [{ entry, first, pages }] : []
     })
     if (further.length) {
@@ -1304,7 +1309,8 @@ export class TypesenseStreetIndex implements StreetIndex {
     addSpellings(read)
     const withWords = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
     const absent = new Set<StreetHypothesis>()
-    for (const [h, names] of await this.allWith(collection, open(), options, withWords, many, absent)) known.set(h, names)
+    const firstPages = new Map<string, SearchEngineMultiSearchResult>()
+    for (const [h, names] of await this.allWith(collection, open(), options, withWords, many, absent, firstPages)) known.set(h, names)
     addSpellings(withWords)
     const unknown = open().filter(h => h.typos !== false && read.get(h)?.every(page => totalHits(page) === 0))
     if (unknown.length) {
@@ -1315,7 +1321,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const nowhere = open().filter(h => withWords.get(h)?.every(page => totalHits(page) === 0))
     if (nowhere.length) {
       const near = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
-      for (const [h, names] of await this.allWith(collection, nowhere, options, near, many, absent, true)) known.set(h, names)
+      for (const [h, names] of await this.allWith(collection, nowhere, options, near, many, absent, new Map(), true)) known.set(h, names)
       addSpellings(near, true)
     }
     // Nothing has the words before the last, so it is dropped whatever it begins, and trying that takes 130 ms or more.
@@ -1361,10 +1367,15 @@ export class TypesenseStreetIndex implements StreetIndex {
       const answers = await this.guarded('search', signal => this.askPages(indices.map(i => searches[i]!), signal, options), options.signal)
       indices.forEach((i, n) => { results[i] = answers.results[n]! })
     }
+    // `allWith` has asked for the words before a letter or two already.
+    searches.forEach((search, i) => {
+      const first = firstPages.get(foundBy(search))
+      if (first) results[i] = first
+    })
     // Three words or more are often all of an address, and then a page has every street with them, wherever the point
     // is: `rue de téhéran paris 8e arro` takes the engine 6 ms, and another 110 to look for more near by (#343).
     const byPoint = new Map(plan.filter(({ p, indices, hinted }) => indices.length > 1 && !hinted && p.engine.tokens.length > 2).map(entry => [entry.indices[0]!, entry]))
-    await ask(searches.map((_, i) => i).filter(i => !byPoint.has(i)))
+    await ask(searches.map((_, i) => i).filter(i => !byPoint.has(i) && !results[i]))
     for (const [i, { p, indices }] of byPoint) {
       const all = results[indices[1]!]
       if (!all || all.error || totalHits(all) > all.hits.length || !this.toHits(all.hits as Array<Record<string, any>>, p.h, p.tokens, 1, true).some(isWhole)) continue
