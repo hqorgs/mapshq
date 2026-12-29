@@ -203,6 +203,7 @@ describe('a large town typed at the end (#296)', () => {
     const towns = { countriesOf: (name: string) => ({ 'san diego': ['US'], 'lyon': ['FR'] } as Record<string, string[]>)[name] ?? [] }
     const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
     expect(read('el camino real san diego')).toEqual(['MX: el cno real san diego', 'US: el camino real san diego'])
+    expect(buildHypotheses('el camino real san diego', { towns }).map(h => [h.country, h.spokenIn?.includes(h.country) ?? false])).toEqual([['MX', true], ['US', false]])
     expect(read('el camino real san diego', { ipCountry: 'US' })[0]).toBe('US: el camino real san diego')
     expect(read('rue de marseille lyon')).toEqual(['FR: rue de marseille lyon'])
   })

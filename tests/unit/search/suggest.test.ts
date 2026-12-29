@@ -1634,6 +1634,30 @@ describe('suggest pipeline (#53)', () => {
     expect(towns.isFarLarger('london', 'GB', 'FR')).toBe(false)
   })
 
+  it('finds Spanish-named streets in American cities without a country, including round-two typo recovery (#466)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'US')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string, country: string, importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: [foldText(region)], postcodes: [], importance, addresses: 0, display: { locality: town, region, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('spanish-us')
+    await index.import('spanish-us', [
+      doc('9961', 'place', 'San Diego', 'San Diego', 'California', 'US', 900_000),
+      doc('9962', 'place', 'Albuquerque', 'Albuquerque', 'New Mexico', 'US', 800_000),
+      doc('9963', 'street', 'El Camino Real', 'San Diego', 'CA', 'US', 500_000),
+      doc('9964', 'street', 'Paseo del Norte', 'Albuquerque', 'NM', 'US', 500_000),
+      doc('9965', 'street', 'Camino Real', 'San Diego de la Unión', 'Guanajuato', 'MX', 300_000),
+    ])
+    await index.activate('spanish-us')
+    const towns = (await loadBigTowns(index, ['US', 'MX']))!
+    const first = async (q: string) => (await suggest({ q, params: params() }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
+    expect(await first('el camino real san diego')).toBe('mhq:street:9963')
+    expect(await first('paseo del norte albuquerque')).toBe('mhq:street:9964')
+    // Round-two short-word typo on the secondary US reading must not inherit the Spanish spokenIn country filter.
+    expect(await first('el camino rael san diego')).toBe('mhq:street:9963')
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })

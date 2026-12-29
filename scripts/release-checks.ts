@@ -518,6 +518,8 @@ const checks: Check[] = [
   [452, '21 Rue Gambetta', '', /^21 Rue Gambetta, .*Mantes-la-Jolie/, 5, '', '49.0093,1.7165'],
   [452, '30 Grand-Rue', '', /^30 Grand-Rue, .*Clervaux/, 5, '', '50.0738,6.0313'],
   [452, 'Hauptstrasse 59', '', /^Hauptstrasse 59, .*Bättwil/, 5, '', '47.5094,7.5046'],
+  [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
+  [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

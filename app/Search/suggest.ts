@@ -1085,13 +1085,13 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // may the register have all of the town's name: `bernau bei berlin` (#337),
   // or the postcode typed: `hafenstraße 5 31582 nienburg` (#345), or as much
   // of a first name: `jono dailidės g.` is J. Dailidės g. (#346).
-  const { spokenIn } = hypotheses[0]!
   // The street at the postcode typed is the answer, whatever its town is called: no more searches (#339).
   // So is the one that has all the words but the name before it (#341).
   const settled = hitLists.some((list, i) => list.some(hit => isAtPostcode(hit, hypotheses[i]!, searches[i]!.prefix !== false, deps.towns)
     || (!!hypotheses[i]!.nameWords && hit.droppedTokens === hypotheses[i]!.nameWords && hit.document.kind === 'street')))
   const again = !tier1Result.degraded && !settled && hitLists.every((list, i) => list.every(hit => !hasAllWords(hit, hypotheses[i]!, searches[i]!)))
     ? searches.flatMap((typed, i): AskedAgain[] => {
+        const { spokenIn } = hypotheses[i]!
         const search = { ...typed, shortTypos: true, ...(spokenIn ? { countries: spokenIn } : { dropTokens: false }) }
         const text = withoutLinkWords(typed, hypotheses[i]!.country)
         const { country, alsoIn } = hypotheses[i]!
@@ -1147,7 +1147,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const list = lists[i]!
         const words = addressWords(hypotheses[i]!, searches[i]!)
         // Sienkiewicza in the town typed before Henryka Sienkiewicza in another.
-        const inTown = spokenIn || again.some(({ i: of, named, spare, there, around, spelled }, n) => of === i && (named || spare || there || around || spelled) && known[n]!.length)
+        const inTown = !!hypotheses[i]!.spokenIn || again.some(({ i: of, named, spare, there, around, spelled }, n) => of === i && (named || spare || there || around || spelled) && known[n]!.length)
         return distinctHits([...list, ...before.filter(hit => !inTown || !list.length || isWhereTyped(hit, words, searches[i]!.prefix !== false))])
       })
       townsDegraded = there.degraded

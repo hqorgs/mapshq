@@ -1155,7 +1155,7 @@ function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis
         return
       }
     }
-    out.push({ ...h, ...(spokenIn ? { spokenIn } : {}), ...(closing ? { closing } : {}) })
+    out.push({ ...h, ...(spokenIn?.includes(h.country) ? { spokenIn } : {}), ...(closing ? { closing } : {}) })
   }
 
   const { query: joined, unit } = withoutUnit(tidied(query, primary!.profile), primary!.profile)
