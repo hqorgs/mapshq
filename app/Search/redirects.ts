@@ -19,7 +19,7 @@
  *   the same ground;
  * - it is a street whose name says the same in other letters (#376): a short form written
  *   out (`landng ne`, `landing ne`), a type said twice, the letters of a district or a
- *   flat behind it. Or one of the very same name that shares its ground, though the old
+ *   flat behind it, an American register's label (`camping loop road site f30`, #436). Or one of the very same name that shares its ground, though the old
  *   one's middle lies outside;
  * - it was removed.
  *
@@ -253,6 +253,10 @@ const DIRECTIONS: Readonly<Record<string, string>> = {
 const UNIT_WORDS = new Set(['apt', 'apartment', 'unit', 'ste', 'suite', 'bldg', 'building', 'spc', 'space', 'trlr', 'rm', 'room', 'lot'])
 /** The types a flat's bare number follows in a US register: `Buchanan Rd #228`. */
 const FLAT_AFTER = /^(?:street|st|avenue|ave|av|road|rd|drive|dr|lane|ln|way|wy|court|ct|circle|cir|place|pl|boulevard|blvd|bl|parkway|pkwy|terrace|ter)$/
+/** The unit an American register wrote before the street: `apt rollins road` (#428), `block luna road` (#430). */
+const AMERICAN_UNIT_BEFORE = /^(?:apt|ste|suite|rm|trlr|lot|unit|bldg|block) (?=\S+ \S)/
+/** What one wrote behind a street and no street is called (#436): `camping loop road site f30`, `munson hwy acc 13`. */
+const AMERICAN_LABEL = /^(?:(?:site|cnd|sp|acc|wc|hangar|camper|house|poolhouse|office|lift station)(?: \S+){1,2}|rear|garag|laundry(?: room)?|hangar|office|lift station|cell tower|shop|trailer|barn|meter|pm)$/
 /** Roads whose number is their name: `County Road 228`. */
 const NUMBERED_ROAD = /^(?:county|co|cr|state|us|forest|fs|farm|ranch|private|township|twp|old|reservation|indian|bia)$/
 
@@ -281,6 +285,8 @@ function shortens(short: string, long: string): boolean {
  */
 export function saysTheSame(old: string, now: string, country: string): 'same' | 'part' | null {
   // Mexico's register said a kind twice (`calle c 37`, `calle po de las palmas`) and typed zeros for the letter (`amap0la`, #418).
+  if (country === 'US' && AMERICAN_UNIT_BEFORE.test(old) && saysTheSame(old.replace(AMERICAN_UNIT_BEFORE, ''), now, country))
+    return 'part'
   const read = country === 'MX' ? old.replace(MEXICAN_KIND_BEFORE, '').replace(MEXICAN_KIND_TWICE, '$1$2$3$4').replace(ZERO_IN_WORD, word => word.replaceAll('0', 'o')) : old
   // Canada's `16 hwy w` is `highway 16 w` now.
   const was = read.replace(/^(\d+[a-z]?) (hwy|highway|rte|route)(?= |$)/, '$2 $1').replace(/ frrte$/, ' fire route').split(' ')
@@ -312,6 +318,8 @@ export function saysTheSame(old: string, now: string, country: string): 'same' |
   if (!rest.length)
     return 'same'
   if (is.length > 1 && rest.length <= 3 && UNIT_WORDS.has(rest[0]!))
+    return 'part'
+  if (country === 'US' && is.length > 1 && AMERICAN_LABEL.test(rest.join(' ')) && (FLAT_AFTER.test(is.at(-1)!) || is.at(-1)! in DIRECTIONS || /^(?:hwy|highway|\d+)$/.test(is.at(-1)!)))
     return 'part'
   if (country === 'US' && rest.length === 1 && is.length > 1 && /^[a-z]?\d+[a-z]?$/.test(rest[0]!) && FLAT_AFTER.test(is.at(-1)!) && !is.some(word => NUMBERED_ROAD.test(word)))
     return 'part'

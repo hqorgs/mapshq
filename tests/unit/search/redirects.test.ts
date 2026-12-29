@@ -126,6 +126,24 @@ describe('id redirects (#58)', () => {
       expect(successorOf(at('1', 'drayton pvt', 'CA'), at('10', 'drayton private', 'CA', [2.65, 39.57, 2.665, 39.576]), at('11', 'drayton private', 'CA')).redirects.get('1')!.successor).toBe('11')
     })
 
+    it('is followed when an American register no longer writes a unit or a label with it (#428, #430, #436)', () => {
+      const here: [number, number, number, number] = [-92.34, 38.94, -92.33, 38.95]
+      const whole: [number, number, number, number] = [-92.4, 38.9, -92.3, 39]
+      const at = (id: string, name: string, bounds = here, country = 'US') => doc(id, name, 38.945, -92.335, { country, ...box(...bounds) })
+      for (const [was, now] of [
+        ['apt e mexico gravel road', 'east mexico gravel road'], ['ste red tail drive', 'red tail drive'], ['block luna road', 'luna road'], ['unit south bethel church rd', 'south bethel church road'],
+        ['camping loop road site f30', 'camping loop road'], ['scenic river ln cnd 219', 'scenic river lane'], ['pacheco rd sp 43', 'pacheco road'], ['highway 87 s acc 2', 'highway 87 s'], ['highway 90 acc 1', 'highway 90'],
+        ['aviation dr hangar aaa 2', 'aviation drive'], ['alabama st lift station 1', 'alabama street'], ['happy hollow road wc 4476', 'happy hollow road'], ['29th street rear', '29th street'], ['liberty street garag', 'liberty street'],
+      ] as const) expect([was, successorOf(at('1', was), at('10', now, whole)).redirects.get('1')!.successor]).toEqual([was, '10'])
+      for (const [was, now] of [
+        ['apt rollins road', 'rollins court'], ['lot street', 'street'], ['camping loop road site f30', 'camping road'], ['cell tower road', 'tower road'],
+        ['oak office park', 'oak'], ['old barn', 'old'], ['happy hollow road wc 4476', 'happy hollow drive'], ['n shop street', 's street'],
+      ] as const) expect([was, successorOf(at('1', was), at('10', now, whole)).redirects.get('1')!.successor]).toEqual([was, null])
+      // A label is an American register's, and the street must be where the old one was.
+      expect(successorOf(at('1', 'happy hollow road wc 4476', here, 'CA'), at('10', 'happy hollow road', whole, 'CA')).redirects.get('1')!.successor).toBeNull()
+      expect(successorOf(at('1', 'apt rollins road'), at('10', 'rollins road', [-92.3, 38.9, -92.2, 38.92])).redirects.get('1')!.successor).toBeNull()
+    })
+
     it('is followed to the street of its very name on shared ground, though its middle lies outside (#376)', () => {
       const curry = us('1', 'curry road', 'nc', 39.5, -104.7, [-104.71, 39.49, -104.69, 39.51])
       expect(successorOf(curry, us('10', 'curry road', 'burlington', 39.495, -104.705, [-104.71, 39.49, -104.702, 39.4985])).redirects.get('1')!.successor).toBe('10')
