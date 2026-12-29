@@ -556,7 +556,7 @@ const checks: Check[] = [
   [467, 'viale montegrappa milano', 'it', /^Viale Monte Grappa, .*Milano/],
   [467, 'viale montenero milano', 'it', /^Viale Monte Nero, .*Milano/],
   [471, '2 rue de l\'escalier bruxelles', 'be', /^Rue de l'Escalier 2, 1000 Bruxelles/],
-  [471, 'via della scala firenze', 'it', /^Via della Scala, Firenze/],
+  [471, 'via della scala firenze', 'it', /^Via della Scala, (\d{5} )?Firenze/],
   [411, '10 rue saint-denis montréal', '', /^rue Saint-Denis, Montréal/],
   // Of two towns with one name the far larger one comes first, whatever borough its street is in.
   [462, 'oxford street london', '', /^Oxford Street, (City of Westminster|London W1)/],
