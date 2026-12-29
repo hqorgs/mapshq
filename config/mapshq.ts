@@ -66,6 +66,8 @@ const mapshq = {
      * days with everything else under `jobs/` (config/cloud.ts).
      */
     refusedPrefix: 'jobs/refused',
+    /** What a build that failed had finished (#457), deleted after 30 days as well. */
+    unfinishedPrefix: 'jobs/unfinished',
     /** Region of the bucket. */
     region: env.MAPS_ARTIFACTS_REGION ?? 'us-east-1',
     /** S3-compatible endpoint; empty for AWS S3. */
