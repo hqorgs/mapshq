@@ -17,6 +17,10 @@ describe('words a register shortens, written in full (#472)', () => {
     ['Lugar Igrexa - Toiriz Sta.ma', '27430', 'Lugar Igrexa - Toiriz Santa María'],
     ['Calle Mtro Gonzalo Mnez Catalán', '46620', 'Calle Maestro Gonzalo Martínez Catalán'],
     ['Calle Sancho Abarca, Ntra. Sra.', '50001', 'Calle Sancho Abarca, Nuestra Señora'],
+    ['Calle Alc Diego Espino de la Cu', '35250', 'Calle Alcalde Diego Espino de la Cu'],
+    ['Calle del Gl Espartero', '52005', 'Calle del General Espartero'],
+    ['Avenida Vg Guadalupe', '10950', 'Avenida Virgen Guadalupe'],
+    ['Calle N Sra Fátima', '50500', 'Calle Nuestra Señora Fátima'],
     ['Camino Num 1005', '08192', 'Camino Número 1005'],
     ['Calle Ntra Sra Esperanza', '45870', 'Calle Nuestra Señora Esperanza'],
     ['Calle Pol. Ind. Sur Calle C', '45200', 'Calle Polígono Industrial Sur Calle C'],
@@ -28,7 +32,7 @@ describe('words a register shortens, written in full (#472)', () => {
     // Nostra Senyora in Catalonia, Nosa Señora in Galicia, and no telling without a postcode.
     for (const postcode of ['43719', '32001', null])
       expect(wordsInFull('Avenida Ntra Sra Asunción', 'ES', postcode)).toBe('Avenida Ntra Sra Asunción')
-    for (const name of ['Cap Negret', 'Calle Vejer de la Fra', 'Calle Torre St Lluís-Montjui', 'Lugar Santa Uxía - Asma Sta.', 'Lugar Mazaira - Bubal Sta.eu', 'Calle Mar Báltico', 'Carretera CM-412', 'Calle Alc. Barnils'])
+    for (const name of ['Cap Negret', 'Calle Vejer de la Fra', 'Calle Torre St Lluís-Montjui', 'Lugar Santa Uxía - Asma Sta.', 'Lugar Mazaira - Bubal Sta.eu', 'Carretera Toledo-Alc S Juan', 'Carretera VG-20', 'Calle Alcázar', 'Calle N Uno', 'Calle Mar Báltico', 'Carretera CM-412', 'Calle Alc. Barnils'])
       expect(wordsInFull(name, 'ES', '28001')).toBe(name)
   })
 
