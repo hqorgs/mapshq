@@ -258,10 +258,10 @@ const AMERICAN_UNIT_BEFORE = /^(?:apt|ste|suite|rm|trlr|lot|unit|bldg|block) (?=
 /** What one wrote behind a street and no street is called (#436): `camping loop road site f30`, `munson hwy acc 13`. */
 const AMERICAN_LABEL = /^(?:(?:site|cnd|sp|acc|wc|hangar|camper|house|poolhouse|office|lift station)(?: \S+){1,2}|rear|garag|laundry(?: room)?|hangar|office|lift station|cell tower|shop|trailer|barn|meter|pm)$/
 /** Roads whose number is their name: `County Road 228`. */
-const NUMBERED_ROAD = /^(?:county|co|cr|state|us|national|fs|farm|private|township|twp|old|reservation|indian|bia)$/
+const NUMBERED_ROAD = /^(?:county|co|cr|state|us|fs|farm|private|township|twp|old|reservation|indian|bia)$/
 /** `Forest Road 8` and Texas's `Ranch Road 12` too, but `Lake Forest Rd #8` is a flat on Lake Forest Road. */
-const NUMBERED_FIRST = /^(?:forest|ranch)$/
-const isNumberedRoad = (words: readonly string[]): boolean => words.some(word => NUMBERED_ROAD.test(word)) || NUMBERED_FIRST.test(words.find(word => !(word in DIRECTIONS)) ?? '')
+const NUMBERED_FIRST = /^(?:national )?(?:forest|ranch) /
+const isNumberedRoad = (words: readonly string[]): boolean => words.some(word => NUMBERED_ROAD.test(word)) || NUMBERED_FIRST.test(words.filter(word => !(word in DIRECTIONS)).join(' '))
 
 const MEXICAN_KIND_TWICE = /^(?:(calle) c|(cerrada) cda|(prolongacion) prol|(circuito) cto)(?= .)/
 /** `otro ctra a chicoasen`, `calle po de las palmas`: a kind before the street's own, in the short forms names are kept in. */
