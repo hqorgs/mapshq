@@ -49,6 +49,26 @@ second (490915b9):
   that the index on disk may take. Without an engine and without an import it failed none of 23,997 requests.
 - **What is not known yet** is whether a few long halts cause them or the import all along. The benchmark records that now.
 
+## With the download written as it arrives, 2026-12-29
+
+The benchmark again before (run 20261229t050418z, 0b3989b3) and after the download was made to reach the disk steadily
+(run 20261229t070817z, 35a1a5aa; on main as f8923ee6), with the same machine type, releases and load. The second also has a
+few small changes to search that were made in between. Only the phases that failed something:
+
+| Phase | Run | Took | Requests | Failed | Degraded | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| publish | before | 43.2 min | 51,895 | 180 | 1,909 | 13.4 | 481.2 | 1,678.8 |
+| publish | after | 44.6 min | 53,569 | 20 | 1,098 | 11.8 | 311.2 | 619.3 |
+| rollback | before | 3.0 min | 3,568 | 0 | 5 | 8.3 | 162.1 | 563.3 |
+| rollback | after | 3.0 min | 3,551 | 2 | 12 | 9.0 | 180.5 | 558.5 |
+
+- **The download cost the most.** 149 of the 180 failures fell in the 464 seconds in which the release was fetched. Linux
+  kept it in memory and wrote 1.5 GB at a time, and searches that had to read waited. After the change none fell there.
+- **The import still fails some.** The disk is at its limit for much of it: the engine writes about 250 GB to load the release.
+- **Some searches fail again and again.** Six of the 20 had failed in the run before as well, at the same point of the load.
+  They come in clusters: a search that is a lot of work, and those that arrive just behind it.
+- **A rollback reads the whole release to check it**, at the disk's limit for nearly three minutes.
+
 ## The same two trial builds with reasons, 2026-12-29
 
 The benchmark of 28 December again (r7g.xlarge, 20 requests a second), now recording why a request failed:
