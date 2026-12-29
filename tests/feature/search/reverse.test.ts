@@ -133,6 +133,10 @@ describe('GET /v1/reverse (#140, #56)', () => {
         addresses: [
           { houseNumber: '10', latE6: fromDegrees(48.86061), lngE6: fromDegrees(2.33761), postcode: '75001', source: 'ban', placement: 'rooftop', street: 'Rue de Rivoli' },
           { houseNumber: '12', latE6: fromDegrees(48.86075), lngE6: fromDegrees(2.33795), postcode: '75001', source: 'ban', placement: 'parcel', street: 'Rue de Rivoli' },
+          // A building the register knows by its flats alone, and one it knows by itself too.
+          ...['1º Dto', '1º Esq'].map(unit => ({ houseNumber: '140', unit, latE6: fromDegrees(48.8574), lngE6: fromDegrees(2.3561), postcode: '75001', source: 'ban', placement: 'rooftop' as const, street: 'Rue de Rivoli' })),
+          { houseNumber: '142', latE6: fromDegrees(48.8574), lngE6: fromDegrees(2.3565), postcode: '75001', source: 'ban', placement: 'rooftop', street: 'Rue de Rivoli' },
+          { houseNumber: '142', unit: 'A', latE6: fromDegrees(48.8574), lngE6: fromDegrees(2.3565), postcode: '75001', source: 'ban', placement: 'rooftop', street: 'Rue de Rivoli' },
         ],
       },
       {
@@ -191,6 +195,17 @@ describe('GET /v1/reverse (#140, #56)', () => {
     // Second result is 12 Rue de Rivoli (~29 m away) with parcel -> interpolated confidence.
     expect(body.results[1]!.properties.house_number).toBe('12')
     expect(body.results[1]!.properties.confidence).toBe('interpolated')
+  })
+
+  it('answers a building without one of its flats, under an id that finds it again (#450)', async () => {
+    const { results } = await (await reverse({ lat: '48.8574', lng: '2.3561' })).json<Body>()
+    expect(results.map(r => r.properties.house_number)).toEqual(['140', '142'])
+    expect(results.map(r => r.id)).toEqual(['mhq:address:6871826377820123061:140', 'mhq:address:6871826377820123061:142'])
+    expect(results[0]!.text).toBe('140 Rue de Rivoli, 75001 Paris')
+    expect(results.map(r => r.properties.unit ?? null)).toEqual([null, null])
+    const again = await http.get(`/v1/retrieve/${encodeURIComponent(results[0]!.id!)}`, { headers: auth })
+    expect(again.status).toBe(200)
+    expect(await again.text()).toContain('"house_number":"140"')
   })
 
   it('resolves an address across a zoom-16 tile boundary', async () => {

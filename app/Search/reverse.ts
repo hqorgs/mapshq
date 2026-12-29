@@ -5,7 +5,8 @@
  * 1. Nearest address points within `radiusMeters` (default 75 m) from the
  *    Tier 2 zoom-16 quadkey `cell` table (`AddressStore.lookupReverseCells`),
  *    resolved against Tier 1 street documents by id. Typesense is not searched
- *    by geo sort for addresses.
+ *    by geo sort for addresses. A house is answered without a flat, which no point can tell: a register
+ *    that lists only a building's flats gives the first of them here (#450).
  * 2. Nearest street within `max(radiusMeters, streetFallbackMeters)` when no
  *    address point is inside the radius (or when `types` omits `address`): by
  *    its nearest address in the same cells, or its own points where it has no
@@ -145,10 +146,8 @@ export async function reverse(
             kind: 'address',
             id: doc.id,
             number: hit.houseNumber,
-            ...(hit.unit ? { unit: hit.unit } : {}),
           }),
           houseNumber: hit.houseNumber,
-          unit: hit.unit,
           postcode: hit.postcode,
           location: { lat: toDegrees(hit.latE6), lng: toDegrees(hit.lngE6) },
           confidence,
