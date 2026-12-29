@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { path } from '@stacksjs/path'
+import { failureReason } from '../../Search/loadtest'
 import { collectionName } from '../../Search/TypesenseStreetIndex'
 import { BENCH_API_KEY, LocalTypesense } from './localTypesense'
 
@@ -110,8 +111,8 @@ export class LocalSwapStage implements SwapStage {
     if (query.countries)
       url.searchParams.set('countries', query.countries.join(','))
     const res = await fetch(url, { headers: { 'X-MapsHQ-Key': this.options.key }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
-    await res.arrayBuffer()
-    return { status: res.status, release: res.headers.get('x-mapshq-release'), degraded: res.headers.get('x-mapshq-degraded') === '1' }
+    const body = await res.text()
+    return { status: res.status, release: res.headers.get('x-mapshq-release'), degraded: res.headers.get('x-mapshq-degraded') === '1', ...(res.ok ? {} : { reason: `${res.status} ${failureReason(body)}` }) }
   }
 
   readonly publish = async (release: string): Promise<void> => {

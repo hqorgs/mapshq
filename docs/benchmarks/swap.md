@@ -29,6 +29,28 @@ throughout, every prefix of the golden queries:
   7.5 GB soft limit, but the rest of it was page cache, given back with 0.4 s of waiting in all.
 - **The switch took 0.3 to 1.3 s.** The rest of a rollback is checking the files and asking the canary.
 
+## Benchmark on two trial builds, 2026-12-28
+
+`bench:swap` on a rented r7g.xlarge (4 vCPUs, 32 GiB) that ran the engine, the API, the publish and the
+load, at 20 requests a second. Both releases are trial builds of all 38 countries, none of them published,
+and carry an index on disk that can answer when the engine has no room (ca04373):
+
+| Phase | Took | Requests | Failed | Degraded | From 2026-12-16.16 | From 2026-12-16.17 | p50 (ms) | p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| before | 2.0 min | 2,401 | 1 | 27 | 2,400 | 0 | 8 | 199 |
+| publish | 43.4 min | 52,050 | 259 | 1,848 | 51,778 | 13 | 14 | 466 |
+| published | 2.0 min | 2,400 | 0 | 1 | 0 | 2,400 | 8 | 187 |
+| rollback | 3.0 min | 3,567 | 0 | 4 | 12 | 3,555 | 8 | 155 |
+| rolled back | 2.0 min | 2,400 | 2 | 12 | 2,398 | 0 | 7 | 157 |
+| engine killed | 17.8 min | 21,379 | 0 | 20,529 | 21,379 | 0 | 6 | 35 |
+| engine back | 2.0 min | 2,400 | 0 | 3 | 2,400 | 0 | 7 | 182 |
+
+- **0.5% of the requests failed during the publish**, against 10% three days earlier with releases that had
+  no such index. All were refused with 503. The report did not say why; since then it does.
+- **Rolling back failed no request, and neither did a killed engine.** The index on disk answered for 17.8 minutes.
+- **No answer came from the wrong release**, and the two never answered side by side.
+- **It does not pass yet:** a refresh has to complete with no failed request (#41).
+
 ## Benchmark on two full releases, 2026-12-25
 
 `bench:swap` on a rented r7g.xlarge (4 vCPUs, 32 GiB) that ran the engine, the API, the publish and the

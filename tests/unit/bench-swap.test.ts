@@ -59,6 +59,17 @@ describe('refresh under load (#41)', () => {
     expect(lost.reasons[0]).toMatch(/requests failed \(no answer\)$/)
   })
 
+  it('says why requests failed, after how long, and for which searches (#41)', () => {
+    const steps = [{ phase: 'publish' as const, startedAt: 0, endedAt: 120_000 }]
+    const request = (over: object) => ({ phase: 'publish' as const, q: 'main st', sentAt: 1_000, ms: 1_500, status: 503, release: null, degraded: false, reason: '503 unavailable: Search did not answer in time', ...over })
+    const requests = [request({}), request({ sentAt: 90_000, ms: 1_510 }), request({ q: 'via roma', ms: 1_520 }), request({ status: 0, reason: 'no answer (TimeoutError)' }), request({ status: 200, reason: undefined, release: 'a' })]
+    const run = { from: 'a', to: 'b', rps: 20, requests, steps }
+    const report = formatSwapMarkdown(run, judgeSwap(run))
+    expect(report).toContain('| publish | 503 unavailable: Search did not answer in time | 3 | 1510 | 1 | `main st` 2, `via roma` 1 |')
+    expect(report).toContain('| publish | no answer (TimeoutError) | 1 | 1500 | 0 | `main st` 1 |')
+    expect(formatSwapMarkdown({ ...run, requests: requests.slice(-1) }, judgeSwap(run))).not.toContain('Failed in')
+  })
+
   it('fails when the old release still answers after the switch, or the answer names none', async () => {
     const stuck = judgeSwap(await swap({ publish: () => Bun.sleep(20) }))
     expect(stuck.reasons.some(r => /^published: \d+ requests were answered from a, not b$/.test(r))).toBe(true)
