@@ -57,6 +57,7 @@ import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
 import { HELD_OUT } from './bench/recall'
 import { profileFor } from '../Search/profiles'
+import { canadianLineSql } from './CanadianLines'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { bareStreetKey, looseAmericanKey, looseStreetKey } from './LooseStreets'
@@ -67,7 +68,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { usStreetMatcher } from './TigerRanges'
 
 /** Bump when the output changes for the same input. */
-export const BUSINESS_HOUSES_VERSION = 7
+export const BUSINESS_HOUSES_VERSION = 8
 
 /** How far a business may lie from a house of its street, and from a register's house that speaks for the number. */
 export const HOUSE_STREET_M = 300
@@ -154,30 +155,6 @@ const NUMBER_LAST = String.raw`(?i)^([^,;]*?[^\d,;\s])[\s,]+(?:nr\.? ?|n[.\x{b0}
 /** What follows the street in North America: `Main St Ste 400`, `5th Ave # 12`. */
 const UNIT_AFTER = String.raw`(?i)[ ](?:#|(?:ste|suite|unit|apt|fl|floor|rm|room|bldg|building|lot|spc|space|trlr)\b|(?:office|pmb|un|bureau|bur) ?#?\d).*$`
 
-/** A street called by its number: `10 Street`, `17 Ave SW`, `103a St`, `100th Avenue NW`. */
-const NUMBERED_STREET = String.raw`\d{1,3} ?[a-z]?(?:st|nd|rd|th|e)? (?:street|st|avenue|ave|av)\b\.?(?:$| ?[,;#(].*| (?:[ns]\.?[ew]?|[ew]|north|south|east|west|northeast|northwest|southeast|southwest|unit|suite|ste|bldg)\b.*| \d.*)`
-/** `618 - 10 Street`: house and numbered street. */
-const HOUSE_DASH_STREET = String.raw`(?i)^(\d{1,6}[a-z]?) ?[-\x{2013}] ?(${NUMBERED_STREET})$`
-/** `400 - Bayfield St`: house and street. */
-const HOUSE_DASH_NAME = String.raw`(?i)^(\d{1,6}[a-z]?) ?[-\x{2013}] ?(\p{L}{2}.*)$`
-/** `201-391 av Brochu`, `208-8128 128 St`: two numbers and the street. */
-const TWO_NUMBERS = String.raw`(?i)^(\d{1,6})[a-z]? ?[-\x{2013}] ?(\d{1,6})([a-z]? (?:\p{L}.*|${NUMBERED_STREET}))$`
-
-/**
- * A Canadian line with its house number first. Of two numbers with a dash the
- * second is the house and the first the unit, as Canada Post writes them: near
- * 27,240 such businesses the register has the second 21,365 times and the first
- * 5,821 (#426). Houses next to each other stay a range (`5-7 rue X`).
- */
-const canadianLine = (line: string): string => {
-  const part = (pattern: string, group: number): string => `regexp_extract(${line}, ${quoteSql(pattern)}, ${group})`
-  const [first, second] = [1, 2].map(group => `TRY_CAST(${part(TWO_NUMBERS, group)} AS INT)`)
-  return `CASE WHEN regexp_matches(${line}, ${quoteSql(HOUSE_DASH_STREET)}) THEN ${part(HOUSE_DASH_STREET, 1)} || ' ' || ${part(HOUSE_DASH_STREET, 2)}
-        WHEN regexp_matches(${line}, ${quoteSql(HOUSE_DASH_NAME)}) THEN ${part(HOUSE_DASH_NAME, 1)} || ' ' || ${part(HOUSE_DASH_NAME, 2)}
-        WHEN ${second} IS NOT NULL AND ${second} - ${first} NOT IN (2, 4) THEN ${part(TWO_NUMBERS, 2)} || ${part(TWO_NUMBERS, 3)}
-        ELSE ${line} END`
-}
-
 /**
  * Writes the number, street and point of every business of `country` with both.
  * Closed ones too, whatever Overture's confidence in them: a house outlives its
@@ -192,7 +169,7 @@ export function stageBusinessesSql(input: { places: string, country: string, out
   FROM (
     SELECT regexp_extract(line, ${quoteSql(first ? NUMBER_FIRST : NUMBER_LAST)}, ${first ? `['number', 'street']` : `['street', 'number']`}) AS part, lat, lon
     FROM (
-      SELECT ${country === 'CA' ? canadianLine('line') : 'line'} AS line, lat, lon FROM (SELECT trim(regexp_replace(regexp_replace(addresses[1].freeform, '\\s+', ' ', 'g'), '(?i)[ ,]+r/c\\b.*$', '')) AS line, round((bbox.ymin + bbox.ymax) / 2, 6)::DOUBLE AS lat, round((bbox.xmin + bbox.xmax) / 2, 6)::DOUBLE AS lon
+      SELECT ${country === 'CA' ? canadianLineSql('line') : 'line'} AS line, lat, lon FROM (SELECT trim(regexp_replace(regexp_replace(addresses[1].freeform, '\\s+', ' ', 'g'), '(?i)[ ,]+r/c\\b.*$', '')) AS line, round((bbox.ymin + bbox.ymax) / 2, 6)::DOUBLE AS lat, round((bbox.xmin + bbox.xmax) / 2, 6)::DOUBLE AS lon
       FROM read_parquet(${quoteSql(input.places)}, hive_partitioning = 0)
       WHERE ${boundsFilter([country])}
         AND upper(addresses[1].country) = ${quoteSql(country)}

@@ -73,8 +73,8 @@ describe('business addresses as house numbers (#322)', () => {
   })
 
   it('tells a unit, a range and a numbered street behind a dash in Canada (#426)', async () => {
-    expect(await parsed('CA', ['618 - 10 Street', '17115 - 100th Avenue NW', '1202-17 Ave SW', '910-103a St SW', '5047 – 11 ST SE', '11100 - 51 Ave 601', '400 - Bayfield St'], { lat: 51, lon: -114 }))
-      .toEqual(['618 | 10 Street', '17115 | 100th Avenue NW', '1202 | 17 Ave SW', '910 | 103a St SW', '5047 | 11 ST SE', '11100 | 51 Ave 601', '400 | Bayfield St'])
+    expect(await parsed('CA', ['618 - 10 Street', '17115 - 100th Avenue NW', '1202-17 Ave SW', '910-103a St SW', '5047 \u2013 11 ST SE', '11100 - 51 Ave 601', '400 - Bayfield St', '618 - 10e Rue Ouest', '120 - 1re Avenue Est', '618 - 10 Rd', '200 - 4th Dr SW'], { lat: 51, lon: -114 }))
+      .toEqual(['618 | 10 Street', '17115 | 100th Avenue NW', '1202 | 17 Ave SW', '910 | 103a St SW', '5047 | 11 ST SE', '11100 | 51 Ave 601', '400 | Bayfield St', '618 | 10e Rue Ouest', '120 | 1re Avenue Est', '618 | 10 Rd', '200 | 4th Dr SW'])
     expect(await parsed('CA', ['201-391 av Brochu', '300-330 St. Mary Avenue', '2005-928 Richards St', '101A - 2000 Credit Valley Road', '208-8128 128 St', '10-12B King St', '5-7 rue Principale', '12 Main St'], { lat: 49, lon: -97 }))
       .toEqual(['391 | av Brochu', '330 | St. Mary Avenue', '928 | Richards St', '2000 | Credit Valley Road', '8128 | 128 St', '10 | King St', '5 | rue Principale', '12 | Main St'])
     expect(await parsed('US', ['300-330 Main St'], { lat: 40.7, lon: -74 })).toEqual(['300 | Main St'])
