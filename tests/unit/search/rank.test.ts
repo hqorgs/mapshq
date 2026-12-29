@@ -466,6 +466,26 @@ describe('a street named without its type (#247)', () => {
     expect(typeLeftOut(['main', 'boston'], 'north main st', 'US')).toBe(false)
   })
 
+  it('puts a street whose name is all that was typed before one in a town that begins so', () => {
+    const at = (id: string, textScore: number, name: string, town: string, country: string, importance: number, other: string[] = []) =>
+      hit(id, textScore, { name, name_alt: other, country, locality: [town], display: { street: id, locality: town }, importance })
+    const first = (queryText: string, hits: StreetHit[], number?: string) =>
+      rank(hits.map(h => number ? { hit: h, resolution: res('exact') } : { hit: h }), { limit: 5, hasNumber: !!number, number, hasProximity: false, queryText })[0]!.hit.document.display.street
+    const clichy = at('in paris', 0.7, 'rue de clichy', 'paris', 'FR', 700_000)
+    const paris = at('in clichy', 1, 'rue de paris', 'clichy', 'FR', 600_000)
+    expect(first('rue de clich', [paris, clichy])).toBe('in paris')
+    expect(first('25 rue de clich', [paris, clichy], '25')).toBe('in paris')
+    const street = at('street', 0.7, 'oxford st', 'birmingham', 'GB', 500_000, ['oxford street'])
+    const avenue = at('avenue', 1, 'oxford ave', 'st albans', 'GB', 400_000, ['oxford avenue'])
+    for (const typed of ['oxford st', 'oxford stre', 'oxford street'])
+      expect(first(typed, [avenue, street])).toBe('street')
+    // The town is typed out, so it is the town that is meant.
+    expect(first('rue de paris clich', [paris, clichy])).toBe('in clichy')
+    // A longer name gains nothing: this is all of the shorter one.
+    const longer = at('longer', 0.7, 'rue de clichy nord', 'lille', 'FR', 900_000)
+    expect(first('rue de clichy', [longer, clichy])).toBe('in paris')
+  })
+
   it('takes no name for one being typed when its other words were typed before', () => {
     const road = (name: string, town: string) => ({ name: `${name} mnt`, name_alt: [`${name} maantee`], country: 'EE', kind: 'street' as const, locality: [town] })
     for (const text of ['parnu maante tallinn', 'parnu maantee tallinn', 'parnu mnt tallinn', '43a parnu maante tallinn']) {

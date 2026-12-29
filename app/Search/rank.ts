@@ -558,6 +558,28 @@ function isWholeName(words: readonly string[], names: readonly string[], doc: { 
 }
 
 /**
+ * Whether all of the query is a street's name, its last word still begun or not:
+ * `rue de clich` is Rue de Clichy in Paris before Rue de Paris in Clichy, and
+ * `oxford stre` Oxford Street before Oxford Avenue in St Albans. More than one
+ * word, since one may as well begin a town.
+ */
+function beginsName(addressed: readonly string[], doc: StreetHit['document']): boolean {
+  if (addressed.length < 2)
+    return false
+  const last = addressed.at(-1)!
+  const mayGoOn = last.length >= MIN_BEGUN && !/\d/.test(last)
+  const indexed = indexSpelling(addressed, doc.country)
+  // Not one that goes on after a whole word: `oxford street` is no more Oxford Street North than before.
+  return allNames(doc).some(name => [addressed, indexed].some((typed) => {
+    const text = typed.join(' ')
+    return name === text || (mayGoOn && name.startsWith(text) && name[text.length] !== ' ')
+  }))
+}
+
+/** Fewer letters begin too many names, and may be a region (`via roma mi`). */
+const MIN_BEGUN = 4
+
+/**
  * Whether a street's name, its towns and its region are all the query says,
  * its house number aside. Only then has the engine nothing to add: of `main st
  * springfield il` the street in Massachusetts lacks a word.
@@ -1050,10 +1072,11 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     else if (bucket > maxBucket) bucket = maxBucket
     const isPlace = doc.kind !== 'street'
     const beforeRegion = isPlace && isTop(doc)
-    const agrees = hasQuery ? agreementOf(wordsFor(c.hypothesis), doc) : 0
+    const begun = !isPlace && hasQuery && beginsName(addressed, doc)
+    const agrees = hasQuery ? Math.max(agreementOf(wordsFor(c.hypothesis), doc), begun ? WHOLE_NAME : 0) : 0
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
-    if (isPlace ? isAllOfPlace(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+    if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(c.hit) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
@@ -1107,8 +1130,9 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       else if (bucket > maxBucket) bucket = maxBucket
       const isPlace = doc.kind !== 'street'
       const beforeRegion = isPlace && isTop(doc)
-      const agrees = hasQuery ? agreementOf(wordsFor(entry.hypothesis), doc) : 0
-      if (isPlace ? isAllOfPlace(doc) : agrees >= 1 && isAllTyped(addressed, doc, hasNumber)) bucket = maxBucket
+      const begun = !isPlace && hasQuery && beginsName(addressed, doc)
+      const agrees = hasQuery ? Math.max(agreementOf(wordsFor(entry.hypothesis), doc), begun ? WHOLE_NAME : 0) : 0
+      if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(entry.hit) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)
