@@ -1399,24 +1399,32 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
 
     // The engine gives the most important first, so where more streets around the point have the name than a page holds,
-    // those of the small towns next to it are not on it: `Marktplatz 6` beside Münsingen listed Ulm (#452). Once the
-    // name is typed out, those next to the point are read as well, and the nearest of them join.
+    // those of the small towns next to it are not on it: `Marktplatz 6` beside Münsingen listed Ulm (#452). So the names
+    // next to the point are read as well, and the nearest of them join. While the last word is being typed (as in
+    // `21 rue gambetta`, whole or not) only where they are few: every page costs the engine as much as the first.
+    const size = this.settings.maxPerPage
     const cut = plan.flatMap((entry) => {
       const { p, indices, hinted } = entry
       const near = indices[0]!
       const read = results[near]
       const total = totalHits(read)
-      if (indices.length < 2 || hinted || p.h.prefix !== false || !p.h.proximity || !read || read.error || total <= (read.hits?.length ?? 0)) return []
-      const filter = String(searches[near]!.filter_by).replace(/cell:=\[[^\]]*\]/, `cell:=[${cellsBeside(p.h.proximity).join(',')}]`)
-      return [{ entry, near, read, point: p.h.proximity, search: { ...searches[near]!, filter_by: filter, limit: Math.min(total, this.settings.maxPerPage * MAX_QUICK_PAGES) } }]
+      if (indices.length < 2 || hinted || !p.h.proximity || !read || read.error || total <= (read.hits?.length ?? 0)) return []
+      if (p.h.prefix !== false && total > size * MAX_QUICK_PAGES) return []
+      const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.searchParams({ ...p.engine.h, fields: nameFields(p.h), typos: false, dropTokens: false }, p.engine.tokens)
+      if (!query_by) return []
+      const filter_by = String(searches[near]!.filter_by).replace(/cell:=\[[^\]]*\]/, `cell:=[${cellsBeside(p.h.proximity).join(',')}]`)
+      return [{ entry, near, read, point: p.h.proximity, search: { ...searches[near]!, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold, filter_by, limit: size } }]
     })
     if (cut.length) {
       try {
-        const beside = await this.guarded('search', signal => this.askPages(cut.map(({ search }) => search), signal, options), options.signal)
+        const pagesOf = (asked: SearchEngineMultiSearchQuery[]) => this.guarded('search', signal => this.askPages(asked, signal, options), options.signal)
+        const beside = (await pagesOf(cut.map(({ search }) => search))).results.map(page => [page])
+        const rest = cut.flatMap(({ search }, n) => Array.from({ length: Math.min(MAX_QUICK_PAGES, Math.ceil(totalHits(beside[n]![0]) / size)) - 1 }, (_, page) => ({ n, search: { ...search, offset: (page + 1) * size } })))
+        if (rest.length) (await pagesOf(rest.map(({ search }) => search))).results.forEach((page, i) => beside[rest[i]!.n]!.push(page))
         cut.forEach(({ entry, near, read, point }, n) => {
           const known = new Set((read.hits as Array<Record<string, any>>).map(hit => hit.id))
           const { kinds, countries } = entry.p.h
-          const nearest = ((beside.results[n]?.hits ?? []) as Array<Record<string, any>>)
+          const nearest = beside[n]!.flatMap(page => (page?.hits ?? []) as Array<Record<string, any>>)
             .filter(hit => !known.has(hit.id) && (!kinds?.length || kinds.includes(hit.kind)) && (!countries?.length || countries.includes(hit.country)))
             .map(hit => ({ hit, meters: haversineMeters(point, fromEngine(hit).location) }))
             .sort((a, b) => a.meters - b.meters)

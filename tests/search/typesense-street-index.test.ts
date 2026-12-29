@@ -147,6 +147,8 @@ if (reachable) {
         // More of them in the next cell than are ever read, and the one next door the least important of all.
         ...Array.from({ length: 300 }, (_, n) => doc(`far-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 })),
         doc('next', 1, { lat: 48.33, lng: 9.25 }),
+        ...Array.from({ length: 60 }, (_, n) => ({ ...doc(`lane-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 }), name: 'kirchgasse' })),
+        { ...doc('lane-next', 1, { lat: 48.33, lng: 9.25 }), name: 'kirchgasse' },
       ])
       await adapter.activate('nearest-cut')
       for (const countries of [undefined, ['DE']]) {
@@ -156,6 +158,11 @@ if (reachable) {
         expect(typed!.some(hit => hit.document.id === 'far-299')).toBe(true)
         expect(new Set(typed!.map(hit => hit.document.id)).size).toBe(typed!.length)
       }
+      // `6 marktplatz`: the last word may go on, and 301 around the point are too many to read at every key. `6 kirchgasse` has few.
+      const [half] = await adapter.search([{ text: 'marktplatz', proximity: point }])
+      expect(half!.some(hit => hit.document.id === 'next')).toBe(false)
+      const [few] = await adapter.search([{ text: 'kirchgasse', proximity: point }])
+      expect(few![0]!.document.id).toBe('lane-next')
       await adapter.drop('nearest-cut').catch(() => {})
     })
 
