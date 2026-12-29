@@ -45,6 +45,7 @@ import { foldText } from './normalize'
 import { profileFor } from './profiles'
 import { linkWordsOf, tellingTownName } from './profiles/languages'
 import { numberOnStreet } from './Query/classify'
+import { asRead } from './Query/closingRegion'
 import { buildHypotheses, withoutPostcode, withRegionCode } from './Query/hypotheses'
 import { isOnlyHouse, isVillage, namedHouses, villageHouses, villagesTyped } from './Query/namedHouse'
 import { NO_NUMBER } from './Query/numberParts'
@@ -978,6 +979,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     limit: config.candidatesPerHypothesis,
   }
   const hypotheses = buildHypotheses(tokenize(q), context)
+  // The query's words, with the region that closes it as it is searched: `milano` for `Milano (MI)`.
+  const typedText = asRead(foldText(q), hypotheses[0]?.closing)
   const wantsAddress = !params.types || params.types.includes('address')
   // Searched along with them, and an answer only where the village has a house of that name (#293).
   const houses = wantsAddress ? namedHouses(request.q, hypotheses[0], context) : []
@@ -1003,7 +1006,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   })
   const searches = hypotheses.map(toSearch)
   /** The town typed beside a postcode the index does not have: `80331 münchen` (#288). */
-  const townOfPostcode = !units.length && hypotheses[0]?.postcode && !hypotheses[0].houseNumber ? besidePostcode(foldText(q), hypotheses[0].postcode) : undefined
+  const townOfPostcode = !units.length && hypotheses[0]?.postcode && !hypotheses[0].houseNumber ? besidePostcode(typedText, hypotheses[0].postcode) : undefined
 
   // 2. Tier 1, within what is left of the deadline (falling back to on-disk prefix index in degraded mode, #9).
   const remaining = (): number => Math.max(1, config.deadlineMs - (now() - start))
@@ -1211,8 +1214,8 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     const asked = searches.flatMap((search, i) => {
       const hits = hitLists[i] ?? []
       const typed: Array<{ town: string, region?: string, text?: string, misspelt?: boolean, ofStreets?: true } | undefined> = [
-        ...townsBeforeRegion(hypotheses[i]!, search, hits, deps.towns), townNamed(townOfPostcode && i === 0 ? townOfPostcode : foldText(q), hypotheses[i]!, hits, i === 0 && !!townOfPostcode),
-        ...townsOfStreets(foldText(q), hypotheses[i]!, search, hits, deps.towns).map(town => ({ town, ofStreets: true as const })),
+        ...townsBeforeRegion(hypotheses[i]!, search, hits, deps.towns), townNamed(townOfPostcode && i === 0 ? townOfPostcode : typedText, hypotheses[i]!, hits, i === 0 && !!townOfPostcode),
+        ...townsOfStreets(typedText, hypotheses[i]!, search, hits, deps.towns).map(town => ({ town, ofStreets: true as const })),
       ]
       return typed.flatMap(name => name ? [{ i, ...name, search: { ...search, text: name.text ?? name.town, fields: ['name' as const, 'name_alt' as const], kinds: ['place' as const], prefix: false, ...(name.misspelt ? {} : { typos: false }), dropTokens: false } }] : [])
     })
@@ -1221,7 +1224,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
         const more = await searchTier1(deps, asked.map(a => a.search), { signal, cutoffMs: remaining(), ...explain })
         asked.forEach(({ i, town, region, misspelt, ofStreets }, n) => {
           // By its exact name, or as the query means it with a letter wrong in the town or its region.
-          const named = more.hitLists[n]!.filter(({ document }) => ((ofStreets || region !== undefined) && meansTown(foldText(q), document))
+          const named = more.hitLists[n]!.filter(({ document }) => ((ofStreets || region !== undefined) && meansTown(typedText, document))
             || (!ofStreets && !misspelt && (isCalled(town, document) || goesBy(town, document)) && (region === undefined || !!document.region?.some(name => name.startsWith(region)))))
             // Every word typed is in it, also where the first search had it without its region.
             .map(hit => ({ ...hit, textScore: 1 }))
@@ -1239,7 +1242,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   }
   const { towns } = deps
   if (towns)
-    hitLists = hitLists.map((list, i) => [...list, ...townsTyped(foldText(q), hypotheses[i]!, searches[i]!, list, towns)])
+    hitLists = hitLists.map((list, i) => [...list, ...townsTyped(typedText, hypotheses[i]!, searches[i]!, list, towns)])
   // `hlavná 149 tešedíkovo`: no street of the village is found, for its houses are numbered through (#403).
   const inVillage = wantsAddress && !tier1Result.degraded && !settled && !hitLists.some((list, i) => list.some(hit => hit.document.kind === 'street' && isWhereTyped(hit, addressWords(hypotheses[i]!, searches[i]!), false)))
     ? villageHouses(addressWords(hypotheses[0]!, searches[0]!), hypotheses[0]!)
@@ -1268,7 +1271,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   // look up: the engine's own order cuts its text match into bands by rank, so
   // a street matching every word (1600 Pennsylvania Ave NW, Washington) could
   // sit below the first `probeStreets` and never have its number found.
-  const queryText = foldText(q)
+  const queryText = typedText
   // Streets found by another spelling agree with that one: Florence's Via Roma with `via roma firenze` (#431).
   const otherTexts = hypotheses.map(h => isOnlyHouse(h) ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined)
   const probeOrder = (hits: readonly StreetHit[], hypothesis: number): StreetHit[] =>

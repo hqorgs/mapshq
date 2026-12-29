@@ -886,6 +886,10 @@ describe('suggest pipeline (#53)', () => {
       doc('9151', 'place', 'US', 'York', 'York', [39.96, -76.73], ['pennsylvania'], 640_000), doc('9152', 'street', 'US', 'York Park Street', 'York', [34.99, -81.24], ['south carolina'], 700_000),
       doc('9153', 'place', 'US', 'Hartford', 'Hartford', [41.76, -72.68], ['connecticut'], 760_000), doc('9154', 'street', 'US', 'Hartford Ct', 'Dover', [39.16, -75.52], ['delaware'], 700_000),
       doc('9155', 'place', 'US', 'Salem', 'Salem', [41.49, -72.27], ['connecticut'], 430_000), doc('9156', 'street', 'US', 'Salem Ct', 'Dover', [39.17, -75.53], ['delaware'], 700_000),
+      // The province's code is no beginning of Milanese, and D.C. no street (#455).
+      doc('9161', 'place', 'IT', 'Milano', 'Milano', [45.46, 9.19], ['lombardia'], 960_000), doc('9162', 'street', 'IT', 'Viale Milano', 'San Giuliano Milanese', [45.4, 9.28], ['lombardia'], 700_000),
+      doc('9163', 'street', 'IT', 'Via Dante', 'Milano', [45.467, 9.184], ['lombardia'], 600_000), doc('9164', 'street', 'IT', 'Via Dante Alighieri', 'San Giuliano Milanese', [45.39, 9.29], ['lombardia'], 700_000),
+      doc('9165', 'place', 'US', 'Washington', 'Washington', [38.9, -77.04], ['dc', 'district of columbia'], 970_000), doc('9166', 'street', 'US', 'D Street Southeast', 'Washington', [38.88, -76.99], ['dc'], 700_000),
       // A part of a town with the name of its street.
       doc('9110', 'place', 'GB', 'Piccadilly', 'Piccadilly', [51.51, -0.14]), doc('9111', 'street', 'GB', 'Piccadilly', 'London', [51.51, -0.14]),
     ]
@@ -898,7 +902,7 @@ describe('suggest pipeline (#53)', () => {
     const find = async (q: string, country: string, proximity?: { lat: number, lng: number }) => (await suggest({ q, params: params({ countries: [country], ...(proximity ? { proximity } : {}) }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const [q, country, id] of [
       ['fgura', 'MT', '9121'], ['żabbar', 'MT', '9123'], ['clichy', 'FR', '9125'],
-      ['lodi', 'IT', '9131'], ['new york', 'US', '9141'], ['New York, NY', 'US', '9141'], ['york pa', 'US', '9151'], ['York, PA', 'US', '9151'], ['hartford ct', 'US', '9153'], ['new york new york', 'US', '9141'], ['carson', 'US', '9145'],
+      ['lodi', 'IT', '9131'], ['new york', 'US', '9141'], ['New York, NY', 'US', '9141'], ['york pa', 'US', '9151'], ['York, PA', 'US', '9151'], ['hartford ct', 'US', '9153'], ['milano mi', 'IT', '9161'], ['Milano (MI)', 'IT', '9161'], ['washington d.c.', 'US', '9165'], ['new york new york', 'US', '9141'], ['carson', 'US', '9145'],
       ['gudja', 'MT', '9101'], ['gudjq', 'MT', '9101'], ['san ġil', 'MT', '9103'], ['san ġiljn', 'MT', '9103'],
       ['murça vila re', 'PT', '9104'], ['murça vila real', 'PT', '9104'], ['murçm vila real', 'PT', '9104'], ['murça vila rela', 'PT', '9104'],
     ] as const)
@@ -910,6 +914,7 @@ describe('suggest pipeline (#53)', () => {
     expect((await find('cavour', 'IT'))[0]).toBe('mhq:street:9134')
     expect((await find('new york avenue brooklyn', 'US'))[0]).toBe('mhq:street:9143')
     expect((await find('salem ct', 'US'))[0]).toBe('mhq:street:9156')
+    expect((await find('Via Dante, 20123 Milano MI', 'IT'))[0]).toBe('mhq:street:9163')
     expect((await find('vinohrady', 'CZ'))[0]).toBe('mhq:street:9136')
     expect((await find('lodi', 'IT', { lat: 45.44, lng: 9.2 }))[0]).toBe('mhq:street:9132')
     expect((await find('triq il-gudja', 'MT'))[0]).toBe('mhq:street:9102')
