@@ -152,7 +152,7 @@ const UNIT_COLUMN = `CASE ${UNITS.map(([label, state]) => `WHEN unit IS NULL AND
 const NUMBER = `CASE WHEN number LIKE '% -%' THEN regexp_replace(number, '^(\\d+) -([A-Z]|\\d/\\d)$', '\\1 \\2') ELSE number END AS number`
 
 /** What stands in a town's column for an address outside of any, or for a town the register knows by a code. */
-const NO_TOWN = '^(unknown|none|n/?a|usa?|county( [ns]?[ew]?)?|rural|no town|out of area|<?null>?|(un?i*)?incorporated|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{1,4}|\\d{6,}|pl|ok|pg|tx|altu|atl|avl|pra|rgc|wilm|wmat)$'
+const NO_TOWN = '^(unknown|none|n/?a|usa?|county( [ns]?[ew]?)?|rural|no town|out of area|<?null>?|(un?i*)?incorporated|uninc\\w*( \\w+)?|unorgani[sz]ed( territory.*)?|district \\d+|\\d{3}xx|\\d{1,4}|\\d{6,}|pl|ok|pg|tx|altu|atl|avl|pra|rgc|wilm|wmat)$'
 
 const COUNTY = '\\S (county|co|cnty|cnt|parish)\\.?$'
 
@@ -175,7 +175,7 @@ function town(col: 'locality' | 'postal_city'): string {
     ['(\\S) (?:CO|CNTY|CNT)$', '\\1 COUNTY'],
     ['(\\S) (?:Co|Cnty|Cnt)$', '\\1 County'],
     ['(\\p{L})( \\d{5}|,)$', '\\1'],
-    ['(\\S) (?:CDP|AREA|UNINCORPORATED|Unincorporated|BORO|Boro)$', '\\1'],
+    ['(\\S) (?:CDP|AREA|UNINCORPORATED|Unincorporated|BORO|Boro|RURAL|Rural)$', '\\1'],
     // `Vail Area`, but not Alaska's `Chugach Census Area`.
     ['([^sS]|[^uU][sS]) Area$', '\\1'],
     ['^(?:OFALLON|Ofallon|O Fallon|O FALLON)$', 'O\'\'FALLON'],
@@ -184,7 +184,7 @@ function town(col: 'locality' | 'postal_city'): string {
   ]
   const cleaned = steps.reduce((sql, [pattern, replacement]) => `regexp_replace(${sql}, '${pattern}', '${replacement}')`, `CASE WHEN ${endsWithState(col)} THEN rtrim(left(trim(${col}), -3), ',. ') WHEN regexp_matches(${col}, '^Mc\\p{Ll}{3}') THEN upper(${col}) ELSE trim(${col}) END`)
   // A row's own state alone is no town: `IN`, Indiana.
-  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') OR (length(region) = 2 AND upper(trim(${col})) = upper(region)) THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt|cdp|area|unincorporated|boro)$|^mc\\p{L}{3}|^o ?fallon$', 'i') OR (${endsWithState(col)}) THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
+  return `CASE WHEN regexp_matches(trim(${col}), '${none}', 'i') OR (length(region) = 2 AND upper(trim(${col})) = upper(region)) THEN NULL WHEN regexp_matches(${col}, '[\\d(,*]|^Unincorporated .+ County$|^City and Borough of | (co|cnty|cnt|cdp|area|rural|unincorporated|boro)$|^mc\\p{L}{3}|^o ?fallon$', 'i') OR (${endsWithState(col)}) THEN nullif(${cleaned}, '') ELSE ${col} END AS ${col}`
 }
 
 /** The columns of a staged row to replace, for `SELECT * REPLACE (…)`; empty for every other country. */

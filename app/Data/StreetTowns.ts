@@ -84,7 +84,10 @@ export interface StreetTown extends LatLng {
 }
 
 /** What a register writes in place of a town, folded. */
-const NO_TOWN = /^(?:county|co|md|rm|municipal district|regional municipality|district) |(?: |^)(?:county|counties|parish|regional district|unorgani[sz]ed|unincorporated|incorporated|unknown|kommun)$|^(?:un)?incorporated |^unorgani[sz]ed |^centro$|^[\d ]+$/
+const NO_TOWN = /^(?:county|co|md|rm|municipal district|regional municipality|district) |(?: |^)(?:county|counties|parish|regional district|unorgani[sz]ed|unincorporated|incorporated|unknown|kommun)$|^(?:un)?incorporated |^unorgani[sz]ed |^centro$|^[\d ]+$| area \d+$| county (?:island|park)$/
+
+/** Half a name, or a register's own code. Where a town is really called so, the list of places has it: North in South Carolina. */
+const NORTH_AMERICAN_NO_TOWN = /^(?:north|south|east|west|fort|mount|grove|saint|new|\S{1,2})$/
 
 /** Opens what a place's full name adds to the one people write: `Tecámac de Felipe Villanueva`. */
 const ADDS = /^(?:a|am|an|auf|bei|d|da|de|del|der|di|do|dos|en|i|im|in|la|nad|ob|of|on|pod|pri|sous|sur|upon|v|vor) /
@@ -267,7 +270,7 @@ export function placesOfTowns(
       continue
     const known = called(town, forms)
     for (const doc of known) ownStreets.add(doc)
-    if (!known.length)
+    if (!known.length && !((town.country === 'US' || town.country === 'CA') && forms.some(form => NORTH_AMERICAN_NO_TOWN.test(form))))
       unknown.push({ town, forms })
   }
   const alsoCalled = (town: StreetTown, forms: readonly string[], doc: StreetImportDocument): void => {

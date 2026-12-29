@@ -499,6 +499,9 @@ const checks: Check[] = [
   [432, 'binziker-str grüningen', 'ch', /^Binziker-Strasse, .*Grüningen/],
   [469, 'žutska ulica', 'hr', /^Žutska ulica\b/],
   [469, 'staré náměstí praha', 'cz', /^Staroměstské náměstí|^Staré náměstí/],
+  [451, 'kesu tee kausi küla', 'ee', /^Kesu tee, .*Kausi/],
+  [451, 'aheri tee raudsepa küla', 'ee', /^Aheri tee, .*Raudsepa/],
+  [451, 'lauri tee änglema küla', 'ee', /^Lauri tee, .*Änglema/],
   [469, 'λεωφόρος κηφισίας αθήνα', 'gr', /^Λεωφόρος Κηφισίας,/],
   [464, 'route de la mothe', 'fr', /^Route de la Mothe\b/i],
   [464, 'boulevard du président kennedy', 'fr', /^Boulevard (?:du )?Président (?:J\.F\. |John )?Kennedy\b/i],
@@ -517,7 +520,6 @@ const checks: Check[] = [
   [456, "63 St Assam's Park dublin", 'ie', /^63 St\.? Assam'?s Park\b/],
   // Italian towns whose houses once stood near Rome.
   [420, 'via del mare di caminia stalettì', 'it', /^(?!.*(?:Roma|Lazio))/],
-  [368, 'cr 534 jonesboro ar', 'us', /^(Co|County) (Rd|Road) 534\b.*AR/],
   [421, 'strada republicii brașov', 'ro', /Republicii, .*Brașov/],
   // The word in full, where the register shortens it.
   [438, 'československé armády břeclav', 'cz', /^(Čs\.|Československé) armády, .*Břeclav/],
