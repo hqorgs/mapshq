@@ -55,6 +55,22 @@ const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly stri
   ],
 }
 
+/**
+ * Words that people shorten and registers write out, by language, folded: a
+ * query is asked again with the word in full, and never the other way around.
+ * Most stand last, but are no street types there: Broad Green has none (#476).
+ * Not `est`, which is the east in Canada.
+ */
+const WRITTEN_OUT: Readonly<Partial<Record<Language, Readonly<Record<string, readonly string[]>>>>> = {
+  de: { bhf: ['bahnhof'], hbf: ['hauptbahnhof'] },
+  en: {
+    bldgs: ['buildings'], cft: ['croft'], clo: ['close'], cnr: ['corner'], cotts: ['cottages'], ctyd: ['courtyard'], drv: ['drive'], gdn: ['garden'],
+    grn: ['green'], grv: ['grove'], hl: ['hill'], hse: ['house'], hts: ['heights'], mdw: ['meadow'], mdws: ['meadows'], mws: ['mews'], pk: ['park'], plc: ['place'],
+    rw: ['row'], vw: ['view'], wk: ['walk'], wlk: ['walk'], yd: ['yard'],
+  },
+  fr: { gr: ['grande', 'grand'] },
+}
+
 /** Shortened endings of a glued name that other names end in as well (`Nyhavn`), with the ending in full. */
 const SHORT_NAME_ENDINGS: Readonly<Partial<Record<Language, Readonly<Record<string, string>>>>> = {
   no: { vn: 'veien' },
@@ -135,6 +151,10 @@ function shortenedIn(words: readonly string[], languages: readonly Language[]): 
           if (other !== form)
             others.add(other)
         }
+      }
+      if (length === 1) {
+        for (const full of WRITTEN_OUT[language]?.[words[at]!] ?? [])
+          others.add(full)
       }
       for (const day of otherDays(words, at, language))
         others.add(day)

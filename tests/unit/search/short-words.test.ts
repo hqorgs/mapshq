@@ -63,6 +63,19 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(otherSpellings('kungsg goteborg', 'SE', false)).toEqual(['kungs gata goteborg'])
   })
 
+  it('writes out words that registers never shorten, and only those (#476)', () => {
+    expect(otherSpellings('broad grn wellingborough', 'GB', false)).toEqual(['broad green wellingborough'])
+    expect(otherSpellings('abbey wk cambridge', 'GB', false)).toEqual(['abbey walk cambridge'])
+    expect(otherSpellings('am bhf 08112 wilkau hasslau', 'DE', false)).toEqual(['am bahnhof 08112 wilkau hasslau'])
+    expect(otherSpellings('bhf str 5 pirna', 'DE', false)).toEqual(['bahnhof str 5 pirna'])
+    expect(otherSpellings('blvd de la gr allee boisbriand', 'CA', false)[0]).toBe('blvd de la grande allee boisbriand')
+    expect(otherSpellings('broad green wellingborough', 'GB', false)).toEqual([])
+    expect(otherSpellings('am bahnhof pirna', 'DE', false)).toEqual([])
+    // The first word of a name as well, and the east of a Canadian street stays that.
+    expect(otherSpellings('pk vw rd boston', 'US', false)[0]).toBe('park view rd boston')
+    expect(otherSpellings('rue ontario est montreal', 'CA', false)).toEqual([])
+  })
+
   it('has nothing for a name without such a word, one still being typed, or another country', () => {
     expect(otherSpellings('marien pl munchen', 'DE', false)).toEqual([])
     expect(otherSpellings('rue du gal', 'FR', true)).toEqual([])
