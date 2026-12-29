@@ -26,10 +26,14 @@ describe('French street names with their words written out (#464)', () => {
     expect(frenchStreet('Avenue Gal Leclerc')).toBe('Avenue Général Leclerc')
     expect(frenchStreet('Avenue Mal Gouvion St Cyr')).toBe('Avenue Maréchal Gouvion Saint Cyr')
     expect(frenchStreet('Place St Pierre-St Paul')).toBe('Place Saint Pierre-Saint Paul')
+    expect(frenchStreet('Rue du Dr Roux')).toBe('Rue du Docteur Roux')
+    expect(frenchStreet('Rue du Lt Guilbert')).toBe('Rue du Lieutenant Guilbert')
+    expect(frenchStreet('Rue du 119e Rgt d’Infanterie')).toBe('Rue du 119e Régiment d’Infanterie')
+    expect(frenchStreet('Rue Fbg de Belfort')).toBe('Rue Faubourg de Belfort')
   })
 
   it('leaves every other word alone', () => {
-    for (const name of ['Pen All', 'Chemin du Mal Pas', 'Chemin du Gal Pendu', 'Route du Gal de Cambes', 'Rue Pierre Gal', 'Rue du Dr Roux', 'Rue du Col', 'Place', 'Rue de l’Est', 'Avenue Foch', 'Rue Saint Maur', 'Allée des Pl', 'Bâtiment St'])
+    for (const name of ['Pen All', 'Chemin du Mal Pas', 'Chemin du Gal Pendu', 'Route du Gal de Cambes', 'Rue Pierre Gal', 'Rue Dr Roux', 'Rue du Col', 'Place', 'Rue de l’Est', 'Avenue Foch', 'Rue Saint Maur', 'Allée des Pl', 'Bâtiment St'])
       expect(frenchStreet(name)).toBe(name)
   })
 })
