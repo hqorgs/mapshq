@@ -520,6 +520,9 @@ const checks: Check[] = [
   [452, '21 Rue Gambetta', '', /^21 Rue Gambetta, .*Mantes-la-Jolie/, 5, '', '49.0093,1.7165'],
   [452, '30 Grand-Rue', '', /^30 Grand-Rue, .*Clervaux/, 5, '', '50.0738,6.0313'],
   [452, 'Hauptstrasse 59', '', /^Hauptstrasse 59, .*Bättwil/, 5, '', '47.5094,7.5046'],
+  [452, '24 High Street', '', /^High Street, Arundel/i, 5, '', '50.855,-0.555'],
+  [452, 'Dorfstrasse 36', '', /^Dorfstrasse 36, .*Samnaun/i, 5, '', '46.944,10.362'],
+  [452, 'Hotel Sacher, Philharmonikerstraße 4', '', /^Philharmonikerstraße 4, 1010 Wien/i, 5, '', '48.204,16.369'],
   [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
   [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
 ]

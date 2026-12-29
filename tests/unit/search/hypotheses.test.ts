@@ -875,6 +875,32 @@ describe('a name before the address (#341)', () => {
     for (const [q, country] of [['Main Street, Springfield, IL', 'US'], ['Vodičkova, Praha 1', 'CZ'], ['Avenida Colón, Calle 21 200', 'MX'], ['Houston, TX', 'US']] as const)
       expect([q, read(q, country).some(([reason]) => reason === 'without-name')]).toEqual([q, false])
   })
+
+  it('leaves out a leading building, business, or flat before the town is typed when proximity is given (#452)', () => {
+    const towns = { countriesOf: (name: string) => ({ wien: ['AT'], praha: ['CZ'], budapest: ['HU'] } as Record<string, string[]>)[name] ?? [] }
+    const near = { lat: 48.204, lng: 16.369 }
+    const readNear = (q: string, country: string) => buildHypotheses(q, { countries: [country], proximity: near, towns }).map(h => [h.reason, h.search.text, h.houseNumber && Number(h.houseNumber.number), h.nameWords])
+    for (const [q, country, address, number, words] of [
+      ['Hotel Sacher, Philharmonikerstraße 4', 'AT', 'philharmoniker str', 4, 2],
+      ['Museum Ludwig, Heinrich-Böll-Platz', 'DE', 'heinrich boll platz', undefined, 2],
+      ['Room 410, Kaļķu iela 1', 'LV', 'kalku iela', 1, 2],
+      ['Kiosk, Grandagarður 35', 'IS', 'grandagardur', 35, 1],
+      ['4, Strojírenská 396', 'CZ', 'strojirenska', 396, 1],
+      ['Rose Cottage, 5 Main Street', 'GB', 'main street', 5, 2],
+      ['Empire State Building, 350 5th Ave', 'US', '5th ave', 350, 3],
+      ['Acme Corp, Suite 4, 419 Main St', 'US', 'main st', 419, 4],
+    ] as const)
+      expect([q, readNear(q, country)[1]]).toEqual([q, ['without-name', address, number, words]])
+    // City-first countries (HU), leading big towns, numbered big-town districts, and intersections stay untouched.
+    for (const [q, country] of [
+      ['Budapest, Váci utca 10', 'HU'],
+      ['Wien, Philharmonikerstraße 4', 'AT'],
+      ['Vodičkova, Praha 1', 'CZ'],
+      ['Avenida Colón, Calle 21 200', 'MX'],
+      ['Main Street, Springfield', 'US'],
+    ] as const)
+      expect([q, readNear(q, country).some(([reason]) => reason === 'without-name')]).toEqual([q, false])
+  })
 })
 
 describe('a flat before the house number in Canada (#342)', () => {
