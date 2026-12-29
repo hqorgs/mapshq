@@ -303,23 +303,6 @@ describe('Typesense adapter (#46)', () => {
     expect(slow.calls.map(c => c[0]!.q)).toEqual(['one'])
   })
 
-  it('looks for no other spelling of a town typed before a state\'s code (#343)', async () => {
-    const doc = (name: string, town: string) => ({ id: name + town, kind: 'street', name, locality: [town], country: 'US', region: ['OR'], location: [44, -121], importance: 0.5, _meta: { textMatch: 100 } })
-    const typosIn = async (text: string, hit: ReturnType<typeof doc>, countries: string[] | undefined = ['US']) => {
-      const { driver, calls } = fakeDriver({ found: 4000, hits: s => String(s.filter_by ?? '').includes('*') ? [] : [hit] })
-      await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, countries, dropTokens: true }])
-      return calls.flat().filter(s => String(s.filter_by ?? '').includes(`: ${text.split(' ').at(-1)}*`)).map(s => s.num_typos)
-    }
-    const town = doc('Main Street', 'Reno')
-    expect(await typosIn('reno nv', town)).toEqual([0])
-    // Only `main street` is found, and no other spelling of the rest.
-    expect(await typosIn('main street sparks nv', town)).toEqual([0])
-    // Misspelt itself, no state's code, or a country whose streets are not filed by one.
-    expect(await typosIn('remo nv', town)).toEqual([1])
-    expect(await typosIn('reno nv', { ...town, country: 'CA' }, ['CA'])).toEqual([1])
-    expect(await typosIn('reno lu', town)).toEqual([1])
-  })
-
   it('asks once for the words before a letter or two, though too many streets have them to read (#343)', async () => {
     const doc = (id: string, town: string) => ({ id, kind: 'street', name: 'Main Street', locality: [town], country: 'US', region: ['MA'], location: [42, -71], importance: 0.5, _meta: { textMatch: 100 } })
     const askedFor = async (found: number, hits: Array<ReturnType<typeof doc>>) => {
@@ -330,6 +313,27 @@ describe('Typesense adapter (#46)', () => {
     expect(await askedFor(8309, [doc('1', 'Canton')])).toEqual([['canton', 0]])
     // Nothing has the word as typed, so other spellings are looked for.
     expect(await askedFor(0, [])).toContainEqual(['canton', 1])
+  })
+
+  it('looks for two letters by their filter alone, and beside the country only where others fill the page (#343)', async () => {
+    const doc = (n: number, country: string, town = 'Reno') => ({ id: `${country}${n}`, kind: 'street', name: 'Lake Street', locality: [town], country, region: ['nv'], location: [39.5, -119.8], importance: 0.5, _meta: { textMatch: 100 } })
+    const asked = async (text: string, countries: string[] | undefined, alone: Array<ReturnType<typeof doc>>, found = alone.length) => {
+      const isAlone = (s: Record<string, unknown>) => String(s.filter_by ?? '').startsWith('(')
+      const letters = (s: Record<string, unknown>) => String(s.filter_by ?? '').includes('*')
+      const { driver, calls } = fakeDriver({
+        found: s => s.query_by === 'name,name_alt' ? 0 : letters(s) ? (isAlone(s) ? found : 1) : 4000,
+        hits: s => s.query_by === 'name,name_alt' ? [] : letters(s) ? (isAlone(s) ? alone : [doc(9, 'US')]) : [doc(1, 'US', 'Elko')],
+      })
+      const [list] = await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text, ...(countries ? { countries } : {}) }])
+      return { ids: list!.map(hit => hit.document.id), filters: calls.flat().map(s => String(s.filter_by ?? '')).filter(f => f.includes('*')).map(f => f.startsWith('(') ? 'letters' : 'both') }
+    }
+    expect(await asked('reno nv', ['US'], [doc(2, 'US'), doc(3, 'MX')])).toEqual({ ids: ['US2'], filters: ['letters'] })
+    expect(await asked('reno nv', ['US'], [])).toEqual({ ids: [], filters: ['letters'] })
+    // Another country's on the whole page, and more behind it; or nothing but those.
+    expect(await asked('reno nv', ['US'], Array.from({ length: 50 }, (_, n) => doc(n, 'MX')), 700)).toEqual({ ids: ['US9'], filters: ['letters', 'both'] })
+    expect(await asked('reno nv', ['US'], [doc(3, 'MX')])).toEqual({ ids: ['US9'], filters: ['letters', 'both'] })
+    // One letter begins too many words for that.
+    expect((await asked('reno n', ['US'], [])).filters).toEqual(['both'])
   })
 
   it('names the letter a query ends in after whole words (#6)', () => {
