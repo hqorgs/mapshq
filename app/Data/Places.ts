@@ -209,7 +209,41 @@ export function placeDocuments(
     seen.add(doc.id)
     documents.push(doc)
     const district = districtOf(place)
-    if (district) districts.set(doc.id, district)
+    if (district) {
+      districts.set(doc.id, district)
+      // Philippine barangays and sub-city places belong to an ADM3 city or municipality
+      // (`Poblacion` in Makati or Tagbilaran): index that municipality on the place so
+      // `brgy poblacion makati` and `brgy poblacion tagbilaran` find the barangay directly (#406).
+      if (doc.country === 'PH') {
+        const localityFolded = foldText(doc.d_locality)
+        const regionFolded = foldText(doc.d_region)
+        const districtFolded = foldText(district)
+        if (districtFolded && districtFolded !== localityFolded) {
+          if (districtFolded !== regionFolded)
+            doc.d_district = district
+          const bareDistrict = districtFolded.replace(/ city$/, '').trim()
+          const phProfile = profileFor('PH')
+          const aliases = phProfile
+            ? [...phProfile.townNames.entries()]
+                .filter(([, target]) => target === districtFolded || target === bareDistrict)
+                .map(([alias]) => alias)
+            : []
+          const extra = [districtFolded, ...(bareDistrict && bareDistrict !== districtFolded ? [bareDistrict] : []), ...aliases]
+          doc.region = [...new Set([...doc.region, ...extra])]
+        }
+      }
+    }
+    if (doc.country === 'PH') {
+      const alts = new Set(doc.name_alt)
+      if (doc.name.startsWith('brgy ')) {
+        const bare = doc.name.slice(5).trim()
+        if (bare && bare !== doc.name) alts.add(bare)
+      }
+      else if ((place.feature === 'PPLX' || doc.d_district) && doc.name) {
+        alts.add(`brgy ${doc.name}`)
+      }
+      doc.name_alt = [...alts].filter(a => a !== doc.name)
+    }
     counts[doc.country] = (counts[doc.country] ?? 0) + 1
     sourcesByCountry[doc.country] = source
   }

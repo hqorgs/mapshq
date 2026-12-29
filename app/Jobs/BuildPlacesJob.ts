@@ -58,8 +58,8 @@ export interface PlacesReport {
   builtAt: string
 }
 
-/** Countries whose second level nobody writes (a German Regierungsbezirk, a Finnish seutukunta), and the third everybody. */
-const TOLD_BY_THIRD: ReadonlySet<string> = new Set(['DE', 'FI'])
+/** Countries whose third-level division names the city or municipality a village or barangay belongs to (German Kreis, Finnish kunta, Philippine city/municipality). */
+const TOLD_BY_THIRD: ReadonlySet<string> = new Set(['DE', 'FI', 'PH'])
 
 export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesReport> {
   const dataset = payload.dataset ?? GEONAMES_DATASET

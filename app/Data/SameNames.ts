@@ -20,7 +20,7 @@ import { haversineMeters } from '../Search/StreetIndex'
 import { placeImportance } from './Importance'
 
 /** The kind of district, where the name says it and nobody writes it after a village. */
-const KIND_BEFORE = /^(?:politischer bezirk|bezirk|wahlkreis|grad|općina|okres|comun[aă]|ora[şș]|municipiul|obshtina|gemeente|sveitarfélagið|town of|prov[ií]nc[a-z]+(?: (?:of|di|del|della|dell|de|du|van)(?= ))?) +/i
+const KIND_BEFORE = /^(?:politischer bezirk|bezirk|wahlkreis|grad|općina|okres|comun[aă]|ora[şș]|municipiul|obshtina|gemeente|sveitarfélagið|(?:city|municipality|town) of|prov[ií]nc[a-z]+(?: (?:of|di|del|della|dell|de|du|van)(?= ))?) +/i
 const KIND_AFTER = / (?:district|municipality|kommune)$/i
 
 /** Kinds that belong to the name but are written small: `Vindelns kommun`, `powiat limanowski`, `Csornai járás`. */
