@@ -19,6 +19,8 @@ describe('words a register shortens, written in full (#472)', () => {
     ['Calle Sancho Abarca, Ntra. Sra.', '50001', 'Calle Sancho Abarca, Nuestra Señora'],
     ['Calle Alc Diego Espino de la Cu', '35250', 'Calle Alcalde Diego Espino de la Cu'],
     ['Avenida Alc. Barnils', '08174', 'Avenida Alcalde Barnils'],
+    ['Calle Tte Alc José Rguez', '41970', 'Calle Teniente Alcalde José Rodríguez'],
+    ['Calle Nta. Sra. del Valle', '14546', 'Calle Nuestra Señora del Valle'],
     ['Calle del Gl Espartero', '52005', 'Calle del General Espartero'],
     ['Avenida Vg Guadalupe', '10950', 'Avenida Virgen Guadalupe'],
     ['Calle N Sra Fátima', '50500', 'Calle Nuestra Señora Fátima'],

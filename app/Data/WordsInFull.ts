@@ -44,7 +44,7 @@ const SPANISH: readonly InFull[] = [
 
 /** Not where Catalan or Galician is spoken: the same letters are Nostra Senyora and Nosa Señora there. */
 const SPANISH_ONLY: readonly InFull[] = [
-  before('ntra|ntr|n(?=\\.? ?sra(?!\\p{L}))', 'Nuestra', '\\p{L}'),
+  before('ntra|ntr|nta|n(?=\\.? ?sra(?!\\p{L}))', 'Nuestra', '\\p{L}'),
   anywhere('sra', 'Señora'),
   before('vg', 'Virgen', '\\p{L}{2}'),
   [/(?<![\p{L}\p{M}\d'’.-])pol\.? ?ind(?![\p{L}\p{M}\d])\.?/giu, 'Polígono Industrial'],
@@ -54,7 +54,7 @@ const SPAIN: readonly InFull[] = [
   ...SPANISH,
   before('num', 'Número', '\\d'),
   // Behind the kind of street: `Carretera Toledo-Alc S Juan` goes to Alcázar.
-  [/(?<=^(?:avenida|calle|camino|carrer|paseo|plaza|ronda|rúa|travesía) )alc(?:\. ?| )(?=\p{L}{3})/giu, 'Alcalde '],
+  [/(?<=^(?:avenida|calle|camino|carrer|paseo|plaza|ronda|rúa|travesía) (?:primer )?(?:teniente )?)alc(?:\. ?| )(?=\p{L}{3})/giu, 'Alcalde '],
   [/(?<=^(?:avenida|calle|carrer|paseo|ronda|rúa|travesía) (?:del )?)gl(?:\. ?| )(?=\p{L}{3})/giu, 'General '],
   before('ctra', 'Carretera', '\\p{L}'),
 ]
