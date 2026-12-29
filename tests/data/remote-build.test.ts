@@ -132,7 +132,7 @@ describe('remote builds: starting one on the builder (#38)', () => {
 
   it('goes on from a failed build of that release, on the same row (#457)', async () => {
     const { api } = fakeApi()
-    const row = await IndexBuild.create({ release: 'remote-again', trigger: 'refresh', status: 'staging', startedAt: '2026-12-11T10:00:00Z' })
+    const row = await IndexBuild.create({ release: 'remote-again', trigger: 'refresh', status: 'uploaded', startedAt: '2026-12-11T10:00:00Z' })
     const id = row.id as number
     await expect(startRemoteBuild({ release: 'remote-again', commit: SHA, resume: true }, api)).rejects.toThrow('only a failed one')
     await expect(startRemoteBuild({ release: 'remote-never', commit: SHA, resume: true }, api)).rejects.toThrow('does not exist')
