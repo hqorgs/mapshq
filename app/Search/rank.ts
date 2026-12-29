@@ -142,15 +142,20 @@ const UNKNOWN_NUMBER_SCORE = 0.5
  * typed, in the town that was typed: a number the data only estimates is no
  * reason to answer another town. Number 10 of Via Cavour in Rome is estimated,
  * and villages of the province have an exact one (#273).
+ *
+ * A number that the street does not have is a mistake in the number, or a new
+ * house. `10 rue saint-denis montréal` comes before number 10 of the Rue de
+ * Montréal in Saint-Léger-du-Bourg-Denis, which is called nothing like it, but
+ * after a house in a street that shares its name or its town.
  */
-const NUMBER_SCORE_AS_NAMED = { interpolated: 0.95, unknown: 0.9 } as const
+const NUMBER_SCORE_AS_NAMED = { interpolated: 0.95, unknown: 0.9, none: 0.3 } as const
 
 function numberScore(c: RankCandidate, agreement: number): number {
   const hit = c.resolution?.numberHit ?? 'none'
   const asNamed = agreement >= STREET_AND_TOWN_NAMED
   if (hit === 'none' && c.numberUnknown)
     return asNamed ? NUMBER_SCORE_AS_NAMED.unknown : UNKNOWN_NUMBER_SCORE
-  return hit === 'interpolated' && asNamed ? NUMBER_SCORE_AS_NAMED.interpolated : NUMBER_SCORE[hit]
+  return hit !== 'exact' && asNamed ? NUMBER_SCORE_AS_NAMED[hit] : NUMBER_SCORE[hit]
 }
 
 function candidateId(c: RankCandidate): string {

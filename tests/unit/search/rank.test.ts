@@ -503,6 +503,23 @@ describe('a street named without its type (#247)', () => {
     }
   })
 
+  it('puts the street and town typed before a house number somewhere else (#411)', () => {
+    const street = (id: string, name: string, country: string, town: string, numbered: boolean): RankCandidate =>
+      ({ hit: hit(id, 1, { name, name_alt: [], country, locality: [town], region: [], display: { locality: town }, importance: 500_000 }), ...(numbered ? { resolution: res('exact', '10') } : {}) })
+    const order = (queryText: string, candidates: RankCandidate[]) => rank(candidates, { hasNumber: true, number: '10', hasProximity: false, queryText, limit: 5 }).map(r => r.hit.document.id)
+    const montreal = street('montreal', 'rue saint denis', 'CA', 'montreal', false)
+    expect(order('10 rue saint denis montreal', [street('village', 'rue de montreal', 'FR', 'saint leger du bourg denis', true), montreal])).toEqual(['montreal', 'village'])
+    // The next town has a street of that name with the number.
+    expect(order('10 rue saint denis montreal', [montreal, street('laval', 'rue saint denis', 'CA', 'laval', true)])).toEqual(['laval', 'montreal'])
+  })
+
+  it('puts viale montegrappa milano in Milan, whose street is written Monte Grappa (#467)', () => {
+    const street = (id: string, name: string, alt: string[], town: string, importance: number): RankCandidate =>
+      ({ hit: hit(id, 1, { name, name_alt: alt, country: 'IT', locality: [town], region: ['lombardia', 'milano'], display: { locality: town }, importance }) })
+    const found = [street('truccazzano', 'viale montegrappa', ['viale monte grappa'], 'truccazzano', 400_000), street('milano', 'viale monte grappa', ['viale montegrappa'], 'milano', 300_000)]
+    expect(rank(found, { hasNumber: false, hasProximity: false, queryText: 'viale montegrappa milano', limit: 5 })[0]!.hit.document.id).toBe('milano')
+  })
+
   it('puts Viru tänav in Tallinn above Tallinna maantee in Ida-Viru', () => {
     const narva = hit('narva', 1, { name: 'tallinna mnt', name_alt: [], country: 'EE', locality: ['narva linn'], display: { street: 'Tallinna maantee', locality: 'Narva linn' }, importance: 480_000 })
     const viru = hit('viru', 1, { name: 'viru tn', name_alt: [], country: 'EE', locality: ['kesklinna linnaosa', 'tallinn'], display: { street: 'Viru tänav', locality: 'Kesklinna linnaosa' }, importance: 420_000 })
