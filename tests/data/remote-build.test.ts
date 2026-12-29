@@ -130,6 +130,25 @@ describe('remote builds: starting one on the builder (#38)', () => {
     expect(startRemoteBuild({ release: 'remote-ok', commit: SHA }, api)).rejects.toThrow('exists already')
   })
 
+  it('goes on from a failed build of that release, on the same row (#457)', async () => {
+    const { api } = fakeApi()
+    const row = await IndexBuild.create({ release: 'remote-again', trigger: 'refresh', status: 'staging', startedAt: '2026-12-11T10:00:00Z' })
+    const id = row.id as number
+    await expect(startRemoteBuild({ release: 'remote-again', commit: SHA, resume: true }, api)).rejects.toThrow('only a failed one')
+    await expect(startRemoteBuild({ release: 'remote-never', commit: SHA, resume: true }, api)).rejects.toThrow('does not exist')
+    await IndexBuild.find(id)!.update({ status: 'failed', error: 'UNIQUE constraint failed', finishedAt: '2026-12-11T14:00:00Z' })
+    // Without its keys no machine starts, and the failed build stays as it was.
+    await expect(startRemoteBuild({ release: 'remote-again', commit: SHA, resume: true }, fakeApi({ credentials: false }).api)).rejects.toThrow('MAPS_BUILDER_AWS_ACCESS_KEY_ID')
+    expect(IndexBuild.find(id)).toMatchObject({ status: 'failed', error: 'UNIQUE constraint failed' })
+    expect((await startRemoteBuild({ release: 'remote-again', commit: SHA, resume: true }, api)).buildId).toBe(id)
+    const again = IndexBuild.find(id)!
+    expect([again.status, again.error ?? null, again.finishedAt ?? null]).toEqual(['staging', null, null])
+    // The builder is free for the tests that follow.
+    await again.update({ status: 'failed' })
+    expect(builderJob({ release: 'x', resume: true }).env.MAPS_BUILD_RESUME).toBe('true')
+    expect(builderJob({ release: 'x' }).env.MAPS_BUILD_RESUME).toBe('')
+  })
+
   it('leaves no build behind when the machine could not be started', async () => {
     const { api } = fakeApi({ credentials: false })
     expect(startRemoteBuild({ release: 'remote-nokeys', commit: SHA }, api)).rejects.toThrow('MAPS_BUILDER_AWS_ACCESS_KEY_ID')

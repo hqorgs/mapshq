@@ -11,6 +11,7 @@
 #   MAPS_BUILDER_COMMIT  the commit to build (default: main)
 #   MAPS_BUILD_RELEASE, MAPS_BUILD_COUNTRIES, MAPS_BUILD_UPLOAD
 #                        `maps:build`'s --release, --countries and --no-upload
+#   MAPS_BUILD_RESUME    true to go on from what a failed build of the release left (#457)
 #
 # It checks the app out, installs its toolchain the way ./buddy does (pantry,
 # then bun), builds on a SQLite database of its own, and runs `maps:build`,
@@ -122,11 +123,17 @@ export AWS_SECRET_ACCESS_KEY="$JOB_SECRET_ACCESS_KEY"
 export TMPDIR="$work/tmp"
 ./buddy key:generate
 
+if [ "${MAPS_BUILD_RESUME:-}" = "true" ]; then
+  step "what the failed build of $MAPS_BUILD_RELEASE had finished"
+  ./buddy maps:build:keep --restore --release "$MAPS_BUILD_RELEASE" --database "$work/builder.sqlite"
+fi
+
 step "database"
 ./buddy migrate
 ./buddy seed --only-seeders DataSourceSeeder --skip-models
 
 args=()
+[ "${MAPS_BUILD_RESUME:-}" = "true" ] && args+=(--resume --recheck)
 [ -n "${MAPS_BUILD_RELEASE:-}" ] && args+=(--release "$MAPS_BUILD_RELEASE")
 [ -n "${MAPS_BUILD_COUNTRIES:-}" ] && args+=(--countries "$MAPS_BUILD_COUNTRIES")
 [ "${MAPS_BUILD_UPLOAD:-true}" = "false" ] && args+=(--no-upload)

@@ -103,6 +103,8 @@ export async function restoreBuild(release: string, options: { database: string,
     throw new ArtifactError(`nothing is kept of build ${release}: no ${keyOf(release, LIST_FILE)}`)
   const kept = JSON.parse(await disk.readToString(keyOf(release, LIST_FILE))) as KeptBuild
   const dir = buildDir(release)
+  // The journal of a database that was there before is not this one's.
+  for (const journal of ['-wal', '-shm']) rmSync(options.database + journal, { force: true })
   await each(kept.files, async (file) => {
     const to = file.path === DATABASE_FILE ? options.database : join(dir, relative('build', file.path))
     if (file.path !== DATABASE_FILE && relative(dir, to).startsWith('..'))
