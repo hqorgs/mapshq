@@ -56,6 +56,13 @@ describe('a town no place is called (#419)', () => {
     expect(placesOfTowns(none, places)).toEqual({ added: [], named: [] })
   })
 
+  it('takes half a name for a town only where the list of places has one', () => {
+    const none = ['North', 'Fort', 'Nb', 'Os', 'Green Twp Area 1', 'Linn County Park'].map(name => town(name, 'US', 31.78, -97.58))
+    expect(placesOfTowns(none, [])).toEqual({ added: [], named: [] })
+    // A village of Upper Austria is called so.
+    expect(placesOfTowns([town('Au', 'AT', 48.2, 14.6)], []).added.map(d => d.d_street)).toEqual(['Au'])
+  })
+
   it('is the city it is named after, however far its suburbs reach', () => {
     const [houston, cork] = [place('Houston', 'US', 29.763, -95.363, 'Texas', 2_300_000), place('Cork', 'IE', 51.898, -8.471, 'Munster', 120_000)]
     const suburbs = town('Houston', 'US', 29.93, -95.6, { houses: 880_000, parts: [{ lat: 29.93, lng: -95.6 }, { lat: 29.76, lng: -95.36 }] })

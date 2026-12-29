@@ -144,6 +144,10 @@ describe('what American registers write into the wrong column (#307)', () => {
     expect((await cleaned('US', [['5', 'Main St', 'Unincorporated Summit County'], ['5', 'Main St', 'Wheatland, Mo'], ['5', 'Main St', 'City and Borough of Juneau'], ['5', 'Main St', 'BRAZOS CO']])).map(row => row[2])).toEqual(['Summit County', 'Wheatland', 'Juneau', 'BRAZOS COUNTY'])
   })
 
+  it('takes the country around a town for the town, and no masked ZIP code for one (#419)', async () => {
+    expect((await cleaned('US', [['5', 'Main St', 'Broken Bow Rural'], ['5', 'Main St', '971XX'], ['5', 'Main St', 'Rural Hall']])).map(row => row[2])).toEqual(['Broken Bow', null, 'Rural Hall'])
+  })
+
   it('takes no county for the town of the mail (#366)', async () => {
     const offices = ['DENTON COUNTY', 'Brazos Co', 'Northern Piscataquis CNT', 'Caddo Parish', 'Unincorporated Community', 'Denton', 'Parish', 'Monroe Township', 'County Line', 'Waco']
     const rows = offices.map((office, i) => `(${i}, '5', 'Main St', NULL::VARCHAR, 'Orange County', ${lit(office)}, 'TX', -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
