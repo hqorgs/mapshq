@@ -66,14 +66,17 @@ describe('what American registers write into the wrong column (#307)', () => {
       ['Camping Loop Road Site B14', 'NY', 'Carlton'], ['SWANNER RD RM 9', 'FL', 'MILTON', 'RM 9'], ['N AIRPORT RD HANGAR DD-5', 'FL', 'MILTON'], ['HIGHWAY 90 LAUNDRY ROOM', 'FL', 'PACE'],
       ['ALEX REED TR ACC 1', 'FL', 'JAY'], ['CALCUTTA DR SP 25', 'CA', 'BAKERSFIELD'], ['11th Avenue Rear', 'IL', 'Rock Island'], ['State Hwy 64 Lot 1', 'MO', 'X'], ['BELL LN OFFICE 1', 'FL', 'PACE'],
       ['ALBANY ROAD WC 3248', 'AR', 'X'], ['Jackson Road Cell Tower', 'TN', 'X'], ['Anton Drive PM', 'IL', 'Aurora'], ['AQUA DRIVE IUKA', 'MS', 'Iuka'], ['2ND AVE MORTON', 'MS', 'MORTON CITY'],
+      ['BERRYHILL RD BLDG CC', 'FL', 'PACE'], ['Pacific St #Bldg G', 'CA', 'Rocklin'], ['Paseo Del Pueblo Norte, Unit 4', 'NM', 'El Prado'], ['Camino Comienzo Bello, Unit A', 'NM', 'El Prado'], ['N Lake Blvd #Office', 'CA', 'Carnelian Bay'],
     ])).toEqual([
       ['Camping Loop Road', 'SITE B14'], ['SWANNER RD', 'RM 9'], ['N AIRPORT RD', 'HANGAR DD-5'], ['HIGHWAY 90', 'LAUNDRY ROOM'],
       ['ALEX REED TR', 'ACC 1'], ['CALCUTTA DR', 'SP 25'], ['11th Avenue', 'REAR'], ['State Hwy 64', 'LOT 1'], ['BELL LN', 'OFFICE 1'],
       ['ALBANY ROAD', null], ['Jackson Road', null], ['Anton Drive', null], ['AQUA DRIVE', null], ['2ND AVE', null],
+      ['BERRYHILL RD', 'BLDG CC'], ['Pacific St', 'BLDG G'], ['Paseo Del Pueblo Norte', 'UNIT 4'], ['Camino Comienzo Bello', 'UNIT A'], ['N Lake Blvd', 'OFFICE'],
     ])
     const names: Array<[string, string, string]> = [
       ['Lower Landing Road', 'NJ', 'X'], ['Trailer Court', 'WY', 'X'], ['Twin Barns Road', 'IL', 'X'], ['La Vela Circle Lower', 'WI', 'Brookfield'], ['County Road 12 North', 'TX', 'X'], ['Parking Lot A', 'TX', 'X'],
       ['Zoe Post Office', 'KY', 'X'], ['Mill Site 4', 'CO', 'X'], ['Road to Iuka', 'MS', 'Iuka'], ['Old Iuka', 'MS', 'Iuka'], ['Main Street Iuka', 'AL', 'Iuka'], ['Hangar Road', 'FL', 'X'], ['State Street SP 5', 'NY', 'X'],
+      ['Tehachapi-Willow Spr Rd Sp Gs', 'CA', 'Tehachapi'], ['Fairfax Street Acc', 'VA', 'Radford'],
     ]
     expect(await read(names)).toEqual(names.map(([street]) => [street, null]))
   })
