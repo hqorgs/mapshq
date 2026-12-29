@@ -29,7 +29,7 @@ import { buildPois } from '../Jobs/BuildPoisJob'
 import { tier2Dir } from '../Jobs/BuildCountryJob'
 import BuildArtifact from '../Models/BuildArtifact'
 import { buildRedirects } from '../Search/idStability'
-import { releaseDir, writeReleaseInfo } from '../Search/release'
+import { releaseDir, streetFiles, writeReleaseInfo } from '../Search/release'
 import { prefixIndexFileName } from '../Search/SqlitePrefixStreetIndex'
 import { manifestFileName, storeFileName } from '../Search/tier2/build'
 import { fetchRelease } from './Artifacts'
@@ -37,11 +37,12 @@ import { buildBoundaryIndex } from './Boundaries'
 import { buildConfig, buildDir, loadBuild, reportProgress } from './BuildProgress'
 import { emitShards, readClusterReport } from './Clustering'
 import { buildCountryShapes } from './CountryShapes'
+import { duckdbRows } from './duckdb'
 import { buildCountryPostcodes } from './Postcodes'
 import { poiSourceSlug } from './Pois'
 import { readBusinessReport } from './BusinessHouses'
 import { previousRelease } from './Publish'
-import { readStageReport } from './Staging'
+import { quoteSql, readStageReport } from './Staging'
 import { SOURCE_MAPPINGS } from './sources'
 import { buildTimezoneIndex } from './Timezones'
 
@@ -121,6 +122,29 @@ export async function writeIndex(message: AssembleIndexMessage): Promise<number>
   finally {
     worker.terminate()
   }
+}
+
+/**
+ * Every document of a release needs an id of its own: streets, postcodes, places and points of interest share
+ * one index. The street keys are checked country by country, and the others only meet here. Without this the
+ * search files refuse the second one after most of an hour, and do not say which it is. Answers how many there are.
+ */
+export async function assertOwnIds(dir: string): Promise<number> {
+  const files = streetFiles(dir)
+  if (!files.length)
+    return 0
+  const read = (columns: string): string => `read_json([${files.map(file => quoteSql(file)).join(', ')}], format = 'newline_delimited', columns = ${columns}, filename = true)`
+  const twice = await Array.fromAsync(duckdbRows<{ id: string }>(`SELECT id::VARCHAR AS id FROM ${read('{id: \'UBIGINT\'}')} GROUP BY id HAVING count(*) > 1 ORDER BY id LIMIT 20`))
+  if (twice.length) {
+    const documents = await Array.fromAsync(duckdbRows<{ id: string, what: string }>(`
+SELECT id, concat_ws(', ', d_street, d_locality, d_region, country) || ' (' || parse_filename(filename) || ')' AS what
+FROM ${read('{id: \'VARCHAR\', d_street: \'VARCHAR\', d_locality: \'VARCHAR\', d_region: \'VARCHAR\', country: \'VARCHAR\'}')}
+WHERE id IN (${twice.map(({ id }) => quoteSql(id)).join(', ')}) ORDER BY id, what`))
+    const said = [...Map.groupBy(documents, doc => doc.id)].map(([id, all]) => `${id} is ${all.map(doc => doc.what).join(' and ')}`)
+    throw new Error(`Documents of the release share an id: ${said.slice(0, 5).join('; ')}`)
+  }
+  const [row] = await Array.fromAsync(duckdbRows<{ n: number }>(`SELECT count(*)::BIGINT AS n FROM ${read('{id: \'UBIGINT\'}')}`))
+  return Number(row!.n)
 }
 
 /** Assembles the release directory of a build whose countries are all done. */
@@ -238,6 +262,9 @@ export async function assembleRelease(buildId: number, options: AssembleOptions)
       log.warn(`[assemble] no Natural Earth outline for ${shapes.missing.join(', ')}; the coverage map leaves them out`)
     parts.push(`${shapes.countries} country outlines`)
   }
+
+  await progress(83, 'check of the ids')
+  await assertOwnIds(out)
 
   writeReleaseInfo(out, { release, builtAt: new Date().toISOString(), sources: dates })
 

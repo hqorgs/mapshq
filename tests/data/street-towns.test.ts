@@ -106,6 +106,15 @@ describe('a town no place is called (#419)', () => {
     expect(added.map(d => d.d_street)).toEqual(['Great Bradley'])
   })
 
+  it('is two places where two villages of a region have its name, each with its own id (build 2026-12-16.20)', () => {
+    const villages = [town('Stefanówka', 'PL', 51.955793, 20.875688, { streets: 12, houses: 100 }), town('Stefanówka', 'PL', 52.183257, 21.312543, { streets: 9, houses: 200 })]
+    const { added } = placesOfTowns(villages, [])
+    expect(added.map(d => d.location[0])).toEqual([51.955793, 52.183257])
+    expect(new Set(added.map(d => d.id)).size).toBe(2)
+    // The first keeps the id it has without the other.
+    expect(added[0]!.id).toBe(placesOfTowns(villages.slice(0, 1), []).added[0]!.id)
+  })
+
   it('is one place however often it is written', () => {
     const { added } = placesOfTowns([town('Mauges-sur-Loire', 'FR', 47.36, -0.99, { region: 'PDL' }), town('MAUGES SUR LOIRE', 'FR', 47.36, -0.98, { streets: 20 })], [])
     expect(added.map(d => d.d_street)).toEqual(['Mauges-sur-Loire'])

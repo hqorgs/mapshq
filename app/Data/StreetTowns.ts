@@ -252,6 +252,7 @@ export function placesOfTowns(
   for (const doc of places) if (doc.kind === 'place') learn(doc)
 
   const result: StreetTownsResult = { added: [], named: [] }
+  const ids = new Set<string>()
   const ownStreets = new Set<StreetImportDocument>()
   /** The places called one of `names` that some street of the town is near. */
   const called = (town: StreetTown, names: readonly string[]): StreetImportDocument[] =>
@@ -318,6 +319,10 @@ export function placesOfTowns(
       continue
     }
     const place = townPlace(town, forms, near[0]?.doc)
+    // Mazovia has two villages called Stefanówka in one degree, 38 km apart.
+    if (ids.has(place.id))
+      place.id = townId(town, 10)
+    ids.add(place.id)
     learn(place)
     ownStreets.add(place)
     result.added.push(place)
@@ -325,11 +330,18 @@ export function placesOfTowns(
   return result
 }
 
+/**
+ * A town's id: its name, and the degree it lies in, so that it stays when a few streets are added. The second town of
+ * that name there has the tenth of a degree too; `REACH` keeps two of one name further apart than that.
+ */
+const townId = (town: StreetTown, parts = 1): string =>
+  streetIdOfKey(`place|streets|${town.country}|${foldText(town.region)}|${foldText(town.town)}|${Math.round(town.lat * parts) / parts}|${Math.round(town.lng * parts) / parts}`).toString()
+
 /** The town as a place document, in the region its nearest neighbour is in. */
 function townPlace(town: StreetTown, forms: string[], neighbour: StreetImportDocument | undefined): StreetImportDocument {
   const region = neighbour?.d_region ?? town.region
   return {
-    id: streetIdOfKey(`place|streets|${town.country}|${foldText(town.region)}|${foldText(town.town)}|${Math.round(town.lat)}|${Math.round(town.lng)}`).toString(),
+    id: townId(town),
     kind: 'place',
     name: forms[0]!,
     name_alt: forms.slice(1),
