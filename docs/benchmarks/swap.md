@@ -225,3 +225,10 @@ of `144 west canton street` had come within three seconds, held the engine's fou
 for over a second each, and these two waited behind them. A search was also tied to one reader when it came, though another
 was free sooner. Next the readers take searches from one queue, and one that has an answer stops after 0.3 seconds while
 others wait.
+
+Run 20261229t202018z, the same with that: **no request failed in any phase, 75,850 in all.** The publish took 34.2 minutes and
+41,057 requests, 220 of them degraded, p95 132 ms, p99 422 ms; the rollback 2.9 minutes and 3,511 requests, 26 degraded.
+The four runs before it had one to three failures each, so a run without any may have some luck in it. What the last two runs
+failed on, waiting behind another person's searches, is what the readers' queue takes away.
+
+The live engine does not have the 128 MB write buffers yet, which all runs of this section used.
