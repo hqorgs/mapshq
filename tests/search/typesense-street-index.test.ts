@@ -145,7 +145,7 @@ if (reachable) {
       await adapter.createRelease('nearest-cut')
       await adapter.import('nearest-cut', [
         // More of them in the next cell than are ever read, and the one next door the least important of all.
-        ...Array.from({ length: 300 }, (_, n) => doc(`far-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 + n / 1000 })),
+        ...Array.from({ length: 300 }, (_, n) => doc(`far-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 })),
         doc('next', 1, { lat: 48.33, lng: 9.25 }),
       ])
       await adapter.activate('nearest-cut')
