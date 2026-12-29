@@ -518,6 +518,12 @@ const checks: Check[] = [
   [424, 'hlavná 1 kassa', 'sk', /^Hlavná \S*1\b.*Košice/],
   [424, 'laisvės alėja 1 kowno', 'lt', /^Laisvės al(\.|ėja) 1\b.*Kaunas/],
   [424, '24 william st gaillimh', 'ie', /^(24 )?William St(reet)?\b.*(Galway|Gaillimh)/],
+  // A unit before the house, a numbered street behind it, and two houses beside each other.
+  [426, '1726 dolphin avenue kelowna', 'ca', /^1726 Dolphin Ave(nue)?, .*Kelowna/],
+  [426, '500-1726 dolphin avenue kelowna', 'ca', /^(500-)?1726 Dolphin Ave(nue)?, .*Kelowna/],
+  [426, '12-8465 harvard place chilliwack', 'ca', /^(12-)?8465 Harvard Pl(ace)?, .*Chilliwack/],
+  [426, '3330 - 22nd avenue prince george', 'ca', /^3330 (22nd|22) Ave(nue)?, .*Prince George/],
+  [426, '19-21 west st corner brook', 'ca', /^19(-21)? West St(reet)?, .*Corner Brook/],
   // One street that half its businesses put in the city, half in the district.
   [478, 'fabriksvägen 2 hagalund', 'se', /^Fabriksvägen 2, 171 48/],
   [478, 'fabriksvägen 2 solna', 'se', /^Fabriksvägen 2, 171 48/],
