@@ -130,7 +130,7 @@ describe('street names in a second language (#257)', () => {
     expect(await streetNamesFor('BE', new Set(), cache, answering(BRUSSELS))).toBeUndefined()
     expect(requests).toEqual([])
     const other = join(cache, 'failed')
-    await expect(streetNamesFor('BE', new Set(['urbis-street-names-be']), other, answering('', 503))).rejects.toThrow('answered 503')
+    await expect(streetNamesFor('BE', new Set(['urbis-street-names-be']), other, answering('', 404))).rejects.toThrow('answered 404')
     await expect(streetNamesFor('BE', new Set(['urbis-street-names-be']), other, answering('<ServiceException>no</ServiceException>'))).rejects.toThrow()
     // The error page is not kept: the next run asks again.
     expect(await streetNamesFor('BE', new Set(['urbis-street-names-be']), other, answering(BRUSSELS))).toBeDefined()

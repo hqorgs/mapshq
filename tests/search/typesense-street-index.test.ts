@@ -140,13 +140,13 @@ if (reachable) {
       for (const index of (await driver.metrics()).indexes ?? []) {
         if (index.name === collectionName('nearest-cut')) await driver.deleteIndex(index.name)
       }
-      const point = { lat: 48.43, lng: 9.49 }
+      const point = { lat: 48.35, lng: 9.25 }
       const doc = (id: string, importance: number, location: StreetDocument['location']): StreetDocument => ({ id, kind: 'street', name: 'marktplatz', locality: [`town ${id}`], country: 'DE', location, importance })
       await adapter.createRelease('nearest-cut')
       await adapter.import('nearest-cut', [
-        // More of them within 40 km than are ever read, and the one next door the least important of all.
+        // More of them in the next cell than are ever read, and the one next door the least important of all.
         ...Array.from({ length: 300 }, (_, n) => doc(`far-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 + n / 1000 })),
-        doc('next', 1, { lat: 48.41, lng: 9.49 }),
+        doc('next', 1, { lat: 48.33, lng: 9.25 }),
       ])
       await adapter.activate('nearest-cut')
       for (const countries of [undefined, ['DE']]) {
