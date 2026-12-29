@@ -50,10 +50,11 @@ export function shorterTowns(text: string, country: string): ShorterTown[] {
  * The ends of `words` that may be all of a town's name, the longest first:
  * `kempten im allgau`, `kempten allgau` and `kempten`, where the last words
  * alone, `im allgau`, are another town's (Wangen). Empty when nothing says
- * where the town lies.
+ * where the town lies. A street's type is no town by itself: `rue de lattre
+ * nancy` is not in Rue.
  */
 export function wholeTowns(words: readonly string[], country: string): string[] {
-  const languages = profileFor(country)?.languages ?? []
+  const { languages = [], streetTypes } = profileFor(country) ?? {}
   const at = words.findLastIndex((word, i) => i > 0 && i < words.length - 1 && saysWhereTownLies(word, languages))
   if (at < 0)
     return []
@@ -61,7 +62,7 @@ export function wholeTowns(words: readonly string[], country: string): string[] 
   const telling = site.filter(word => !(saysWhereTownLies(word, languages) || isTownArticle(word, languages)))
   // `bad neustadt an der saale` is two words before it.
   const names = [2, 1].filter(n => n <= at).map(n => words.slice(at - n, at))
-  return [...names.map(name => [...name, ...site]), ...names.map(name => [...name, ...telling]), ...names].map(name => name.join(' '))
+  return [...names.map(name => [...name, ...site]), ...names.map(name => [...name, ...telling]), ...names.filter(name => !streetTypes?.has(name.at(-1)!))].map(name => name.join(' '))
 }
 
 /**
