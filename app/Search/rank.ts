@@ -897,7 +897,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   // `baden baden` is Baden-Baden where there is one, not Baden in Baden-Württemberg.
   const isPlaceName = !hasNumber && candidates.some(({ hit }) => isCalled(queryText, hit.document))
   // `carson` is Carson, California. York, Nebraska is called New York only by another name, and gives way to the city.
-  const isTown = candidates.some(({ hit: { document: doc } }) => doc.kind === 'place' && doc.name === queryText && doc.importance >= KNOWN_TOWN_IMPORTANCE)
+  const isTown = candidates.some(({ hit }) => hit.document.kind === 'place' && hit.document.name === queryText && hit.document.importance >= KNOWN_TOWN_IMPORTANCE)
   const isCity = isPlaceName && !isTown && candidates.some(({ hit }) => isCityOf(queryText, hit.document))
   // Two letters begin a region, or the next word of a street's name: `regent st` is Regent Street, not a Regent in Staffordshire.
   const goesOn = !isPlaceName && words.at(-1)?.length === 2 && candidates.some(({ hit: { document: doc } }) => doc.kind === 'street' && allNames(doc).some(name => ` ${name}`.includes(` ${queryText}`)))
