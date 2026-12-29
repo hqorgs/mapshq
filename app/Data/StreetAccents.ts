@@ -34,8 +34,8 @@ const words = (list: string): ReadonlySet<string> => new Set(list.split(' '))
 const CATALAN = words('carrer placa placeta avinguda passeig passatge cami baixada pujada urbanitzacio travessia riera')
 const GALICIAN = words('rua praza travesa')
 /** The first two digits of the postcodes of Catalonia, Valencia and the Balearic Islands, and of Galicia. */
-const CATALAN_AREAS = words('03 07 08 12 17 25 43 46')
-const GALICIAN_AREAS = words('15 27 32 36')
+export const CATALAN_AREAS = words('03 07 08 12 17 25 43 46')
+export const GALICIAN_AREAS = words('15 27 32 36')
 
 /** Which list a street's words are looked up in: `es`, `es-ca` for a Spanish type where Catalan is spoken, `ca`, `fr` and so on. */
 export function accentList(country: string, street: string, postcode?: string | null): string | undefined {
