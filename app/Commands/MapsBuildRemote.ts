@@ -16,7 +16,8 @@ export default defineCommand((cli) => {
     .option('--overture <release>', 'Overture release to stage from; config.mapshq.build.overtureRelease by default')
     .option('--spot', 'Rent a Spot machine (cheaper, may be reclaimed mid-build); on-demand by default')
     .option('--commit <sha>', 'Commit to build; the one this host runs by default')
-    .action(async (options: { release?: string, countries?: string, overture?: string, spot?: boolean, commit?: string }) => {
+    .option('--resume', 'Go on from what the failed build of this release had finished, if it was kept')
+    .action(async (options: { release?: string, countries?: string, overture?: string, spot?: boolean, commit?: string, resume?: boolean }) => {
       try {
         if (!options.release)
           throw new Error('--release is required')
@@ -25,6 +26,7 @@ export default defineCommand((cli) => {
           ...(options.countries ? { countries: options.countries.split(',').map(c => c.trim().toUpperCase()).filter(Boolean) } : {}),
           ...(options.overture ? { overture: options.overture } : {}),
           ...(options.commit ? { commit: options.commit } : {}),
+          ...(options.resume ? { resume: true } : {}),
           market: options.spot ? 'spot' : 'on-demand',
         })
         log.success(`Build ${options.release} (#${started.buildId}) started as run ${started.runId} on ${started.instanceId} (${started.instanceType}, ${started.market}) at ${started.commit ?? 'main'}`)

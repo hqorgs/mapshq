@@ -121,9 +121,10 @@ build with a new release id, or delete the failed row first.
 ## When a build fails
 
 What its countries had finished goes to `s3://mapshq-artifacts/jobs/unfinished/<release>/` for 30 days: the
-build folder and the builder's database (`buddy maps:build:keep`, #457). `buddy maps:build:keep --restore
---release <id> --database <file>` puts it back on a machine with the disk for it. A release that was
-assembled is under `jobs/refused/` instead.
+build folder and the builder's database (`buddy maps:build:keep`, #457). Fix the cause, then go on from there:
+`maps:build:remote --release <id> --overture <release> --commit <sha> --resume` rents a machine, puts them back and
+goes through every country. A step keeps its output when that is current, and redoes it when newer code or other
+input would make another. A release that was assembled is under `jobs/refused/` instead.
 
 The mail and the build page carry the builder's error. The common causes so far, each fixed at the
 source:

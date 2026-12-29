@@ -46,6 +46,8 @@ interface Options {
   input?: string
   only?: string
   resume?: boolean
+  /** Go through the countries that are done too: each step keeps what is current, and redoes what older code made (#457). */
+  recheck?: boolean
   without?: string
   acceptRegression?: string
   golden?: boolean
@@ -58,6 +60,8 @@ export interface StartBuildOptions {
   /** Countries to build; every launch country with an approved address source when absent. */
   countries?: readonly string[]
   resume?: boolean
+  /** Go through the countries that are done too: each step keeps what is current, and redoes what older code made (#457). */
+  recheck?: boolean
   without?: readonly OptionalPart[]
   gate?: { override?: string, golden?: boolean, coverage?: boolean, upload?: boolean }
   /** Per staging mapping, a local copy of the release's files to read instead of its release path. */
@@ -103,7 +107,7 @@ export async function startBuild(options: StartBuildOptions): Promise<StartedBui
   await attachSourceReleases(buildId, releaseIds)
 
   const steps = parseSteps(IndexBuild.find(buildId)!.steps)
-  const pending = options.resume ? pendingCountries(steps, countries) : countries
+  const pending = options.resume && !options.recheck ? pendingCountries(steps, countries) : countries
   const assemble = {
     indexBuildId: buildId,
     countries,
@@ -148,7 +152,7 @@ export async function tryUnfinishedAgain(started: StartedBuild, options: StartBu
   if (!runsHere() || !left.length || build.cancelledAt)
     return started
   log.warn(`Build ${options.release}: ${String(build.error ?? '')} Trying ${left.join(', ')} once more`)
-  return startBuild({ ...options, resume: true })
+  return startBuild({ ...options, resume: true, recheck: false })
 }
 
 /** Runs one step for `countries` in this process (`--only`). */
@@ -207,6 +211,7 @@ export default defineCommand((cli) => {
     .option('--release <id>', 'Build release id (default: the pinned Overture release)')
     .option('--countries <codes>', 'Comma-separated ISO alpha-2 codes (default: every launch country with an approved address source)')
     .option('--resume', 'Continue an existing build, skipping countries that are done')
+    .option('--recheck', 'With --resume: go through the countries that are done too, and redo what older code made')
     .option('--input <path>', 'Read Overture addresses from a local copy of the pinned release (Parquet files or a glob) instead of its S3 path')
     .option('--only <step>', `Run one step in this process: ${BUILD_STEPS.join(', ')}`)
     .option('--without <parts>', `Leave release-wide parts out: ${OPTIONAL_PARTS.join(', ')}`)
@@ -235,7 +240,7 @@ export default defineCommand((cli) => {
           ...(options.coverage === false ? { coverage: false } : {}),
           ...(options.upload === false ? { upload: false } : {}),
         }
-        const asked: StartBuildOptions = { release, countries, resume: options.resume, without: parseWithout(options.without), gate, ...(options.input ? { inputs: { 'overture-addresses': options.input } } : {}) }
+        const asked: StartBuildOptions = { release, countries, resume: options.resume, recheck: options.recheck, without: parseWithout(options.without), gate, ...(options.input ? { inputs: { 'overture-addresses': options.input } } : {}) }
         const started = await tryUnfinishedAgain(await startBuild(asked), asked)
         const skipped = started.countries.filter(c => !started.dispatched.includes(c))
         log.info(`Build ${release} (#${started.buildId}): ${started.dispatched.length ? `${started.dispatched.join(', ')} dispatched as batch ${started.batchId}` : 'nothing left to build'}${skipped.length ? `; ${skipped.join(', ')} already done` : ''}`)

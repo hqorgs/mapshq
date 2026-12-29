@@ -55,6 +55,8 @@ export interface RemoteBuildOptions {
   market?: 'spot' | 'on-demand'
   /** The commit to build; the one this host runs (`APP_RELEASE`) by default. */
   commit?: string
+  /** Go on from what the failed build of this release had finished (`app/Data/KeptBuilds.ts`, #457). */
+  resume?: boolean
 }
 
 export interface RemoteBuildStarted {
@@ -67,7 +69,7 @@ export interface RemoteBuildStarted {
 }
 
 /** The builder job with one run's settings: what `job:run` reads from the environment, given here instead. */
-export function builderJob(options: Pick<RemoteBuildOptions, 'release' | 'countries' | 'overture' | 'market' | 'commit'>): ResolvedJobMachine {
+export function builderJob(options: Pick<RemoteBuildOptions, 'release' | 'countries' | 'overture' | 'market' | 'commit' | 'resume'>): ResolvedJobMachine {
   const job = resolveJobMachine(tsCloud, BUILDER_JOB)
   const rate = config.mapshq.refresh.builderHourlyCost
   return {
@@ -80,6 +82,7 @@ export function builderJob(options: Pick<RemoteBuildOptions, 'release' | 'countr
       MAPS_BUILD_OVERTURE: options.overture ?? '',
       MAPS_BUILD_UPLOAD: 'true',
       MAPS_BUILDER_COMMIT: options.commit ?? '',
+      MAPS_BUILD_RESUME: options.resume ? 'true' : '',
       // The builder's report prices its own hours (BuildReport `costUsd`).
       MAPS_BUILDER_HOURLY_COST: rate > 0 ? String(rate) : '',
     },
@@ -102,19 +105,23 @@ export async function startRemoteBuild(options: RemoteBuildOptions, api?: JobMac
   const busy = activeBuild()
   if (busy)
     throw new RemoteBuildRefused(`build ${busy.release} is ${busy.status}; one build runs at a time`)
-  if (IndexBuild.where('release', options.release).first())
+  const earlier = IndexBuild.where('release', options.release).first()
+  if (options.resume && earlier?.status !== 'failed')
+    throw new RemoteBuildRefused(`build ${options.release} ${earlier ? `is ${earlier.status}` : 'does not exist'}; only a failed one can be gone on with`)
+  if (earlier && !options.resume)
     throw new RemoteBuildRefused(`build ${options.release} exists already; choose another release id`)
 
   const commit = options.commit ?? runningCommit()
   const job = builderJob({ ...options, commit: commit ?? undefined })
-  const build = await IndexBuild.create({ release: options.release, trigger: options.trigger ?? 'manual' })
+  const build = earlier ?? await IndexBuild.create({ release: options.release, trigger: options.trigger ?? 'manual' })
   const buildId = build.id as number
   try {
     const launched = await launchJobMachine(api ?? await awsJobMachineApi(job), job)
     const machine = `${launched.instanceId} ${launched.instanceType} ${job.market}`
     await loadBuild(buildId).update({
-      status: transition('queued', 'staging'),
+      status: transition(earlier ? 'failed' : 'queued', 'staging'),
       startedAt: new Date().toISOString(),
+      ...(earlier ? { error: null, finishedAt: null, cancelledAt: null } : {}),
       builderRun: launched.runId,
       builderMachine: machine,
     })
@@ -122,8 +129,9 @@ export async function startRemoteBuild(options: RemoteBuildOptions, api?: JobMac
     return { buildId, runId: launched.runId, instanceId: launched.instanceId, instanceType: launched.instanceType, market: job.market, commit }
   }
   catch (error) {
-    // Nothing runs for this build: the row goes, so the release id stays free.
-    await loadBuild(buildId).delete()
+    // Nothing runs for this build: a new row goes, so the release id stays free.
+    if (!earlier)
+      await loadBuild(buildId).delete()
     throw error
   }
 }

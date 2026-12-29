@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite'
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,12 +13,14 @@ import { ARTIFACT_DISK, readLatest } from '../../app/Data/Artifacts'
 import { alreadyPassed } from '../../app/Data/BuildState'
 import { markStep, parseSteps } from '../../app/Data/BuildProgress'
 import { duckdbExec } from '../../app/Data/duckdb'
+import { keepBuild, restoreBuild } from '../../app/Data/KeptBuilds'
 import { readManifest } from '../../app/Data/Manifest'
 import { BuildRefused, buildableCountries, countryDone, parseCountries, pendingCountries, pinSources, stagingVersions, unfinishedSummary } from '../../app/Data/Orchestration'
 import { gateAndPublish } from '../../app/Data/Publish'
 import { checkRefreshFreshness, decideRefresh, startRefresh } from '../../app/Data/Refresh'
 import { stagedFile } from '../../app/Data/Staging'
 import { OVERTURE_DATASETS } from '../../app/Data/sources/overture'
+import { tier2Dir } from '../../app/Jobs/BuildCountryJob'
 import DataSource from '../../app/Models/DataSource'
 import IndexBuild from '../../app/Models/IndexBuild'
 import SourceRelease from '../../app/Models/SourceRelease'
@@ -217,6 +220,29 @@ describe('maps:build (#37)', () => {
     expect(third.dispatched).toEqual([])
     expect(await tryUnfinishedAgain(third, options)).toBe(third)
     expect(IndexBuild.find(first.buildId)!.status).toBe('gating')
+
+    // Lost in its last step, and gone on with on another machine (#457): every country is looked at, and nothing made again.
+    const database = join(root, 'kept.sqlite')
+    new Database(database).close()
+    mkdirSync(join(root, 'bucket'), { recursive: true })
+    Storage.configure(ARTIFACT_DISK, { driver: 'local', root: join(root, 'bucket'), visibility: 'private' })
+    try {
+      await keepBuild(release, { database })
+      const made = [stagedFile(work, 'FR', 'overture-addresses'), join(tier2Dir(work), 'addr-fr.sqlite'), join(tier2Dir(work), 'addr-lu.sqlite')]
+      for (const lost of [work, dir]) rmSync(lost, { recursive: true })
+      await restoreBuild(release, { database })
+      const restored = made.map(file => statSync(file).mtimeMs)
+      await IndexBuild.find(first.buildId)!.update({ status: 'failed' })
+      const fourth = await startBuild({ ...options, resume: true, recheck: true })
+      expect(fourth.dispatched).toEqual(['FR', 'LU'])
+      expect(made.map(file => statSync(file).mtimeMs)).toEqual(restored)
+      expect(IndexBuild.find(first.buildId)!.status).toBe('gating')
+      expect(readManifest(dir).files.map(file => [file.path, file.sha256]).filter(([path]) => path!.startsWith('streets-') || path!.endsWith('fr.sqlite')))
+        .toEqual(manifest.files.map(file => [file.path, file.sha256]).filter(([path]) => path!.startsWith('streets-') || path!.endsWith('fr.sqlite')))
+    }
+    finally {
+      Storage.reset()
+    }
   })
 })
 
