@@ -20,7 +20,7 @@ import { placeNameForms } from './CountryProfile'
 import { encodeFeatureId } from './FeatureId'
 import { formatResults } from './format'
 import { profileFor } from './profiles'
-import { regionOfCode } from './rank'
+import { regionsOfCode } from './rank'
 import { otherSpellings } from './shortWords'
 import { toDegrees } from './tier2/codec'
 
@@ -293,7 +293,7 @@ function liesIn({ locality, region = [], country }: StreetDocument, town: string
     if (begins(name, typed))
       return true
     const after = typed.startsWith(`${name} `) ? typed.slice(name.length + 1) : ''
-    return !!after && region.some(own => begins(own, after) || own === regionOfCode(after, country))
+    return !!after && region.some(own => begins(own, after) || regionsOfCode(after, country).includes(own))
   }))
 }
 

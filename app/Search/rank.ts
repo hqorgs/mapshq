@@ -627,11 +627,19 @@ export const MIN_REGION_PREFIX = 3
  */
 const BEFORE_REGION_BLEND = 0.99
 
-/** The folded name of the region a word is the code of in a country: `illinois` for `il`. */
-export function regionOfCode(word: string, country: string): string | undefined {
+/**
+ * The folded names of the region a word is the code of in a country: `illinois`
+ * for `il`, `bayern` and `bavaria` for `by`. None for a code that begins the
+ * type of most streets, where only its towns have it: `magdeburg st` goes on
+ * to a Straße.
+ */
+export function regionsOfCode(word: string, country: string): readonly string[] {
   const profile = profileFor(country)
   const code = profile?.regionCodes.get(word)
-  return code && profile?.regions[code] ? foldText(profile.regions[code]) : undefined
+  if (!profile || code)
+    return code && profile?.regions[code] ? [foldText(profile.regions[code])] : []
+  const typed = word.toUpperCase()
+  return profile.compoundSuffixes.some(type => type.startsWith(word)) ? [] : [...profile.regionNames[typed] ?? [], ...profile.townRegions[typed] ?? []].map(foldText)
 }
 
 /** What a place is called before its state: a big city also without `City`, as in `new york ny` (#449). */
@@ -644,8 +652,8 @@ function namesBeforeRegion({ name, name_alt, importance }: Pick<StreetHit['docum
 function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country' | 'importance'>): boolean {
   return doc.kind === 'place' && namesBeforeRegion(doc).some((name) => {
     const rest = queryText.startsWith(`${name} `) ? queryText.slice(name.length + 1) : ''
-    const coded = rest && regionOfCode(rest, doc.country)
-    return (!!coded && !!doc.region?.includes(coded))
+    const coded = rest ? regionsOfCode(rest, doc.country) : []
+    return !!doc.region?.some(region => coded.includes(region))
       || (/^[a-z]{2}/.test(rest) && !!doc.region?.some(region => region.startsWith(rest)))
   })
 }
@@ -654,8 +662,8 @@ function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'],
 function isKnownTownBeforeCode(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country' | 'importance'>): boolean {
   if (doc.kind !== 'place' || doc.importance < KNOWN_TOWN_IMPORTANCE)
     return false
-  const region = regionOfCode(queryText.slice(queryText.lastIndexOf(' ') + 1), doc.country)
-  return !!region && !!doc.region?.includes(region) && namesBeforeRegion(doc).includes(queryText.slice(0, queryText.lastIndexOf(' ')))
+  const coded = regionsOfCode(queryText.slice(queryText.lastIndexOf(' ') + 1), doc.country)
+  return !!doc.region?.some(region => coded.includes(region)) && namesBeforeRegion(doc).includes(queryText.slice(0, queryText.lastIndexOf(' ')))
 }
 
 /** Whether the query is, in full, the name of a big city or region, alone or followed by its region ("london", "london england"). */

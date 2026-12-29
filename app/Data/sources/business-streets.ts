@@ -137,7 +137,8 @@ const BULGARIAN_SPELLINGS: Rewrites = [
   [/\b(\d+) ?(?:ti|ta|ma|ra|ri|tri|mi|vi|th|st|nd|rd)\b/g, '$1'], [/\bseptember\b/g, 'septemvri'], [/\bmarch\b/g, 'mart'],
   [/\beurop[ae]\b/g, 'evropa'], [/\bprague\b/g, 'praga'], [/\bmacedonia\b/g, 'makedonia'], [/\bpeter\b/g, 'petar'],
   // Saints, and people whose own spelling is not how Bulgarian writes them.
-  [/\b(?:sv|sveti|st|saint)\b(?: (?:sv|sveti|st|saint)\b)*/g, 'sv'], [/\bsv (?=ote[tc]?[sz]? pais)/g, ''], [/\band\b/g, 'i'], [/\bcyril\b/g, 'kiril'], [/\bmethodius\b/g, 'metodiy'],
+  // `Ст.` is no saint but Стефан or Стара, so `St.` is one before a saint's name only.
+  [/\bst(?= (?:st|saint|sveti|[kc][iy]ril|[kc]liment|ivan rilski|nikola|george?i?|sofia)\b)/g, 'sv'], [/\b(?:sv|sveti|saint)\b(?: (?:sv|sveti|st|saint)\b)*/g, 'sv'], [/\bsv (?=ote[tc]?[sz]? pais)/g, ''], [/\band\b/g, 'i'], [/\bcyril\b/g, 'kiril'], [/\bmethodius\b/g, 'metodiy'],
   [/\bking\b/g, 'tsar'], [/\bknyagina\b/g, 'knyaginya'], [/\bluisa\b/g, 'luiza'], [/\bgladstone\b/g, 'gladston'], [/\bfrederic joliot curie\b/g, 'frederik zholio kyuri'], [/\bjames bourchier\b/g, 'dzheyms baucher'],
   [/\bbuxton brothers\b/g, 'bratya bakston'], [/\blincoln\b/g, 'linkaln'], [/\bfridtjof\b/g, 'frityof'], [/\blouis\b/g, 'lui'], [/\beyer\b/g, 'ayer'], [/\bpasteur\b/g, 'pastyor'],
   [/\blajos kossuth\b/g, 'layosh koshut'], [/\bsandor petofi\b/g, 'shandor petyofi'], [/\bjerusalem\b/g, 'yerusalim'], [/\bda vinci\b/g, 'da vinchi'], [/\b(?:george|dzhordzh) (?:washington|vashington)\b/g, 'georg vashington'],

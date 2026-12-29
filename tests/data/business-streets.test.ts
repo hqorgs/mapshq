@@ -154,6 +154,8 @@ describe('reading a business address (#323)', () => {
     ['BG', 'Улица Отец Паисий', 'Ulitsa Sveti Otets Paisij'],
     ['BG', 'Улица Отец Паисий', 'Ulitsa Otec Paisij'],
     ['BG', 'Булевард Княгиня Мария Луиза', 'Bulevard Knyagina Maria Luisa'],
+    ['BG', 'Улица Св. св. Кирил и Методий', 'Ulitsa St. St. Cyril and Methodius'],
+    ['BG', 'Улица Свети Климент Охридски', 'Ulitsa Saint Kliment Ohridski'],
     ['BG', 'Улица Уилям Гладстон', 'Ulitsa William Gladstone'],
     ['BG', 'Улица Фредерик Жолио-Кюри', 'Ulitsa Frederic Joliot-Curie'],
     ['BG', 'Булевард Джеймс Баучер', 'Bulevard James Bourchier'],
@@ -175,6 +177,8 @@ describe('reading a business address (#323)', () => {
 
   it.each([
     ['BG', 'Улица 113-та', 'Улица 117-та'],
+    ['BG', 'Улица Ст. Планина', 'Улица Св. Планина'],
+    ['BG', 'Улица Ст. Караджа', 'Улица Свети Караджа'],
     ['BG', 'Улица Цар Асен', 'Улица Цар Самуил'],
     ['BG', 'Улица Сава Пенев', 'Ulitsa Sava Penchev'],
     ['BG', 'Улица Генерал Гурко', 'Улица Генерал Скобелев'],
