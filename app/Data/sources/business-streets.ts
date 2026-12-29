@@ -20,6 +20,8 @@
  * - Another name for a town becomes its usual one, and still finds it: `GOTHENBURG` is Göteborg. It
  *   is one when businesses all over the town use it; a suburb's name is used in one corner of it.
  *   So does a spelling with one mistake, `Solletuna`.
+ * - A street two towns of one postcode have in one place is one, in the town that postcode is mostly
+ *   used with: half of Kista's businesses write Stockholm. The other name still finds it (#478).
  * - A business far from its town, one on a point where a geocoder gave up (#392), and a number
  *   whose businesses lie apart, are left out.
  *
@@ -71,6 +73,10 @@ const ONE_NAME_M = 1000
 const OTHER_NAME = { postcodes: 10, spread: 0.5 }
 /** A spelling with one mistake is one when this many times its businesses spell the town right. */
 const MISSPELT_TIMES = 10
+/** Where a postcode has one post town, and two names for it in an address are the town and a part of it or a neighbour across the street. */
+const ONE_POST_TOWN = ['SE', 'HU', 'RO', 'BG', 'CY', 'MT']
+/** The parts of a street that two towns of one postcode have lie no farther apart than this. Villages have a street of one name each. */
+const ONE_STREET_M = 500
 /** A town with this many streets has none of its own name: `Budapest 12` leaves the street out. A village without streets is addressed so. */
 const TOWN_STREETS = 10
 
@@ -711,17 +717,27 @@ CREATE TEMP TABLE one_name AS SELECT country, main, street_key, regexp_replace(s
 CREATE TEMP TABLE retyped AS SELECT l.country, l.main, l.street_key, any_value(o.street_key) AS other FROM one_name l JOIN one_name o USING (country, main, name)
   WHERE NOT l.own AND o.own GROUP BY ALL HAVING count(*) = 1 AND bool_and(${metres('l.', 'o.')} <= ${ONE_NAME_M});
 CREATE TEMP TABLE kept AS SELECT n.* REPLACE (coalesce(r.other, n.street_key) AS street_key) FROM near_town n LEFT JOIN retyped r USING (country, main, street_key);
+-- A street in one postcode under two towns: the pieces near the one of the postcode's usual town are its own.
+CREATE TEMP TABLE pieces AS SELECT country, area, street_key, main, count(*) AS n, median(lat) AS lat, median(lon) AS lon
+  FROM kept WHERE area IS NOT NULL AND country IN (${ONE_POST_TOWN.map(quoteSql).join(', ')}) GROUP BY ALL;
+CREATE TEMP TABLE one_town AS
+  SELECT p.country, p.area, p.street_key, p.main, t.main AS town_main FROM pieces p JOIN (
+    SELECT p.* FROM pieces p JOIN areas a USING (country, area) LEFT JOIN same_town s ON s.country = a.country AND s.town_key = a.main
+    QUALIFY row_number() OVER (PARTITION BY p.country, p.area, p.street_key ORDER BY p.main = coalesce(s.main, a.main) DESC, p.n DESC, p.main) = 1
+  ) t USING (country, area, street_key) WHERE p.main <> t.main AND ${metres('p.', 't.')} <= ${ONE_STREET_M};
+CREATE TEMP TABLE settled AS SELECT k.* REPLACE (coalesce(o.town_main, k.main) AS main), k.main AS own FROM kept k LEFT JOIN one_town o USING (country, area, street_key, main);
 CREATE TEMP TABLE named AS
   SELECT country, main, street_key, bool_or(says_street) AS says, coalesce(mode(street ORDER BY street) FILTER (WHERE regexp_matches(street, '[\\p{Cyrillic}\\p{Greek}]') = ${ownAlphabet}), mode(street ORDER BY street)) AS street, mode(street_alt ORDER BY street_alt) AS street_alt
-  FROM kept GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
+  FROM settled GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
 CREATE TEMP TABLE streets AS SELECT * FROM named QUALIFY says OR street_key <> main OR count(*) OVER (PARTITION BY country, main) <= ${TOWN_STREETS};
 CREATE TEMP TABLE houses AS
-  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, mode(written ORDER BY written) AS written, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
-  FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM kept WINDOW w AS (PARTITION BY country, main, street_key, number, area)) GROUP BY ALL;
+  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, mode(own ORDER BY own) AS own, mode(written ORDER BY written) AS written, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
+  FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM settled WINDOW w AS (PARTITION BY country, main, street_key, number, area)) GROUP BY ALL;
 COPY (
-  SELECT h.id AS source_id, h.country, n.shown AS locality, CASE WHEN n.latin <> n.shown THEN n.latin WHEN h.town <> n.shown THEN h.town END AS postal_city, CASE WHEN h.country IN ('SE', 'MT') THEN left(h.area, 3) || ' ' || substr(h.area, 4) ELSE h.area END AS postcode,
+  SELECT h.id AS source_id, h.country, n.shown AS locality, CASE WHEN h.own <> h.main THEN o.shown WHEN n.latin <> n.shown THEN n.latin WHEN h.town <> n.shown THEN h.town END AS postal_city, CASE WHEN h.country IN ('SE', 'MT') THEN left(h.area, 3) || ' ' || substr(h.area, 4) ELSE h.area END AS postcode,
     s.street, coalesce(h.written, CASE WHEN s.street_alt <> s.street THEN s.street_alt END) AS street_alt, h.number, round(h.lat, 6)::DOUBLE AS lat, round(h.lon, 6)::DOUBLE AS lon
   FROM houses h JOIN streets s USING (country, main, street_key) JOIN town_names n ON n.country = h.country AND n.town_key = h.main
+    LEFT JOIN town_names o ON o.country = h.country AND o.town_key = h.own
     -- \`Аджуд\` is Adjud, but no business in it writes both, so nothing says so: such a town is left out (#421).
     AND (n.${ownAlphabet.slice(1, -1)} OR NOT regexp_matches(n.shown, '[\\p{Cyrillic}\\p{Greek}]'))
   -- A house whose businesses give two postcodes is one house, with the postcode most give. Far apart they are two:
