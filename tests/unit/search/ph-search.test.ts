@@ -1,9 +1,11 @@
 import type { GoldenRow } from '../../../app/Search/golden'
 import type { SuggestDeps } from '../../../app/Search/suggest'
 import { beforeAll, describe, expect, it } from 'bun:test'
+import { canonicalStreet } from '../../../app/Search/CountryProfile'
 import { evaluateGolden, expandRows, judgeGolden } from '../../../app/Search/golden'
 import { readGoldenFile } from '../../../app/Search/goldenSearch'
 import { MemoryStreetIndex } from '../../../app/Search/MemoryStreetIndex'
+import phProfile from '../../../app/Search/profiles/ph'
 import { reverse } from '../../../app/Search/reverse'
 import { DEFAULT_SUGGEST_CONFIG, suggest } from '../../../app/Search/suggest'
 import { phSampleDocuments, phSampleStore } from '../../fixtures/ph-sample'
@@ -176,5 +178,53 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
     expect(davao.precision).toBe('address')
     expect(davao.results[0]?.text).toContain('200 J.P. Laurel Avenue')
     expect(davao.results[0]?.properties?.city).toBe('Davao City')
+  })
+
+  it('resolves EDSA full name and spaced paired initials against Overture-style PH streets (#406)', async () => {
+    const overtureIndex = new MemoryStreetIndex()
+    await overtureIndex.createRelease('ph-overture')
+    const mkStreet = (id: string, street: string, locality: string, region: string) => {
+      const { name, alt } = canonicalStreet(street, phProfile)
+      return {
+        id,
+        kind: 'street' as const,
+        name,
+        name_alt: alt,
+        locality: [locality.toLowerCase()],
+        region: [region.toLowerCase()],
+        postcodes: [],
+        country: 'PH',
+        location: { lat: 14.6, lng: 121.0 },
+        importance: 5000,
+        display: { street, locality, region },
+        addresses: 5,
+        source: 'overture-business-ph',
+      }
+    }
+    await overtureIndex.import('ph-overture', [
+      mkStreet('1', 'EDSA', 'Quezon City', 'Metro Manila'),
+      mkStreet('2', 'JP Laurel Avenue', 'Davao City', 'Davao del Sur'),
+      mkStreet('3', 'JP Rizal Avenue', 'Makati', 'Metro Manila'),
+      mkStreet('4', 'TM Kalaw Street', 'Manila', 'Metro Manila'),
+      mkStreet('5', 'CP Garcia Avenue', 'Quezon City', 'Metro Manila'),
+      mkStreet('6', 'Laurel Street', 'Davao City', 'Davao del Sur'),
+      mkStreet('7', 'Rizal Avenue', 'Makati', 'Metro Manila'),
+      mkStreet('8', 'Kalaw Street', 'Manila', 'Metro Manila'),
+      mkStreet('9', 'Garcia Avenue', 'Quezon City', 'Metro Manila'),
+    ])
+    await overtureIndex.activate('ph-overture')
+    const overtureDeps: SuggestDeps = { index: overtureIndex, store: null, release: 'ph-overture', attribution: s => s.join('; ') }
+    const cases: Array<[string, string]> = [
+      ['epifanio de los santos avenue quezon city', 'EDSA, Quezon City'],
+      ['j.p. laurel avenue davao city', 'JP Laurel Avenue, Davao City'],
+      ['jose p laurel avenue davao city', 'JP Laurel Avenue, Davao City'],
+      ['j.p. rizal avenue makati', 'JP Rizal Avenue, Makati'],
+      ['t.m. kalaw street manila', 'TM Kalaw Street, Manila'],
+      ['c.p. garcia avenue quezon city', 'CP Garcia Avenue, Quezon City'],
+    ]
+    for (const [query, expected] of cases) {
+      const { body } = await suggest({ q: query, params: { countries: ['PH'], limit: 3 } }, overtureDeps, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 5_000 })
+      expect(body.results[0]?.text, query).toContain(expected)
+    }
   })
 })
