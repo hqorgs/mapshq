@@ -33,6 +33,14 @@ export function kindWrittenOut(name: string, country: string): string {
     .replace(new RegExp(` (${any})\\.$`, 'iu'), (_, short: string) => ` ${inFull(short, words)}`)
 }
 
+/** Words a street or a place opens with, that a few registers and businesses give twice. */
+const SAID_TWICE = /^(all[ée]e|avenue|boulevard|chemin|[ée]cluse|impasse|parvis|place|quai|route|rue|sente|zone|avenida|beco|estrada|largo|praça|rua|travessa|aleea|bulevardul|calea|strada) \1 (?=\S)/iu
+
+/** `Rua Rua das Vinhas` as Rua das Vinhas (#430). `Village Village` has no other word, and stays. */
+export function kindOnce(name: string): string {
+  return name.replace(SAID_TWICE, (_, kind: string) => `${capital(kind)} `)
+}
+
 const GREEK_KINDS: Readonly<Record<string, string>> = { Λεωφ: 'Λεωφόρος', Πλ: 'Πλατεία', Παρ: 'Πάροδος' }
 /** A side street is numbered in front, by a number or a letter: `1η Παρ. Κύπρου`, `3 Παρ. Αθηνών`, `Α΄παρ. Σελίνου`. */
 const NUMBERED_SIDE_STREET = /^(\d{1,2}[ηΑ]?|[Α-ΩΆ]η?)(['΄´`’.]?) ?[Ππ]αρ(?:\. ?| )(?=[\p{L}\d])/u
