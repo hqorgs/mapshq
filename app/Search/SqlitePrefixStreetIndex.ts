@@ -427,6 +427,8 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   private closed = false
   /** When the caller of the search that runs stops waiting (epoch ms). */
   private deadline = Infinity
+  /** Whether its time was up before it had read all it wanted. */
+  private cutShort = false
   private readonly corrections = new Map<string, { known: boolean, words: string[] }>()
 
   private constructor(db: Database, releaseName: string, docCount: number, private readonly layout: number) {
@@ -484,31 +486,48 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   }
 
   /**
-   * A search that is not done by its `deadline` (epoch ms) stops there, as others wait for its worker. What the searches
-   * before it found is the answer then, as the engine's is that ran out of time (`onPartial`); with nothing found it throws.
+   * A search that is not done by its `deadline` (epoch ms) stops there, as others wait for its worker. What was found and
+   * read by then is the answer, as the engine's is that ran out of time (`onPartial`); with nothing found it throws.
    */
   async search(hypotheses: StreetHypothesis[], options: SearchOptions & { deadline?: number } = {}): Promise<StreetHit[][]> {
     if (this.closed)
       throw new IndexUnavailableError('Degraded prefix index is closed')
     this.deadline = options.deadline ?? Infinity
+    this.cutShort = false
     const lists: StreetHit[][] = []
     for (const h of hypotheses) {
-      try {
-        lists.push(this.searchOne(h, options))
-      }
-      catch (error) {
-        if (!(error instanceof IndexTimeoutError) || !lists.some(hits => hits.length))
-          throw error
-        options.onPartial?.()
-        return hypotheses.map((_, i) => lists[i] ?? [])
-      }
+      const hits = this.unlessLate(() => this.searchOne(h, options))
+      if (!hits) break
+      lists.push(hits)
     }
-    return lists
+    if (!this.cutShort)
+      return lists
+    if (!lists.some(hits => hits.length))
+      throw new IndexTimeoutError('The degraded prefix index ran out of time')
+    options.onPartial?.()
+    return hypotheses.map((_, i) => lists[i] ?? [])
+  }
+
+  private isLate(): boolean {
+    if (Date.now() > this.deadline)
+      this.cutShort = true
+    return this.cutShort
   }
 
   private stopWhenLate(): void {
-    if (Date.now() > this.deadline)
+    if (this.isLate())
       throw new IndexTimeoutError('The degraded prefix index ran out of time')
+  }
+
+  /** What `read` gives, or nothing when the time is up before it has: what was found before it is still an answer. */
+  private unlessLate<T>(read: () => T): T | undefined {
+    try {
+      return read()
+    }
+    catch (error) {
+      if (error instanceof IndexTimeoutError) return undefined
+      throw error
+    }
   }
 
   private searchOne(h: StreetHypothesis, options: SearchOptions): StreetHit[] {
@@ -562,6 +581,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     const key = `${word}${prefix ? '*' : ''}${corrected ? '' : '='}`
     let found = this.corrections.get(key)
     if (!found) {
+      this.stopWhenLate()
       const after = `${word}\u{10FFFF}`
       const known = prefix
         ? this.db.query('SELECT 1 FROM words WHERE word >= ? AND word < ? LIMIT 1').get(word, after) !== null
@@ -604,7 +624,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     read.forEach((word, i) => {
       if (!word.known || !word.words.length)
         return
-      for (const hit of this.runFtsAttempt(words.with(i, word.words), fields, prefixLast, h, limit, options, droppedTokens, wrong + 1))
+      for (const hit of this.unlessLate(() => this.runFtsAttempt(words.with(i, word.words), fields, prefixLast, h, limit, options, droppedTokens, wrong + 1)) ?? [])
         hits.set(hit.document.id, hits.get(hit.document.id) ?? hit)
     })
     return [...hits.values()].sort((a, b) => compareHits(a, b)).slice(0, limit)
@@ -637,10 +657,10 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       const add = (more: Candidate[]): void => more.forEach(row => rows.set(row.r, row))
       const named = fields.filter(f => f === 'name' || f === 'name_alt')
       if (named.length && named.length < fields.length)
-        add(this.candidates(tokens, named, prefixLast, h, wanted))
+        add(this.unlessLate(() => this.candidates(tokens, named, prefixLast, h, wanted)) ?? [])
       const near = h.proximity && !h.bbox && h.radiusMeters === undefined && boxAround(h.proximity, NEAR_METERS)
       if (near && this.layout >= 2)
-        add(this.candidates(tokens, fields, prefixLast, { ...h, bbox: near }, wanted))
+        add(this.unlessLate(() => this.candidates(tokens, fields, prefixLast, { ...h, bbox: near }, wanted)) ?? [])
     }
     return this.finalizeHits([...rows.values()], tokens, fields, prefixLast, h, limit, Boolean(options.explain), droppedTokens, typos)
   }
@@ -717,9 +737,16 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       ? 'SELECT rowid AS r FROM docs_fts WHERE docs_fts MATCH ? ORDER BY rowid LIMIT ?'
       : 'SELECT rowid AS r FROM docs ORDER BY rowid LIMIT ?'
     try {
-      return this.db
+      const rows = this.db
         .query(`SELECT m.r, d.doc_json FROM (${from}) m CROSS JOIN docs d ON d.rowid = m.r ${where} LIMIT ?`)
-        .all(...(match.length ? [match.join(' AND ')] : []), scanned, ...binds, h.radiusMeters !== undefined || h.categories?.length ? scanned : wanted) as Candidate[]
+        .iterate(...(match.length ? [match.join(' AND ')] : []), scanned, ...binds, h.radiusMeters !== undefined || h.categories?.length ? scanned : wanted) as IterableIterator<Candidate>
+      // Each row is a read of its own, and they come most important first: on a busy disk the ones read in time are kept (#41).
+      const read: Candidate[] = []
+      for (const row of rows) {
+        read.push(row)
+        if (this.isLate()) break
+      }
+      return read
     }
     catch (error) {
       // A letter newer than SQLite's Unicode tables splits a word into a phrase, which this index does not keep.

@@ -206,3 +206,9 @@ five letters a second each, instead of one address after another at 20 letters a
 - **One search failed: `144 west cvanton st`**, mistyped, with five earlier and later prefixes of the same address running beside
   it and the processors 91 to 97% busy. The engine and the index on disk were both out of time, and the index threw away what it
   had found. Since then it answers with that, marked as degraded, as the engine already did. The next run shows whether that is enough.
+
+Run 20261229t140827z, the same with that change: **3 of 41,287 failed** (`101 calle doctor mi`, `144 west ca`,
+`144 west cvanton st`), p95 132 ms, p99 412 ms, and none failed in any other phase. So it was not enough. All three came within
+41 seconds, while the disk took 78 to 149 MB/s of writes: one read of the index then lasts longer than the whole second it
+has, and the time was looked at only between reads. Since then it is looked at after every row, and the rows read by then are
+the answer. They come most important first.
