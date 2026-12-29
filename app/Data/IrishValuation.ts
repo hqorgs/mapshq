@@ -70,24 +70,29 @@ const LONG_NOTE = /\((?![^)]*\bLOCAL\b)[^(),;]*[,;][^()]*\)/gi
 /** The end of a note begun on another line: `Flr) Leeson Street Upper` (#430). */
 const NOTE_END = /^[^()]*\)\s*/
 /** What else stands before a street: `Fl Main Street`, `Gr.fl. New Antrim Street`, `(Inc. Pt. Main Street`. `Shop Street` and `Front Street` are names. */
-const NOTE_BEFORE = /^(\d{1,4}\s?[A-Z]?\s+)?\(?(?:(?:inc|pt)\.\s*)*(?:(?:(?:gr|grd|ground|first|second|top|\d(?:st|nd|rd))\b\.?\s*)?(?:fl|flr|floor)\b\.?\s*(?:(?:front|rear)\s+)?(?:shop\s+(?=\S+\s+\S))?|known\s+locally\s+as\s+|local\s+(?=\S+\s+\S))?/i
+const NOTE_BEFORE = /^(\d{1,4}\s?[A-Z]?\s+)?\(?(?:(?:inc|pt)\.\s*(?:of\s+)?|pt\s+of\s+)*(?:(?:(?:gr|grd|ground|first|second|third|fourth|top|basement|bsmt|bsmnt|\d(?:st|nd|rd|th))\b\.?\s*)?(?:fl|flr|floor)\b\.?\s*(?:(?:front|rear)\s+)?(?:shop\s+(?=\S+\s+\S))?|known\s+locally\s+as\s+|local\s+(?=\S+\s+\S))?/i
 const COUNTY = /^(?:co|county)\b\.?\s*\p{L}+$|\s+(?:co|county)\b\.?\s*\p{L}+$/iu
+
+function cleanValuationPart(part: string): string {
+  return part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(/\s+/g, ' ').trim().replace(NOTE_END, '').replace(NOTE_BEFORE, '$1')
+}
 
 /** The street, house number and places of one property's address lines; null when no line names a street. */
 export function readValuationAddress(row: ValuationRow): ValuationAddress | null {
   const parts = [row.Address1, row.Address2, row.Address3, row.Address4, row.Address5]
-    .flatMap(line => (line ?? '').replace(LONG_NOTE, ' ').replace(/\s+/g, ' ').trim().replace(/^!(?=[A-Z]?\s)/, '1').split(/[,;]/)).map(part => part.trim().replace(/\.$/, '')).filter(Boolean)
+    .flatMap(line => (line ?? '').replace(LONG_NOTE, ' ').replace(/\s+/g, ' ').trim().replace(/^!(?=\d{0,3}[A-Z]?\s)/, '1').split(/[,;]/)).map(part => part.trim().replace(/\.$/, '')).filter(Boolean)
   for (const [i, part] of parts.entries()) {
     const local = LOCAL_NUMBER.exec(part)?.[1]
-    const line = part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(/\s+/g, ' ').trim().replace(NOTE_END, '').replace(NOTE_BEFORE, '$1')
+    const line = cleanValuationPart(part)
     const lots = LOTS.exec(line)?.[0]
     const name = lots ? line.slice(lots.length) : line
-    const numbered = local ? `${local} ${name.replace(/^\d+\s?[A-Z]?\s+/i, '')}` : lots ? `1 ${name}` : /^\d{1,4}\s?[A-Z]?$/i.test(name) && parts[i + 1] ? `${name} ${parts[i + 1]}` : name
+    const joinedNext = /^\d{1,4}\s?[A-Z]?$/i.test(name) && parts[i + 1] ? cleanValuationPart(parts[i + 1]!) : ''
+    const numbered = local ? `${local} ${name.replace(/^\d+\s?[A-Z]?\s+/i, '')}` : lots ? `1 ${name}` : joinedNext ? `${name} ${joinedNext}` : name
     const found = readBusinessLine('IE', numbered) ?? readBusinessLine('IE', `1 ${name}`)
     if (!found || !namesStreet('IE', found.street))
       continue
     const own = local || (!lots && /^\d/.test(numbered))
-    const rest = parts.slice(numbered.endsWith(parts[i + 1] ?? '\0') ? i + 2 : i + 1)
+    const rest = parts.slice(joinedNext ? i + 2 : i + 1)
     return { street: found.street, ...own ? { number: found.number } : {}, places: rest.flatMap(placesOf) }
   }
   return null
@@ -282,7 +287,7 @@ export async function prepareIrishValuation(options: PrepareIrishValuationOption
       FROM read_json(${quoteSql(lines)}, format = 'newline_delimited', columns = {i: 'BIGINT', k: 'VARCHAR', number: 'VARCHAR', places: 'VARCHAR[]', x: 'DOUBLE', y: 'DOUBLE'})) ORDER BY i) TO ${quoteSql(points)} (FORMAT parquet)`)
     const properties: Array<ReadProperty & { k: string }> = []
     for await (const { k, number, places, lat, lng } of duckdbRows<{ k: string, number: string | null, places: string[], lat: number, lng: number }>(`SELECT k, number, places, lat, lng FROM read_parquet(${quoteSql(points)}) ORDER BY i`))
-      properties.push({ k, street: usualSpelling(spellings.get(k)!), ...number ? { number } : {}, places, lat, lng })
+      properties.push({ k, street: usualSpelling(spellings.get(k)!, 'IE'), ...number ? { number } : {}, places, lat, lng })
 
     await options.onProgress?.('finding towns')
     const gazetteer = (await downloadIrishPlaces(dir, get)).filter(record => record.English_Na && !record.ID).flatMap(record => irishNames(record.English_Na!).map(name => ({ name, lat: record.lat, lng: record.lng })))

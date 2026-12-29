@@ -44,12 +44,17 @@ const SIDE = 'N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST'
 
 const UNIT_KIND = '^(?:apt|ste|suite|rm|trlr|lot|unit|bldg)\\.? +(\\S+ +\\S.*)$'
 /** Carrollton in Texas lists its blocks among its houses: `Block Luna Road` (#430). Elsewhere it is a name: Block Island Road. */
-const BLOCK = `region = 'TX' AND regexp_matches(locality, '(^| )carrollton$', 'i') AND regexp_matches(street, '^block +\\S+ +\\S', 'i')`
+const CARROLLTON_LOCALITY = '(^| )carrollton($|[, ]+(tx|texas|\\d{5})\\b)'
+const BLOCK_STREET = '^block +\\S+ +\\S'
+const CARROLLTON = `region = 'TX' AND regexp_matches(trim(locality), '${CARROLLTON_LOCALITY}', 'i')`
+const BLOCK = `${CARROLLTON} AND regexp_matches(street, '${BLOCK_STREET}', 'i')`
 /** Missouri's saint. */
 const SAINTE = '^ste\\.? +(genevieve|marie|anne)\\b'
 
 const UNIT_KIND_RE = new RegExp(UNIT_KIND, 'i')
 const SAINTE_RE = new RegExp(SAINTE, 'i')
+const CARROLLTON_RE = new RegExp(CARROLLTON_LOCALITY, 'i')
+const BLOCK_STREET_RE = new RegExp(BLOCK_STREET, 'i')
 
 /**
  * Strip a Boone County unit-kind prefix (`Apt`, `Ste`, `Rm`, `Trlr`, `Lot`,
@@ -63,8 +68,16 @@ export function stripMissouriUnitKind(street: string, region: string): string {
   return match ? match[1]! : street
 }
 
+/** Whether a Texas row names a Carrollton block placeholder (`Block Luna Road`, #430). */
+export function isCarrolltonBlock(street: string, region: string, locality: string): boolean {
+  return region.toUpperCase() === 'TX' && CARROLLTON_RE.test(locality.trim()) && BLOCK_STREET_RE.test(street.trim())
+}
+
 const stripMoSql = (expr: string): string =>
   `CASE WHEN region = 'MO' AND regexp_matches(${expr}, '${UNIT_KIND}', 'i') AND NOT regexp_matches(${expr}, '${SAINTE}', 'i') THEN regexp_extract(${expr}, '${UNIT_KIND}', 1, 'i') ELSE ${expr} END`
+
+const carrolltonBlockSql = (expr: string): string =>
+  `CASE WHEN ${CARROLLTON} AND regexp_matches(${expr}, '${BLOCK_STREET}', 'i') THEN 'Unnamed Road' ELSE ${expr} END`
 
 /** What the name of a street ends with: its type, a side or a number. A label stands behind one of them. */
 const STREET_END = `(?:${NUMBERED}|PKWY|PARKWAY|PIKE|HWY|HIGHWAY|SQ|SQUARE|PLZ|PLAZA|AV|BL|CV|COVE|PW|WY|TR|CI|AL|ALY|ALLEY|${SIDE}|\\d+)\\.?`
@@ -89,7 +102,7 @@ const rest = 'trim(substr(street, length(number) + 2))'
 const STREET = `CASE WHEN length(number) >= 3 AND starts_with(street, number || ' ')
       AND regexp_matches(${rest}, '^\\p{L}\\S* +\\S')
       AND NOT regexp_matches(${rest}, '^(${NUMBERED})\\b|^(${SIDE}) \\S+$', 'i')
-    THEN ${stripMoSql(rest)}
+    THEN ${carrolltonBlockSql(stripMoSql(rest))}
     WHEN region = 'MO' AND regexp_matches(street, '${UNIT_KIND}', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i') THEN regexp_extract(street, '${UNIT_KIND}', 1, 'i')
     WHEN ${BLOCK} THEN 'Unnamed Road'
     ${LABELS.map(([label, state]) => `WHEN ${labelled(label, state)} THEN regexp_extract(street, '${behind(label)}', 1, 'i')`).join('\n    ')}
