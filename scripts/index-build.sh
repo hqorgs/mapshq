@@ -135,6 +135,16 @@ step "maps:build ${args[*]:-}"
 status=0
 ./buddy maps:build "${args[@]}" || status=$?
 
+# How much a build holds, which nobody can look up once the machine is gone (#457).
+step "size of the build's parts, in GB"
+du -BG -d 2 "$work/builds" 2>/dev/null | sort -rn | head -40 || true
+
+# Hours of finished countries, when a later step failed.
+if [ "$status" -ne 0 ]; then
+  step "keep what is finished"
+  ./buddy maps:build:keep ${MAPS_BUILD_RELEASE:+--release "$MAPS_BUILD_RELEASE"} --database "$work/builder.sqlite" || true
+fi
+
 # The build's report and gate verdict go with the run, pass or fail.
 bun -e '
   const { Database } = require("bun:sqlite")

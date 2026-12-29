@@ -305,14 +305,14 @@ describe('Typesense adapter (#46)', () => {
 
   it('asks once for the words before a letter or two, though too many streets have them to read (#343)', async () => {
     const doc = (id: string, town: string) => ({ id, kind: 'street', name: 'Main Street', locality: [town], country: 'US', region: ['MA'], location: [42, -71], importance: 0.5, _meta: { textMatch: 100 } })
-    const askedFor = async (found: number, hits: Array<ReturnType<typeof doc>>) => {
-      const { driver, calls } = fakeDriver({ found: s => s.query_by === 'name,name_alt' ? 0 : found, hits: s => s.query_by === 'name,name_alt' || String(s.filter_by ?? '').includes('*') ? [] : hits })
+    const askedFor = async (found: number | ((s: Record<string, unknown>) => number), hits: Array<ReturnType<typeof doc>>) => {
+      const { driver, calls } = fakeDriver({ found: s => s.query_by === 'name,name_alt' ? 0 : typeof found === 'number' ? found : found(s), hits: s => s.query_by === 'name,name_alt' || String(s.filter_by ?? '').includes('*') || (typeof found !== 'number' && !found(s)) ? [] : hits })
       await new TypesenseStreetIndex(driver, { release: 'r1' }).search([{ text: 'canton oh', countries: ['US'], dropTokens: true }])
       return calls.flat().filter(s => s.query_by !== 'name,name_alt' && !String(s.filter_by).includes('*')).map(s => [s.q, s.num_typos])
     }
     expect(await askedFor(8309, [doc('1', 'Canton')])).toEqual([['canton', 0]])
-    // Nothing has the word as typed, so other spellings are looked for.
-    expect(await askedFor(0, [])).toContainEqual(['canton', 1])
+    // Nothing has the word as typed, so other spellings are looked for, once as well.
+    expect(await askedFor(s => s.num_typos ? 8309 : 0, [doc('1', 'Cantor')])).toEqual([['canton', 0], ['canton', 1]])
   })
 
   it('looks for two letters by their filter alone, and beside the country only where others fill the page (#343)', async () => {

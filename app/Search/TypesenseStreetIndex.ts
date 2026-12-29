@@ -309,8 +309,11 @@ const PREFIX_FIELDS = ['name', 'name_alt', 'locality', 'postcodes'] as const
  */
 const NOT_EXACT = { prioritize_exact_match: false } as const
 
-/** What tells searches apart that found something: other spellings and fewer words are tried where nothing is found. */
-const foundBy = (search: SearchEngineMultiSearchQuery): string => JSON.stringify({ ...search, num_typos: 0, drop_tokens_threshold: 0 })
+/**
+ * What tells searches apart that found something, by default as typed: other
+ * spellings and fewer words are tried only where nothing is found.
+ */
+const foundBy = (search: SearchEngineMultiSearchQuery, asTyped = true): string => JSON.stringify({ ...search, ...(asTyped ? { num_typos: 0 } : {}), drop_tokens_threshold: 0 })
 
 /** Whether a street has every word as typed, the last one perhaps begun. Misspelt ones are the engine's to find. */
 const isWhole = (hit: StreetHit): boolean => isNear(hit) && !hit.typos
@@ -1254,7 +1257,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (!first || first.error) return []
       const pages = Math.ceil(totalHits(first) / depth)
       if (pages <= 1) settle(entry, [first])
-      if (pages >= 1) firstPages.set(foundBy(entry.search), first)
+      if (pages >= 1) firstPages.set(foundBy(entry.search, !misspelt), first)
       return pages > 1 && pages <= (entry.tokens.at(-1)!.length === 1 ? MAX_LETTER_PAGES : MAX_NAMED_PAGES) && readingMs(first, pages) <= letterHintPageMs ? [{ entry, first, pages }] : []
     })
     if (further.length) {
@@ -1317,7 +1320,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const nowhere = open().filter(h => withWords.get(h)?.every(page => totalHits(page) === 0))
     if (nowhere.length) {
       const near = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
-      for (const [h, names] of await this.allWith(collection, nowhere, options, near, many, absent, new Map(), true)) known.set(h, names)
+      for (const [h, names] of await this.allWith(collection, nowhere, options, near, many, absent, firstPages, true)) known.set(h, names)
       addSpellings(near, true)
     }
     // Nothing has the words before the last, so it is dropped whatever it begins, and trying that takes 130 ms or more.
@@ -1365,7 +1368,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     }
     // `allWith` has asked for the words before a letter or two already.
     searches.forEach((search, i) => {
-      const first = firstPages.get(foundBy(search))
+      const first = firstPages.get(foundBy(search)) ?? firstPages.get(foundBy(search, false))
       if (first) results[i] = first
     })
     // Three words or more are often all of an address, and then a page has every street with them, wherever the point
