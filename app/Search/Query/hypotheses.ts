@@ -35,6 +35,7 @@ import { countryNamed } from './countryNamed'
 import { dropNumberSign, joinNumberParts, streetsOwnNumber, tidied } from './numberParts'
 import { tokenize } from './tokenize'
 import { splitFloor } from './floors'
+import { withTownInFull } from './shortTowns'
 import { countryOfUnit, splitUnitAhead, splitUnitTail } from './unitTail'
 import { languageOfLetters, languageOfScript, writtenPostcode } from './writtenPostcode'
 
@@ -107,7 +108,7 @@ export interface Hypothesis {
   alsoIn?: string
   /** The searches without what may be the name of a neighbourhood, where the country writes one (`neighbourhood.ts`, #434). */
   withoutNeighbourhood?: WithoutNeighbourhood[]
-  /** The region that closes the query, where it was written another way than it is searched by (`closingRegion.ts`, #455). */
+  /** The region that closes the query, or its town's short name, where it was written another way than it is searched by (`closingRegion.ts`, `shortTowns.ts`). */
   closing?: ClosingRegion
   /** The query ends in a country's name, and this reading takes it for a word of the address (#264). */
   countryAsWord?: true
@@ -1105,7 +1106,7 @@ function withoutUnit(typed: TokenizedQuery, profile: CountryProfile): UnitTail {
 }
 
 function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis[] {
-  const { query, closing } = plainRegion(whole, context.countries)
+  const { query, closing } = withTownInFull(whole, context.countries) ?? plainRegion(whole, context.countries)
   const lang = context.countries?.length ? undefined : (queryLanguage(query) ?? null)
   const spokenIn = countriesSpeaking(lang ?? undefined, context)
   const [primary, secondary] = selectProfilesWith(query, context, lang)
