@@ -1,4 +1,4 @@
-import type { SecurityConfig } from '@stacksjs/types'
+import type { RateLimiterRequest, SecurityConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 import { dispatch } from '@stacksjs/events'
 import { INTERNAL_SCOPE } from '../app/Billing/scopes'
@@ -6,25 +6,41 @@ import { ApiError, problemResponse } from '../app/Support/ApiError'
 import auth from './auth'
 import mapshq from './mapshq'
 
+interface MapsRateLimitFields {
+  _apiKey?: { id?: number | string, uuid?: string | null, name?: string, kind?: string }
+  _maps?: {
+    teamId?: number
+    projectId?: number
+    key?: { scopes?: readonly string[] }
+    entitlements?: { ratePerSecond: number, internal?: boolean }
+    throttled?: boolean
+    demo?: boolean
+  }
+  _mapsPublic?: { ip: string }
+  _mapsToken?: { subject?: string, ratePerSecond?: number }
+  _requestId?: string
+}
+
 /** Debounce `key:rate_limited` webhooks to at most once per minute per key. */
 const rateLimitWebhookLastBucket = new Map<number, number>()
 
-function emitKeyRateLimited(request: { _apiKey?: { id: number, uuid?: string | null, name?: string, kind?: string }, _maps?: { teamId: number, projectId: number, demo?: boolean } } | undefined, limit: number, retryAfter: number): void {
+function emitKeyRateLimited(request: MapsRateLimitFields | undefined, limit: number, retryAfter: number): void {
   const key = request?._apiKey
   const maps = request?._maps
-  if (!key || !maps || maps.demo)
+  const keyId = Number(key?.id)
+  if (!key || !Number.isFinite(keyId) || !maps || maps.demo || maps.teamId === undefined || maps.projectId === undefined)
     return
   const bucket = Math.floor(Date.now() / 60_000)
-  if (rateLimitWebhookLastBucket.get(key.id) === bucket)
+  if (rateLimitWebhookLastBucket.get(keyId) === bucket)
     return
   if (rateLimitWebhookLastBucket.size >= 10_000)
     rateLimitWebhookLastBucket.delete(rateLimitWebhookLastBucket.keys().next().value!)
-  rateLimitWebhookLastBucket.set(key.id, bucket)
+  rateLimitWebhookLastBucket.set(keyId, bucket)
   try {
     void Promise.resolve(dispatch('key:rate_limited', {
       teamId: maps.teamId,
       project: String(maps.projectId),
-      key: key.uuid ?? String(key.id),
+      key: key.uuid ?? String(keyId),
       name: key.name ?? '',
       kind: key.kind ?? 'secret',
       limit,
@@ -144,33 +160,36 @@ export default {
       // get a small per-IP hourly free allowance and prompt sign-up when spent.
       // The home page's demo key (#115) is every visitor's, so each visitor
       // (by address) gets `mapshq.demo.perSecond` of it.
-      key: (request: { _apiKey?: { id: number }, _maps?: { throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, _mapsToken?: { subject?: string, ratePerSecond?: number }, headers?: Headers }) => {
-        const ip = request._mapsPublic?.ip ?? request.headers?.get?.('cf-connecting-ip')?.trim() ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
-        if (request._apiKey?.id && request._maps?.demo)
-          return `demo:${request._apiKey.id}:${ip}`
-        if (request._apiKey?.id && request._mapsToken && (request._mapsToken.subject || request._mapsToken.ratePerSecond))
-          return `tok:${request._apiKey.id}:${request._mapsToken.subject ?? 'default'}${request._maps?.throttled ? ':throttled' : ''}`
-        if (request._apiKey?.id)
-          return `key:${request._apiKey.id}${request._maps?.throttled ? ':throttled' : ''}`
-        if (request._mapsPublic)
+      key: (request: RateLimiterRequest) => {
+        const req = request as RateLimiterRequest & MapsRateLimitFields
+        const ip = req._mapsPublic?.ip ?? request.headers?.get?.('cf-connecting-ip')?.trim() ?? request.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+        if (req._apiKey?.id && req._maps?.demo)
+          return `demo:${req._apiKey.id}:${ip}`
+        if (req._apiKey?.id && req._mapsToken && (req._mapsToken.subject || req._mapsToken.ratePerSecond))
+          return `tok:${req._apiKey.id}:${req._mapsToken.subject ?? 'default'}${req._maps?.throttled ? ':throttled' : ''}`
+        if (req._apiKey?.id)
+          return `key:${req._apiKey.id}${req._maps?.throttled ? ':throttled' : ''}`
+        if (req._mapsPublic)
           return `public:${ip}`
         return `ip:${ip}`
       },
       // Without a verified key, either the route opted into keyless public access
       // (`_mapsPublic`) or the key middleware has already refused the request.
-      limit: (request: { _maps?: { key?: { scopes?: readonly string[] }, entitlements: { ratePerSecond: number, internal?: boolean }, throttled?: boolean, demo?: boolean }, _mapsPublic?: { ip: string }, _mapsToken?: { subject?: string, ratePerSecond?: number } }) => {
-        if (request._mapsPublic)
+      limit: (request: RateLimiterRequest) => {
+        const req = request as RateLimiterRequest & MapsRateLimitFields
+        if (req._mapsPublic)
           return { max: mapshq.suggest.public.perHour, per: 'hour' as const }
         // MapsHQ's own probes and load tests: never the team plan's rate (#61).
-        if (request._maps && (request._maps.key?.scopes?.includes(INTERNAL_SCOPE) || request._maps.entitlements.internal))
+        if (req._maps && (req._maps.key?.scopes?.includes(INTERNAL_SCOPE) || req._maps.entitlements?.internal))
           return { max: mapshq.internal.perSecond, per: 'second' as const }
-        const plan = request._maps?.entitlements.ratePerSecond ?? 30
-        const tokenCap = request._mapsToken?.ratePerSecond ?? plan
-        const tighter = request._maps?.demo ? mapshq.demo.perSecond : request._maps?.throttled ? mapshq.abuse.throttle.perSecond : Math.min(tokenCap, plan)
+        const plan = req._maps?.entitlements?.ratePerSecond ?? 30
+        const tokenCap = req._mapsToken?.ratePerSecond ?? plan
+        const tighter = req._maps?.demo ? mapshq.demo.perSecond : req._maps?.throttled ? mapshq.abuse.throttle.perSecond : Math.min(tokenCap, plan)
         return { max: Math.min(tighter, plan), per: 'second' as const }
       },
-      refusal: ({ retryAfter, limit }: { retryAfter: number, limit: number }, request?: { _apiKey?: { id: number, uuid?: string | null, name?: string, kind?: string }, _maps?: { teamId: number, projectId: number, demo?: boolean }, _mapsPublic?: { ip: string }, _requestId?: string }) => {
-        if (request?._mapsPublic) {
+      refusal: ({ retryAfter, limit }, request: RateLimiterRequest) => {
+        const req = request as RateLimiterRequest & MapsRateLimitFields
+        if (req?._mapsPublic) {
           const signupUrl = mapshq.suggest.public.signupUrl
           const upgradeUrl = mapshq.quota.upgradeUrl
           const resetAt = new Date(Date.now() + Math.max(1, retryAfter) * 1000)
@@ -188,9 +207,9 @@ export default {
                 'RateLimit-Reset': String(Math.max(1, Math.ceil(retryAfter))),
               },
             },
-          ), request._requestId)
+          ), req._requestId)
         }
-        emitKeyRateLimited(request, limit, retryAfter)
+        emitKeyRateLimited(req, limit, retryAfter)
         return problemResponse(new ApiError('rate_limited', `${limit} requests per second per key`, {
           retryAfter,
           headers: {
@@ -198,7 +217,7 @@ export default {
             'RateLimit-Remaining': '0',
             'RateLimit-Reset': String(Math.max(1, Math.ceil(retryAfter))),
           },
-        }), request?._requestId)
+        }), req?._requestId)
       },
     },
   },
