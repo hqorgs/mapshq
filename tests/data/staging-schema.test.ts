@@ -670,11 +670,11 @@ describe('staging schema (#21)', () => {
       return (await Array.fromAsync(duckdbRows<{ street: string | null, number: string }>(`SELECT street, number FROM (${sql}) ORDER BY source_id`))).map(row => [row.street, row.number])
     }
     expect(await read('DE', [
-      ['Jader Straße (27-59,26-46)', '31a'], ['Stedinger Straße 1-59,63,65,69', '63'], ['Strückhauser Straße 67,69-109', '67'], ['Berner Straße (12a-33c)', '12a'], ['Rosenstraße 25/', '3'],
+      ['Jader Straße (27-59,26-46)', '31a'], ['Stedinger Straße 1-59,63,65,69', '63'], ['Strückhauser Straße 67,69-109', '67'], ['Berner Straße (12a-33c)', '12a'], ['Rosenstraße 25/', '3'], ['Stellenfleth (Hs.Nr. 1-52)', '7'],
       // Not one of its numbers, no range, and names of their own.
       ['Weg 3-5', '12'], ['Straße 12', '12'], ['Heinrich-Heine-Straße', '7'], ['Straße des 17. Juni', '17'],
     ])).toEqual([
-      ['Jader Straße', '31a'], ['Stedinger Straße', '63'], ['Strückhauser Straße', '67'], ['Berner Straße', '12a'], ['Rosenstraße', '25/3'],
+      ['Jader Straße', '31a'], ['Stedinger Straße', '63'], ['Strückhauser Straße', '67'], ['Berner Straße', '12a'], ['Rosenstraße', '25/3'], ['Stellenfleth', '7'],
       ['Weg 3-5', '12'], ['Straße 12', '12'], ['Heinrich-Heine-Straße', '7'], ['Straße des 17. Juni', '17'],
     ])
     expect(await read('PL', [['Plac Plac Wojska Polskiego', '1'], ['gen. gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])).toEqual([['Plac Wojska Polskiego', '1'], ['gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])

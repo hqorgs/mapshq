@@ -62,8 +62,9 @@
 -- 600 streets), and Aurich and its neighbours put them between dashes (`Esenser Postweg-Df-`). Nobody writes them (#375).
 --
 -- Four towns of the Wesermarsch cut a street in parts by its house numbers, `Jader Straße (27-59,26-46)`, and give
--- each house the part it is in. Lübeck's courts have their gate's number behind the street, and the house's own in
--- `number`: `Rosenstraße 25/` and 3 is Rosenstraße 25/3 (#405).
+-- each house the part it is in; around Stade that is `Stellenfleth (Hs.Nr. 1-52)`.
+-- Lübeck's courts have their gate's number behind the street, and the house's own in `number`: `Rosenstraße 25/`
+-- and 3 is Rosenstraße 25/3 (#405).
 --
 -- Some records of Poland, France and Italy have the type or title twice (`Plac Plac Wojska Polskiego`), and Serbia
 -- has `NAZIV ULICE NIJE UPISAN` where no street name is recorded.
@@ -143,7 +144,7 @@ WITH source AS (
     coalesce(country = 'FI' AND struct_extract(fi, 'house') <> '' AND (coalesce(trim(number), '') = '' OR lower(replace(number, ' ', '')) = lower(replace(struct_extract(fi, 'house'), ' ', ''))), false) AS fi_house,
     CASE WHEN country = 'CA' THEN regexp_extract(trim(street), '^(.+?) - R(?:TE|te) (\d+[A-Za-z]?) (\p{L}+(?: [NSEW]{1,2})?)$', ['name', 'route', 'type']) END AS ca_route,
     CASE WHEN country = 'DE' AND regexp_matches(trim(number), '^\d') THEN regexp_extract(trim(street), '^(.*\p{L}\.?) (\d+[a-z]?)/$', ['name', 'house']) END AS court,
-    CASE WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{1,4}\D?') AND contains(street, '-') THEN regexp_extract(trim(street), '^(\D*\p{L}\.?) ?\(?(\d+[a-z]?(?:-\d+[a-z]?)?(?:, ?\d+[a-z]?(?:-\d+[a-z]?)?)*)\)?$', ['name', 'numbers']) END AS parted,
+    CASE WHEN country = 'DE' AND regexp_matches(trim(number), '^\d{1,4}\D?') AND contains(street, '-') THEN regexp_extract(trim(street), '^([^\d(]*\p{L}\.?) ?\(?(?:Hs\.? ?Nr\.? ?)?(\d+[a-z]?(?:-\d+[a-z]?)?(?:, ?\d+[a-z]?(?:-\d+[a-z]?)?)*)\)?$', ['name', 'numbers']) END AS parted,
     CASE WHEN struct_extract(parted, 'numbers') <> '' THEN list_transform(regexp_extract_all(struct_extract(parted, 'numbers'), '\d+'), lambda n: n::INTEGER) END AS part_numbers,
     -- 21,000 rows have no town and the province where it would be (`NS`).
     country = 'CA' AND len(address_levels) = 2 AND nullif(trim(address_levels[1].value), '') IS NULL AND regexp_matches(trim(address_levels[2].value), '^(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$') AS ca_no_town FROM read_parquet({{input}}))
