@@ -93,6 +93,8 @@ export interface RankContext {
   queryText?: string
   /** The town typed beside a postcode the index does not have (`80331 münchen`, #288): a place called so comes first. */
   town?: string
+  /** Whether the town of a name (folded) in the first country is far larger than in the second (`BigTowns.isFarLarger`). Left out where a location decides. */
+  isFarLarger?: (town: string, country: string, other: string) => boolean
   /** By hypothesis, the text of a reading in another spelling (`king s rd` for `kings road`, #253): its hits are compared with that. */
   otherTexts?: ReadonlyArray<string | undefined>
   limit: number
@@ -541,7 +543,7 @@ function isAllTyped(words: readonly string[], doc: StreetHit['document'], hasNum
   const indexed = indexSpelling(words, doc.country)
   // A type the register does not give the street (`c/ manacor`) says nothing against it: with another type its name would not agree.
   const left = words.filter((word, i) => !known.has(word) && !links.has(word) && !profile?.streetTypes.has(word) && !(i === 0 && profile?.openingTypes.has(word)) && !(indexed.length === words.length && known.has(indexed[i]!))
-    && !(i === words.length - 1 && [own, ...(doc.region ?? [])].some(name => name.split(' ').some(part => part.startsWith(word)))))
+    && !(i === words.length - 1 && [own, ...doc.locality, ...(doc.region ?? [])].some(name => name.split(' ').some(part => part.startsWith(word)))))
   return left.length === 0 || (hasNumber && left.length === 1 && /^\d/.test(left[0]!))
 }
 
@@ -890,6 +892,38 @@ function afterOwnName(ranked: RankedCandidate[], words: readonly string[]): Rank
   return order
 }
 
+/**
+ * Streets of a town that another country has far larger, after those of the
+ * larger one (#462): `oxford street london` is in England before Ontario, whose
+ * register names the borough and not London. Only for a street with its name
+ * typed in full that has every other word typed too, and the house number at
+ * least as well.
+ */
+function afterFarLargerTown(ranked: RankedCandidate[], words: readonly string[], isAll: (doc: StreetHit['document']) => boolean, isFarLarger: NonNullable<RankContext['isFarLarger']>): RankedCandidate[] {
+  const ending = ` ${words.join(' ')}`
+  // Still being typed as well: `oxford street lond`.
+  const last = words.at(-1)!
+  const townOf = (doc: StreetHit['document']): string | undefined => doc.kind === 'street' ? doc.locality.find(town => ending.endsWith(` ${town}`) || (last.length >= MIN_CITY_PREFIX && town.startsWith(last))) : undefined
+  const number = (entry: RankedCandidate): number => NUMBER_FOUND[entry.resolution?.numberHit ?? 'none']
+  const isTyped = (doc: StreetHit['document']): boolean => isAll(doc) && allNames(doc).some(name => phraseInQuery(words, name) || phraseInQuery(indexSpelling(words, doc.country), name))
+  const order = [...ranked]
+  for (const entry of ranked) {
+    const { document: doc } = entry.hit
+    const town = townOf(doc)
+    if (!town || !isTyped(doc))
+      continue
+    const at = order.indexOf(entry)
+    const before = order.findIndex((other, i) => i < at && other.hit.document.country !== doc.country && townOf(other.hit.document) === town
+      && number(entry) >= number(other) && isFarLarger(town, doc.country, other.hit.document.country))
+    if (before < 0)
+      continue
+    entry.relevance = order[before]!.relevance
+    order.splice(at, 1)
+    order.splice(before, 0, entry)
+  }
+  return order
+}
+
 function secondAtLatest(ranked: RankedCandidate[], entry: RankedCandidate): RankedCandidate[] {
   const at = ranked.indexOf(entry)
   if (at < 2)
@@ -1032,6 +1066,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   if (hasQuery)
     out = afterOwnName(out, words)
+  if (hasQuery && ctx.isFarLarger && !hasProximity)
+    out = afterFarLargerTown(out, words, doc => isAllTyped(addressed, doc, hasNumber), ctx.isFarLarger)
   const sliced = ctx.shown ? withoutTwins(hasNumber ? out : withNamedTown(out, queryText, meant?.fits), limit) : out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {

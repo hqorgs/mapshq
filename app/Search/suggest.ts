@@ -1326,12 +1326,14 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   const queryText = typedText
   // Streets found by another spelling agree with that one: Florence's Via Roma with `via roma firenze` (#431).
   const otherTexts = hypotheses.map(h => isOnlyHouse(h) ? h.words : h.reason === 'other-spelling' ? h.search.text : undefined)
+  const isFarLarger = towns && ((town: string, country: string, other: string): boolean => towns.isFarLarger(town, country, other))
   const probeOrder = (hits: readonly StreetHit[], hypothesis: number): StreetHit[] =>
     rank(hits.map(hit => ({ hit, hypothesis })), {
       hasNumber: false,
       hasProximity: !!params.proximity,
       queryText,
       otherTexts,
+      ...(isFarLarger ? { isFarLarger } : {}),
       limit: config.probeStreets,
       ...(config.rank ? { weights: config.rank } : {}),
     }).map(r => r.hit)
@@ -1532,6 +1534,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
     queryText,
     ...(townOfPostcode ? { town: townOfPostcode } : {}),
     otherTexts,
+    ...(isFarLarger ? { isFarLarger } : {}),
     limit: params.limit,
     shown: true,
     ...(config.rank ? { weights: config.rank } : {}),

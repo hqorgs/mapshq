@@ -15,6 +15,9 @@ import { PROFILE_COUNTRIES } from './profiles'
 /** How many towns are kept of each country: down to about 100,000 people in a large one. */
 export const BIG_TOWNS_PER_COUNTRY = 50
 
+/** How much more a town weighs than one with a third of its people (`placeImportance`). */
+const THREE_TIMES_THE_PEOPLE = 40_000
+
 /** Least letters of a region's name that may have one wrong. */
 const MIN_MISSPELT_REGION = 4
 
@@ -34,6 +37,18 @@ export class BigTowns {
   /** The countries with a town of this name (folded). */
   countriesOf(name: string): string[] {
     return [...new Set(this.towns.filter(({ names }) => names.includes(name)).map(({ document }) => document.country))]
+  }
+
+  /**
+   * Whether the town of this name (folded) in one country is far larger than
+   * any in the other (#462): London in England, and not the one in Ontario. A
+   * town that is not kept is at most as large as the smallest that is.
+   */
+  isFarLarger(name: string, country: string, other: string): boolean {
+    const weighs = (code: string): number | undefined => this.towns.find(({ document, names }) => document.country === code && names.includes(name))?.document.importance
+    const own = weighs(country)
+    const least = this.towns.findLast(({ document }) => document.country === other)?.document.importance
+    return own !== undefined && least !== undefined && own >= (weighs(other) ?? least) + THREE_TIMES_THE_PEOPLE
   }
 
   /** Whether `text` (folded) begins the name of a region of the country, or is one with a letter wrong: `bragan`, `jonkkoping`. */
