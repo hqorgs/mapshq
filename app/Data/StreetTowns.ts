@@ -252,15 +252,16 @@ export function placesOfTowns(
   for (const doc of places) if (doc.kind === 'place') learn(doc)
 
   const result: StreetTownsResult = { added: [], named: [] }
+  const ids = new Set<string>()
   const ownStreets = new Set<StreetImportDocument>()
   /** The places called one of `names` that some street of the town is near. */
   const called = (town: StreetTown, names: readonly string[]): StreetImportDocument[] =>
     [...new Set(names.flatMap(name => byName.get(`${town.country}|${name}`) ?? []))]
       .filter(doc => town.parts.some(part => haversineMeters(part, { lat: doc.location[0], lng: doc.location[1] }) <= KNOWN_M))
 
-  // The largest first, so that of two spellings of a new town the one most streets have is the place.
+  // The largest first: of two spellings of a new town the one most people have is the place, and its far side is no second one.
   const unknown: Array<{ town: StreetTown, forms: string[] }> = []
-  for (const town of [...towns].sort((a, b) => b.streets - a.streets || (a.town < b.town ? -1 : 1))) {
+  for (const town of [...towns].sort((a, b) => peopleIn(b) - peopleIn(a) || b.streets - a.streets || (a.town < b.town ? -1 : 1))) {
     const forms = placeNameForms(town.town, profileFor(town.country))
     if (!forms.length || forms.some(form => NO_TOWN.test(form)))
       continue
@@ -318,6 +319,10 @@ export function placesOfTowns(
       continue
     }
     const place = townPlace(town, forms, near[0]?.doc)
+    // Its streets lie in two groups, and the larger one stands for it already.
+    if (ids.has(place.id))
+      continue
+    ids.add(place.id)
     learn(place)
     ownStreets.add(place)
     result.added.push(place)
