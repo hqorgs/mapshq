@@ -142,7 +142,7 @@ const BULGARIAN_SPELLINGS: Rewrites = [
   [/\bbuxton brothers\b/g, 'bratya bakston'], [/\blincoln\b/g, 'linkaln'], [/\bfridtjof\b/g, 'frityof'], [/\blouis\b/g, 'lui'], [/\beyer\b/g, 'ayer'], [/\bpasteur\b/g, 'pastyor'],
   [/\blajos kossuth\b/g, 'layosh koshut'], [/\bsandor petofi\b/g, 'shandor petyofi'], [/\bjerusalem\b/g, 'yerusalim'], [/\bda vinci\b/g, 'da vinchi'], [/\b(?:george|dzhordzh) (?:washington|vashington)\b/g, 'georg vashington'],
   [/\bcharles champeaux\b/g, 'sharl shampo'], [/\bchristopher columbus\b/g, 'hristofor kolumb'], [/\bmickiewicz\b/g, 'mitskevich'], [/\bjawaharlal\b/g, 'dzhavaharlal'], [/\bvictor hugo\b/g, 'viktor yugo'],
-  [/\bcar\b/g, 'tsar'], [/ca\b/g, 'tsa'], [/c(?=[ei])/g, 'ts'], [/tz/g, 'ts'], [/kh/g, 'h'], [/ct/g, 'kt'], [/dj/g, 'dzh'], [/(?<=[bcdfghklmnprstvz])y(?=[bcdfghklmnprstvz])/g, 'a'],
+  [/\bcar\b/g, 'tsar'], [/ca\b/g, 'tsa'], [/c(?=[ei]|\b)/g, 'ts'], [/tz/g, 'ts'], [/kh/g, 'h'], [/ct/g, 'kt'], [/dj/g, 'dzh'], [/(?<=[bcdfghklmnprstvz])y(?=[bcdfghklmnprstvz])/g, 'a'],
 ]
 const bulgarianStreetKey = (street: string): string => bulgarianKey(rewritten(foldText(bulgarianInLatin(street)), BULGARIAN_SPELLINGS)).replace(/([a-z])\1+/g, '$1')
 
@@ -244,7 +244,7 @@ const RULES: Readonly<Record<string, StreetRules>> = {
   BG: {
     typeFirst: true,
     street: /^(?:улица|булевард|площад|ulitsa|bulevard|ploshtad)\s/u,
-    never: /(?:^|\s)(?:(?:ж\.? ?к|zh\.? ?k|g\. ?k)\.(?=\p{L})\p{L}*|жк\.?|ж-к|ж\.к\.?|g\.k\.?|кв\.?|квартал|блок|blok|бл\.?|вх\.?|ет\.?|мол|zh\.?k\.?|kv\.?|bl\.?|km|км|lane)(?=\s|$)|^(?:гр\.|град|село|с\.|gr\.)|^(?:магазин|офис|кантора|зала|каб|ателие|сграда|magazin|ofis|kantora|zala|kab|atelie|nivo|studio|kashta|sgrada|block|terminal|unnamed)(?=[\s.]|$)/u,
+    never: /(?:^|\s)(?:(?:ж\.? ?к|zh\.? ?k|g\. ?k)\.(?=\p{L})\p{L}*|жк\.?|ж-к|ж\.к\.?|g\.k\.?|кв\.?|квартал|блок|blok|бл\.?|вх\.?|ет\.?|мол|zh\.?k\.?|kv\.?|bl\.?|km|км|lane)(?=\s|$)|^(?:гр\.|град|село|с\.|gr\.)|^(?:магазин|офис|кантора|зала|каб|ателие|сграда|magazin|ofis|kantora|zala|kab|atelie|nivo|studio|kashta|sgrada|block|building|terminal|unnamed)(?=[\s.]|$)/u,
     writtenOut: [
       // `ulitsaIglika`, `Ulista Neptun`, `utilisa Trakia`.
       [/^(?:[Uu](?:litsa|lista|tilisa|lisa|litza|litca))(?=\p{Lu})/u, 'Улица '], [/^(?:ul[itscz]{2,5}a|utilisa)\s+/iu, 'Улица '], [/^[Bb]ulevard(?=\p{Lu})/u, 'Булевард '],
@@ -348,7 +348,7 @@ const DATED = /\p{L}(?:mbrie|arie|rtie|prilie|unie|ulie|ugust|ptembrie|ctombrie)
 
 export interface BusinessLine { street: string, number: string }
 /** A type and no name, `Strada .` and `Utca utca` too. */
-const TYPE_ALONE = /^(plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|road)(?:\s+\1)?[\s.]*$/iu
+const TYPE_ALONE = /^(plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|str|road)(?:\s+\1)?[\s.]*$/iu
 
 interface ReadLine extends BusinessLine { line: string, town: string, key: string }
 
