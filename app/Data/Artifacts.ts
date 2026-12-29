@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { Storage } from '@stacksjs/storage'
+import { tryAgain } from './Downloads'
 import { hashFile, LATEST_FILE, latestPointer, MANIFEST_FILE, manifestText, parseLatestPointer, parseManifest, writeManifest } from './Manifest'
 
 export const ARTIFACT_DISK = 'artifacts'
@@ -71,26 +72,28 @@ export async function putVerified(disk: StorageAdapter, key: string, stream: Rea
 }
 
 /** Downloads an object beside `local` and moves it into place once its sha256 is the expected one. */
-export async function downloadVerified(disk: StorageAdapter, key: string, local: string, sha256: string, saidBy = 'expected'): Promise<void> {
+export async function downloadVerified(disk: StorageAdapter, key: string, local: string, sha256: string, saidBy = 'expected', waits?: readonly number[]): Promise<void> {
   const partial = `${local}.part`
+  // The storage's own half-written file: kept between two tries, and none of an earlier process is gone on with.
+  const halfWritten = `${partial}.part`
+  rmSync(halfWritten, { force: true })
   try {
-    let got: string
-    if (typeof disk.downloadTo === 'function') {
-      got = (await disk.downloadTo(key, partial, { expectedChecksum: sha256, algorithm: 'sha256' })).checksum
-    }
-    else if (typeof disk.getStream === 'function') {
+    // Gigabytes: a connection that closes on the way goes on where it stopped (#453).
+    const got = await tryAgain(key, async () => {
+      if (typeof disk.downloadTo === 'function')
+        return (await disk.downloadTo(key, partial, { expectedChecksum: sha256, algorithm: 'sha256', resume: true })).checksum
+      if (typeof disk.getStream !== 'function')
+        throw new ArtifactError(`the ${ARTIFACT_DISK} disk cannot stream downloads`)
       await Bun.write(partial, new Response(await disk.getStream(key)))
-      got = (await hashFile(partial)).sha256
-    }
-    else {
-      throw new ArtifactError(`the ${ARTIFACT_DISK} disk cannot stream downloads`)
-    }
+      return (await hashFile(partial)).sha256
+    }, waits ? { waits } : {})
     if (got !== sha256)
       throw new ArtifactError(`${key}: downloaded sha256 ${got.slice(0, 12)}…, ${saidBy} ${sha256.slice(0, 12)}…`)
     renameSync(partial, local)
   }
   finally {
     rmSync(partial, { force: true })
+    rmSync(halfWritten, { force: true })
   }
 }
 

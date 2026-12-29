@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { downloadGeoNames, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { parsePlaceDistricts } from './Divisions'
-import { downloadFile } from './Downloads'
+import { downloadFile, tryAgain } from './Downloads'
 import { findZipEntry, zipEntryStream } from './ZipEntry'
 
 export type GeoNamesTables = Awaited<ReturnType<typeof downloadGeoNames>>
@@ -19,7 +19,7 @@ export async function geonamesTables(cacheDir: string, dataset: GeoNamesDataset 
   const file = join(cacheDir, `${dataset}.json`)
   if (existsSync(file))
     return JSON.parse(readFileSync(file, 'utf8')) as GeoNamesTables
-  const tables = await downloadGeoNames({ dataset })
+  const tables = await tryAgain(`GeoNames ${dataset}`, () => downloadGeoNames({ dataset }))
   mkdirSync(dirname(file), { recursive: true })
   // Two countries' jobs can fetch at once: a half-written file must never be read.
   const tmp = `${file}.${process.pid}.tmp`
