@@ -211,6 +211,9 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
       mkStreet('7', 'Rizal Avenue', 'Makati', 'Metro Manila'),
       mkStreet('8', 'Kalaw Street', 'Manila', 'Metro Manila'),
       mkStreet('9', 'Garcia Avenue', 'Quezon City', 'Metro Manila'),
+      mkStreet('10', 'Ayala Avenue', 'Makati', 'Metro Manila'),
+      mkStreet('11', 'Katipunan Avenue', 'Quezon City', 'Metro Manila'),
+      mkStreet('12', 'Sampaguita Street', 'Parañaque', 'Metro Manila'),
     ])
     await overtureIndex.activate('ph-overture')
     const overtureDeps: SuggestDeps = { index: overtureIndex, store: null, release: 'ph-overture', attribution: s => s.join('; ') }
@@ -221,6 +224,10 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
       ['j.p. rizal avenue makati', 'JP Rizal Avenue, Makati'],
       ['t.m. kalaw street manila', 'TM Kalaw Street, Manila'],
       ['c.p. garcia avenue quezon city', 'CP Garcia Avenue, Quezon City'],
+      // Unlabelled subdivision, village, and barangay segments drop cleanly against city-only Overture streets.
+      ['6766 Ayala Ave, Salcedo Village, Makati', 'Ayala Avenue, Makati'],
+      ['#123 Katipunan Ave, Loyola Heights, Quezon City 1108', 'Katipunan Avenue, Quezon City'],
+      ['Blk 5 Lot 12 Sampaguita St, BF Homes Subd, Parañaque 1720', 'Sampaguita Street, Parañaque'],
     ]
     for (const [query, expected] of cases) {
       const { body } = await suggest({ q: query, params: { countries: ['PH'], limit: 3 } }, overtureDeps, { ...DEFAULT_SUGGEST_CONFIG, deadlineMs: 5_000 })
