@@ -74,6 +74,10 @@ const TYPESENSE: Exclude<NonNullable<ManagedServices['typesense']>, boolean> = {
     'num-documents-parallel-load': 500,
     'housekeeping-interval': 60,
     'db-compaction-interval': 86400,
+    // What the engine collects before it writes to its database. Its own 4 MB made it merge every 8 MB with up to 512 MB
+    // already there: a release of 17 GB was written 14 times over, and searches waited for the disk (#41). 128 MB is what
+    // RocksDB sizes the rest of the engine's database for. It holds two of these, 256 MB, in memory while it imports.
+    'db-write-buffer-size': 128 * 1024 * 1024,
     'memory-used-max-percentage': 75,
     'enable-lazy-filter': true,
     'max-per-page': 50,
