@@ -219,7 +219,7 @@ async function besideSlow<T extends { hitLists: StreetHit[][] }>(engine: Promise
 async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    return await Promise.race([work, new Promise<undefined>((resolve) => { timer = setTimeout(resolve, ms) })])
+    return await Promise.race([work, new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), ms) })])
   }
   finally {
     clearTimeout(timer)
