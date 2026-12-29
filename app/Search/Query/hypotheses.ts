@@ -402,7 +402,8 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * a word its language shortens: `gr. bleichen hamburg` (#333), or a house
  * number after the street: `11 listopada 42, chorzow` (#367). An article that
  * opens the query is a weaker one, and adds that country only as the second:
- * `las ramblas barcelona` (#463).
+ * `las ramblas barcelona` (#463). A word that only ends like a type says less
+ * than such a town: `deansgate manchester` is English first, then Norwegian (#465).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   return selectProfilesWith(query, context)
@@ -484,8 +485,13 @@ function selectProfilesWith(query: TokenizedQuery, context: HypothesisContext, p
     const town = profileFor(countryOfTown(query, profile => profile.languages.includes(language), context.towns) ?? '')
     if (town && town !== choices[0]?.profile)
       choices.push({ profile: town, source: 'town' })
-    else if (!choices[0]?.profile.languages.includes(language))
+    else if (!choices[0]?.profile.languages.includes(language)) {
+      const glued = !script && !languageOfLetters(query) && !query.tokens.some(token => FORM_LANGUAGES.get(token.text)?.includes(language))
+      const elsewhere = glued ? profileFor(countryOfTown(query, profile => !profile.languages.includes(language), context.towns) ?? '') : undefined
+      if (elsewhere && elsewhere !== choices[0]?.profile)
+        choices.push({ profile: elsewhere, source: 'town' })
       choices.push({ profile: spoken, source: 'language' })
+    }
   }
   else {
     const compass = hasFrenchCompass(query)

@@ -199,6 +199,20 @@ describe('a large town typed at the end (#296)', () => {
       expect(read(q)[0]).toStartWith('US primary')
   })
 
+  it('believes a large town before a word that only ends like a street type of another language (#465)', () => {
+    const towns = { countriesOf: (name: string) => ({ manchester: ['GB'], leeds: ['GB'], oslo: ['NO'], wien: ['AT'], birmingham: ['GB', 'US'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
+    expect(read('deansgate manchester')).toEqual(['GB: deansgate manchester', 'NO: deans gata manchester'])
+    expect(read('deansgate 10 manchester')[0]).toBe('GB: deansgate manchester')
+    // From the United States both readings ask for the same words, so it is one search.
+    expect(buildHypotheses('briggate leeds', { towns, ipCountry: 'US' }).map(h => [h.country, h.alsoIn, h.search.text])).toEqual([['US', 'GB', 'briggate leeds']])
+    // The town speaks it, the type is a word of its own, no town says anything, or two countries have it.
+    expect(read('storgate oslo')).toEqual(['NO: stor gata oslo'])
+    expect(chosen('rue wien', { towns })).toEqual(['FR language'])
+    expect(read('storgate')).toEqual(read('storgate', { towns: undefined }))
+    expect(read('storgate birmingham')).toEqual(['NO: stor gata birmingham'])
+  })
+
   it('reads a query that opens with an article Spain leaves out as Spanish too, in a large town there (#463)', () => {
     const towns = { countriesOf: (name: string) => ({ 'barcelona': ['ES'], 'madrid': ['ES'], 'los angeles': ['US'], 'wien': ['AT'] } as Record<string, string[]>)[name] ?? [] }
     const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
