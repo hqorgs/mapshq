@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { mappingForSource } from '../../app/Data/sources'
-import { bulgarianInLatin, businessStreetSlug, namesForInitials, namesStreet, namesWithType, prepareBusinessStreets, readBusinessLine, readBusinessTown, usualSpelling } from '../../app/Data/sources/business-streets'
+import { bulgarianInLatin, businessStreetSlug, matchKey, namesForInitials, namesStreet, namesWithType, prepareBusinessStreets, readBusinessLine, readBusinessTown, usualSpelling } from '../../app/Data/sources/business-streets'
 import { stageCountry } from '../../app/Data/Staging'
 
 // Each build runs several DuckDB processes.
@@ -73,6 +73,20 @@ describe('reading a business address (#323)', () => {
     ['BG', 'Tsar Boris III St 115', 'Ulitsa Tsar Boris III | 115'],
     ['BG', '37 ул. Битоля', 'Улица Битоля | 37'],
     ['BG', 'ж.к. Младост 4', null],
+    // A type written badly, glued on or twice, and shops that are no street (#459).
+    ['BG', 'ulitsaIglika 4', 'Ulitsa Iglika | 4'],
+    ['BG', 'utilisa Trakia 4', 'Ulitsa Trakia | 4'],
+    ['BG', 'улица Кръстю Емандиев 3', 'Улица Кръстю Емандиев | 3'],
+    ['BG', 'Улица Булевард Никола Габровски 3', 'Булевард Никола Габровски | 3'],
+    ['BG', 'Ulitsa Pozitano St 7', 'Ulitsa Pozitano | 7'],
+    ['BG', 'Magazin 3', null],
+    ['BG', 'Str. 5', null],
+    ['BG', 'Ателие 2', null],
+    ['BG', 'g.k. Izgrev 14', null],
+    ['BG', 'Zh.K.Trakiya 32', null],
+    ['BG', 'Ultisa Georgi Rakovski 7', 'Ulitsa Georgi Rakovski | 7'],
+    ['BG', 'Samokovsko Shose Wy 19', 'Samokovsko Shose | 19'],
+    ['BG', 'ул. Магазинерска 5', 'Улица Магазинерска | 5'],
     ['BG', '42.0077373, 22.9028913', null],
     ['IE', '40 Dawson St', 'Dawson Street | 40'],
     ['IE', 'Unit 3, 12a Bridge Rd', 'Bridge Road | 12A'],
@@ -121,6 +135,58 @@ describe('reading a business address (#323)', () => {
     expect(inTown('MT', '9 Ix-Xatt Ta\' Xbiex', 'Msida')).toMatch(/Xbiex \| 9$/)
     expect(inTown('MT', '192 Triq Birzebbuga', 'Birżebbuġa')).toBe('Triq Birzebbuga | 192')
     expect(inTown('MT', '5 Triq il-Belt Valletta', 'Żurrieq')).toBe('Triq il-Belt Valletta | 5')
+  })
+
+  it.each([
+    ['BG', 'Улица Проф. Асен Златаров', 'Ulitsa Professor Asen Zlatarov'],
+    ['BG', 'Булевард Д-р Петър Дертлиев', 'Bulevard Doctor Peter Dertliev'],
+    ['BG', 'Улица Полк. Кетхудов', 'Ulitsa Polkovnik Kethudov'],
+    ['BG', 'Улица Цар Самуил', 'Ulitsa Car Samuil'],
+    ['BG', 'Улица Централна', 'Ulitsa Centralna'],
+    ['BG', 'Улица Хан Крум', 'Ulitsa Khan Krum'],
+    ['BG', 'Улица Отец Паисий', 'Ulitsa Otetz Paisiy'],
+    ['BG', 'Улица Одесос', 'Ulitsa Odessos'],
+    ['BG', 'Улица Звънче', 'Ulitsa Zvynche'],
+    ['BG', 'Булевард 9-ти септември', 'Bulevard 9th September'],
+    ['BG', 'Булевард Прага', 'Bulevard Prague'],
+    ['BG', 'Улица Св. св. Кирил и Методий', 'Ulitsa Sv. Sveti Kiril I Metodiy'],
+    ['BG', 'Улица Свети Свети Кирил и Методий', 'Ulitsa St. Saint Kiril and Methodius'],
+    ['BG', 'Улица Отец Паисий', 'Ulitsa Sveti Otets Paisij'],
+    ['BG', 'Улица Отец Паисий', 'Ulitsa Otec Paisij'],
+    ['BG', 'Булевард Княгиня Мария Луиза', 'Bulevard Knyagina Maria Luisa'],
+    ['BG', 'Улица Св. св. Кирил и Методий', 'Ulitsa St. St. Cyril and Methodius'],
+    ['BG', 'Улица Свети Климент Охридски', 'Ulitsa Saint Kliment Ohridski'],
+    ['BG', 'Улица Уилям Гладстон', 'Ulitsa William Gladstone'],
+    ['BG', 'Улица Фредерик Жолио-Кюри', 'Ulitsa Frederic Joliot-Curie'],
+    ['BG', 'Булевард Джеймс Баучер', 'Bulevard James Bourchier'],
+    ['BG', 'Булевард Братя Бъкстон', 'Bulevard Buxton Brothers'],
+    ['BG', 'Улица Фритьоф Нансен', 'Ulitsa Fridtjof Nansen'],
+    ['BG', 'Улица Леонардо да Винчи', 'Ulitsa Leonardo Da Vinci'],
+    ['CY', 'Λεωφόρος 1ης Απριλίου', '1st April'],
+    ['CY', '1ης Απριλίου', 'April 1st'],
+    ['CY', '28ης Οκτωβρίου', '28 October Avenue'],
+    ['CY', '25ης Μαρτίου', '25th Martiou'],
+    ['CY', 'Βασιλέως Κωνσταντίνου', 'Vasileos Constantinou'],
+    ['CY', 'Βασίλη Μιχαηλίδη', 'Vasili Michaelidi'],
+    ['CY', 'Λεωφόρος Τζον Κέννεντυ', 'John Kennedy'],
+    ['CY', 'Λεωφόρος Στροβόλου', 'Strovolos Avenue'],
+    ['CY', 'Λήδρας', 'Ledra Street'],
+  ])('%s: %s is %s in Latin letters (#459)', (country, own, latin) => {
+    expect(matchKey(country, latin)).toBe(matchKey(country, own))
+  })
+
+  it.each([
+    ['BG', 'Улица 113-та', 'Улица 117-та'],
+    ['BG', 'Улица Ст. Планина', 'Улица Св. Планина'],
+    ['BG', 'Улица Ст. Караджа', 'Улица Свети Караджа'],
+    ['BG', 'Улица Цар Асен', 'Улица Цар Самуил'],
+    ['BG', 'Улица Сава Пенев', 'Ulitsa Sava Penchev'],
+    ['BG', 'Улица Генерал Гурко', 'Улица Генерал Скобелев'],
+    ['CY', '1ης Απριλίου', '1ης Οκτωβρίου'],
+    ['CY', 'Σταυρού', 'Stavrovouniou'],
+    ['CY', 'Ζήνωνος Κιτιέως', 'Zenonos Pierides'],
+  ])('%s: %s is another street than %s', (country, one, other) => {
+    expect(matchKey(country, one)).not.toBe(matchKey(country, other))
   })
 
   it('knows a name that says it is a street', () => {
@@ -219,6 +285,9 @@ describe('streets from business addresses (#323)', () => {
     ...[510, 512, 514, 516, 518].map((n): Place => ['RO', `Moisei ${n}`, 'Moisei', '437195', 47.65 + n / 100_000, 24.54]),
     // Businesses of sixteen streets on one point: a geocoder gave up there (#392).
     ...['Aspgatan', 'Björkgatan', 'Cedergatan', 'Drakgatan', 'Ekgatan', 'Furugatan', 'Grangatan', 'Hasselgatan', 'Idegatan', 'Järngatan', 'Klippgatan', 'Lindgatan', 'Månegatan', 'Norrgatan', 'Oxgatan', 'Parkgatan'].map((street, n): Place => ['SE', `${street} ${n + 1}`, 'Göteborg', '411 24', GOT[0] + 0.02, GOT[1] + 0.02]),
+    ['BG', 'бул. Прага 5', 'София', '1000', SOF[0], SOF[1] + 0.001], ['BG', 'Prague Blvd 7', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1] + 0.001],
+    // One street, written with another type (#459).
+    ['BG', 'ул. Алеко Богориди 25', 'София', '1000', SOF[0], SOF[1] - 0.001], ['BG', 'Aleko Bogoridi Blvd 26', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1] - 0.001],
   ]
 
   it('gives one clean row per house, and stages it as an approximate one', async () => {
@@ -241,8 +310,11 @@ describe('streets from business addresses (#323)', () => {
     ])
     expect(rows.find(r => r.street === 'Storgatan' && r.number === '9')!.postal_city).toBe('Gothenburg')
     expect(of('HU')).toEqual(['1', '2', '3', '4', '5', '8'].map(n => `Kossuth Lajos utca | ${n} | Budapest | 1053`))
-    expect(of('BG')).toEqual(['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`))
-    expect(rows.filter(r => r.country === 'BG').every(r => r.postal_city === 'Sofia' && r.street_alt === 'Bulevard Vitosha')).toBe(true)
+    expect(of('BG')).toEqual([...['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`), ...['5', '7'].map(n => `Булевард Прага | ${n} | София | 1000`), ...['25', '26'].map(n => `Улица Алеко Богориди | ${n} | София | 1000`)])
+    expect(rows.filter(r => r.country === 'BG').every(r => r.postal_city === 'Sofia')).toBe(true)
+    expect(rows.filter(r => r.street === 'Булевард Витоша').every(r => r.street_alt === 'Bulevard Vitosha')).toBe(true)
+    // `Prague Blvd` is Булевард Прага, and still found by the name the business gave (#459).
+    expect(rows.filter(r => r.street === 'Булевард Прага').map(r => [r.number, r.street_alt])).toEqual([['5', 'Bulevard Praga'], ['7', 'Bulevard Prague']])
     expect(new Set(rows.filter(r => r.country === 'CY').map(r => r.locality))).toEqual(new Set(['Λεμεσός']))
     expect(of('MT').every(row => /^Triq il-Kbira \| (?:96|98|100) \| Mosta \| MST 4000$/.test(row))).toBe(true)
     expect(of('MT').length).toBeGreaterThan(1)

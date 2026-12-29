@@ -62,6 +62,8 @@ export const BUSINESS_STREETS_INPUT_COLUMNS: Readonly<Record<string, string>> = 
 const TOWN_KM = 40
 /** Businesses at one number farther apart than this say nothing about where it is. */
 const TOGETHER_M = 150
+/** A street in Latin letters this near the one of its name and another type is that one. */
+const ONE_NAME_M = 1000
 /**
  * Another name for a town is used in this many of its postcodes at least, and its businesses lie as
  * far apart as this share of the town's, around the same middle.
@@ -125,13 +127,42 @@ export function bulgarianInLatin(text: string): string {
 /** One spelling for the ways a Bulgarian name is written in either alphabet: `Щъркел`, `Shtarkel`, `Shturkel`. */
 const bulgarianKey = (text: string): string => foldText(bulgarianInLatin(text)).replace(/ks/g, 'x').replace(/ou|w/g, 'u').replace(/iya|ija|iia/g, 'ia').replace(/alexander/g, 'alexandar').replace(/[yj]/g, 'i').replace(/i+/g, 'i').replace(/[ua]/g, 'a')
 
+type Rewrites = ReadonlyArray<readonly [RegExp, string]>
+const rewritten = (text: string, rules: Rewrites): string => rules.reduce((name, [found, one]) => name.replace(found, one), text)
+
+/** What a Bulgarian street's name has in Latin letters where the Act has another, folded: titles cut short or in English, `ц` as `tz` or `c`, `х` as `kh`, `ъ` as `y` (#459). */
+const BULGARIAN_SPELLINGS: Rewrites = [
+  [/\b(?:d r|dr|doctor)\b/g, 'doktor'], [/\bprof(?:essor)?\b/g, 'profesor'], [/\b(?:inzh|ing|injener)\b/g, 'inzhener'], [/\bgen\b/g, 'general'], [/\bpolk\b/g, 'polkovnik'],
+  [/\bakad\b/g, 'akademik'], [/\b(?:arh|arch|architect)\b/g, 'arhitekt'], [/\bpor\b/g, 'poruchik'], [/\bkap\b/g, 'kapitan'],
+  [/\b(\d+) ?(?:ti|ta|ma|ra|ri|tri|mi|vi|th|st|nd|rd)\b/g, '$1'], [/\bseptember\b/g, 'septemvri'], [/\bmarch\b/g, 'mart'],
+  [/\beurop[ae]\b/g, 'evropa'], [/\bprague\b/g, 'praga'], [/\bmacedonia\b/g, 'makedonia'], [/\bpeter\b/g, 'petar'],
+  // Saints, and people whose own spelling is not how Bulgarian writes them.
+  // `Ст.` is no saint but Стефан or Стара, so `St.` is one before a saint's name only.
+  [/\bst(?= (?:st|saint|sveti|[kc][iy]ril|[kc]liment|ivan rilski|nikola|george?i?|sofia)\b)/g, 'sv'], [/\b(?:sv|sveti|saint)\b(?: (?:sv|sveti|st|saint)\b)*/g, 'sv'], [/\bsv (?=ote[tc]?[sz]? pais)/g, ''], [/\band\b/g, 'i'], [/\bcyril\b/g, 'kiril'], [/\bmethodius\b/g, 'metodiy'],
+  [/\bking\b/g, 'tsar'], [/\bknyagina\b/g, 'knyaginya'], [/\bluisa\b/g, 'luiza'], [/\bgladstone\b/g, 'gladston'], [/\bfrederic joliot curie\b/g, 'frederik zholio kyuri'], [/\bjames bourchier\b/g, 'dzheyms baucher'],
+  [/\bbuxton brothers\b/g, 'bratya bakston'], [/\blincoln\b/g, 'linkaln'], [/\bfridtjof\b/g, 'frityof'], [/\blouis\b/g, 'lui'], [/\beyer\b/g, 'ayer'], [/\bpasteur\b/g, 'pastyor'],
+  [/\blajos kossuth\b/g, 'layosh koshut'], [/\bsandor petofi\b/g, 'shandor petyofi'], [/\bjerusalem\b/g, 'yerusalim'], [/\bda vinci\b/g, 'da vinchi'], [/\b(?:george|dzhordzh) (?:washington|vashington)\b/g, 'georg vashington'],
+  [/\bcharles champeaux\b/g, 'sharl shampo'], [/\bchristopher columbus\b/g, 'hristofor kolumb'], [/\bmickiewicz\b/g, 'mitskevich'], [/\bjawaharlal\b/g, 'dzhavaharlal'], [/\bvictor hugo\b/g, 'viktor yugo'],
+  [/\bcar\b/g, 'tsar'], [/ca\b/g, 'tsa'], [/c(?=[ei]|\b)/g, 'ts'], [/tz/g, 'ts'], [/kh/g, 'h'], [/ct/g, 'kt'], [/dj/g, 'dzh'], [/(?<=[bcdfghklmnprstvz])y(?=[bcdfghklmnprstvz])/g, 'a'],
+]
+const bulgarianStreetKey = (street: string): string => bulgarianKey(rewritten(foldText(bulgarianInLatin(street)), BULGARIAN_SPELLINGS)).replace(/([a-z])\1+/g, '$1')
+
 /** One spelling for the ways a Greek name is written in either alphabet: `Αγίας Φυλάξεως`, `Ayias Phylaxeos`. */
 const greekKey = (text: string): string => foldText(text)
-  .replace(/\b(?:agi|ayi|ai)(?=[aou])/g, 'agi').replace(/ph/g, 'f').replace(/ch/g, 'h').replace(/ou/g, 'u').replace(/\b(a|e)[fv](?=[a-z])/g, '$1u').replace(/[eo]i/g, 'i').replace(/ai/g, 'e').replace(/ks/g, 'x').replace(/w/g, 'o').replace(/[yj]/g, 'i')
+  .replace(/\b(?:agi|ayi|ai)(?=[aou])/g, 'agi').replace(/ph/g, 'f').replace(/ch/g, 'h').replace(/c/g, 'k').replace(/oy\b/g, 'ou').replace(/ou/g, 'u').replace(/\b(a|e)[fv](?=[a-z])/g, '$1u').replace(/[eo]i/g, 'i').replace(/a[ie]/g, 'e').replace(/ks/g, 'x').replace(/w/g, 'o').replace(/[yj]/g, 'i')
   .replace(/mp/g, 'b').replace(/nt/g, 'd').replace(/gk|gg/g, 'g').replace(/([a-z])\1+/g, '$1')
 
+/** Dates in English or the other way round, and streets with an English name beside the Greek one, folded (#459). */
+const CYPRIOT_SPELLINGS: Rewrites = [
+  [/\btombs of (?:the )?kings\b/g, 'tafon ton vasileon'], [/\bcoral bay\b/g, 'kolpou ton korallion'],
+  [/\b(\d+) ?(?:th|st|nd|rd|is|hs|i)\b/g, '$1'], [/\b(april|march|october|july)\s(\d+)\b/g, '$2 $1'],
+  [/\bapril\b/g, 'apriliou'], [/\bmarch\b/g, 'martiou'], [/\boctober\b/g, 'oktovriou'], [/\bjuly\b/g, 'iouliou'],
+  [/\b(?:john|tzon|j) (?:f )?ken+en?[dt][iy]\b/g, 'kennedy'], [/\bstrovolos\b/g, 'strovolou'], [/\b(?:limassol|lemesos)\b/g, 'lemesou'], [/\blarnaca\b/g, 'larnakos'], [/\bstadium\b/g, 'stadiou'],
+  [/\bhermes\b/g, 'ermou'], [/\bledras?\b/g, 'lidras'], [/\bdem(?:ocracy|[ok]+ratias)\b/g, 'dimokratias'], [/\bdiagoras\b/g, 'diagorou'], [/\bkanaris\b/g, 'kanari'],
+]
+
 /** Most Cypriots leave the word for a street out, and write Archbishop Makarios III in many ways. */
-const cypriotStreetKey = (street: string): string => greekKey(foldText(street)
+const cypriotStreetKey = (street: string): string => greekKey(rewritten(foldText(street), CYPRIOT_SPELLINGS)
   .replace(/\b(?:odos|leoforos|leof|street|str|st|avenue|ave|av|road|rd)\b/g, ' ').replace(/\barch(?:iep|bishop)?\b/g, 'archiepiskopou').replace(/\bmakarios\b/g, 'makariou').replace(/\bfragklinou\b/g, 'franklin').replace(/\broosevelt\b/g, 'rousvelt').replace(/\biii\b/g, 'g').replace(/\bii\b/g, 'b').replace(/\s+/g, ' ').trim())
 
 /** Names in English that are more than the Greek one in Latin letters. */
@@ -214,13 +245,15 @@ const RULES: Readonly<Record<string, StreetRules>> = {
   BG: {
     typeFirst: true,
     street: /^(?:улица|булевард|площад|ulitsa|bulevard|ploshtad)\s/u,
-    never: /(?:^|\s)(?:жк|ж\.к\.?|кв\.?|квартал|блок|blok|бл\.?|вх\.?|ет\.?|мол|zh\.?k\.?|kv\.?|bl\.?|km|км|lane)(?=\s|$)|^(?:гр\.|град|село|с\.|gr\.)/u,
+    never: /(?:^|\s)(?:(?:ж\.? ?к|zh\.? ?k|g\. ?k)\.(?=\p{L})\p{L}*|жк\.?|ж-к|ж\.к\.?|g\.k\.?|кв\.?|квартал|блок|blok|бл\.?|вх\.?|ет\.?|мол|zh\.?k\.?|kv\.?|bl\.?|km|км|lane)(?=\s|$)|^(?:гр\.|град|село|с\.|gr\.)|^(?:магазин|офис|кантора|зала|каб|ателие|сграда|magazin|ofis|kantora|zala|kab|atelie|nivo|studio|kashta|sgrada|block|building|terminal|unnamed)(?=[\s.]|$)/u,
     writtenOut: [
+      // `ulitsaIglika`, `Ulista Neptun`, `utilisa Trakia`.
+      [/^(?:[Uu](?:litsa|lista|tilisa|lisa|litza|litca))(?=\p{Lu})/u, 'Улица '], [/^(?:ul[itscz]{2,5}a|utilisa)\s+/iu, 'Улица '], [/^[Bb]ulevard(?=\p{Lu})/u, 'Булевард '],
       [/^(?:ул|ul)\.?\s*(?=[\s"„“”«\p{L}])(?!ица|itsa|ica)/iu, 'Улица '], [/^(?:ulitsa|ulica)\s+/iu, 'Улица '], [/^(?:бул|bul|blvd|boulevard|bulevard)\.?\s+/iu, 'Булевард '], [/^бул\.(?=\p{L})/iu, 'Булевард '],
-      [/(?<=\s)(?:свети св\.|св\.\s?св\.|св\.\s?свети)\s*/iu, 'Св. св. '], [/^(?:пл|pl)\.?\s+/iu, 'Площад '], [/^(?:ploshtad)\s+/iu, 'Площад '], [/^(.+?)\s+(?:st|str|street)\.?$/iu, 'Улица $1'], [/^(.+?)\s+(?:blvd|boulevard)\.?$/iu, 'Булевард $1'], [/^(.+?)\s+(?:sq|square)\.?$/iu, 'Площад $1'], [/^(.+?)\s+(?:rd|road)\.?$/iu, '$1'], [/^(.+?)\s+улица$/iu, 'Улица $1'],
+      [/(?<=\s)(?:свети св\.|св\.\s?св\.|св\.\s?свети)\s*/iu, 'Св. св. '], [/^(?:пл|pl)\.?\s+/iu, 'Площад '], [/^(?:ploshtad)\s+/iu, 'Площад '], [/^(.+?)\s+(?:st|str|street)\.?$/iu, 'Улица $1'], [/^(.+?)\s+(?:blvd|boulevard)\.?$/iu, 'Булевард $1'], [/^(.+?)\s+(?:sq|square)\.?$/iu, 'Площад $1'], [/^(.+?)\s+(?:rd|road|wy|way|ln|dr|hwy)\.?$/iu, '$1'], [/^(.+?)\s+улица$/iu, 'Улица $1'],
     ],
     postcode: /^\d{4}$/,
-    streetKey: bulgarianKey,
+    streetKey: bulgarianStreetKey,
     townKey: bulgarianKey,
     otherTownName: bulgarianInLatin,
   },
@@ -287,7 +320,8 @@ const OWN_ALPHABET = /[\p{Script=Cyrillic}\p{Script=Greek}]/u
 const WITH_OWN_ALPHABET = ['BG', 'CY', 'GR']
 
 const profileOf = (country: string) => profileFor(country) ?? (country === 'PH' ? phProfile : undefined)!
-const matchKey = (country: string, street: string): string => RULES[country]!.streetKey?.(street) ?? canonicalText(street, profileOf(country))
+/** What a street's spellings share: those with one key in one town are one street. */
+export const matchKey = (country: string, street: string): string => RULES[country]!.streetKey?.(street) ?? canonicalText(street, profileOf(country))
 const townKey = (country: string, town: string): string => RULES[country]!.townKey?.(town) ?? foldText(town)
 
 const NUMBER = String.raw`\d{1,4}(?:\s?(?:bis|\p{L})(?!\p{L}))?`
@@ -315,7 +349,7 @@ const DATED = /\p{L}(?:mbrie|arie|rtie|prilie|unie|ulie|ugust|ptembrie|ctombrie)
 
 export interface BusinessLine { street: string, number: string }
 /** A type and no name, `Strada .` and `Utca utca` too. */
-const TYPE_ALONE = /^(plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|road)(?:\s+\1)?[\s.]*$/iu
+const TYPE_ALONE = /^(plan|улица|булевард|площад|ulitsa|bulevard|ploshtad|triq|sqaq|pjazza|vjal|λεωφόρος|strada|bulevardul|calea|șoseaua|piața|aleea|utca|út|street|str|road)(?:\s+\1)?[\s.]*$/iu
 
 interface ReadLine extends BusinessLine { line: string, town: string, key: string }
 
@@ -423,7 +457,9 @@ function readLine(country: string, text: string): BusinessLine | null {
   if (country === 'RO')
     street = street.replace(/^((?:strada|aleea|calea|bulevardul|șoseaua|piața|splaiul)\s\S.*?)\s(?:street|str\.?|st\.?)$/iu, '$1')
   if (country === 'BG') {
-    street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1')
+    street = street.replace(/^(Улица|Булевард|Площад)(?: \1)+/iu, '$1').replace(/^Улица (?=(?:Булевард|Площад) \S)/iu, '')
+      // `Ulitsa Pozitano St`, and the type of `улица Кръстю` as a sign has it.
+      .replace(/^((?:Улица|Булевард|Площад)\s\S.*?)\s(?:st|str|street|ul|ул|blvd|bul|бул)\.?$/iu, '$1').replace(/^(?:улица|булевард|площад)(?=\s)/u, type => type.charAt(0).toUpperCase() + type.slice(1))
     // A name in Latin letters keeps them, its type too.
     if (!CYRILLIC.test(street.replace(/^\S+/, '')))
       street = bulgarianInLatin(street)
@@ -565,9 +601,9 @@ function housesSql(input: { raw: string, lines: string, towns: string, out: stri
   const ownAlphabet = `(country IN (${WITH_OWN_ALPHABET.map(quoteSql).join(', ')}))`
   const point = 'round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x'
   return `
-CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR'});
+CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR', written: 'VARCHAR'});
 CREATE TEMP TABLE t AS SELECT * FROM read_json(${quoteSql(input.towns)}, format = 'newline_delimited', columns = {country: 'VARCHAR', town: 'VARCHAR', name: 'VARCHAR', latin: 'VARCHAR', town_key: 'VARCHAR'});
-CREATE TEMP TABLE found AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, t.name AS town, t.latin, t.town_key
+CREATE TEMP TABLE found AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, l.written, t.name AS town, t.latin, t.town_key
   FROM read_parquet(${quoteSql(input.raw)}) r JOIN t USING (country, town) LEFT JOIN l USING (country, line, town);
 -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql).
 CREATE TEMP TABLE lost AS
@@ -589,17 +625,24 @@ CREATE TEMP TABLE town_names AS SELECT country, town_key, coalesce(mode(town ORD
 CREATE TEMP TABLE placed AS
   SELECT b.*, coalesce(s.main, b.town_key) AS main, median(b.lat) OVER w AS town_lat, median(b.lon) OVER w AS town_lon
   FROM b LEFT JOIN same_town s USING (country, town_key) WINDOW w AS (PARTITION BY b.country, coalesce(s.main, b.town_key));
-CREATE TEMP TABLE kept AS SELECT * FROM placed WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
+CREATE TEMP TABLE near_town AS SELECT * FROM placed WHERE street IS NOT NULL AND ${metres('', 'town_')} <= ${TOWN_KM * 1000};
+-- \`Bulevard Aleko Bogoridi\` is Улица Алеко Богориди where the town has no boulevard of that name in its own letters,
+-- one street that has it, and the two are in one place. A square is another place than the street of its name (#459).
+CREATE TEMP TABLE one_name AS SELECT country, main, street_key, regexp_replace(street_key, '^\\S+ ', '') AS name, bool_or(written IS NULL AND regexp_matches(street, '\\p{Cyrillic}{2}')) AS own, median(lat) AS lat, median(lon) AS lon
+  FROM near_town WHERE country = 'BG' AND regexp_matches(street, '^(?i:улица|булевард|ulitsa|bulevard) ') GROUP BY ALL;
+CREATE TEMP TABLE retyped AS SELECT l.country, l.main, l.street_key, any_value(o.street_key) AS other FROM one_name l JOIN one_name o USING (country, main, name)
+  WHERE NOT l.own AND o.own GROUP BY ALL HAVING count(*) = 1 AND bool_and(${metres('l.', 'o.')} <= ${ONE_NAME_M});
+CREATE TEMP TABLE kept AS SELECT n.* REPLACE (coalesce(r.other, n.street_key) AS street_key) FROM near_town n LEFT JOIN retyped r USING (country, main, street_key);
 CREATE TEMP TABLE named AS
   SELECT country, main, street_key, bool_or(says_street) AS says, coalesce(mode(street ORDER BY street) FILTER (WHERE regexp_matches(street, '[\\p{Cyrillic}\\p{Greek}]') = ${ownAlphabet}), mode(street ORDER BY street)) AS street, mode(street_alt ORDER BY street_alt) AS street_alt
   FROM kept GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
 CREATE TEMP TABLE streets AS SELECT * FROM named QUALIFY says OR street_key <> main OR count(*) OVER (PARTITION BY country, main) <= ${TOWN_STREETS};
 CREATE TEMP TABLE houses AS
-  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
+  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, mode(written ORDER BY written) AS written, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
   FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM kept WINDOW w AS (PARTITION BY country, main, street_key, number, area)) GROUP BY ALL;
 COPY (
   SELECT h.id AS source_id, h.country, n.shown AS locality, CASE WHEN n.latin <> n.shown THEN n.latin WHEN h.town <> n.shown THEN h.town END AS postal_city, CASE WHEN h.country IN ('SE', 'MT') THEN left(h.area, 3) || ' ' || substr(h.area, 4) ELSE h.area END AS postcode,
-    s.street, CASE WHEN s.street_alt <> s.street THEN s.street_alt END AS street_alt, h.number, round(h.lat, 6)::DOUBLE AS lat, round(h.lon, 6)::DOUBLE AS lon
+    s.street, coalesce(h.written, CASE WHEN s.street_alt <> s.street THEN s.street_alt END) AS street_alt, h.number, round(h.lat, 6)::DOUBLE AS lat, round(h.lon, 6)::DOUBLE AS lon
   FROM houses h JOIN streets s USING (country, main, street_key) JOIN town_names n ON n.country = h.country AND n.town_key = h.main
   -- A house whose businesses give two postcodes is one house, with the postcode most give. Far apart they are two:
   -- a big town has several streets of one name.
@@ -675,11 +718,12 @@ export async function prepareBusinessStreets(options: PrepareBusinessStreetsOpti
           for (const [key, typed] of namesWithType(ofCountry, key => namesStreet(country, names.get(`${country} ${key}`)!.keys().next().value!)))
             full.set(key, typed)
         }
+        // `written` is a house's street in Latin letters, `Bulevard Prague` of `Булевард Прага`: people type that too (#459).
         for (const { line, town, street, number, key } of list) {
           const known = full.get(key)
           const spellings = names.get(`${country} ${known ?? key}`)!
           const spelled = usualSpelling(spellings, country)
-          lineWriter.write(`${JSON.stringify({ country, line, town, street: spelled, number, street_key: known ?? key, says_street: namesStreet(country, spelled), street_alt: country === 'BG' ? bulgarianInLatin(spelled) : OWN_ALPHABET.test(spelled) ? latinSpelling(spellings) : null })}\n`)
+          lineWriter.write(`${JSON.stringify({ country, line, town, street: spelled, number, street_key: known ?? key, says_street: namesStreet(country, spelled), street_alt: country === 'BG' ? bulgarianInLatin(spelled) : OWN_ALPHABET.test(spelled) ? latinSpelling(spellings) : null, written: WITH_OWN_ALPHABET.includes(country) && street !== spelled && !OWN_ALPHABET.test(street) ? street : null })}\n`)
         }
       }
     }
