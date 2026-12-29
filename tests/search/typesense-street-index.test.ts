@@ -135,6 +135,30 @@ if (reachable) {
       await adapter.drop('common-words').catch(() => {})
     })
 
+    it('has the street of a small town beside the point, however many more important ones are near (#452)', async () => {
+      const adapter = new TypesenseStreetIndex(driver)
+      for (const index of (await driver.metrics()).indexes ?? []) {
+        if (index.name === collectionName('nearest-cut')) await driver.deleteIndex(index.name)
+      }
+      const point = { lat: 48.43, lng: 9.49 }
+      const doc = (id: string, importance: number, location: StreetDocument['location']): StreetDocument => ({ id, kind: 'street', name: 'marktplatz', locality: [`town ${id}`], country: 'DE', location, importance })
+      await adapter.createRelease('nearest-cut')
+      await adapter.import('nearest-cut', [
+        // Three pages of them within 30 to 40 km, and the one next door the least important of all.
+        ...Array.from({ length: 140 }, (_, n) => doc(`far-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 + n / 1000 })),
+        doc('next', 1, { lat: 48.41, lng: 9.49 }),
+      ])
+      await adapter.activate('nearest-cut')
+      for (const countries of [undefined, ['DE']]) {
+        const [typed] = await adapter.search([{ text: 'marktplatz', prefix: false, proximity: point, ...(countries ? { countries } : {}) }])
+        expect(typed![0]!.document.id).toBe('next')
+        // The most important ones are still there as well.
+        expect(typed!.some(hit => hit.document.id === 'far-139')).toBe(true)
+        expect(new Set(typed!.map(hit => hit.document.id)).size).toBe(typed!.length)
+      }
+      await adapter.drop('nearest-cut').catch(() => {})
+    })
+
     it('finds the letter after a word too common to look through, beside a country filter (#262)', async () => {
       const adapter = new TypesenseStreetIndex(driver)
       for (const index of (await driver.metrics()).indexes ?? []) {

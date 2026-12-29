@@ -188,6 +188,8 @@ COPY (SELECT 'x' AS street, '1' AS number, ${box} AS bbox WHERE false) TO '${add
     const at = (street: string | null, lat: number, placeType = 'address'): RecallAnswer => answer(null, lat, 13.3802, placeType, { street })
     expect(showsStreet(address(), [at('Unterwasserstraße', 52.51), at('Unter den Linden', 52.517)])).toBe(true)
     expect(showsStreet(address(), [at('Unter den Linden', 52.7)])).toBe(false)
+    // In other letters than the register's, it is the street a search for the whole address finds.
+    expect([undefined, 'Улица Екзарх Йосиф'].map(searched => showsStreet(address({ line: 'Ekzarh Yosif St 37' }), [at('Улица Екзарх Йосиф', 52.517)], searched))).toEqual([false, true])
     expect(showsStreet(address(), [at('Unterwasserstraße', 52.5163), at(null, 52.5163, 'place')])).toBe(false)
   })
 

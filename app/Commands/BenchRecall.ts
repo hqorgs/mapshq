@@ -45,10 +45,10 @@ async function ask(baseUrl: string, key: string, address: RecallAddress, how: 'c
 }
 
 /** After how many letters the address's street is suggested, null when it never is. */
-async function lettersToStreet(baseUrl: string, key: string, address: RecallAddress): Promise<number | null> {
+async function lettersToStreet(baseUrl: string, key: string, address: RecallAddress, searched: string | undefined): Promise<number | null> {
   for (const typed of typedSoFar(address)) {
     const { results } = await ask(baseUrl, key, address, { typed })
-    if (results && showsStreet(address, results))
+    if (results && showsStreet(address, results, searched))
       return typed.length
   }
   return null
@@ -92,9 +92,9 @@ export default defineCommand((cli) => {
           const asked = await ask(stage.baseUrl, key, address, 'country')
           const worldwide = await ask(stage.baseUrl, key, address, 'worldwide')
           const reverse = (await ask(stage.baseUrl, key, address, 'reverse')).results
-          const letters = i % TYPE_ONE_IN === 0 ? { letters: await lettersToStreet(stage.baseUrl, key, address) } : {}
           const verdict = asked.results ? judgeRecall(address, asked.results) : 'unanswered'
           const searched = streetFound(address, asked.results ?? [])
+          const letters = i % TYPE_ONE_IN === 0 ? { letters: await lettersToStreet(stage.baseUrl, key, address, searched) } : {}
           const sameAddress = verdict !== 'house' && !!asked.results && sameAddressFar(address, asked.results)
           rows.push({ ...address, ...letters, reverse: reverse ? judgeReverse(address, reverse, searched) : 'unanswered', reverseAmong: reverseHasHouse(address, reverse ?? [], searched), gotReverse: reverse?.[0]?.text ?? null, verdict, worldwide: worldwide.results ? judgeRecall(address, worldwide.results) : 'unanswered', sameAddress, close: isClose(address, asked.results ?? []), got: asked.results?.[0]?.text ?? null, gotWorldwide: worldwide.results?.[0]?.text ?? null, engineMs: asked.engineMs, engineMsWorldwide: worldwide.engineMs, degraded: asked.degraded, degradedWorldwide: worldwide.degraded })
           if (rows.length % WRITE_EVERY === 0) {

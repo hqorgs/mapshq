@@ -495,7 +495,7 @@ async function townOf(reading: Hypothesis, search: StreetHypothesis, deps: Sugge
   if (exact || state)
     hitLists.forEach((list, i) => { hitLists[i] = list.filter(({ document }) => (document.name === tails[i] || !!document.name_alt?.includes(tails[i]!)) && (!state || isInState(document, state.code))) })
   // `weiden in der oberpfalz` ends in words that Neumarkt in der Oberpfalz has as well.
-  hitLists.forEach((list, i) => { hitLists[i] = list.filter(({ document: { name, name_alt, country } }) => [name, ...(name_alt ?? [])].some(town => !isOtherTownThere(town, words, country))) })
+  hitLists.forEach((list, i) => { hitLists[i] = list.filter(({ document: { name, name_alt, country } }) => ![name, ...(name_alt ?? [])].some(town => isOtherTownThere(town, words, country))) })
   const at = hitLists.findIndex(list => list.length > 0)
   const missing = Math.max(0, words.length + (reading.postcode ? 1 : 0) - (at < 0 ? 0 : tails[at]!.split(' ').length))
   return { towns: (hitLists[at] ?? []).map(hit => ({ ...hit, droppedTokens: missing })), degraded }

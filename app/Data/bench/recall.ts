@@ -257,9 +257,9 @@ export function mapNear({ lat, lng }: Pick<RecallAddress, 'lat' | 'lng'>): strin
   return `${(lat + 0.02).toFixed(4)},${lng.toFixed(4)}`
 }
 
-/** Whether the business's street, or its house, is among the suggestions. */
-export function showsStreet(address: RecallAddress, answers: readonly RecallAnswer[]): boolean {
-  return answers.some(answer => answer.placeType === 'address' && onStreet(address, answer.properties?.street) && haversineMeters(address, answer.center) <= STREET_METERS)
+/** Whether the business's street, or its house, is among the suggestions. `searched` is the street a search for the whole address found it on. */
+export function showsStreet(address: RecallAddress, answers: readonly RecallAnswer[], searched?: string): boolean {
+  return answers.some(answer => answer.placeType === 'address' && onStreet(address, answer.properties?.street, searched) && haversineMeters(address, answer.center) <= STREET_METERS)
 }
 
 export interface RecallRow extends RecallAddress {
@@ -382,7 +382,7 @@ export function typingMarkdown(rows: readonly RecallRow[]): string {
   return `
 ## While it is typed
 
-One in three of the addresses, typed into \`/v1/suggest\` a few letters at a time with the map 2 km away: when the street, or its house, is first among the five suggestions.
+One in three of the addresses, typed into \`/v1/suggest\` a few letters at a time with the map 2 km away: after how many letters the street, or its house, is among the five suggestions.
 
 | Country | Typed | Median letters | After 8 | After 12 | After 20 | Not even in full |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

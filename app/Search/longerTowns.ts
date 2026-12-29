@@ -67,13 +67,19 @@ export function wholeTowns(words: readonly string[], country: string): string[] 
 /**
  * Whether `town` has the end of `words` that says where a town lies, and not
  * the town's name before it: Neumarkt in der Oberpfalz is not the town of
- * `marktplatz 1 weiden in der oberpfalz` (#446).
+ * `marktplatz 1 weiden in der oberpfalz` (#446), and neither is Auerbach,
+ * which is called Auerbach/Oberpfalz too.
  */
 export function isOtherTownThere(town: string, words: readonly string[], country: string): boolean {
   const languages = profileFor(country)?.languages ?? []
   const at = words.findLastIndex((word, i) => i > 0 && i < words.length - 1 && saysWhereTownLies(word, languages))
+  if (at <= 0)
+    return false
+  const telling = (all: readonly string[]): string[] => all.filter(word => !saysWhereTownLies(word, languages) && !isTownArticle(word, languages))
+  const site = telling(words.slice(at)).join(' ')
+  const own = telling(town.split(' ')).join(' ')
   // La Rochelle begins with such a word, and has no other name before it.
-  return at > 0 && town.includes(` ${words.slice(at).join(' ')}`) && !town.split(' ').includes(words[at - 1]!)
+  return !!site && ` ${own}`.includes(` ${site}`) && !own.startsWith(site) && !town.split(' ').includes(words[at - 1]!)
 }
 
 /** Whether `short` stands for `word`: its first letter, and the others in their order (`opf` for `oberpfalz`). */
