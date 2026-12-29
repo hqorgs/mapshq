@@ -1043,6 +1043,28 @@ describe('suggest pipeline (#53)', () => {
       expect([q, (await find(q, country))[0]]).toEqual([q, `mhq:street:${id}`])
   })
 
+  it('estói fa: a village whose streets of that name lie in the capital of its region (#413)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string[], importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('PT')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country: 'PT', locality: [foldText(town)], region, postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const faro = doc('9601', 'place', 'Faro', 'Faro', ['faro'], 700_000)
+    const documents = [
+      faro, doc('9602', 'place', 'Estói', 'Estói', ['faro'], 416_064),
+      ...['Rua Estói', 'Estrada Estói', 'Travessa Estói', 'Beco Estói', 'Largo Estói', 'Praça Estói'].map((name, i) => doc(`961${i}`, 'street', name, 'Faro', [], 314_841 - i)),
+    ]
+    const index = new MemoryStreetIndex()
+    await index.createRelease('capitals')
+    await index.import('capitals', documents)
+    await index.activate('capitals')
+    onlyStreetsAtFirst(index)
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['PT'] }) }, { index, store: null, towns: new BigTowns([faro]), attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('estói fa'))[0]).toBe('mhq:place:9602')
+    // The street that is named so far.
+    expect((await find('rua estói fa'))[0]).toBe('mhq:street:9610')
+  })
+
   it('šlajmerjeva ulica: a street of that name before one that has it as another name (#402)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, shown: string, town: string, importance: number) => {

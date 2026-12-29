@@ -742,7 +742,9 @@ const FEW_STREETS = 5
  * Famões, and never Portimão in Faro (#411). Then it is every way to part the
  * words, `vila real de santo antónio fa` too. Two letters are enough where the
  * streets found lie in a town called that: `mértola be` finds those that begin
- * with `be` there, and Mértola is in Beja.
+ * with `be` there, and Mértola is in Beja. And where they lie in a town that
+ * the region is called after: `estói fa` finds each Rua Estói in Faro, which
+ * have no region of their own (#413).
  */
 function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[], towns?: BigTowns): Array<{ town: string, region: string | readonly string[], misspelt?: boolean }> {
   if (reading.houseNumber || reading.postcode)
@@ -773,9 +775,10 @@ function townsBeforeRegion(reading: Hypothesis, search: StreetHypothesis, hits: 
     const region = words.slice(-n).join(' ')
     const inRegion = streets.some(hit => !!hit.document.region?.some(name => name.startsWith(region)))
     const inTown = streets.some(hit => hit.document.locality.includes(town))
+    const inCapital = !!towns?.hasRegionLike(region, reading.country) && streets.some(hit => hit.document.locality.some(name => name.startsWith(region) && towns.hasRegionLike(name, reading.country)))
     if (region.length < MIN_REGION_PREFIX) {
       // Two letters begin many words: not a street's type, nor the next word of a name (`regent st`).
-      if (n > 1 || !/^[a-z]{2}$/.test(region) || town.length < MIN_REGION_PREFIX || types?.has(region) || !(few || inRegion || inTown) || called.some(name => ` ${name}`.includes(` ${search.text}`)))
+      if (n > 1 || !/^[a-z]{2}$/.test(region) || town.length < MIN_REGION_PREFIX || types?.has(region) || !(few || inRegion || inTown || inCapital) || called.some(name => ` ${name}`.includes(` ${search.text}`)))
         continue
     }
     const known = inRegion || inTown || !!towns?.hasRegionLike(region, reading.country)
