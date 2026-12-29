@@ -156,10 +156,11 @@ load()
       <DialogDescription>Give the team a name. You become its owner and land in it at once.</DialogDescription>
       <form @submit="createTeam" class="flex flex-col gap-4 mt-4" data-team-switcher="create-form">
         <div :if="createError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ createError() }}</div>
-        <div>
-          <label for="switcher-create-team-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Team name</label>
-          <input id="switcher-create-team-name" type="text" required maxlength="100" autocomplete="organization" placeholder="Acme Engineering" :model="createName" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
-        </div>
+        {{-- The field stands in its label: the switcher can be on a page twice, and an id cannot. --}}
+        <label class="block">
+          <span class="block mb-1.5 font-medium text-fg-muted text-xs">Team name</span>
+          <input type="text" required maxlength="100" autocomplete="organization" placeholder="Acme Engineering" :model="createName" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
+        </label>
         <div class="flex gap-3 justify-end">
           <button type="button" @click="closeCreate" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
           <button type="submit" :disabled="creating() || createName().trim() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">

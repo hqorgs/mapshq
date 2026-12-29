@@ -71,7 +71,8 @@ describe('API keys page (#122): rendering', () => {
   })
 
   it('confirms revocation and rotation in dialogs, and shows a new key in the key field', () => {
-    expect(html.match(/data-stx-dialog="/g)?.length).toBe(4)
+    // The page's own 4, and the team switcher's.
+    expect(html.match(/data-stx-dialog="/g)?.length).toBe(5)
     expect(html).toContain('data-stx-secret-field')
     expect(html).toContain('This cannot be undone')
     expect(html).toContain('Copy this key now. It will not be shown again.')

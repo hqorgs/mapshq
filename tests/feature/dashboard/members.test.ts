@@ -84,7 +84,8 @@ describe('members page (#125): rendering', () => {
   })
 
   it('confirms removing a member and revoking an invitation in dialogs, and says what removal does to keys', () => {
-    expect(html.match(/data-stx-dialog="/g)?.length).toBe(3)
+    // The page's own 3, and the team switcher's.
+    expect(html.match(/data-stx-dialog="/g)?.length).toBe(4)
     expect(html).toContain('The API keys they created keep working, because keys belong to projects')
     expect(html).toContain('The link in their email stops working and the seat it held is free again')
   })

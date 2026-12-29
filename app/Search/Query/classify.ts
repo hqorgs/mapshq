@@ -14,7 +14,7 @@ import { canonicalSingleWord, pairType } from '../CountryProfile'
 import { isCanadianRoadKind } from '../canadianRoads'
 import { foldText } from '../normalize'
 import { isRoadKind } from '../numberedRoads'
-import { linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, STREET_TYPES } from '../profiles/languages'
+import { isNamedBehindType, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, STREET_TYPES } from '../profiles/languages'
 import { isGridNumber, isVerbatimNumber } from './numberParts'
 
 const ORDINAL_SUFFIXES = new Set(['st', 'nd', 'rd', 'th'])
@@ -309,6 +309,34 @@ function readRanchRoads(tokens: ClassifiedToken[], profile: CountryProfile): voi
   road.candidates.splice(0, road.candidates.length, { class: 'word', confidence: 0.9, value: road.text })
 }
 
+/** Least letters of a unit word that a street is called after: `scala` and `sala`, not `esc` or `int`. */
+const MIN_NAMING_UNIT = 4
+
+/**
+ * Streets called after stairs, doors and halls. Behind the words that lead on
+ * to a name a unit word is that name: Rue de l'Escalier in Brussels, Via della
+ * Scala in Florence. So it is right behind a street type that the name
+ * follows: Rue Porte Dijeaux, Via Scala. A flat has a number in front of it.
+ */
+function readStreetsOfUnits(tokens: ClassifiedToken[], profile: CountryProfile): void {
+  let links: ReadonlySet<string> | undefined
+  for (let i = 1; i < tokens.length; i++) {
+    const token = tokens[i]!
+    const before = tokens[i - 1]!
+    if (token.shape !== 'word' || before.segment !== token.segment || token.text.length < MIN_NAMING_UNIT || !profile.units.has(token.text))
+      continue
+    links ??= linkWordsOf(profile.languages)
+    const opens = profile.streetTypes.has(before.text) && isNamedBehindType(token.text, profile.languages) && !tokens.slice(0, i - 1).some(other => other.shape === 'word')
+    if (!links.has(before.text) && !opens)
+      continue
+    token.candidates.splice(0, token.candidates.length, ...token.candidates.filter(c => c.class !== 'unit'))
+    const word = token.candidates.find(c => c.class === 'word')
+    if (word)
+      word.confidence = 0.9
+    sortCandidates(token.candidates)
+  }
+}
+
 export function classify(query: TokenizedQuery, profile: CountryProfile): ClassifiedQuery {
   const { tokens } = query
   const out: ClassifiedToken[] = []
@@ -324,6 +352,8 @@ export function classify(query: TokenizedQuery, profile: CountryProfile): Classi
     }
     out.push(singleClassified(token, single(token, profile)))
   }
+
+  readStreetsOfUnits(out, profile)
 
   if (profile.code === 'US') {
     readRanchRoads(out, profile)

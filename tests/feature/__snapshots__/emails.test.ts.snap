@@ -27,6 +27,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -57,6 +58,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -75,16 +77,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -172,6 +175,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -202,6 +206,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -220,16 +225,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -317,6 +323,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -347,6 +354,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -365,16 +373,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -462,6 +471,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -492,6 +502,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -510,16 +521,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -601,6 +613,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -631,6 +644,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -649,16 +663,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -746,6 +761,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -776,6 +792,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -794,16 +811,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -885,6 +903,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -915,6 +934,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -933,16 +953,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -1024,6 +1045,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -1054,6 +1076,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -1072,16 +1095,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -1169,6 +1193,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -1199,6 +1224,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -1217,16 +1243,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -1314,6 +1341,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -1344,6 +1372,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -1362,16 +1391,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -1459,6 +1489,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -1489,6 +1520,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -1507,16 +1539,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -1604,6 +1637,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -1634,6 +1668,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -1652,16 +1687,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -1755,6 +1791,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -1785,6 +1822,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -1803,16 +1841,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -1900,6 +1939,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -1930,6 +1970,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -1948,16 +1989,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -2045,6 +2087,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -2075,6 +2118,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -2093,16 +2137,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -2190,6 +2235,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -2220,6 +2266,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -2238,16 +2285,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -2335,6 +2383,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -2365,6 +2414,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -2383,16 +2433,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -2474,6 +2525,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -2504,6 +2556,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -2522,16 +2575,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -2607,6 +2661,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -2637,6 +2692,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -2655,16 +2711,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -2758,6 +2815,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -2788,6 +2846,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -2806,16 +2865,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -2909,6 +2969,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -2939,6 +3000,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -2957,16 +3019,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -3060,6 +3123,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -3090,6 +3154,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -3108,16 +3173,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -3211,6 +3277,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -3241,6 +3308,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -3259,16 +3327,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -3362,6 +3431,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -3392,6 +3462,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -3410,16 +3481,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -3513,6 +3585,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -3543,6 +3616,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -3561,16 +3635,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -3664,6 +3739,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -3694,6 +3770,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -3712,16 +3789,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -3809,6 +3887,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -3839,6 +3918,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -3857,16 +3937,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -3954,6 +4035,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -3984,6 +4066,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -4002,16 +4085,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -4099,6 +4183,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -4129,6 +4214,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -4147,16 +4233,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -4238,6 +4325,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -4268,6 +4356,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -4286,16 +4375,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -4377,6 +4467,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -4407,6 +4498,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -4425,16 +4517,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -4522,6 +4615,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -4552,6 +4646,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -4570,16 +4665,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -4667,6 +4763,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -4697,6 +4794,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -4715,16 +4813,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>
@@ -4812,6 +4911,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 .email-list { padding-left: 30px !important; }
 .email-list li { padding-left: 2px !important; }
 @media (prefers-color-scheme: dark) {
+  .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
   .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .email-body, .email-outer { background-color: #09090b !important; }
   .email-card { background-color: #141417 !important; border-color: #27272a !important; }
@@ -4842,6 +4942,7 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
 [data-ogsc] .email-heading, [data-ogsc] .email-brand-name, [data-ogsc] .email-kv-value { color: #f4f4f5 !important; }
 [data-ogsc] .email-text, [data-ogsc] .email-list { color: #d4d4d8 !important; }
 [data-ogsc] .email-muted, [data-ogsc] .email-eyebrow, [data-ogsc] .email-kv-label { color: #a1a1aa !important; }
+[data-ogsc] .email-brand-icon { background-color: #ffffff !important; border-color: #27272a !important; }
 [data-ogsc] .email-brand-chip { background-color: #27272a !important; border-color: #3f3f46 !important; color: #f4f4f5 !important; }
 </style>
 
@@ -4860,16 +4961,17 @@ a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !im
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
                   <tr>
                     <td style="vertical-align:middle;">
-                      
-                      <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
-                        
-                          <img src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border:0;border-radius:9px;vertical-align:middle;margin-right:10px;">
-                        
-                        <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
-                        
-                          <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
-                        
-                      </a>
+
+                          <a href="<app>" style="text-decoration:none;color:#121317;" aria-label="MapsHQ">
+                            
+                              <img class="email-brand-icon" src="<app>/email-mark.png" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:9px;vertical-align:middle;margin-right:10px;">
+                            
+                            <span class="email-brand-name" style="color:#121317;text-decoration:none;font-size:17px;font-weight:600;letter-spacing:-0.04em;line-height:1;vertical-align:middle;font-family:-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Roboto,&#39;Helvetica Neue&#39;,Arial,sans-serif;">Maps</span>
+                            
+                              <span class="email-brand-chip" style="display:inline-block;margin-left:4px;padding:3px 6px 2px;border:1px solid #e4e4e7;border-radius:5px;background-color:#f4f4f5;color:#121317;font-size:10.5px;font-weight:600;letter-spacing:0.06em;line-height:1;vertical-align:middle;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">HQ</span>
+                            
+                          </a>
+
                     </td>
                     
                   </tr>

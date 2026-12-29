@@ -316,6 +316,14 @@ export const UNIT_DESIGNATORS: Partial<Record<Language, readonly string[]>> = {
   tr: ['daire', 'kat'],
 }
 
+/** The languages whose street names follow the type: `Via Scala`, where `100 St Suite 5` has the type last. */
+const NAMES_BEHIND_TYPE: readonly Language[] = ['fr', 'it', 'es', 'ca', 'gl', 'pt', 'ro']
+
+/** Whether a unit word is one of a language that has a street's name behind its type. */
+export function isNamedBehindType(unit: string, languages: readonly Language[]): boolean {
+  return languages.some(language => NAMES_BEHIND_TYPE.includes(language) && UNIT_DESIGNATORS[language]?.includes(unit))
+}
+
 /** Words written before a house number (`Str. Lipscani nr. 5`, `Calle Mayor nº 3`). */
 export const NUMBER_MARKERS: Partial<Record<Language, readonly string[]>> = {
   en: ['no'],

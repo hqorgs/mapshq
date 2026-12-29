@@ -1627,6 +1627,34 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * GET /api/dashboard/marketplace
+   */
+  getDashboardMarketplace(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/marketplace", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/marketplace/checkout
+   */
+  postDashboardMarketplaceCheckout(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/marketplace/checkout", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/marketplace/install
+   */
+  postDashboardMarketplaceInstall(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/marketplace/install", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/dashboard/marketplace/verify-license
+   */
+  postDashboardMarketplaceVerifyLicense(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/dashboard/marketplace/verify-license", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/dashboard/models
    */
   getDashboardModels(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -2247,6 +2275,13 @@ export function createClient(config: ClientConfig) {
    */
   getDashboardRequests(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "GET", "/api/dashboard/requests", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * GET /api/dashboard/search
+   */
+  getDashboardSearch(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/dashboard/search", {}, [], null, "application/json", [], options)
   },
 
   /**
@@ -3206,6 +3241,13 @@ export function createClient(config: ClientConfig) {
    */
   getTeams(options?: RequestOptions): Promise<ApiResult<{ "data": Array<{ "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string }> }>> {
     return request(config, "GET", "/api/teams", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /api/teams
+   */
+  postTeams(options?: RequestOptions): Promise<ApiResult<{ "data": { "id": number; "uuid": string; "name"?: string; "description"?: string; "member_count"?: number; "status"?: string; "terms_version"?: string; "terms_accepted_at"?: string; "suspended_at"?: string; "suspension_reason"?: string; "usage_warnings"?: boolean; "require_two_factor"?: boolean; "default_project_id"?: number; "parent_team_id"?: number; "spend_cap_cents"?: number; "cap_behavior"?: string; "spend_alert_thresholds"?: string; "subaccount_quota"?: number; "subaccount_rate_per_second"?: number; "first_request_at"?: string; "created_at"?: string; "updated_at"?: string } }>> {
+    return request(config, "POST", "/api/teams", {}, [], null, "application/json", [], options)
   },
 
   /**

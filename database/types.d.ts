@@ -406,6 +406,7 @@ declare module '@stacksjs/database' {
       shipping_state: string
       shipping_zip: string
       discount_code: string | null
+      recovery_announced_for: string | null
       customer_id: number
       coupon_id: number
     }
@@ -1030,7 +1031,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       name: string
       label: string
-      type: "text" | "textarea" | "email" | "phone" | "select" | "checkbox" | "radio" | "date" | "file" | "currency" | "section_break"
+      type: "text" | "textarea" | "email" | "phone" | "select" | "checkbox" | "radio" | "date" | "file" | "currency" | "section_break" | "number" | "url" | "time" | "multiselect" | "rating" | "hidden" | "signature"
       required: number
       position: number
       width: "full" | "half"
@@ -2639,6 +2640,7 @@ declare module '@stacksjs/database' {
       password_changed_at: string | null
       last_login_at: string | null
       disabled_at: string | null
+      password_change_required_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null
