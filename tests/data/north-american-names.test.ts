@@ -26,11 +26,32 @@ describe('what American registers write into the wrong column (#307)', () => {
   })
 
   it('takes the kind of unit from before a street of Missouri (#428)', async () => {
-    const streets: Array<[string, region: string, string]> = [
-      ['APT ROLLINS Road', 'MO', 'ROLLINS Road'], ['STE South MAIN Street', 'MO', 'South MAIN Street'], ['Trlr East BROADWAY', 'MO', 'East BROADWAY'], ['BLDG I-70 DRIVE NORTHWEST', 'MO', 'I-70 DRIVE NORTHWEST'],
-      ['Ste Genevieve Avenue', 'MO', 'Ste Genevieve Avenue'], ['Unit Road', 'MO', 'Unit Road'], ['Aptos Hill Road', 'MO', 'Aptos Hill Road'], ['Suite Life Circle', 'VA', 'Suite Life Circle'], ['RM SERVICE ROAD', 'TX', 'RM SERVICE ROAD'],
+    const streets: Array<[string, region: string, string, number?: string]> = [
+      ['APT ROLLINS Road', 'MO', 'ROLLINS Road'],
+      ['Apt North William Street', 'MO', 'North William Street'],
+      ['Apt West Broadway', 'MO', 'West Broadway'],
+      ['Apt. West Broadway', 'MO', 'West Broadway'],
+      ['STE South MAIN Street', 'MO', 'South MAIN Street'],
+      ['Ste Forum Boulevard', 'MO', 'Forum Boulevard'],
+      ['Ste. Forum Boulevard', 'MO', 'Forum Boulevard'],
+      ['Trlr East BROADWAY', 'MO', 'East BROADWAY'],
+      ['Trlr Clark Lane', 'MO', 'Clark Lane'],
+      ['Rm Oak Ridge Road', 'MO', 'Oak Ridge Road'],
+      ['Lot Timber Creek Lane', 'MO', 'Timber Creek Lane'],
+      ['Unit West Ash Street', 'MO', 'West Ash Street'],
+      ['BLDG I-70 DRIVE NORTHWEST', 'MO', 'I-70 DRIVE NORTHWEST'],
+      ['4206 APT ROLLINS Road', 'MO', 'ROLLINS Road', '4206'],
+      ['Ste Genevieve Avenue', 'MO', 'Ste Genevieve Avenue'],
+      ['Ste. Genevieve Avenue', 'MO', 'Ste. Genevieve Avenue'],
+      ['Unit Road', 'MO', 'Unit Road'],
+      ['Unit Street', 'RI', 'Unit Street'],
+      ['Block House Road', 'MO', 'Block House Road'],
+      ['Aptos Hill Road', 'MO', 'Aptos Hill Road'],
+      ['Suite Life Circle', 'VA', 'Suite Life Circle'],
+      ['RM 1111', 'TX', 'RM 1111'],
+      ['RM SERVICE ROAD', 'TX', 'RM SERVICE ROAD'],
     ]
-    const rows = streets.map(([street, region], i) => `(${i}, '5', ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+    const rows = streets.map(([street, region, , num], i) => `(${i}, ${lit(num ?? '5')}, ${lit(street)}, NULL::VARCHAR, 'X', NULL::VARCHAR, ${lit(region)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
     const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US')}) ORDER BY seq`))
     expect(out.map(row => row.street)).toEqual(streets.map(([, , street]) => street))
   })
