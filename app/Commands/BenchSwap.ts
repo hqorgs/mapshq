@@ -14,7 +14,7 @@ import { benchKey } from '../Data/bench/benchKey'
 import { recordServedBefore } from '../Data/bench/servedBefore'
 import { formatSwapMarkdown, judgeSwap, runSwap } from '../Data/bench/swap'
 import { LocalSwapStage } from '../Data/bench/swapStage'
-import { prefixStreams } from '../Search/loadtest'
+import { prefixStreams, typistsAt } from '../Search/loadtest'
 import { loadAddresses } from './MapsLoadtest'
 
 interface Options { from?: string, to?: string, rps: string, steady: string, instance: string, out?: string, kill?: boolean }
@@ -52,7 +52,7 @@ export default defineCommand((cli) => {
         stage = new LocalSwapStage({ dir, releases: config.mapshq.artifacts.path, port: BENCH_PORT + 10, key })
         await stage.open(options.from)
         log.info(`the API serves ${options.from}`)
-        const queries = prefixStreams(await loadAddresses({}))
+        const queries = prefixStreams(await loadAddresses({}), { typists: typistsAt(rps) })
         const run = await runSwap({
           from: options.from,
           to: options.to,
@@ -63,7 +63,7 @@ export default defineCommand((cli) => {
           onStep: step => log.info(`${step.phase}: ${((step.endedAt - step.startedAt) / 1000).toFixed(1)} s`),
         })
         const verdict = judgeSwap(run)
-        const markdown = formatSwapMarkdown(run, verdict, [`Machine: ${options.instance}, ${availableParallelism()} CPUs, ${(totalmem() / 2 ** 30).toFixed(0)} GiB of memory, running the engine, the API, the publish and the load`])
+        const markdown = formatSwapMarkdown(run, verdict, [`Typed by ${typistsAt(rps)} people side by side, letter by letter`, `Machine: ${options.instance}, ${availableParallelism()} CPUs, ${(totalmem() / 2 ** 30).toFixed(0)} GiB of memory, running the engine, the API, the publish and the load`])
         if (options.out) {
           writeFileSync(options.out, `# Refresh under load\n\n${markdown}\n`)
           // The report has the totals; these say what happened when.

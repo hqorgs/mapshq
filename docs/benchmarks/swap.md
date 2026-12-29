@@ -166,3 +166,23 @@ On a rented machine with room for both ([runbook](../runbooks/builder.md#run-a-b
 ```bash
 MAPS_BENCH_RUN=swap MAPS_BENCH_INSTANCE=r7g.xlarge MAPS_BENCH_FROM=<id> MAPS_BENCH_RELEASE=<id> cloud job:run benchmark
 ```
+
+## With 128 MB of memory per write buffer, 2026-12-29
+
+The engine writes what it loads to disk in small files, and merges them again and again. With `db-write-buffer-size` at 128 MB
+there are fewer to merge. The same machine type, releases and load; three runs with the setting, two of them with other changes
+too. The setting is not in production yet, as it takes a restart of the engine.
+
+| Run | With | `maps:publish` | Written | Minutes at the disk's limit | Failed in the publish | p95 (ms) | p99 (ms) | Failed in the rollback |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 20261229t070817z | nothing new | 44.6 min | 269 GB | 22.1 | 20 of 53,569 | 311 | 619 | 2 of 3,551 |
+| 20261229t091303z | the buffer | 36.1 min | 97 GB | 4.6 | 16 of 43,330 | 175 | 523 | 4 of 3,561 |
+| 20261229t091445z | the buffer, and files checked gently | 34.9 min | 96 GB | 4.4 | 22 of 41,828 | 163 | 479 | 0 of 3,531 |
+| 20261229t103315z | both, and no search on disk that nobody waits for | 35.4 min | 97 GB | 4.6 | 17 of 42,463 | 169 | 512 | 0 of 3,661 |
+
+- **A third of the writing, and 95% of searches under 180 ms** instead of 311. The publish takes nine minutes less.
+- **As many failures as before.** The disk was not what held these up.
+- **They come at the same few addresses in every run**: `144 west canton street`, `3 saint charles street`, `101 calle doctor mi`.
+- **The load typed them as nobody does.** One address came after another, 20 letters a second, so all the prefixes of a costly
+  one arrived within a second and waited for each other. From the next run on, four people type side by side, five letters a
+  second each, as in `maps:loadtest` (#343). The searches are the same; figures from then on are not to be compared with these.
