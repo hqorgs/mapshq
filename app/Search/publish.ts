@@ -103,11 +103,11 @@ async function verifiedRelease(release: string, dir: string, index: StreetIndex)
   let manifest = readManifest(dir)
   if (manifest.release !== release)
     throw new PublishError(`${dir} holds release ${manifest.release}, not ${release}`)
-  let problems = await verifyRelease(dir, manifest, { kinds, gently: true })
+  let problems = await verifyRelease(dir, manifest, { kinds })
   if (problems.length && bucket) {
     await fetch(problems.join('; '))
     manifest = readManifest(dir)
-    problems = await verifyRelease(dir, manifest, { kinds, gently: true })
+    problems = await verifyRelease(dir, manifest, { kinds })
   }
   if (problems.length)
     throw new PublishError(`release ${release} does not match its manifest: ${problems.join('; ')}`)
