@@ -266,6 +266,7 @@ describe('streets from business addresses (#323)', () => {
     ...[510, 512, 514, 516, 518].map((n): Place => ['RO', `Moisei ${n}`, 'Moisei', '437195', 47.65 + n / 100_000, 24.54]),
     // Businesses of sixteen streets on one point: a geocoder gave up there (#392).
     ...['Aspgatan', 'Björkgatan', 'Cedergatan', 'Drakgatan', 'Ekgatan', 'Furugatan', 'Grangatan', 'Hasselgatan', 'Idegatan', 'Järngatan', 'Klippgatan', 'Lindgatan', 'Månegatan', 'Norrgatan', 'Oxgatan', 'Parkgatan'].map((street, n): Place => ['SE', `${street} ${n + 1}`, 'Göteborg', '411 24', GOT[0] + 0.02, GOT[1] + 0.02]),
+    ['BG', 'бул. Прага 5', 'София', '1000', SOF[0], SOF[1] + 0.001], ['BG', 'Prague Blvd 7', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1] + 0.001],
   ]
 
   it('gives one clean row per house, and stages it as an approximate one', async () => {
@@ -288,8 +289,11 @@ describe('streets from business addresses (#323)', () => {
     ])
     expect(rows.find(r => r.street === 'Storgatan' && r.number === '9')!.postal_city).toBe('Gothenburg')
     expect(of('HU')).toEqual(['1', '2', '3', '4', '5', '8'].map(n => `Kossuth Lajos utca | ${n} | Budapest | 1053`))
-    expect(of('BG')).toEqual(['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`))
-    expect(rows.filter(r => r.country === 'BG').every(r => r.postal_city === 'Sofia' && r.street_alt === 'Bulevard Vitosha')).toBe(true)
+    expect(of('BG')).toEqual([...['10', '12', '14'].map(n => `Булевард Витоша | ${n} | София | 1000`), ...['5', '7'].map(n => `Булевард Прага | ${n} | София | 1000`)])
+    expect(rows.filter(r => r.country === 'BG').every(r => r.postal_city === 'Sofia')).toBe(true)
+    expect(rows.filter(r => r.street === 'Булевард Витоша').every(r => r.street_alt === 'Bulevard Vitosha')).toBe(true)
+    // `Prague Blvd` is Булевард Прага, and still found by the name the business gave (#459).
+    expect(rows.filter(r => r.street === 'Булевард Прага').map(r => [r.number, r.street_alt])).toEqual([['5', 'Bulevard Praga'], ['7', 'Bulevard Prague']])
     expect(new Set(rows.filter(r => r.country === 'CY').map(r => r.locality))).toEqual(new Set(['Λεμεσός']))
     expect(of('MT').every(row => /^Triq il-Kbira \| (?:96|98|100) \| Mosta \| MST 4000$/.test(row))).toBe(true)
     expect(of('MT').length).toBeGreaterThan(1)

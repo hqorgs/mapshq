@@ -591,9 +591,9 @@ function housesSql(input: { raw: string, lines: string, towns: string, out: stri
   const ownAlphabet = `(country IN (${WITH_OWN_ALPHABET.map(quoteSql).join(', ')}))`
   const point = 'round(lat * 100000)::BIGINT AS y, round(lon * 100000)::BIGINT AS x'
   return `
-CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR'});
+CREATE TEMP TABLE l AS SELECT * FROM read_json(${quoteSql(input.lines)}, format = 'newline_delimited', columns = {country: 'VARCHAR', line: 'VARCHAR', town: 'VARCHAR', street: 'VARCHAR', number: 'VARCHAR', street_key: 'VARCHAR', says_street: 'BOOLEAN', street_alt: 'VARCHAR', written: 'VARCHAR'});
 CREATE TEMP TABLE t AS SELECT * FROM read_json(${quoteSql(input.towns)}, format = 'newline_delimited', columns = {country: 'VARCHAR', town: 'VARCHAR', name: 'VARCHAR', latin: 'VARCHAR', town_key: 'VARCHAR'});
-CREATE TEMP TABLE found AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, t.name AS town, t.latin, t.town_key
+CREATE TEMP TABLE found AS SELECT r.id, r.country, r.area, r.lat, r.lon, l.street, l.number, l.street_key, l.says_street, l.street_alt, l.written, t.name AS town, t.latin, t.town_key
   FROM read_parquet(${quoteSql(input.raw)}) r JOIN t USING (country, town) LEFT JOIN l USING (country, line, town);
 -- Where a geocoder gave up: a point with businesses of many streets, no single one of them the most (misplacedPoisSql).
 CREATE TEMP TABLE lost AS
@@ -621,11 +621,11 @@ CREATE TEMP TABLE named AS
   FROM kept GROUP BY ALL HAVING bool_or(says_street) OR count(DISTINCT number) > 1;
 CREATE TEMP TABLE streets AS SELECT * FROM named QUALIFY says OR street_key <> main OR count(*) OVER (PARTITION BY country, main) <= ${TOWN_STREETS};
 CREATE TEMP TABLE houses AS
-  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
+  SELECT country, main, street_key, number, area, min(id) AS id, any_value(mid_lat) AS lat, any_value(mid_lon) AS lon, mode(town ORDER BY town) AS town, mode(written ORDER BY written) AS written, count(*) AS n, count(*) FILTER (${metres('', 'mid_')} <= ${TOGETHER_M}) * 2 > count(*) AS together
   FROM (SELECT *, median(lat) OVER w AS mid_lat, median(lon) OVER w AS mid_lon FROM kept WINDOW w AS (PARTITION BY country, main, street_key, number, area)) GROUP BY ALL;
 COPY (
   SELECT h.id AS source_id, h.country, n.shown AS locality, CASE WHEN n.latin <> n.shown THEN n.latin WHEN h.town <> n.shown THEN h.town END AS postal_city, CASE WHEN h.country IN ('SE', 'MT') THEN left(h.area, 3) || ' ' || substr(h.area, 4) ELSE h.area END AS postcode,
-    s.street, CASE WHEN s.street_alt <> s.street THEN s.street_alt END AS street_alt, h.number, round(h.lat, 6)::DOUBLE AS lat, round(h.lon, 6)::DOUBLE AS lon
+    s.street, coalesce(h.written, CASE WHEN s.street_alt <> s.street THEN s.street_alt END) AS street_alt, h.number, round(h.lat, 6)::DOUBLE AS lat, round(h.lon, 6)::DOUBLE AS lon
   FROM houses h JOIN streets s USING (country, main, street_key) JOIN town_names n ON n.country = h.country AND n.town_key = h.main
   -- A house whose businesses give two postcodes is one house, with the postcode most give. Far apart they are two:
   -- a big town has several streets of one name.
@@ -701,11 +701,12 @@ export async function prepareBusinessStreets(options: PrepareBusinessStreetsOpti
           for (const [key, typed] of namesWithType(ofCountry, key => namesStreet(country, names.get(`${country} ${key}`)!.keys().next().value!)))
             full.set(key, typed)
         }
+        // `written` is a house's street in Latin letters, `Bulevard Prague` of `Булевард Прага`: people type that too (#459).
         for (const { line, town, street, number, key } of list) {
           const known = full.get(key)
           const spellings = names.get(`${country} ${known ?? key}`)!
           const spelled = usualSpelling(spellings, country)
-          lineWriter.write(`${JSON.stringify({ country, line, town, street: spelled, number, street_key: known ?? key, says_street: namesStreet(country, spelled), street_alt: country === 'BG' ? bulgarianInLatin(spelled) : OWN_ALPHABET.test(spelled) ? latinSpelling(spellings) : null })}\n`)
+          lineWriter.write(`${JSON.stringify({ country, line, town, street: spelled, number, street_key: known ?? key, says_street: namesStreet(country, spelled), street_alt: country === 'BG' ? bulgarianInLatin(spelled) : OWN_ALPHABET.test(spelled) ? latinSpelling(spellings) : null, written: WITH_OWN_ALPHABET.includes(country) && street !== spelled && !OWN_ALPHABET.test(street) ? street : null })}\n`)
         }
       }
     }
