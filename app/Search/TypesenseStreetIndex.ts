@@ -328,6 +328,9 @@ const isNear = (hit: StreetHit): boolean => !hit.droppedTokens && hit.matchedFie
  */
 interface Named { pages: SearchEngineMultiSearchResult[], misspelt: boolean, none?: boolean }
 
+/** A page of names around the point that has not all of them (`namesFirst`): how it was asked for, and which names answer. */
+interface NearCut { search: SearchEngineMultiSearchQuery, isWanted: (document: StreetDocument) => boolean }
+
 /** Most pages read to know every street with the words typed (`allNamed`). */
 const MAX_NAMED_PAGES = 20
 
@@ -1069,10 +1072,11 @@ export class TypesenseStreetIndex implements StreetIndex {
    * here only where more names have the words than `search` looks through
    * (`west r`: 5,000 names take 40 ms, and all streets with `west` 260).
    */
-  private async namesFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions, read: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, many: Set<StreetHypothesis>): Promise<{ answered: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, towns: Map<StreetHypothesis, StreetHit[]>, looked: Set<StreetHypothesis> }> {
+  private async namesFirst(collection: string, hypotheses: readonly StreetHypothesis[], options: SearchOptions, read: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, many: Set<StreetHypothesis>): Promise<{ answered: Map<StreetHypothesis, SearchEngineMultiSearchResult[]>, towns: Map<StreetHypothesis, StreetHit[]>, looked: Set<StreetHypothesis>, cut: Map<StreetHypothesis, NearCut> }> {
     const answered = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
     const towns = new Map<StreetHypothesis, StreetHit[]>()
     const looked = new Set<StreetHypothesis>()
+    const cut = new Map<StreetHypothesis, NearCut>()
     const short = hypotheses.flatMap((h) => {
       const tokens = tokenize(h.text)
       const start = begunWord(tokens, h.prefix ?? true)
@@ -1082,7 +1086,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       const common = tokens.slice(0, -1).every(word => TYPES_AND_ARTICLES.has(word)) && (start.length === 1 || !COMMON_WORDS.has(start))
       return common && !cellsNear(h, h.bbox ? cellsInBbox(h.bbox) : undefined).length ? [] : [{ h, tokens, start, fields }]
     })
-    if (!short.length) return { answered, towns, looked }
+    if (!short.length) return { answered, towns, looked, cut }
     const searches: SearchEngineMultiSearchQuery[] = []
     const plan = short.map(({ h, tokens, start, fields }) => {
       const boxCells = h.bbox ? cellsInBbox(h.bbox) : undefined
@@ -1118,7 +1122,13 @@ export class TypesenseStreetIndex implements StreetIndex {
       if (hits.some(hit => isNamedWithType(hit, entry.tokens))) return true
       return !mayBeTown.has(readingOf(entry.h)) && hits.some(hit => goesOn(hit, entry.tokens.slice(0, -1), entry.start)) && !isInTownBegun(entry, own)
     }
-    const further: Array<{ entry: Plan, counted: SearchEngineMultiSearchResult[], rest: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[], isAll: boolean }> = []
+    // `Main St` typed out, and more of them around the point than were read: the next street of that name may be none of these.
+    const cutShort = (entry: Plan, pages: readonly SearchEngineMultiSearchResult[]): void => {
+      const { h, tokens, start, fields } = entry
+      if (h.proximity && start.length > 1 && named(entry, pages).some(hit => isNamedWithType(hit, tokens)))
+        cut.set(h, { search: searches[entry.indices[0]!]!, isWanted: document => startsAWord(document, fields, start, tokens.slice(0, -1)) })
+    }
+    const further: Array<{ entry: Plan, counted: SearchEngineMultiSearchResult[], rest: SearchEngineMultiSearchResult[], searches: SearchEngineMultiSearchQuery[], isAll: boolean, allRead: boolean }> = []
     for (const entry of plan) {
       const largest = entry.towns === undefined ? undefined : results[entry.towns]
       const single = entry.start.length === 1
@@ -1133,6 +1143,7 @@ export class TypesenseStreetIndex implements StreetIndex {
       looked.add(entry.h)
       if (near && wanted(entry, [near]) >= enough) {
         answered.set(entry.h, own)
+        if (!isAll(near)) cutShort(entry, [near])
         continue
       }
       if (isAll(country)) read.set(entry.h, own)
@@ -1153,20 +1164,22 @@ export class TypesenseStreetIndex implements StreetIndex {
       const count = !single && all <= MAX_NAMED_PAGES && readingMs(first, all) <= this.settings.letterHintPageMs ? all : most
       if (count === all || wanted(entry, [first]) * most >= enough) {
         const search = searches[entry.indices.at(nearer ? 0 : -1)!]!
-        further.push({ entry, isAll: !nearer && count === all, counted: nearer ? [first] : own, rest: nearer ? [country] : [], searches: Array.from({ length: count - 1 }, (_, page) => ({ ...search, offset: (page + 1) * depth })) })
+        further.push({ entry, isAll: !nearer && count === all, allRead: count === all, counted: nearer ? [first] : own, rest: nearer ? [country] : [], searches: Array.from({ length: count - 1 }, (_, page) => ({ ...search, offset: (page + 1) * depth })) })
       }
     }
     if (further.length) {
       const again = await this.guarded('search', signal => this.askPages(further.flatMap(f => f.searches), signal, options), options.signal)
-      for (const { entry, counted, rest, searches: asked, isAll } of further) {
+      for (const { entry, counted, rest, searches: asked, isAll, allRead } of further) {
         const pages = again.results.splice(0, asked.length)
         if (isAll && pages.every(result => !result.error)) read.set(entry.h, [...counted, ...pages])
-        if (pages.every(result => !result.error) && (wanted(entry, [...counted, ...pages]) >= enoughFor(entry) || (isAll && isCalledThat(entry, [...counted, ...pages]))))
+        if (pages.every(result => !result.error) && (wanted(entry, [...counted, ...pages]) >= enoughFor(entry) || (isAll && isCalledThat(entry, [...counted, ...pages])))) {
           // The country's after all near the point: the list is cut before it is sorted by distance.
           answered.set(entry.h, [...counted, ...pages, ...rest])
+          if (rest.length && !allRead) cutShort(entry, [...counted, ...pages])
+        }
       }
     }
-    return { answered, towns, looked }
+    return { answered, towns, looked, cut }
   }
 
   /**
@@ -1328,7 +1341,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     const nearby = await this.nearFirst(collection, asked.map(p => p.h), options)
     const read = new Map<StreetHypothesis, SearchEngineMultiSearchResult[]>()
     const many = new Set<StreetHypothesis>()
-    const { answered: early, towns: begun, looked } = await this.namesFirst(collection, asked.map(p => p.h).filter(h => !nearby.has(h)), options, read, many)
+    const { answered: early, towns: begun, looked, cut: earlyCut } = await this.namesFirst(collection, asked.map(p => p.h).filter(h => !nearby.has(h)), options, read, many)
     const known = new Map<StreetHypothesis, Named>()
     const open = (): StreetHypothesis[] => asked.map(p => p.h).filter(h => !nearby.has(h) && !early.has(h) && !known.has(h))
     // Another spelling (`harbor st` for `harbour st`) adds only the names it has, once one is answered.
@@ -1367,7 +1380,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     // proximity and may return streets (which don't index `location`), send a
     // coarse-cell local sub-query alongside the global sub-query and merge.
     const searches: SearchEngineMultiSearchQuery[] = []
-    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean, named?: Named, nearest?: number }> = []
+    const plan: Array<{ p: typeof searchable[number], indices: number[], rerankProximity: boolean, hinted: boolean, namesOnly?: boolean, partial?: boolean, completed?: boolean, named?: Named, nearest?: ReadonlySet<string> }> = []
     const later = new Map<number, Array<'country' | 'kind'>>()
     const push = (p: typeof searchable[number], cells: readonly number[] | undefined, fullPage = false): number => {
       const idx = searches.length
@@ -1458,6 +1471,9 @@ export class TypesenseStreetIndex implements StreetIndex {
     // next to the point are read as well, and the nearest of them join. While the last word is being typed (as in
     // `21 rue gambetta`, whole or not) only where they are few: every page costs the engine as much as the first.
     const size = this.settings.maxPerPage
+    const nextTo = (point: NonNullable<StreetHypothesis['proximity']>, { filter_by }: SearchEngineMultiSearchQuery): string =>
+      String(filter_by).replace(/cell:=\[[^\]]*\]/, `cell:=[${cellsBeside(point).join(',')}]`)
+    const earlyNearest = new Map<StreetHypothesis, ReadonlySet<string>>()
     const cut = plan.flatMap((entry) => {
       const { p, indices, hinted } = entry
       const near = indices[0]!
@@ -1469,25 +1485,47 @@ export class TypesenseStreetIndex implements StreetIndex {
       const names: StreetHypothesis = { ...p.engine.h, fields: nameFields(p.h), typos: false, dropTokens: false }
       if (!names.fields!.length || !this.toHits(read.hits as Array<Record<string, any>>, names, p.engine.tokens, 1, true).some(isWhole)) return []
       const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.searchParams(names, p.engine.tokens)
-      const filter_by = String(searches[near]!.filter_by).replace(/cell:=\[[^\]]*\]/, `cell:=[${cellsBeside(p.h.proximity).join(',')}]`)
+      const filter_by = nextTo(p.h.proximity, searches[near]!)
       return [{ entry, near, read, point: p.h.proximity, search: { ...searches[near]!, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold, filter_by, limit: size } }]
     })
-    if (cut.length) {
+    const besidePoint = [
+      ...cut.map(({ entry, near, read, point, search }) => ({
+        point,
+        search,
+        known: read.hits as Array<Record<string, any>>,
+        isWanted: ({ kind, country }: StreetDocument) => (!entry.p.h.kinds?.length || entry.p.h.kinds.includes(kind)) && (!entry.p.h.countries?.length || entry.p.h.countries.includes(country)),
+        join: (nearest: ReadonlySet<string>, more: Array<Record<string, any>>) => {
+          entry.nearest = nearest
+          results[near] = { ...read, hits: [...read.hits!, ...more] } as SearchEngineMultiSearchResult
+        },
+      })),
+      ...[...earlyCut].map(([h, { search, isWanted }]) => ({
+        point: h.proximity!,
+        search: { ...search, filter_by: nextTo(h.proximity!, search), limit: size },
+        known: early.get(h)!.flatMap(page => page.hits as Array<Record<string, any>>),
+        isWanted,
+        join: (nearest: ReadonlySet<string>, more: Array<Record<string, any>>) => {
+          earlyNearest.set(h, nearest)
+          early.set(h, [...early.get(h)!, { ...early.get(h)![0]!, hits: more } as SearchEngineMultiSearchResult])
+        },
+      })),
+    ]
+    if (besidePoint.length) {
       try {
         const pagesOf = (asked: SearchEngineMultiSearchQuery[]) => this.guarded('search', signal => this.askPages(asked, signal, options), options.signal)
-        const beside = (await pagesOf(cut.map(({ search }) => search))).results.map(page => [page])
-        const rest = cut.flatMap(({ search }, n) => Array.from({ length: Math.min(MAX_QUICK_PAGES, Math.ceil(totalHits(beside[n]![0]) / size)) - 1 }, (_, page) => ({ n, search: { ...search, offset: (page + 1) * size } })))
+        const beside = (await pagesOf(besidePoint.map(({ search }) => search))).results.map(page => [page])
+        const rest = besidePoint.flatMap(({ search }, n) => Array.from({ length: Math.max(0, Math.min(MAX_QUICK_PAGES, Math.ceil(totalHits(beside[n]![0]) / size)) - 1) }, (_, page) => ({ n, search: { ...search, offset: (page + 1) * size } })))
         if (rest.length) (await pagesOf(rest.map(({ search }) => search))).results.forEach((page, i) => beside[rest[i]!.n]!.push(page))
-        cut.forEach(({ entry, near, read, point }, n) => {
-          const known = new Set((read.hits as Array<Record<string, any>>).map(hit => hit.id))
-          const { kinds, countries } = entry.p.h
+        besidePoint.forEach(({ point, known, isWanted, join }, n) => {
+          const read = new Set(known.map(hit => hit.id))
           const nearest = beside[n]!.flatMap(page => (page?.hits ?? []) as Array<Record<string, any>>)
-            .filter(hit => !known.has(hit.id) && (!kinds?.length || kinds.includes(hit.kind)) && (!countries?.length || countries.includes(hit.country)))
-            .map(hit => ({ hit, meters: haversineMeters(point, fromEngine(hit).location) }))
+            .map(hit => ({ hit, document: fromEngine(hit) }))
+            .filter(({ document }) => isWanted(document))
+            .map(({ hit, document }) => ({ hit, meters: haversineMeters(point, document.location) }))
             .sort((a, b) => a.meters - b.meters)
             .slice(0, NEAREST)
-          entry.nearest = nearest.length
-          results[near] = { ...read, hits: [...read.hits!, ...nearest.map(({ hit }) => hit)] } as SearchEngineMultiSearchResult
+            .map(({ hit }) => hit)
+          join(new Set(nearest.map(hit => String(hit.id))), nearest.filter(hit => !read.has(hit.id)))
         })
       }
       catch (error) {
@@ -1680,7 +1718,7 @@ export class TypesenseStreetIndex implements StreetIndex {
     for (const p of asked) {
       const found = early.get(p.h)
       if (found)
-        plan.push({ p: { ...p, hint: begunWord(p.tokens, true) }, indices: found.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: true, namesOnly: true })
+        plan.push({ p: { ...p, hint: begunWord(p.tokens, true) }, indices: found.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: true, namesOnly: true, nearest: earlyNearest.get(p.h) })
       const all = known.get(p.h)
       if (all)
         plan.push({ p: { ...p, hint: undefined }, indices: all.pages.map(result => results.push(result) - 1), rerankProximity: !!p.h.proximity, hinted: false, completed: true, named: all })
@@ -1708,6 +1746,9 @@ export class TypesenseStreetIndex implements StreetIndex {
             merged.set(id, rawHit)
         }
       }
+      // The nearest streets stay, however many more important ones there are.
+      const limit = entry.p.h.limit ?? this.settings.perPage
+      const first = (of: StreetHit[]): StreetHit[] => of.length > limit ? of.filter((hit, i) => i < limit || entry.nearest?.has(hit.document.id)) : of
       let hits = this.toHits([...merged.values()], entry.p.h, entry.p.tokens, globalBest, options.explain === true)
       if (entry.hinted) {
         // As Typesense does with every token typed: only the hits that match
@@ -1726,8 +1767,7 @@ export class TypesenseStreetIndex implements StreetIndex {
         // town ("9th Avenue, Sacramento" for "9th s") is left out: ranking would mix it in.
         if (entry.namesOnly)
           hits = having(hits, nameFields(entry.p.h))
-        const limit = entry.p.h.limit ?? this.settings.perPage
-        if (hits.length > limit) hits = hits.slice(0, limit)
+        hits = first(hits)
       }
       // Only the words before the last were searched for, and `allNamed` or `allWith` saw whether some have it too.
       if (entry.named)
@@ -1743,16 +1783,14 @@ export class TypesenseStreetIndex implements StreetIndex {
         if (full.length) hits = full
       }
       if (entry.rerankProximity && entry.p.h.proximity) {
-        const limit = (entry.p.h.limit ?? this.settings.perPage) + (entry.nearest ?? 0)
         hits.sort((a, b) => compareHits(a, b, this.settings.buckets))
-        if (hits.length > limit) hits = hits.slice(0, limit)
+        hits = first(hits)
       }
-      const limit = (entry.p.h.limit ?? this.settings.perPage) + (entry.nearest ?? 0)
-      if (entry.completed || entry.indices.some(i => later.has(i))) hits = hits.slice(0, limit)
+      if (entry.completed || entry.indices.some(i => later.has(i))) hits = first(hits)
       // The towns keep their places: far from the point, the streets near it would take them.
       const towns = begun.get(entry.p.h) ?? []
       const ids = new Set(towns.map(hit => hit.document.id))
-      byHypothesis.set(entry.p.h, towns.length ? [...towns, ...hits.filter(hit => !ids.has(hit.document.id))].slice(0, limit) : hits)
+      byHypothesis.set(entry.p.h, towns.length ? first([...towns, ...hits.filter(hit => !ids.has(hit.document.id))]) : hits)
     }
     if (outOfTime) {
       if (![...byHypothesis.values()].some(hits => hits.length)) throw outOfTime.error

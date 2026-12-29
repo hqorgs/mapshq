@@ -149,6 +149,9 @@ if (reachable) {
         doc('next', 1, { lat: 48.33, lng: 9.25 }),
         ...Array.from({ length: 60 }, (_, n) => ({ ...doc(`lane-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 }), name: 'kirchgasse' })),
         { ...doc('lane-next', 1, { lat: 48.33, lng: 9.25 }), name: 'kirchgasse' },
+        ...Array.from({ length: 260 }, (_, n) => ({ ...doc(`water-${n}`, 500_000 + n, { lat: 48.72, lng: 9.3 }), name: 'water st', country: 'US' })),
+        { ...doc('water-next', 1, { lat: 48.33, lng: 9.25 }), name: 'water st', country: 'US' },
+        { ...doc('water-lane', 2, { lat: 48.34, lng: 9.25 }), name: 'water ln', country: 'US' },
       ])
       await adapter.activate('nearest-cut')
       for (const countries of [undefined, ['DE']]) {
@@ -163,6 +166,17 @@ if (reachable) {
       expect(half!.some(hit => hit.document.id === 'next')).toBe(false)
       const [few] = await adapter.search([{ text: 'kirchgasse', proximity: point }])
       expect(few![0]!.document.id).toBe('lane-next')
+      // `5 water st`: two letters may begin a word, and such a name is read another way (`namesFirst`).
+      for (const limit of [12, 50]) {
+        const [st] = await adapter.search([{ text: 'water st', proximity: point, limit }])
+        const ids = st!.map(hit => hit.document.id)
+        expect(ids).toContain('water-next')
+        expect(ids).toContain('water-259')
+        expect(ids).not.toContain('water-lane')
+        expect(new Set(ids).size).toBe(ids.length)
+      }
+      // Not typed out yet: the ones next door may wait for the next key.
+      expect((await adapter.search([{ text: 'water s', proximity: point }]))[0]!.length).toBeGreaterThan(0)
       await adapter.drop('nearest-cut').catch(() => {})
     })
 
