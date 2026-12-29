@@ -61,6 +61,15 @@ describe('Ireland\'s valuation list (#381)', () => {
     expect(read('4th Floor Leeson Street Upper', 'Dublin 4')).toBe('- | Leeson Street Upper | Dublin')
     expect(read('(Pt. of Main Street', 'Ballybunion')).toBe('- | Main Street | Ballybunion')
     expect(read('4 Shop Street', 'Tuam')).toBe('4 | Shop Street | Tuam')
+    for (const [line, street] of [
+      ['5 - Grd. Flr. Charles Street Upper', '5 | Charles Street Upper'], ['12/ a Main Street', '12A | Main Street'], ['12/B Dyke Gate Lane', '12B | Dyke Gate Lane'],
+      ['3 - Gr. Fl. Left Market Square', '3 | Market Square'], ['3 - Supermarket Main Street', '3 | Main Street'], ['& 14 Main Street', '- | Main Street'],
+      ['. Leitrim Place', '- | Leitrim Place'], ['(Incl. Barrow Street', '- | Barrow Street'], ['12 Gnd Flr High Street', '12 | High Street'], ['Grfloor Left Main Street', '- | Main Street'],
+      ['Ist Flr Rear Abbey Street', '- | Abbey Street'], ['[Rear of] Terenure Road East', '- | Terenure Road East'], ['6 [Station Road] Main Street', '6 | Main Street'],
+      ['\'The Market Cafe\' Kennedy Street', '- | Kennedy Street'], ['8 \'O\' Market Square', '8 | Market Square'], ['FLR Lord Edward St OR Ivy Street', '- | Lord Edward Street'],
+      ['10-12 Main Street', '10 | Main Street'], ['7 O\'Connell Street', '7 | O\'Connell Street'], ['5 St. Mary\'s Road', '5 | St. Mary\'s Road'], ['9 Rear Lane', '9 | Rear Lane'],
+    ])
+      expect(read(line!, 'Navan')).toBe(`${street} | Navan`)
     expect(read('9 Front Street', 'Tuam')).toBe('9 | Front Street | Tuam')
   })
 

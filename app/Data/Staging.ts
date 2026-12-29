@@ -63,9 +63,11 @@ import { readBackSql } from './WrongLetters'
  * blocks of one word, #430, and no Romanian town that is only written in Cyrillic, #421;
  * 31: `5 DE FEB.` in Mexico is February, #438, and `Unname Rd`, `N/A` and `Hwy` are no American street, #302,
  * nor `(Hs.Nr. 1-52)` a part of a German one, #405; 32: no word of the register's own around a street of the
- * United States, Canada, France and Hungary, and `SALINES DE LES` turned round whole, #477).
+ * United States, Canada, France and Hungary, and `SALINES DE LES` turned round whole, #477; 33: Washington County's
+ * number behind a name without a type, #436, no `Apt A` for a street in Missouri, #428, and more of Pontorson's
+ * postcodes and of the kinds said twice in France and Portugal, #430).
  */
-export const STAGING_VERSION = 32
+export const STAGING_VERSION = 33
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

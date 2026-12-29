@@ -43,6 +43,7 @@ describe('comparing US street names (#270)', () => {
     const key = usStreetMatcher()
     for (const name of ['Co Rd 210', 'CR 210', 'County Road 210']) expect(key(name)).toBe('county rd 210')
     for (const name of ['Vz County Road 3501', 'County Road 3501']) expect(key(name)).toBe('county rd 3501')
+    expect(key('Bottoms Wc 4692')).toBe(key('Bottoms'))
     for (const name of ['US Hwy 60', 'US 60', 'U.S. Highway 60']) expect(key(name)).toBe('us hwy 60')
     for (const name of ['State Hwy 60', 'STH 60', 'NC 60 Hwy', 'State Highway 60 Highway']) expect(key(name)).toBe('state hwy 60')
     for (const name of ['CTH MM', 'Co Hwy Mm', 'County Road MM', 'County Trunk Highway MM']) expect(key(name)).toBe('county rd mm')

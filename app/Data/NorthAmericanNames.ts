@@ -56,6 +56,9 @@ const BLOCK = isBlock('street')
 /** Missouri's saint. */
 const SAINTE = '^ste\\.? +(genevieve|marie|anne)\\b'
 
+/** Boone County's `Apt A` and `Ste Artist` name no street: `Lot Dr` does. */
+const ONLY_UNIT = `region = 'MO' AND regexp_matches(street, '^(?:apt|ste|suite|rm|trlr|lot|unit|bldg)\\.? +\\S+$', 'i') AND NOT regexp_matches(street, ' (?:${NUMBERED})\\.?$', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i')`
+
 const UNIT_KIND_RE = new RegExp(UNIT_KIND, 'i')
 const SAINTE_RE = new RegExp(SAINTE, 'i')
 const CARROLLTON_RE = new RegExp(CARROLLTON_LOCALITY, 'i')
@@ -104,11 +107,13 @@ const LABELS = [...UNITS, ...Object.entries(REMARK_IN).map(([state, label]): [st
 /**
  * Words around a street's name that are no part of it, on roads without houses too (#477): the county before the Census
  * Bureau's name of a road (`Vz County Road 3501` in Van Zandt County), Fox Island's and California Pines' letters
- * behind theirs, and Madera County's empty field (`Null Konklin Rd`). `Null Road` is a road.
+ * behind theirs, Madera County's empty field (`Null Konklin Rd`), and Washington County's own number of a road
+ * without a type (`Tyree Mountain WC 14`, #436). `Null Road` is a road.
  */
 const AROUND: ReadonlyArray<[state: string, pattern: string]> = [
   ['TX', '^(?:VZ|RS) (COUNTY ROAD \\d.*)$'],
   ['CA', '^NULL (\\S+ \\S.*)$'],
+  ['AR', '^(\\S.*) WC \\d+$'],
   ['WA', `^(.*\\S ${STREET_END}) FI$`],
   ['CA', `^(.*\\S ${STREET_END}) CP$`],
 ]
@@ -131,7 +136,7 @@ const streetIn = (country: 'US' | 'CA'): string => `CASE WHEN length(number) >= 
       AND NOT regexp_matches(${rest}, '^(${NUMBERED})\\b|^(${SIDE}) \\S+$', 'i')
     THEN ${carrolltonBlockSql(stripMoSql(rest))}
     WHEN region = 'MO' AND regexp_matches(street, '${UNIT_KIND}', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i') THEN regexp_extract(street, '${UNIT_KIND}', 1, 'i')
-    WHEN ${BLOCK} THEN 'Unnamed Road'
+    WHEN (${ONLY_UNIT}) OR ${BLOCK} THEN 'Unnamed Road'
     ${LABELS.map(([label, state]) => `WHEN ${labelled(label, state)} THEN rtrim(regexp_extract(street, '${behind(label)}', 1, 'i'), ' ,#')`).join('\n    ')}
     ${AROUND.map(([state, pattern]) => `WHEN region = '${state}' AND regexp_matches(street, '${pattern}', 'i') THEN regexp_extract(street, '${pattern}', 1, 'i')`).join('\n    ')}
     ${goesOn(country)}${country === 'US' ? `

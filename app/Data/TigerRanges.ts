@@ -72,7 +72,7 @@ import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 9
+export const TIGER_RANGES_VERSION = 10
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -273,8 +273,9 @@ const CENSUS_ENDINGS: ReadonlyMap<string, string> = new Map([['exd', 'extended']
 
 /** A folded name with the short forms that open and close it written out; a name of one word is that word. */
 function writtenOut(street: string, nameEndings: ReadonlyMap<string, string>): string {
-  // Two counties of Texas stand before their roads' names: `Vz County Road 3501`.
-  const words = foldText(street).replace(/^(?:vz|rs) (?=county (?:rd|road) \d)/, '').split(' ')
+  // Two counties of Texas stand before their roads' names, and Washington County's number in Arkansas behind them:
+  // `Vz County Road 3501`, `Bottoms Wc 4692`.
+  const words = foldText(street).replace(/^(?:vz|rs) (?=county (?:rd|road) \d)/, '').replace(/(?<=\S) wc \d+$/, '').split(' ')
   const first = words.length > 2 && DIRECTIONS.has(words[0]!) ? 1 : 0
   const last = words.length > 2 && DIRECTIONS.has(words.at(-1)!) ? words.length - 2 : words.length - 1
   if (last > first) {

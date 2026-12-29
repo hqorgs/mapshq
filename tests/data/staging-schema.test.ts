@@ -665,12 +665,13 @@ describe('staging schema (#21)', () => {
 
   it('takes the village, the postcode and the town off a street of Pontorson, and keeps the village (#430)', async () => {
     const file = join(root, 'pontorson.parquet')
-    const streets = ['Le Haut Verdun - Vessey 50170 Pontorson', 'Rue de la Plaine - Pontorson -50170 Pontorson', 'Rue de la Plaine - 50170 Pontorson', 'Rue du Pont-Neuf 50170 Pontorson', 'Le Domaine de l’Est - Voie de la Croix Lorin 50170 Pontorson', 'Rue du 8 Mai 1945', 'Rue Couesnon - Bas']
+    const streets = ['Le Haut Verdun - Vessey 50170 Pontorson', 'Rue de la Plaine - Pontorson -50170 Pontorson', 'Rue de la Plaine - 50170 Pontorson', 'Rue du Pont-Neuf 50170 Pontorson', 'Le Domaine de l’Est - Voie de la Croix Lorin 50170 Pontorson', 'Rue du 8 Mai 1945', 'Rue Couesnon - Bas', 'Rue Leconte de Lisle - Pontorson50170 Pontorson', 'Impasse Chanoine Chapdelaine - Boucey 50170', 'Rue des 11000 Vierges']
     await writeOverture(file, streets.map((street, i) => [`t${i}`, 'FR', street, '1', ['Pontorson'], 'fr/50/statewide', -1.51, 48.55]))
     const sql = renderMappingSql(readMappingSql(overture.name), { input: file, country: 'FR' })
     const rows = await Array.fromAsync(duckdbRows<{ street: string, locality: string, postal_city: string | null }>(`SELECT street, locality, postal_city FROM (${sql}) ORDER BY source_id`))
     expect(rows.map(row => [row.street, row.postal_city])).toEqual([
       ['Le Haut Verdun', 'Vessey'], ['Rue de la Plaine', 'Pontorson'], ['Rue de la Plaine', null], ['Rue du Pont-Neuf', null], ['Le Domaine de l’Est - Voie de la Croix Lorin', null], ['Rue du 8 Mai 1945', null], ['Rue Couesnon - Bas', null],
+      ['Rue Leconte de Lisle', 'Pontorson'], ['Impasse Chanoine Chapdelaine', 'Boucey'], ['Rue des 11000 Vierges', null],
     ])
     expect(new Set(rows.map(row => row.locality))).toEqual(new Set(['Pontorson']))
   })
@@ -693,6 +694,11 @@ describe('staging schema (#21)', () => {
     expect(await read('PL', [['Plac Plac Wojska Polskiego', '1'], ['gen. gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])).toEqual([['Plac Wojska Polskiego', '1'], ['gen. Sowińskiego', '2'], ['Plac Wolności', '3'], ['Stefana Stefana', '4']])
     expect(await read('FR', [['Place place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement Lotissement les Buissons', '3'], ['Boulevard Boulevard Haussmann', '4']])).toEqual([['place Alfred d\'Agard', '1'], ['Rue Rue', '2'], ['Lotissement les Buissons', '3'], ['Boulevard Haussmann', '4']])
     expect(await read('PT', [['Rua Rua Manuel Salgueiral', '1'], ['Rua Rua', '2'], ['Calçada Calçada da Ajuda', '3']])).toEqual([['Rua Manuel Salgueiral', '1'], ['Rua Rua', '2'], ['Calçada da Ajuda', '3']])
+    // The kind once more in short, and one word twice (#430).
+    expect(await read('FR', [['Route Rte Du Stade', '1'], ['ALLÉE allée les ombrees', '2'], ['Boulevard Bd de Buffon', '3'], ['Village Village', '4'], ['Route Départementale 5', '5'], ['Impasse Impériale', '6']]))
+      .toEqual([['Route Du Stade', '1'], ['allée les ombrees', '2'], ['Boulevard de Buffon', '3'], ['Village', '4'], ['Route Départementale 5', '5'], ['Impasse Impériale', '6']])
+    expect(await read('PT', [['Estrada Estr Mato Serrão', '1'], ['Avenida Av José Estevão', '2'], ['Avenida Avelino Ferreira', '3'], ['Rua R', '4'], ['Rua da Rua', '5']]))
+      .toEqual([['Estrada Mato Serrão', '1'], ['Avenida José Estevão', '2'], ['Avenida Avelino Ferreira', '3'], ['Rua R', '4'], ['Rua da Rua', '5']])
     expect(await read('FI', [['Vuorlahdentie rak 2', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])).toEqual([['Vuorlahdentie', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])
     // The letters of the house number again (#435), and streets that are called by a letter.
     expect(await read('PT', [
