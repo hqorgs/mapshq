@@ -72,7 +72,8 @@ describe('projects page (#125): rendering', () => {
   })
 
   it('warns in the archive dialog that every key of the project is revoked, within the key cache TTL', () => {
-    expect(html.match(/data-stx-dialog="/g)?.length).toBe(2)
+    // The page's own 2, and the team switcher's.
+    expect(html.match(/data-stx-dialog="/g)?.length).toBe(3)
     expect(config.auth.apiKeys!.cacheTtlSeconds).toBe(30)
     expect(html).toContain('Archiving revokes all of this project\'s API keys now: every request with them is refused within 30 seconds.')
     expect(html).toContain('Restoring the project later does not bring those keys back')

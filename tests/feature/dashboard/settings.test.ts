@@ -119,7 +119,8 @@ describe('settings pages (#125): rendering', () => {
       expect(html.team).toContain(`data-settings="${marker}"`)
     expect(html.team).toContain('href="/dashboard/settings/security"')
     expect(html.team).toContain('role="switch"')
-    expect(html.team.match(/data-stx-dialog="/g)?.length).toBe(3)
+    // The page's own 3, and the team switcher's.
+    expect(html.team.match(/data-stx-dialog="/g)?.length).toBe(4)
     // Teams have no slug, so the page never offers one.
     expect(source.team.toLowerCase()).not.toMatch(/<[^>]*slug/)
   })
