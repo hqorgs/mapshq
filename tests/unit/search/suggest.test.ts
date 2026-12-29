@@ -1626,7 +1626,7 @@ describe('suggest pipeline (#53)', () => {
       doc('9988', 'street', 'Dundas Street', ['London'], 'CA', 600_000),
       doc('9975', 'place', 'Birmingham', ['Birmingham'], 'GB', 739_323),
       doc('9989', 'street', 'Church Street', ['Birmingham'], 'US', 600_000), doc('9990', 'street', 'Church Street', ['Birmingham'], 'GB', 400_000),
-      { ...doc('9991', 'street', 'Baker Street', ['City of Westminster'], 'GB', 400_000), region: ['england', 'greater london'] }, doc('9992', 'street', 'Baker Street', ['London'], 'CA', 600_000),
+      { ...doc('9991', 'street', 'Baker Street', ['City of Westminster'], 'GB', 400_000), region: ['london'] }, doc('9992', 'street', 'Baker Street', ['London'], 'CA', 600_000),
       ...Array.from({ length: 3 }, (_, i) => doc(String(9993 + i), 'place', `Big Town ${i}`, [`Big Town ${i}`], 'US', 900_000 - i * 100_000)),
     ])
     await index.activate('namesakes')

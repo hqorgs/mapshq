@@ -525,6 +525,12 @@ const checks: Check[] = [
   [452, 'Hotel Sacher, Philharmonikerstraße 4', '', /^Philharmonikerstraße 4, 1010 Wien/i, 5, '', '48.204,16.369'],
   [467, 'via montenapoleone milano', 'it', /^Via Monte Napoleone, .*Milano/],
   [467, 'via montenapoleone', 'it', /^Via Monte Napoleone\b/],
+  // Of two towns with one name the far larger one comes first, whatever borough its street is in.
+  [462, 'oxford street london', '', /^Oxford Street, City of Westminster/],
+  [462, 'church street birmingham', '', /^Church Street, Birmingham B/],
+  [462, 'oxford street london ontario', '', /^Oxford St W, London, ON/i],
+  [465, 'deansgate manchester', '', /^Deansgate, Manchester M3/],
+  [465, 'briggate leeds', '', /^Briggate, Leeds LS1/],
   [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
   [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
 ]
