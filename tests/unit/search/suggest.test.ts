@@ -1598,6 +1598,35 @@ describe('suggest pipeline (#53)', () => {
       expect([q, await first(q, country)]).toEqual([q, `mhq:${id}`])
   })
 
+  it('puts the streets of a far larger town before those of its namesake in another country (#462)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const doc = (id: string, kind: 'street' | 'place', shown: string, towns: string[], country: string, importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, country, locality: towns.map(foldText), region: country === 'CA' ? ['on'] : [], postcodes: [], importance, addresses: 0, display: { locality: towns[0]!, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('namesakes')
+    await index.import('namesakes', [
+      doc('9971', 'place', 'London', ['London'], 'GB', 815_920), doc('9972', 'place', 'London', ['London'], 'CA', 698_640),
+      doc('9973', 'place', 'Cambridge', ['Cambridge'], 'GB', 662_613), doc('9974', 'place', 'Cambridge', ['Cambridge'], 'CA', 658_315),
+      doc('9981', 'street', 'Oxford Street', ['City of Westminster', 'London'], 'GB', 500_000), doc('9982', 'street', 'New Oxford Street', ['London'], 'GB', 450_000),
+      doc('9983', 'street', 'Oxford Street West', ['London'], 'CA', 700_000), doc('9984', 'street', 'King Street', ['London'], 'CA', 600_000), doc('9985', 'street', 'King Street', ['London'], 'GB', 400_000),
+      doc('9986', 'street', 'King Street', ['Cambridge'], 'CA', 600_000), doc('9987', 'street', 'King Street', ['Cambridge'], 'GB', 400_000),
+      doc('9988', 'street', 'Dundas Street', ['London'], 'CA', 600_000),
+    ])
+    await index.activate('namesakes')
+    const towns = (await loadBigTowns(index, ['GB', 'CA']))!
+    const first = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
+    for (const [q, id] of [['oxford street london', '9981'], ['oxford street lond', '9981'], ['king street london', '9985'], ['dundas street london', '9988'], ['king street london on', '9984'], ['king street cambridge', '9986']] as const)
+      expect([q, await first(q)]).toEqual([q, `mhq:street:${id}`])
+    // A location and a country decide by themselves.
+    expect(await first('king street london', { countries: ['CA'] })).toBe('mhq:street:9984')
+    expect(await first('king street london', { proximity: { lat: base.location.lat, lng: base.location.lng } })).toBe('mhq:street:9984')
+    expect(towns.isFarLarger('london', 'GB', 'CA')).toBe(true)
+    expect(towns.isFarLarger('london', 'CA', 'GB')).toBe(false)
+    expect(towns.isFarLarger('london', 'GB', 'US')).toBe(false)
+  })
+
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const street = (id: string, name: string, shown: string) => ({ ...base, id, name, name_alt: [], country: 'US', locality: ['jacksonville'], region: ['fl'], postcodes: ['32202'], importance: 500_000, display: { street: shown, locality: 'Jacksonville', region: 'FL', postcode: '32202' } })

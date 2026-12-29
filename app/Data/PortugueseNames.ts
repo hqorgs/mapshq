@@ -80,7 +80,11 @@ export function portugueseNames(names?: Iterable<string>): SmallWords {
 }
 
 /** `Rua Igreja` as Rua da Igreja, and `Rua 25 Abril` as Rua 25 de Abril. */
-export function portugueseStreet(street: string, names: SmallWords = portugueseNames()): string {
+/** A type written short and in full, one behind the other: `Fte Fonte Boa` (#464). */
+const TYPE_TWICE = /^(?:Fte\.? (?=Fonte \S)|Crzt\.? (?=Cruzamento \S))/i
+
+export function portugueseStreet(written: string, names: SmallWords = portugueseNames()): string {
+  const street = written.replace(TYPE_TWICE, '')
   const parsed = nameParts(street)
   if (!parsed)
     return street

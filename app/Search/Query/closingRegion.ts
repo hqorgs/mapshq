@@ -26,7 +26,7 @@ const ITALIAN_PROVINCES: Readonly<Record<string, string>> = {
 
 const PROVINCES: ReadonlyMap<string, readonly string[]> = new Map(Object.entries(ITALIAN_PROVINCES).map(([code, capitals]) => [foldText(code), capitals.split('/').map(foldText)]))
 
-/** What was typed for the region, and what is read instead: nothing for a province's code. */
+/** What was typed for the region or the town, and what is read instead: nothing for a province's code. */
 export interface ClosingRegion { typed: string, read: string }
 
 export interface PlainRegion { query: TokenizedQuery, closing?: ClosingRegion }
@@ -42,12 +42,12 @@ export function plainRegion(query: TokenizedQuery, countries?: readonly string[]
   return withoutDots(query, countries) ?? withoutProvince(query, countries) ?? { query }
 }
 
-/** A folded query as `plainRegion` read it. */
+/** A folded query as `plainRegion` or `withTownInFull` read it. */
 export function asRead(text: string, closing: ClosingRegion | undefined): string {
   const at = closing ? ` ${text} `.lastIndexOf(` ${closing.typed} `) : -1
-  if (!closing || at < 1)
+  if (!closing || at < 0)
     return text
-  return [text.slice(0, at - 1), closing.read, text.slice(at + closing.typed.length + 1)].filter(Boolean).join(' ')
+  return [text.slice(0, Math.max(0, at - 1)), closing.read, text.slice(at + closing.typed.length + 1)].filter(Boolean).join(' ')
 }
 
 /** `washington d.c.`, also before a postcode. Not `5th st n.e.`, a point of the compass. */
