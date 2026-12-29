@@ -199,6 +199,23 @@ describe('a large town typed at the end (#296)', () => {
       expect(read(q)[0]).toStartWith('US primary')
   })
 
+  it('reads a street type written out for the country of the large town as well (#466)', () => {
+    const towns = { countriesOf: (name: string) => ({ 'san diego': ['US'], 'lyon': ['FR'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
+    expect(read('el camino real san diego')).toEqual(['MX: el cno real san diego', 'US: el camino real san diego'])
+    expect(read('el camino real san diego', { ipCountry: 'US' })[0]).toBe('US: el camino real san diego')
+    expect(read('rue de marseille lyon')).toEqual(['FR: rue de marseille lyon'])
+  })
+
+  it('tells which of two countries has the town by the region typed after it (#462)', () => {
+    const towns = { countriesOf: (name: string) => ({ london: ['GB', 'CA'], toronto: ['CA'] } as Record<string, string[]>)[name] ?? [] }
+    const read = (q: string) => buildHypotheses(q, { towns }).map(h => `${h.country}: ${h.search.text}`)
+    expect(read('oxford street london ontario')).toEqual(['CA: oxford st london on'])
+    expect(read('king street toronto ontario')).toEqual(['CA: king st toronto on'])
+    expect(read('oxford street london')).toEqual(['US: oxford st london'])
+    expect(read('king street ontario')).toEqual(['US: king st ontario'])
+  })
+
   it('believes a large town before a word that only ends like a street type of another language (#465)', () => {
     const towns = { countriesOf: (name: string) => ({ manchester: ['GB'], leeds: ['GB'], oslo: ['NO'], wien: ['AT'], birmingham: ['GB', 'US'] } as Record<string, string[]>)[name] ?? [] }
     const read = (q: string, context = {}) => buildHypotheses(q, { towns, ...context }).map(h => `${h.country}: ${h.search.text}`)
@@ -208,7 +225,6 @@ describe('a large town typed at the end (#296)', () => {
     expect(buildHypotheses('briggate leeds', { towns, ipCountry: 'US' }).map(h => [h.country, h.alsoIn, h.search.text])).toEqual([['US', 'GB', 'briggate leeds']])
     // The town speaks it, the type is a word of its own, no town says anything, or two countries have it.
     expect(read('storgate oslo')).toEqual(['NO: stor gata oslo'])
-    expect(chosen('rue wien', { towns })).toEqual(['FR language'])
     expect(read('storgate')).toEqual(read('storgate', { towns: undefined }))
     expect(read('storgate birmingham')).toEqual(['NO: stor gata birmingham'])
   })
@@ -248,7 +264,8 @@ describe('a large town typed at the end (#296)', () => {
   it('says nothing where two of them have the town, or it is not at the end', () => {
     expect(chosen('calle reforma guadalajara')).toEqual(['MX language'])
     expect(chosen('rue de montréal lyon')).toEqual(['FR language'])
-    expect(chosen('rue wien')).toEqual(['FR language'])
+    // Written out, the type says more than the town, whose country comes second (#466).
+    expect(chosen('rue wien')).toEqual(['FR language', 'AT town'])
     // English is spoken in Canada, but no word here says it is English.
     expect(chosen('12 main montreal')).toEqual(['US default'])
   })

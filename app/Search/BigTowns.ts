@@ -42,13 +42,17 @@ export class BigTowns {
   /**
    * Whether the town of this name (folded) in one country is far larger than
    * any in the other (#462): London in England, and not the one in Ontario. A
-   * town that is not kept is at most as large as the smallest that is.
+   * town that is not kept is at most as large as the smallest that is, and
+   * mostly far smaller: Birmingham in Alabama.
    */
   isFarLarger(name: string, country: string, other: string): boolean {
     const weighs = (code: string): number | undefined => this.towns.find(({ document, names }) => document.country === code && names.includes(name))?.document.importance
     const own = weighs(country)
+    if (own === undefined)
+      return false
+    const theirs = weighs(other)
     const least = this.towns.findLast(({ document }) => document.country === other)?.document.importance
-    return own !== undefined && least !== undefined && own >= (weighs(other) ?? least) + THREE_TIMES_THE_PEOPLE
+    return theirs !== undefined ? own >= theirs + THREE_TIMES_THE_PEOPLE : least !== undefined && own >= least
   }
 
   /** Whether `text` (folded) begins the name of a region of the country, or is one with a letter wrong: `bragan`, `jonkkoping`. */

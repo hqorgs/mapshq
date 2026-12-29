@@ -903,7 +903,9 @@ function afterFarLargerTown(ranked: RankedCandidate[], words: readonly string[],
   const ending = ` ${words.join(' ')}`
   // Still being typed as well: `oxford street lond`.
   const last = words.at(-1)!
-  const townOf = (doc: StreetHit['document']): string | undefined => doc.kind === 'street' ? doc.locality.find(town => ending.endsWith(` ${town}`) || (last.length >= MIN_CITY_PREFIX && town.startsWith(last))) : undefined
+  // Oxford Street is in the City of Westminster, and in Greater London.
+  const townsOf = (doc: StreetHit['document']): string[] => [...doc.locality, ...(doc.region ?? []).filter(region => region.startsWith('greater ')).map(region => region.slice('greater '.length))]
+  const townOf = (doc: StreetHit['document']): string | undefined => doc.kind === 'street' ? townsOf(doc).find(town => ending.endsWith(` ${town}`) || (last.length >= MIN_CITY_PREFIX && town.startsWith(last))) : undefined
   const number = (entry: RankedCandidate): number => NUMBER_FOUND[entry.resolution?.numberHit ?? 'none']
   const isTyped = (doc: StreetHit['document']): boolean => isAll(doc) && allNames(doc).some(name => phraseInQuery(words, name) || phraseInQuery(indexSpelling(words, doc.country), name))
   const order = [...ranked]

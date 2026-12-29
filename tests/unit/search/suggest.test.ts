@@ -1613,18 +1613,25 @@ describe('suggest pipeline (#53)', () => {
       doc('9983', 'street', 'Oxford Street West', ['London'], 'CA', 700_000), doc('9984', 'street', 'King Street', ['London'], 'CA', 600_000), doc('9985', 'street', 'King Street', ['London'], 'GB', 400_000),
       doc('9986', 'street', 'King Street', ['Cambridge'], 'CA', 600_000), doc('9987', 'street', 'King Street', ['Cambridge'], 'GB', 400_000),
       doc('9988', 'street', 'Dundas Street', ['London'], 'CA', 600_000),
+      doc('9975', 'place', 'Birmingham', ['Birmingham'], 'GB', 739_323),
+      doc('9989', 'street', 'Church Street', ['Birmingham'], 'US', 600_000), doc('9990', 'street', 'Church Street', ['Birmingham'], 'GB', 400_000),
+      { ...doc('9991', 'street', 'Baker Street', ['City of Westminster'], 'GB', 400_000), region: ['england', 'greater london'] }, doc('9992', 'street', 'Baker Street', ['London'], 'CA', 600_000),
+      ...Array.from({ length: 3 }, (_, i) => doc(String(9993 + i), 'place', `Big Town ${i}`, [`Big Town ${i}`], 'US', 900_000 - i * 100_000)),
     ])
     await index.activate('namesakes')
-    const towns = (await loadBigTowns(index, ['GB', 'CA']))!
+    const towns = (await loadBigTowns(index, ['GB', 'CA', 'US']))!
     const first = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params(extra) }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
-    for (const [q, id] of [['oxford street london', '9981'], ['oxford street lond', '9981'], ['king street london', '9985'], ['dundas street london', '9988'], ['king street london on', '9984'], ['king street cambridge', '9986']] as const)
+    for (const [q, id] of [['oxford street london', '9981'], ['oxford street lond', '9981'], ['king street london', '9985'], ['dundas street london', '9988'], ['king street london on', '9984'], ['king street cambridge', '9986'], ['church street birmingham', '9990'], ['baker street london', '9991']] as const)
       expect([q, await first(q)]).toEqual([q, `mhq:street:${id}`])
     // A location and a country decide by themselves.
     expect(await first('king street london', { countries: ['CA'] })).toBe('mhq:street:9984')
     expect(await first('king street london', { proximity: { lat: base.location.lat, lng: base.location.lng } })).toBe('mhq:street:9984')
     expect(towns.isFarLarger('london', 'GB', 'CA')).toBe(true)
     expect(towns.isFarLarger('london', 'CA', 'GB')).toBe(false)
-    expect(towns.isFarLarger('london', 'GB', 'US')).toBe(false)
+    // Not among the largest of the United States, so no larger than the smallest of them. None are known for France.
+    expect(towns.isFarLarger('birmingham', 'GB', 'US')).toBe(true)
+    expect(towns.isFarLarger('cambridge', 'GB', 'US')).toBe(false)
+    expect(towns.isFarLarger('london', 'GB', 'FR')).toBe(false)
   })
 
   it('a letter apart from the number is the number\'s, or opens the street\'s name (#308)', async () => {

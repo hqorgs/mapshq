@@ -338,17 +338,27 @@ const TOWN_WORDS = 3
  * The one country that fits (it speaks the query's language) and has the large
  * town the query ends with (`rue sherbrooke est montréal`), with a province or
  * a postcode after it or not. Undefined where two such countries have the
- * town: Guadalajara.
+ * town: Guadalajara. The name of a region typed after the town tells which of
+ * them it is: `oxford street london ontario` (#462).
  */
 function countryOfTown({ tokens }: TokenizedQuery, fits: (profile: CountryProfile) => boolean, towns: HypothesisContext['towns']): string | undefined {
   if (!towns)
     return undefined
+  const having = (start: number, end: number): string[] => towns.countriesOf(tokens.slice(start, end).map(token => token.text).join(' ')).filter((code) => {
+    const profile = profileFor(code)
+    return !!profile && fits(profile)
+  })
+  for (let at = tokens.length - 1; at > 1 && at >= tokens.length - TOWN_WORDS; at--) {
+    const region = tokens.slice(at).map(token => token.text).join(' ')
+    for (let start = Math.max(1, at - TOWN_WORDS); region.length > 3 && start < at; start++) {
+      const countries = having(start, at).filter(code => Object.values(profileFor(code)!.regions).some(name => foldText(name) === region))
+      if (countries.length === 1)
+        return countries[0]
+    }
+  }
   for (let end = tokens.length; end > 1; end--) {
     for (let start = Math.max(1, end - TOWN_WORDS); start < end; start++) {
-      const countries = towns.countriesOf(tokens.slice(start, end).map(token => token.text).join(' ')).filter((code) => {
-        const profile = profileFor(code)
-        return !!profile && fits(profile)
-      })
+      const countries = having(start, end)
       if (countries.length)
         return countries.length === 1 ? countries[0] : undefined
     }
@@ -404,6 +414,8 @@ function hasFrenchCompass({ tokens }: TokenizedQuery): boolean {
  * opens the query is a weaker one, and adds that country only as the second:
  * `las ramblas barcelona` (#463). A word that only ends like a type says less
  * than such a town: `deansgate manchester` is English first, then Norwegian (#465).
+ * One written out says more, and the town's country comes second:
+ * `el camino real san diego` (#466).
  */
 export function selectProfiles(query: TokenizedQuery, context: HypothesisContext = {}): ProfileChoice[] {
   return selectProfilesWith(query, context)
@@ -487,10 +499,9 @@ function selectProfilesWith(query: TokenizedQuery, context: HypothesisContext, p
       choices.push({ profile: town, source: 'town' })
     else if (!choices[0]?.profile.languages.includes(language)) {
       const glued = !script && !languageOfLetters(query) && !query.tokens.some(token => FORM_LANGUAGES.get(token.text)?.includes(language))
-      const elsewhere = glued ? profileFor(countryOfTown(query, profile => !profile.languages.includes(language), context.towns) ?? '') : undefined
-      if (elsewhere && elsewhere !== choices[0]?.profile)
-        choices.push({ profile: elsewhere, source: 'town' })
-      choices.push({ profile: spoken, source: 'language' })
+      const elsewhere = script ? undefined : profileFor(countryOfTown(query, profile => !profile.languages.includes(language), context.towns) ?? '')
+      const other: ProfileChoice[] = elsewhere && elsewhere !== choices[0]?.profile ? [{ profile: elsewhere, source: 'town' }] : []
+      choices.push(...(glued ? other : []), { profile: spoken, source: 'language' }, ...(glued ? [] : other))
     }
   }
   else {
