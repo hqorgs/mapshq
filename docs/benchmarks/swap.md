@@ -218,3 +218,10 @@ any other phase. It had failed at the same moment of the run before, as the load
 reason: the machine waited for it 2% of the time, and its processors were 80 to 97% busy, with other prefixes of the same
 address running beside it. The index on disk was asked after a second and had one second. Next it is asked after 0.6 seconds
 and has 1.4, while the engine's answer is still taken first for a second.
+
+Run 20261229t182853z, the same with that: **2 of 41,661 failed** (`åled halland`, `9 anna-louisa-karsch-str`), p95 130 ms, p99
+415 ms, and none failed in any other phase. So more time was not what they lacked. Neither is a costly search: eleven prefixes
+of `144 west canton street` had come within three seconds, held the engine's four slots and all three readers of the index on disk
+for over a second each, and these two waited behind them. A search was also tied to one reader when it came, though another
+was free sooner. Next the readers take searches from one queue, and one that has an answer stops after 0.3 seconds while
+others wait.
