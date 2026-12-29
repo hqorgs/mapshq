@@ -844,8 +844,13 @@ describe('Typesense adapter (#46)', () => {
     const near = { countries: ['US'], proximity: { lat: 41.88, lng: -87.63 }, dropTokens: true, limit: 10 }
     const full = fakeDriver({ hits: [...page('Elm Avenue', 5), ...page('Elm Street', 12)], found: 4000 })
     const [elms] = await new TypesenseStreetIndex(full.driver, { release: 'r1' }).search([{ text: 'elm st', ...near }])
-    expect(full.calls.map(c => c.map(s => [s.q, s.query_by, s.prefix, String(s.filter_by).split(':')[0]]))).toEqual([
-      [['elm', 'name,name_alt', 'false,false', 'cell'], ['elm', 'name,name_alt', 'false,false', 'country'], ['elm', 'name,name_alt', 'false,false', 'kind']]])
+    expect(full.calls[0]!.map(s => [s.q, s.query_by, s.prefix, String(s.filter_by).split(':')[0]])).toEqual([
+      ['elm', 'name,name_alt', 'false,false', 'cell'], ['elm', 'name,name_alt', 'false,false', 'country'], ['elm', 'name,name_alt', 'false,false', 'kind']])
+    // 4,000 more of them are around the point than were read, so the names right beside it are read too, five pages at most (#452).
+    const cells = (s: Record<string, unknown>): string[] => /^cell:=\[([^\]]+)\]/.exec(String(s.filter_by))![1]!.split(',')
+    expect(full.calls.slice(1).map(c => c.map(s => [s.q, s.query_by, s.offset ?? 0]))).toEqual([
+      [['elm', 'name,name_alt', 0]], [50, 100, 150, 200].map(offset => ['elm', 'name,name_alt', offset])])
+    expect(full.calls.slice(1).flat().every(s => cells(s).length <= 4 && cells(s).every(cell => cells(full.calls[0]![0]!).includes(cell)))).toBe(true)
     // Not the streets called only `Elm` first, which would fill the page.
     expect(full.calls[0]!.every(s => s.prioritize_exact_match === false)).toBe(true)
     expect(new Set(elms!.map(h => h.document.name))).toEqual(new Set(['Elm Street']))
@@ -871,7 +876,7 @@ describe('Typesense adapter (#46)', () => {
     const fewNear = await asked(s => page('Elm Street', isNear(s) ? 3 : 14), 4000)
     expect(fewNear.calls.map(c => c[0]!.q)).toEqual(['elm', 'elm', 'elm st'])
     // Enough near are an answer, though the country's page is full of towns called so.
-    const towns = await asked(s => isNear(s) ? page('Elm Street', 12) : page('Elm Springs', 50), 4000)
+    const towns = await asked(s => isNear(s) ? page('Elm Street', 12) : page('Elm Springs', 50), undefined)
     expect(towns.calls).toHaveLength(1)
     expect(towns.list.every(h => h.document.name === 'Elm Street')).toBe(true)
     // Without a point, the next pages have the rest.
