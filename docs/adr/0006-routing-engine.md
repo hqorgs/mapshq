@@ -121,9 +121,10 @@ MapsHQ sends no such radius, so a place is matched to the street next to it. Aft
 - **Build time.** 680 to 1,650 seconds for each GB of extract, more for a larger region, so 10 to
   25 hours on four cores or longer. The files for Germany took 172 s on two cores. How much
   sixteen cores save, and how much memory the whole graph needs while it is built, is not measured.
-- **Not merged yet.** The tables that fill matrices and isochrones
-  ([design](https://github.com/zig-utils/zig-routing/blob/feat/table-files/docs/design/matrix-cells.md))
-  wait in open pull requests.
+- **Merged since.** The tables that fill matrices and isochrones
+  ([design](https://github.com/zig-utils/zig-routing/blob/main/docs/design/matrix-cells.md)) are part
+  of zig-routing's main branch as of 2026-12-29
+  (https://github.com/zig-utils/zig-routing/pull/326). It has no release yet, and the box needs one.
 
 ### Valhalla, for comparison
 
