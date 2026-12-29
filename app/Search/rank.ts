@@ -634,9 +634,15 @@ export function regionOfCode(word: string, country: string): string | undefined 
   return code && profile?.regions[code] ? foldText(profile.regions[code]) : undefined
 }
 
+/** What a place is called before its state: a big city also without `City`, as in `new york ny` (#449). */
+function namesBeforeRegion({ name, name_alt, importance }: Pick<StreetHit['document'], 'name' | 'name_alt' | 'importance'>): string[] {
+  const names = [name, ...(name_alt ?? [])]
+  return importance < NAMED_CITY_IMPORTANCE ? names : names.flatMap(full => full.endsWith(' city') ? [full, full.slice(0, -' city'.length)] : [full])
+}
+
 /** Whether the query is a place's name, however small it is, and its region (`triesen triesen`), as far as it is typed (`rafina att`, #291), or its region's code (`chicago il`). */
-function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country'>): boolean {
-  return doc.kind === 'place' && [doc.name, ...(doc.name_alt ?? [])].some((name) => {
+function isPlaceBeforeRegion(queryText: string, doc: Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country' | 'importance'>): boolean {
+  return doc.kind === 'place' && namesBeforeRegion(doc).some((name) => {
     const rest = queryText.startsWith(`${name} `) ? queryText.slice(name.length + 1) : ''
     const coded = rest && regionOfCode(rest, doc.country)
     return (!!coded && !!doc.region?.includes(coded))
@@ -688,7 +694,7 @@ const KNOWN_TOWN_IMPORTANCE = 470_000
 /** Least letters of a town's name, or of a town and its region, that may have one wrong. */
 const MIN_MISSPELT = 5
 
-type Named = Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country'>
+type Named = Pick<StreetHit['document'], 'kind' | 'name' | 'name_alt' | 'region' | 'country' | 'importance'>
 
 const allNames = ({ name, name_alt }: Pick<Named, 'name' | 'name_alt'>): string[] => [name, ...(name_alt ?? [])]
 

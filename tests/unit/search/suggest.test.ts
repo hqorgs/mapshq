@@ -894,7 +894,7 @@ describe('suggest pipeline (#53)', () => {
     const find = async (q: string, country: string, proximity?: { lat: number, lng: number }) => (await suggest({ q, params: params({ countries: [country], ...(proximity ? { proximity } : {}) }) }, { index, store: null, towns, attribution }, CONFIG)).body.results.map(r => r.id)
     for (const [q, country, id] of [
       ['fgura', 'MT', '9121'], ['żabbar', 'MT', '9123'], ['clichy', 'FR', '9125'],
-      ['lodi', 'IT', '9131'], ['new york', 'US', '9141'], ['carson', 'US', '9145'],
+      ['lodi', 'IT', '9131'], ['new york', 'US', '9141'], ['New York, NY', 'US', '9141'], ['new york new york', 'US', '9141'], ['carson', 'US', '9145'],
       ['gudja', 'MT', '9101'], ['gudjq', 'MT', '9101'], ['san ġil', 'MT', '9103'], ['san ġiljn', 'MT', '9103'],
       ['murça vila re', 'PT', '9104'], ['murça vila real', 'PT', '9104'], ['murçm vila real', 'PT', '9104'], ['murça vila rela', 'PT', '9104'],
     ] as const)
