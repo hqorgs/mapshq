@@ -414,6 +414,33 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     }
   })
 
+  it('keeps the rows it had read when a search runs out of time (#41)', async () => {
+    const own = SqlitePrefixStreetIndex.open(dbPath, 'r1')
+    const [all] = await own.search([{ text: 'rue', limit: 50 }])
+    expect(all!.length).toBeGreaterThan(2)
+    let now = 1_000
+    const clock = spyOn(Date, 'now').mockImplementation(() => now++)
+    try {
+      // Every row is a read of its own, and the clock is looked at after each: here it is up at the second.
+      let partial = 0
+      const [hits] = await own.search([{ text: 'rue', limit: 50 }], { deadline: 1_002, onPartial: () => { partial++ } })
+      expect(partial).toBe(1)
+      expect(hits!.length).toBeGreaterThan(0)
+      expect(hits!.length).toBeLessThan(all!.length)
+      expect(all!.map(hit => hit.document.id)).toEqual(expect.arrayContaining(hits!.map(hit => hit.document.id)))
+      // Time left for all of them: the same answer as ever, which is no part of one.
+      now = 1_000
+      partial = 0
+      const [whole] = await own.search([{ text: 'rue', limit: 50 }], { deadline: 1_000_000, onPartial: () => { partial++ } })
+      expect(whole!.map(hit => hit.document.id)).toEqual(all!.map(hit => hit.document.id))
+      expect(partial).toBe(0)
+    }
+    finally {
+      clock.mockRestore()
+      own.close()
+    }
+  })
+
   it('tells a worker that ran out of time from one that failed (#41)', async () => {
     const late = new WorkerPrefixStreetIndex(dbPath, 'r1', 1000)
     try {
