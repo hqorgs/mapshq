@@ -159,13 +159,14 @@ describe('postcodes for registers without them (#348)', () => {
   })
 
   it('gives the same answer in whatever order two equally near businesses are read (#369)', async () => {
-    const beside = (code: string, metres: number): Shop => ({ code, lat: 40.63 + metres / 111_195, lon: 22.95 })
+    // One step is 50 m: nearer to each other, businesses of one code count once.
+    const beside = (code: string, steps: number): Shop => ({ code, lat: 40.63 + steps * 0.0005, lon: 22.95 })
     const asked = async (name: string, shops: Shop[]): Promise<string | null> =>
       (await conflate(name, 'GR', [{ street: 'ΤΣΙΜΙΣΚΗ', number: '1', town: 'Θεσσαλονίκη', lat: 40.63, lon: 22.95 }], await files(name, 'GR', [], shops))).rows[0]!.postcode
-    const near = [beside('54623', 10), beside('54623', 20)]
+    const near = [beside('54623', 1), beside('54623', 2)]
     // Two at one spot: the lower code is the third nearest, which agrees with the others or does not.
     for (const [name, other, answer] of [['higher', '54624', '54623'], ['lower', '54622', null]] as const) {
-      const tied = [beside('54623', 30), beside(other, 30)]
+      const tied = [beside('54623', 3), beside(other, 3)]
       expect(await asked(`tie-${name}`, [...near, ...tied])).toBe(answer)
       expect(await asked(`tie-${name}-turned`, [...tied.reverse(), ...near])).toBe(answer)
     }
