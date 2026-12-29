@@ -1410,8 +1410,10 @@ export class TypesenseStreetIndex implements StreetIndex {
       const total = totalHits(read)
       if (indices.length < 2 || hinted || !p.h.proximity || !read || read.error || total <= (read.hits?.length ?? 0)) return []
       if (p.h.prefix !== false && total > size * MAX_QUICK_PAGES) return []
-      const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.searchParams({ ...p.engine.h, fields: nameFields(p.h), typos: false, dropTokens: false }, p.engine.tokens)
-      if (!query_by) return []
+      // With the town among the words, no name has them all.
+      const names: StreetHypothesis = { ...p.engine.h, fields: nameFields(p.h), typos: false, dropTokens: false }
+      if (!names.fields!.length || !this.toHits(read.hits as Array<Record<string, any>>, names, p.engine.tokens, 1, true).some(isWhole)) return []
+      const { query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold } = this.searchParams(names, p.engine.tokens)
       const filter_by = String(searches[near]!.filter_by).replace(/cell:=\[[^\]]*\]/, `cell:=[${cellsBeside(p.h.proximity).join(',')}]`)
       return [{ entry, near, read, point: p.h.proximity, search: { ...searches[near]!, query_by, query_by_weights, prefix, num_typos, drop_tokens_threshold, filter_by, limit: size } }]
     })
