@@ -120,8 +120,10 @@ many letters the street, or its house, is among the five suggestions. Trial buil
   first (#452) it was 89.4% after 20.
 - **Of the 3,414 that a search for the full address finds, 86 show only once the town is being typed**, against 162
   before #452. Most have a name in front of the street: `Trade Mart Brussels, Belgiëplein 20`.
-- **French, Spanish, Luxembourgish and Portuguese addresses take longest** because their first letters say little: `12 Rue
-  de la`, `Calle de`. Half of them need 10 to 12 letters, and by 20 letters 87 to 92% are there.
+- **Where it takes longest, the letters come before the name.** France's median is 12 letters, 9 of them the house
+  number and `rue de la`, and 3 of the name itself. In Luxembourg it is 3 of the name, in Romania 3, in Spain and
+  Portugal 4. Germany and the Netherlands start with the name and need 5 and 6. Britain needs 6 of the name, since
+  the number says little and High Street is in every town.
 
 ## What is still missed
 

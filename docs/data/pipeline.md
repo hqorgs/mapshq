@@ -191,6 +191,10 @@ The release's manifest, the release gate and publication to the artifacts bucket
   takes the key of the first, the country's larger source, so a street is there once (`joinSpellings`,
   #331); the report's `respelled` counts them. Names one source itself tells apart in a town (`Royal
   Oak PL`, `Royal Oak PLAZA`) stay two streets.
+- **Names whose letters are the same are one street**, wherever the words break: `St Assam's Park` and `St Assams
+  Park`, `Willowcrest Dr` and `Willow Crest Drive` (`app/Data/WordBreaks.ts`, #456). A lone letter and every number
+  still count, so `Lake S Drive` is not `Lakes Drive`. On trial build 2026-12-16.17 this joins 41,300 streets that
+  stood within 1.5 km of each other, 37,900 of them American. Both spellings find the street.
 - **Postcodes.** A house without a postcode takes the one another source gives the same house: same
   street, number and unit within 75 m. Without it the two would share no key below.
 - **Missing postcodes.** Italy's and Serbia's registers give no postcode, and half of Germany's none
