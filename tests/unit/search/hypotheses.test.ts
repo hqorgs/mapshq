@@ -7,6 +7,26 @@ const BERLIN = { lat: 52.52, lng: 13.4 }
 const LONDON = { lat: 51.5, lng: -0.12 }
 const PARIS = { lat: 48.86, lng: 2.35 }
 
+describe('streets called after stairs and doors (#471)', () => {
+  it.each([
+    ['BE', '2 rue de l\'escalier bruxelles', 'rue de l escalier bruxelles', '2', undefined],
+    ['IT', 'via della scala 10 firenze', 'via della scala firenze', '10', undefined],
+    ['IT', 'via scala milano', 'via scala milano', undefined, undefined],
+    ['ES', 'calle de la puerta nueva', 'calle puerta nueva', undefined, undefined],
+    ['FR', 'rue porte dijeaux bordeaux', 'rue porte dijeaux bordeaux', undefined, undefined],
+    // Flats.
+    ['FR', '12 rue de la paix porte 3 paris', 'rue de la paix paris', '12', '3'],
+    ['FR', '12 rue de l\'eglise escalier b', 'rue de l eglise', '12', 'b'],
+    ['IT', 'via roma 5 scala b milano', 'via roma milano', '5', 'b'],
+    ['ES', 'calle mayor 5 escalera 2 madrid', 'calle mayor madrid', '5', '2'],
+    // The type stands last here, so a suite is no name.
+    ['CA', '10020 100 st suite 5', '100 st', '10020', '5'],
+  ])('%s: %s', (country, query, text, number, unit) => {
+    const h = buildHypotheses(query, { countries: [country] })[0]!
+    expect([h.search.text, h.houseNumber?.number, h.unit?.value]).toEqual([text, number, unit])
+  })
+})
+
 describe('reference queries from the architecture ADR', () => {
   it('1600 pennsy: house number 1600, Tier 1 query pennsy', () => {
     const [h, ...rest] = buildHypotheses('1600 pennsy')
