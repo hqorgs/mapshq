@@ -118,8 +118,58 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(readBusinessLine('PH', '100 Osmeña Blvd.')).toEqual({ street: 'Osmeña Boulevard', number: '100' })
     expect(readBusinessLine('PH', 'Unit 5, 299 Katipunan Ave')).toEqual({ street: 'Katipunan Avenue', number: '299' })
     expect(readBusinessLine('PH', 'Bilibid Viejo St 1054')).toEqual({ street: 'Bilibid Viejo Street', number: '1054' })
+    expect(readBusinessLine('PH', 'Bilibid Viejo St #1054')).toEqual({ street: 'Bilibid Viejo Street', number: '1054' })
     expect(readBusinessLine('PH', 'Road 5 3')).toEqual({ street: 'Road 5', number: '3' })
+    expect(readBusinessLine('PH', 'Road 5 3, Project 6')).toEqual({ street: 'Road 5', number: '3' })
     expect(readBusinessLine('PH', 'Makati 1226')).toBeNull()
+
+    // Single-letter street initials stay on the street instead of becoming a house-number letter suffix.
+    expect(readBusinessLine('PH', '123 A Bonifacio Ave, Quezon City')).toEqual({ street: 'A Bonifacio Avenue', number: '123' })
+    expect(readBusinessLine('PH', '45 P Burgos St, Makati')).toEqual({ street: 'P Burgos Street', number: '45' })
+    expect(readBusinessLine('PH', '100 J P Rizal Ave, Makati')).toEqual({ street: 'J P Rizal Avenue', number: '100' })
+    expect(readBusinessLine('PH', '200 M H del Pilar St, Manila')).toEqual({ street: 'M H del Pilar Street', number: '200' })
+    expect(readBusinessLine('PH', '123A Ayala Ave')).toEqual({ street: 'Ayala Avenue', number: '123A' })
+    expect(readBusinessLine('PH', '#45-A Maginhawa St, QC')).toEqual({ street: 'Maginhawa Street', number: '45A' })
+
+    // Leading `#` / `No.` markers and leading floor/unit prefixes without a comma.
+    expect(readBusinessLine('PH', '#123 Katipunan Ave, Quezon City')).toEqual({ street: 'Katipunan Avenue', number: '123' })
+    expect(readBusinessLine('PH', '#9 32nd St, BGC')).toEqual({ street: '32nd Street', number: '9' })
+    expect(readBusinessLine('PH', 'No. 88 Shaw Blvd, Mandaluyong')).toEqual({ street: 'Shaw Boulevard', number: '88' })
+    expect(readBusinessLine('PH', 'Unit 5B, #123 Katipunan Ave')).toEqual({ street: 'Katipunan Avenue', number: '123' })
+    expect(readBusinessLine('PH', 'G/F 6766 Ayala Ave, Makati')).toEqual({ street: 'Ayala Avenue', number: '6766' })
+    expect(readBusinessLine('PH', '2/F 123 Katipunan Ave')).toEqual({ street: 'Katipunan Avenue', number: '123' })
+    expect(readBusinessLine('PH', '5F 6766 Ayala Ave')).toEqual({ street: 'Ayala Avenue', number: '6766' })
+    expect(readBusinessLine('PH', '2nd Flr 123 Katipunan Ave')).toEqual({ street: 'Katipunan Avenue', number: '123' })
+    expect(readBusinessLine('PH', 'Unit 4B 6766 Ayala Ave')).toEqual({ street: 'Ayala Avenue', number: '6766' })
+    expect(readBusinessLine('PH', 'Unit 2 Blk 5 Lot 12 Sampaguita St')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
+    expect(readBusinessLine('PH', 'Door 3 88 Osmeña Blvd')).toEqual({ street: 'Osmeña Boulevard', number: '88' })
+    expect(readBusinessLine('PH', '12F Ayala Ave')).toEqual({ street: 'Ayala Avenue', number: '12F' })
+
+    // Numbered Philippine roads, circumferential highways, intersections with numbered cross-streets, and Blk/Lot with Phase.
+    expect(readBusinessLine('PH', '123 C-5 Road, Taguig')).toEqual({ street: 'C-5 Road', number: '123' })
+    expect(readBusinessLine('PH', '123 C-5 Ext., Taguig')).toEqual({ street: 'C-5 Extension', number: '123' })
+    expect(readBusinessLine('PH', '45 Road 1, Project 6')).toEqual({ street: 'Road 1', number: '45' })
+    expect(readBusinessLine('PH', '12 5th Ave cor. 28th St, BGC')).toEqual({ street: '5th Avenue cor. 28th Street', number: '12' })
+    expect(readBusinessLine('PH', '500 EDSA cor. 15th Ave, Cubao')).toEqual({ street: 'EDSA cor. 15th Avenue', number: '500' })
+    expect(readBusinessLine('PH', 'Blk 5 Lot 12 Phase 2 Sampaguita St, Parañaque')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
+    expect(readBusinessLine('PH', 'Blk-5 Lot-12 Sampaguita St')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
+    expect(readBusinessLine('PH', '123 Nat\'l Hwy, Calamba')).toEqual({ street: 'National Highway', number: '123' })
+    expect(readBusinessLine('PH', '2400 NLEX, Valenzuela')).toEqual({ street: 'NLEX', number: '2400' })
+
+    // Trailing uncomma'd barangays, units, floors, and postcodes are stripped without corrupting or dropping the street.
+    expect(readBusinessLine('PH', '88 Kalye Mabini Brgy. Poblacion')).toEqual({ street: 'Kalye Mabini', number: '88' })
+    expect(readBusinessLine('PH', '123 Katipunan Ave Brgy Loyola Heights')).toEqual({ street: 'Katipunan Avenue', number: '123' })
+    expect(readBusinessLine('PH', '88 Kalye Mabini Barangay 176')).toEqual({ street: 'Kalye Mabini', number: '88' })
+    expect(readBusinessLine('PH', '123 Shaw Blvd Unit 4B')).toEqual({ street: 'Shaw Boulevard', number: '123' })
+    expect(readBusinessLine('PH', '456 Ortigas Ave Bldg A')).toEqual({ street: 'Ortigas Avenue', number: '456' })
+    expect(readBusinessLine('PH', '6766 Ayala Ave 5/F')).toEqual({ street: 'Ayala Avenue', number: '6766' })
+    expect(readBusinessLine('PH', '6766 Ayala Ave 1226')).toEqual({ street: 'Ayala Avenue', number: '6766' })
+
+    // Non-street unit/floor/barangay lines stay rejected.
+    expect(readBusinessLine('PH', 'Unit 4B')).toBeNull()
+    expect(readBusinessLine('PH', '2F SM Megamall')).toBeNull()
+    expect(readBusinessLine('PH', '123 Brgy. Poblacion')).toBeNull()
+    expect(readBusinessLine('PH', '123 Makati 1226')).toBeNull()
 
     expect(readBusinessTown('PH', 'QC')).toBe('Quezon City')
     expect(readBusinessTown('PH', 'BGC')).toBe('Taguig')

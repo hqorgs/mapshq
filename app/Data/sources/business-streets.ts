@@ -178,7 +178,7 @@ const malteseTownKey = (town: string): string => foldText(town).replace(/^(?:ha[
 const PH_TYPES: ReadonlyArray<readonly [RegExp, string]> = ([
   ['St', 'Street'], ['Rd', 'Road'], ['Ave|Av', 'Avenue'], ['Blvd|Bvd', 'Boulevard'], ['Dr', 'Drive'],
   ['Ln', 'Lane'], ['Pl', 'Place'], ['Ct', 'Court'], ['Cir', 'Circle'], ['Ter|Terr', 'Terrace'],
-  ['Pkwy|Pky', 'Parkway'], ['Hwy|Hi-?way', 'Highway'], ['Expy', 'Expressway'], ['Ext|Extn', 'Extension'],
+  ['Pkwy|Pky', 'Parkway'], ['Hwy|Hi-?way|Hway', 'Highway'], ['Expy|Expwy', 'Expressway'], ['Ext|Extn', 'Extension'],
   ['Subd', 'Subdivision'], ['Vil|Vill', 'Village'], ['Cmpd|Cpd', 'Compound'], ['Kly', 'Kalye'],
 ] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?\\.?|cor\\.?|North|South|East|West|N|S|E|W)(?:\\s|$)|$)`, 'gi'), long] as const)
 
@@ -296,14 +296,14 @@ const RULES: Readonly<Record<string, StreetRules>> = {
   },
   PH: {
     numberFirst: true,
-    street: /(?:^(?:kalye|kalsada|daan|daang|eskinita|calle|avenida|paseo|plaza|camino)\s|^(?:road|street|avenue)\s+\d+\b|\b(?:street|road|avenue|boulevard|drive|lane|place|court|circle|terrace|parkway|highway|expressway|extension|subdivision|village|compound|circumferential|edsa)(?:\s(?:extension|north|south|east|west|n|s|e|w))?$)/u,
-    never: /\b(?:unit|floor|flr|bldg|building|room|rm|suite|ste|stall|kiosk|tower|level|mall|po\s?box|p\.o\.)\b/u,
+    street: /(?:^(?:kalye|kalsada|daan|daang|eskinita|calle|avenida|paseo|plaza|camino)\s|^(?:road|street|avenue)\s+\d+\b|\b(?:street|road|avenue|boulevard|drive|lane|place|court|circle|terrace|parkway|highway|expressway|extension|subdivision|village|compound|circumferential|edsa|nlex|slex|sctex|tplex|calax|c-?[1-6]|r-?\d{1,2})(?:\s(?:extension|north|south|east|west|n|s|e|w))?$)/u,
+    never: /(?:^(?:brgy|bgy|barangay)\b|\b(?:unit|floor|flr|bldg|building|room|rm|suite|ste|stall|kiosk|tower|level|mall|po\s?box|p\.o\.)\b)/u,
     writtenOut: [
       [/^(?:kly|kalye)\.?\s+/iu, 'Kalye '],
       [/\bcor\.?\s+/giu, 'cor. '],
       [/\bsta\.?\s+/giu, 'Santa '],
       [/\bsto\.?\s+/giu, 'Santo '],
-      [/\bnatl\.?\s+/giu, 'National '],
+      [/\bnat'?l\.?\s+/giu, 'National '],
       ...PH_TYPES,
     ],
     postcode: /^(?:[1-8]\d{3}|9[0-7]\d{2}|980\d|981[01])$/,
@@ -343,12 +343,43 @@ const NUMBER_LAST = new RegExp(String.raw`^([^,;]*?(?:[^\d,;\s]|\s(?:18|19|20)\d
 const NUMBER_BEFORE = new RegExp(String.raw`^(${NUMBER_CLOSE})(?:\s?[-–/]\s?\d{1,4}\p{L}?)?,?\s+([^\d,;]*\p{L}[^\d,;]*)$`, 'iu')
 /** `Unit 3, 12a High Street, Naas`: the number and name after a comma or at the start. */
 const NUMBER_FIRST = new RegExp(String.raw`(?:^|[,;]\s?)(${NUMBER_CLOSE})(?:\s?[-–/&]\s?\d{1,4}\p{L}?)?,?\s+([^,;\d]*\p{L}[^,;\d]*)`, 'iu')
-/** Philippine number-first lines also allow ordinal numbered streets (`9 32nd St`, `120 9th Ave`) and `Blk`/`Lot` prefixes (#406). */
-const PH_STREET_TAIL = String.raw`((?:\d{1,3}(?:st|nd|rd|th)\s+)?[^,;\d]*\p{L}[^,;\d]*)`
-const PH_NUMBER_FIRST = new RegExp(String.raw`(?:^|[,;]\s?)(${NUMBER_CLOSE})(?:\s?[-–/&]\s?\d{1,4}\p{L}?)?,?\s+${PH_STREET_TAIL}`, 'iu')
-const PH_BLK_LOT_A = new RegExp(String.raw`^(?:blk|block|b)\.?\s*(\d{1,4}[a-z]?)\s*,?\s*(?:lot|lt|l)\.?\s*(\d{1,4}[a-z]?),?\s+${PH_STREET_TAIL}`, 'iu')
-const PH_BLK_LOT_B = new RegExp(String.raw`^(?:lot|lt|l)\.?\s*(\d{1,4}[a-z]?)\s*,?\s*(?:blk|block|b)\.?\s*(\d{1,4}[a-z]?),?\s+${PH_STREET_TAIL}`, 'iu')
-const PH_LOT_ONLY = new RegExp(String.raw`^(?:lot|lt)\.?\s*(\d{1,4}[a-z]?),?\s+${PH_STREET_TAIL}`, 'iu')
+/** Philippine number-first lines keep single-letter street initials (`123 A Bonifacio Ave`, `45 P Burgos St`) separate from the house number, allow `#`/`No.` markers, leading floors/units, `Blk`/`Lot` with optional `Phase`, and numbered roads/intersections (#406). */
+const PH_NUMBER_CLOSE = String.raw`\d{1,4}(?:-?\p{L}(?!\p{L}))?`
+const PH_LEADING_PREFIX = /^(?:(?:g|ug|lg|m|\d{1,2})\s?\/\s?f\.?|\d{1,2}f\.?|(?:\d{1,2}(?:st|nd|rd|th)|ground|mezzanine|(?:lower|upper)\s+ground)\s+(?:flr|floor)\.?|(?:unit|suite|ste|rm|room|door|stall|kiosk|bldg|building)\.?\s*#?[a-z0-9][a-z0-9-]{0,5})[\s,]+(?=(?:#\s*|no\.?\s+)?\d|(?:blk|block|b|lot|lt)\.?[\s-]*\d|(?:g|ug|lg|m|\d{1,2})\s?\/\s?f|\d{1,2}f\b|\d{1,2}(?:st|nd|rd|th)\s+(?:flr|floor)\b)/iu
+const PH_PHASE = String.raw`(?:,?\s*(?:phase|ph\.?)\s*\d{1,3}[a-z]?)?`
+const PH_NUMBER_FIRST = new RegExp(String.raw`(?:^|[,;]\s?)(?:#\s*|no\.?\s+)?(${PH_NUMBER_CLOSE})(?:\s?[-\u2013/&]\s?\d{1,4}\p{L}?)?,?\s+([^,;]+)`, 'iu')
+const PH_BLK_LOT_A = new RegExp(String.raw`^(?:blk|block|b)\.?[\s-]*(\d{1,4}[a-z]?)\s*,?\s*(?:lot|lt|l)\.?[\s-]*(\d{1,4}[a-z]?)${PH_PHASE},?\s+([^,;]+)`, 'iu')
+const PH_BLK_LOT_B = new RegExp(String.raw`^(?:lot|lt|l)\.?[\s-]*(\d{1,4}[a-z]?)\s*,?\s*(?:blk|block|b)\.?[\s-]*(\d{1,4}[a-z]?)${PH_PHASE},?\s+([^,;]+)`, 'iu')
+const PH_LOT_ONLY = new RegExp(String.raw`^(?:lot|lt)\.?[\s-]*(\d{1,4}[a-z]?)${PH_PHASE},?\s+([^,;]+)`, 'iu')
+const PH_TRAILING_BARANGAY = /\s+(?:brgy|bgy|barangay)\.?\s+.+$/iu
+const PH_TRAILING_UNIT_OR_FLOOR = /\s+(?:(?:unit|suite|ste|rm|room|bldg|building|flr|floor|stall|kiosk|door|level|tower)\b\.?(?:\s+.*)?|\d{1,2}(?:st|nd|rd|th)\s+(?:flr|floor)\b.*|(?:g|ug|lg|m|\d{1,2})\s?\/\s?f\b.*|\d{1,2}f\b.*)$/iu
+const PH_TRAILING_POSTCODE = /(?<=\b(?:st|street|rd|road|ave|av|avenue|blvd|bvd|boulevard|dr|drive|ln|lane|pl|place|ct|court|cir|circle|ter|terr|terrace|pkwy|pky|parkway|hwy|hi-?way|hway|highway|expy|expwy|expressway|ext|extn|extension|edsa|nlex|slex|sctex|tplex|calax)\.?)\s+(?:[1-8]\d{3}|9[0-7]\d{2}|980\d|981[01])$/iu
+const PH_ALLOWED_DIGITS = /\b(?:\d{1,3}(?:st|nd|rd|th)|[cr]-?\d{1,2}|(?:road|rd|street|st|avenue|ave|kalye|highway|hwy|route)\s+\d{1,3})\b/giu
+
+function stripPhLeadingPrefix(text: string): string {
+  let out = text
+  for (let i = 0; i < 3; i++) {
+    const next = out.replace(PH_LEADING_PREFIX, '')
+    if (next === out)
+      break
+    out = next
+  }
+  return out
+}
+
+function cleanPhStreet(raw: string): string | undefined {
+  const trimmed = raw
+    .replace(PH_TRAILING_BARANGAY, '')
+    .replace(PH_TRAILING_UNIT_OR_FLOOR, '')
+    .replace(PH_TRAILING_POSTCODE, '')
+    .trim()
+  if (!trimmed || !/\p{L}/u.test(trimmed))
+    return undefined
+  // Reject stray numbers inside the street segment (phone numbers, uncomma'd postcodes on non-streets, extra numbers).
+  if (/\d/.test(trimmed.replace(PH_ALLOWED_DIGITS, '')))
+    return undefined
+  return trimmed
+}
 /** The postcode and town some write before the street: `7838 Vajszló, Jókai u. 11.`. */
 const TOWN_BEFORE = /^\d{4,6}\s+[^,\d]+,\s*/u
 const QUOTES = /["„“”«»]/g
@@ -405,36 +436,43 @@ function readLine(country: string, text: string): BusinessLine | null {
   let formattedNumber: string | undefined
   if (rules.numberFirst) {
     if (country === 'PH') {
-      const blkFirst = PH_BLK_LOT_A.exec(text)
-      const lotFirst = blkFirst ? null : PH_BLK_LOT_B.exec(text)
-      const lotOnly = blkFirst || lotFirst ? null : PH_LOT_ONLY.exec(text)
+      const phText = stripPhLeadingPrefix(text)
+      const blkFirst = PH_BLK_LOT_A.exec(phText)
+      const lotFirst = blkFirst ? null : PH_BLK_LOT_B.exec(phText)
+      const lotOnly = blkFirst || lotFirst ? null : PH_LOT_ONLY.exec(phText)
       if (blkFirst) {
         formattedNumber = `Blk ${blkFirst[1]!.toUpperCase()} Lot ${blkFirst[2]!.toUpperCase()}`
         number = formattedNumber
-        street = blkFirst[3]
+        street = cleanPhStreet(blkFirst[3]!)
       }
       else if (lotFirst) {
         formattedNumber = `Blk ${lotFirst[2]!.toUpperCase()} Lot ${lotFirst[1]!.toUpperCase()}`
         number = formattedNumber
-        street = lotFirst[3]
+        street = cleanPhStreet(lotFirst[3]!)
       }
       else if (lotOnly) {
         formattedNumber = `Lot ${lotOnly[1]!.toUpperCase()}`
         number = formattedNumber
-        street = lotOnly[2]
+        street = cleanPhStreet(lotOnly[2]!)
       }
       else {
-        [, number, street] = PH_NUMBER_FIRST.exec(text) ?? []
+        const matched = PH_NUMBER_FIRST.exec(phText)
+        if (matched) {
+          number = matched[1]
+          street = cleanPhStreet(matched[2]!)
+        }
       }
     }
     else {
       [, number, street] = NUMBER_FIRST.exec(text) ?? []
     }
-    // Philippine business lines also put the house number at the end (`Bilibid Viejo St 1054`, `Road 5 3`, #406).
+    // Philippine business lines also put the house number at the end (`Bilibid Viejo St 1054`, `Bilibid Viejo St #1054`, `Road 5 3, Project 6`, #406).
     if (!street && country === 'PH') {
       [, street, number] = NUMBER_LAST.exec(text) ?? []
       if (!street)
-        [, street, number] = /^((?:road|street|avenue|kalye)\s+\d{1,3})\s+(\d{1,4}[a-z]?)$/iu.exec(text) ?? []
+        [, street, number] = /^([^,;]*?[^\d,;\s])[\s,]+#\s*(\d{1,4}[a-z]?)(?:[,;].*)?$/iu.exec(text) ?? []
+      if (!street)
+        [, street, number] = /^((?:road|street|avenue|kalye)\s+\d{1,3})\s+#?(\d{1,4}[a-z]?)(?:[,;].*)?$/iu.exec(text) ?? []
       if (street && !namesStreet(country, street.replace(/\s+(?:st|ave|blvd|rd|dr|ext)\.?\s*$/iu, m => m))) {
         // Keep trailing-number parses only when the street itself names a street type (avoids `Makati 1226`).
         let expanded = street.trim()
@@ -474,14 +512,20 @@ function readLine(country: string, text: string): BusinessLine | null {
   }
   if (street.replace(/\P{L}/gu, '').length < 3 || TYPE_ALONE.test(street) || rules.never.test(street.toLowerCase()))
     return null
+  // Compact floor labels before a mall or building (`2F SM Megamall`, `3F Robinsons`) are floors, not house numbers, unless the name itself says it is a street (`12F Ayala Ave`, #406).
+  if (country === 'PH' && !formattedNumber && /^\d{1,2}f$/i.test(number) && !namesStreet(country, street))
+    return null
   const profile = profileOf(country)
   const oneCase = street === street.toUpperCase() || street === street.toLowerCase()
   let shown = displayCase(oneCase ? street.toUpperCase() : street, profile.languages, { types: profile.streetTypes, capitals: oneCase })
-  if (country === 'PH')
-    shown = shown.replace(/(?<!\p{L})edsa(?!\p{L})/giu, 'EDSA')
+  if (country === 'PH') {
+    shown = shown
+      .replace(/(?<!\p{L})(edsa|nlex|slex|sctex|tplex|calax)(?!\p{L})/giu, match => match.toUpperCase())
+      .replace(/(?<!\p{L})([cr])(-?\d{1,2})(?!\p{L}|\d)/giu, (_, letter: string, digits: string) => `${letter.toUpperCase()}${digits}`)
+  }
   return {
     street: shown,
-    number: formattedNumber ?? number.replace(/\s/g, '').toUpperCase(),
+    number: formattedNumber ?? (country === 'PH' ? number.replace(/[\s-]/g, '') : number.replace(/\s/g, '')).toUpperCase(),
   }
 }
 
