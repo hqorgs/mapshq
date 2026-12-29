@@ -70,11 +70,20 @@ const LONG_NOTE = /\((?![^)]*\bLOCAL\b)[^(),;]*[,;][^()]*\)/gi
 /** The end of a note begun on another line: `Flr) Leeson Street Upper` (#430). */
 const NOTE_END = /^[^()]*\)\s*/
 /** What else stands before a street: `Fl Main Street`, `Gr.fl. New Antrim Street`, `(Inc. Pt. Main Street`. `Shop Street` and `Front Street` are names. */
-const NOTE_BEFORE = /^(\d{1,4}\s?[A-Z]?\s+)?\(?(?:(?:inc|pt)\.\s*(?:of\s+)?|pt\s+of\s+)*(?:(?:(?:gr|grd|ground|first|second|third|fourth|top|basement|bsmt|bsmnt|\d(?:st|nd|rd|th))\b\.?\s*)?(?:fl|flr|floor)\b\.?\s*(?:(?:front|rear)\s+)?(?:shop\s+(?=\S+\s+\S))?|known\s+locally\s+as\s+|local\s+(?=\S+\s+\S))?/i
+const NOTE_BEFORE = /^(\d{1,4}\s?[A-Z]?\s+)?\(?(?:(?:incl?|pt)\.\s*(?:of\s+)?|pt\s+of\s+)*(?:(?:(?:f|g|gd|gr|grd|gnd|ground|first|second|third|fourth|top|basement|bsmt|bsmnt|ist|\d(?:st|nd|rd|th))\b\.?\s*|gr)?(?:fl|flr|floor)\b\.?\s*(?:(?:front|rear|rere|left|right)\s+(?=\S+\s+\S))?(?:shop\s+(?=\S+\s+\S))?|known\s+locally\s+as\s+|(?:local|supermarket|(?:rere|rear)(?:\s+of)?)\s+(?=\S+\s+\S))?/i
+/** A note in square brackets and a firm's name in quotes: `[Rear of] Terenure Road East`, `'The Market Cafe' Kennedy Street`. */
+const ASIDE = /\[[^\]]*\]/g
+const FIRM = /^(\d{1,4}\s?[A-Z]?\s+)?'[^']+'\s+(?=\S+\s+\S)/i
+/** A letter apart from its number (`12/ a Main Street`), and a mark between the number and the street (`5 - Gr. Fl. Left Market Square`). */
+const LETTER_APART = /^(\d{1,4})\s*[-/]\s*([A-Z])\s+(?=\p{L}{2})/iu
+const MARK_BETWEEN = /^(\d{1,4}\s?[A-Z]?)?\s*[-/&.*]\s*(?:[A-Z]\s+)?(?=\p{L}{2})/iu
+/** The other street of a corner: `Lord Edward St OR Ivy Street`. */
+const OTHER_STREET = /(?<=\b(?:st|street|rd|road|lane|ave|avenue|sq|square)\.?)\s+or\s+\p{L}.*$/iu
 const COUNTY = /^(?:co|county)\b\.?\s*\p{L}+$|\s+(?:co|county)\b\.?\s*\p{L}+$/iu
 
 function cleanValuationPart(part: string): string {
-  return part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(/\s+/g, ' ').trim().replace(NOTE_END, '').replace(NOTE_BEFORE, '$1')
+  return part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(ASIDE, ' ').replace(/\s+/g, ' ').trim()
+    .replace(NOTE_END, '').replace(FIRM, '$1').replace(LETTER_APART, '$1$2 ').replace(MARK_BETWEEN, '$1 ').trim().replace(NOTE_BEFORE, '$1').replace(OTHER_STREET, '')
 }
 
 /** The street, house number and places of one property's address lines; null when no line names a street. */

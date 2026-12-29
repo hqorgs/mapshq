@@ -87,6 +87,8 @@ describe('what American registers write into the wrong column (#307)', () => {
       const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street FROM (${classifiedSql(`SELECT * FROM (VALUES ${values}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US')}) ORDER BY seq`))
       return out.map(row => row.street!)
     }
+    expect(await read([['Tyree Mountain WC 14', 'AR'], ['Bottoms Wc 4692', 'AR'], ['WC 14', 'AR'], ['Tyree Mountain WC 14', 'OK']])).toEqual(['Tyree Mountain', 'Bottoms', 'WC 14', 'Tyree Mountain WC 14'])
+    expect(await read([['Apt A', 'MO'], ['Ste Artist', 'MO'], ['Lot Dr', 'MO'], ['Ste Genevieve', 'MO'], ['Unit A', 'KS']])).toEqual(['Unnamed Road', 'Unnamed Road', 'Lot Dr', 'Ste Genevieve', 'Unit A'])
     expect(await read([['Vz County Road 3501', 'TX'], ['Rs County Road 1301', 'TX'], ['Null Konklin Rd', 'CA'], ['Null Road 35 1/2', 'CA'], ['12th Lane Fi', 'WA'], ['Canon Rd Cp', 'CA']]))
       .toEqual(['County Road 3501', 'County Road 1301', 'Konklin Rd', 'Road 35 1/2', '12th Lane', 'Canon Rd'])
     const kept: Array<[string, string]> = [['Null Road', 'CA'], ['Null Hollow Road', 'KY'], ['Vz Ranch Road', 'TX'], ['Semper Fi', 'WA'], ['Girl Scout Cp', 'CA'], ['Rs County Road 5', 'OK'], ['Rotten Row', 'IL'], ['Bilter Road Part', 'IL']]
