@@ -61,12 +61,34 @@ function philippine(name: string): string[] {
   return [...new Set(out)].filter(form => form !== name)
 }
 
+/**
+ * Italian streets named after a mountain have it in two words in one register
+ * and in one in the next: Milan's Viale Monte Grappa is a Viale Montegrappa in
+ * Truccazzano (#467). Any two are joined, while only these are taken apart:
+ * Montecchio and Montesarchio are towns.
+ */
+const MOUNTAINS = new Set(['bianco', 'cassino', 'cervino', 'cimone', 'grappa', 'napoleone', 'nero', 'oliveto', 'ortigara', 'pasubio', 'rosa', 'sabotino', 'santo'])
+/** Least letters of the word behind `monte`: not `monte di pieta` or `monte dei paschi`. */
+const MIN_MOUNTAIN_LETTERS = 4
+
+function italian(name: string): string[] {
+  const words = name.split(' ')
+  return words.flatMap((word, at) => {
+    const next = words[at + 1]
+    if (word === 'monte' && next && next.length >= MIN_MOUNTAIN_LETTERS && /^[a-z]+$/.test(next))
+      return [words.toSpliced(at, 2, `monte${next}`).join(' ')]
+    return word.startsWith('monte') && MOUNTAINS.has(word.slice('monte'.length)) ? [words.with(at, `monte ${word.slice('monte'.length)}`).join(' ')] : []
+  })
+}
+
 /** The other spellings of a folded street name in `country`; none for most. */
 export function streetSpellings(name: string, country: string): string[] {
   if (country === 'MX')
     return mexican(name)
   if (country === 'PH')
     return philippine(name)
+  if (country === 'IT')
+    return italian(name)
   const pair = NAMES[country]
   if (!pair)
     return []

@@ -23,6 +23,13 @@ describe('the other spellings a street is indexed under (#410)', () => {
     ['PH', 'j p laurel ave', ['jp laurel ave']],
     ['PH', 't m kalaw st', ['tm kalaw st']],
     ['PH', 'ayala ave', []],
+    ['IT', 'viale monte grappa', ['viale montegrappa']],
+    ['IT', 'viale montegrappa', ['viale monte grappa']],
+    ['IT', 'via monte napoleone', ['via montenapoleone']],
+    ['IT', 'via monte di pieta', []],
+    ['IT', 'via montecchio', []],
+    ['IT', 'via del monte', []],
+    ['ES', 'calle monte alto', []],
   ])('%s: %s', (country, name, others) => {
     expect(streetSpellings(name, country)).toEqual(others)
   })
