@@ -844,6 +844,7 @@ onDestroy(() => {
               @click="selectCity('{{ cityId }}')"
               class="px-2.5 py-1 font-medium text-xs rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               :class="activeCity() === '{{ cityId }}' ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg hover:bg-surface-hover'"
+              :aria-pressed="activeCity() === '{{ cityId }}' ? 'true' : 'false'"
             >{{ cityId === 'london' ? 'London · Thames' : cityId === 'manhattan' ? 'Manhattan' : cityId === 'paris' ? 'Paris · Seine' : 'San Francisco' }}</button>
           @endforeach
         </div>
