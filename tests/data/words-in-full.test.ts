@@ -15,6 +15,8 @@ describe('words a register shortens, written in full (#472)', () => {
     ['Diseminados Ctra Bailén-Motril', '23009', 'Diseminados Carretera Bailén-Motril'],
     ['Camino Pampaloas-Sta Mariña', '36770', 'Camino Pampaloas-Santa Mariña'],
     ['Lugar Igrexa - Toiriz Sta.ma', '27430', 'Lugar Igrexa - Toiriz Santa María'],
+    ['Lugar Ribela - Cospeito S.ma', '27377', 'Lugar Ribela - Cospeito Santa María'],
+    ['Lugar San Eufrasio-Pq Mao St.ma', '27346', 'Lugar San Eufrasio-Pq Mao Santa María'],
     ['Calle Mtro Gonzalo Mnez Catalán', '46620', 'Calle Maestro Gonzalo Martínez Catalán'],
     ['Calle Sancho Abarca, Ntra. Sra.', '50001', 'Calle Sancho Abarca, Nuestra Señora'],
     ['Calle Alc Diego Espino de la Cu', '35250', 'Calle Alcalde Diego Espino de la Cu'],
@@ -111,6 +113,12 @@ describe('words a register shortens, written in full (#472)', () => {
     expect(['Rue du Lt Maurice Pollono', 'Impasse du Dr Daniel Manassero', 'Rue du 7e Rgt de Cuirassiers', 'Rue du Fbg de Cambrai'].map(frenchStreet))
       .toEqual(['Rue du Lieutenant Maurice Pollono', 'Impasse du Docteur Daniel Manassero', 'Rue du 7e Régiment de Cuirassiers', 'Rue du Faubourg de Cambrai'])
     expect(frenchStreet('Chemin LT 12')).toBe('Chemin LT 12')
+  })
+
+  it('writes out an Italian word with a dot inside and a Romanian street\'s kind (#375)', () => {
+    expect(['Viale D.co Morea', 'Viale Madonna D.le Grazie'].map(name => wordsInFull(name, 'IT'))).toEqual(['Viale Domenico Morea', 'Viale Madonna delle Grazie'])
+    expect(wordsInFull('S.da Principală', 'RO')).toBe('Strada Principală')
+    expect(wordsInFull('Strada Dr. Lister', 'RO')).toBe('Strada Dr. Lister')
   })
 
   it('changes nothing elsewhere', () => {

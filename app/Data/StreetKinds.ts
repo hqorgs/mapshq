@@ -41,6 +41,16 @@ export function kindOnce(name: string): string {
   return name.replace(SAID_TWICE, (_, kind: string) => `${capital(kind)} `)
 }
 
+/** Any word France's and Portugal's registers open a name with twice: `Lot Lot les Jardins de Lusigny`, `Painel Painel Ribeiro do Buraco`. */
+const ANY_TWICE = /^(\p{L}{2,}) \1 (?=\S)/iu
+/** Portugal's kind once more in short: `Rua R Doutor Luís Pinto da Fonseca`, `Avenida Av José Estevão`. `Rua R` is a street called R, and `Rua R. Costa` a person. */
+const SHORT_AGAIN = /^(rua (?=r )|avenida (?=ave? )|estrada (?=estr )|praça (?=p[cç] )|travessa (?=trav? ))\p{L}+ (?=\p{L}{3})/iu
+
+/** `kindOnce` for the registers that give any word twice. */
+export function openingOnce(name: string): string {
+  return kindOnce(name).replace(ANY_TWICE, (_, word: string) => `${capital(word)} `).replace(SHORT_AGAIN, '$1')
+}
+
 const BULGARIAN_KINDS: Readonly<Record<string, string>> = { ул: 'Улица', бул: 'Булевард', пл: 'Площад' }
 
 /** `Улица ул. Никола Петков` as Улица Никола Петков, and `Улица бул. Фритьоф Нансен` as Булевард Фритьоф Нансен: the short kind is the register's own. */

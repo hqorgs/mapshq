@@ -42,7 +42,7 @@ describe('comparing US street names (#270)', () => {
   it('has one key for a numbered road however it is written, and keeps kinds of road apart', () => {
     const key = usStreetMatcher()
     for (const name of ['Co Rd 210', 'CR 210', 'County Road 210']) expect(key(name)).toBe('county rd 210')
-    for (const name of ['Vz County Road 3501', 'County Road 3501']) expect(key(name)).toBe('county rd 3501')
+    for (const name of ['Vz County Road 3501', 'County Road 3501', 'Vz Co Rd 3501', 'Rs Co Rd3501', 'Vz CR 3501', 'Vz 3501']) expect(key(name)).toBe('county rd 3501')
     expect(key('Bottoms Wc 4692')).toBe(key('Bottoms'))
     for (const name of ['US Hwy 60', 'US 60', 'U.S. Highway 60']) expect(key(name)).toBe('us hwy 60')
     for (const name of ['State Hwy 60', 'STH 60', 'NC 60 Hwy', 'State Highway 60 Highway']) expect(key(name)).toBe('state hwy 60')
@@ -55,13 +55,22 @@ describe('comparing US street names (#270)', () => {
 
   it('has a looser key without compass words and street type, never an empty one', () => {
     const keys = usStreetKeys()
-    expect(keys('N Hardee St')).toEqual({ key: 'n hardee st', near: 'hardee st', bare: 'hardee', numbered: false })
-    expect(keys('Hardee')).toEqual({ key: 'hardee', near: 'hardee', bare: 'hardee', numbered: false })
+    expect(keys('N Hardee St')).toMatchObject({ key: 'n hardee st', near: 'hardee st', bare: 'hardee', numbered: false })
+    expect(keys('Hardee')).toMatchObject({ key: 'hardee', near: 'hardee', bare: 'hardee', numbered: false })
     expect(keys('North St').near).toBe('n st')
     expect(keys('Las Vegas Blvd S').near).toBe('las vegas blvd')
     expect(keys('US Hwy 60')).toMatchObject({ near: 'road 60', numbered: true })
     expect(keys('Highway 60').near).toBe('road 60')
     expect(keys('State Rte 9A').near).toBe('road 9a')
+  })
+
+  it('knows a name with and without its street type, and a road without whose it is (#480)', () => {
+    const keys = usStreetKeys()
+    const covers = (register: string, census: string): boolean => keys(register).gives.includes(keys(census).asks)
+    for (const [one, other] of [['Royal Port Drive', 'Royal Port'], ['South 100 East', 'S 100 East St'], ['Union Park Street', 'Union Park'], ['Main Street South', 'Main S'], ['Road 13', 'Co Rd 13'], ['Lane 34', 'Co Ln 34'], ['Road 22.7', 'Co Rd 22.7'], ['Road G', 'Co Rd G'], ['Highway 189', 'State Hwy 189'], ['Route 9', 'US Hwy 9'], ['Highway FF', 'State Hwy Ff']])
+      expect([one, other, covers(one!, other!), covers(other!, one!)]).toEqual([one, other, true, true])
+    for (const [one, other] of [['Royal Port Drive', 'Royal Port Ct'], ['North St', 'North Ave'], ['N Hardee St', 'Hardee'], ['US Hwy 9', 'State Hwy 9'], ['Road 13', 'Lane 13'], ['Road 13', 'Township Rd 13'], ['Road 13 N', 'Co Rd 13 S'], ['100 East', '100 South'], ['Main St', 'Main St Ext']])
+      expect([one, other, covers(one!, other!), covers(other!, one!)]).toEqual([one, other, false, false])
   })
 })
 
@@ -88,6 +97,10 @@ const EDGES: Edge[] = [
   [10, 'Proposed Timberlake A', '1', '99', '89105', '-115.6200 36.5000, -115.6200 36.5010'],
   // Not covered: nearly the same name, but a kilometre off.
   [8, 'W Hardee Ave', '1', '99', '89101', '-115.1500 36.1600, -115.1500 36.1606'],
+  // Covered a kilometre off: the register leaves the street type out, the Census does, or the register leaves out whose road it is (#480).
+  [11, 'S 100 East St', '1', '99', '89101', '-115.1000 36.1000, -115.1000 36.1006'],
+  [12, 'Royal Port', '1', '99', '89101', '-115.1000 36.1000, -115.1000 36.1006'],
+  [13, 'Co Rd 13', '1', '99', '89101', '-115.1000 36.1000, -115.1000 36.1006'],
 ]
 
 /** (id, locality, postcode, street, number, lat, lon) */
@@ -99,6 +112,9 @@ const ADDRESSES: Address[] = [
   ['a3', null, null, 'CR 210', '12', 36.2050, -115.3030],
   ['a4', 'Henderson', '89015', 'Elm Street', '3', 36.0500, -115.0000],
   ['a5', 'Las Vegas', '89102', 'Hardee Avenue', '3', 36.1700, -115.1500],
+  ['a6', 'Las Vegas', null, 'South 100 East', '3', 36.1090, -115.1000],
+  ['a7', 'Las Vegas', null, 'Royal Port Drive', '3', 36.1090, -115.1000],
+  ['a8', 'Las Vegas', null, 'Road 13', '3', 36.1090, -115.1000],
 ]
 
 const lit = (v: string | null): string => (v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`)
@@ -155,7 +171,7 @@ describe('a county with streets no address names (#270)', () => {
 
   it('finds the edges of streets no address names, and leaves out the ones an address covers', () => {
     expect([...gaps.keys()].sort()).toEqual(['1', '10', '2', '3', '7', '8', '9'])
-    expect(report).toMatchObject({ vintage: '2026', edges: 10, covered: 3, gaps: 7, placed: 4 })
+    expect(report).toMatchObject({ vintage: '2026', edges: 13, covered: 6, gaps: 7, placed: 4 })
   })
 
   it('names a street by what people call it, with its road number beside it', () => {
@@ -178,8 +194,8 @@ describe('a county with streets no address names (#270)', () => {
     const fremont = docs.filter(doc => doc.d_street === 'Fremont St')
     expect(fremont).toHaveLength(1)
     expect(fremont[0]).toMatchObject({ n_addr: 0, d_locality: 'Las Vegas', postcodes: ['89101'], source: 'tiger-us' })
-    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street and Hardee Avenue, beside the four gaps.
-    expect(docs).toHaveLength(9)
+    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street, Hardee Avenue, South 100 East, Royal Port Drive and Road 13, beside the four gaps.
+    expect(docs).toHaveLength(12)
     expect(docs.filter(doc => doc.n_addr === 0).map(doc => doc.d_street).sort()).toEqual(['Boulder Rd', 'Elm St', 'Fremont St', 'W Hardee Ave'])
   })
 
@@ -193,7 +209,9 @@ describe('a county with streets no address names (#270)', () => {
     expect(streetOf.get('3')).toBe(id('Boulder Rd'))
     expect(streetOf.get('7')).toBe(id('Elm St'))
     expect(streetOf.get('4')).toBe(docs.find(doc => doc.postcodes.includes('89102') && doc.n_addr > 0 && /^5/.test(doc.d_street))!.id)
-    expect(ranges.join!.states).toEqual({ NV: { joinable: 10, joined: 6, joinRate: 0.6 } })
+    // The Census' own were left out for the register's, which take their numbers (#480).
+    expect(['6', '11', '12', '13'].map(edge => streetOf.get(edge))).toEqual(['CR 210', 'South 100 East', 'Royal Port Drive', 'Road 13'].map(id))
+    expect(ranges.join!.states).toEqual({ NV: { joinable: 13, joined: 10, joinRate: 0.7692 } })
     expect(ranges.join!.streetOnlySha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
@@ -246,7 +264,7 @@ describe('a county with streets no address names (#270)', () => {
       expect(await currentStreetGaps(again, '2026')).not.toBeNull()
       await writeAddresses(again, [...ADDRESSES, ['a6', 'Las Vegas', '89101', 'Fremont Street', '110', 36.17, -115.1395]])
       expect(await currentStreetGaps(again, '2026')).toBeNull()
-      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 5 })
+      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 8 })
       expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
     }
     finally {

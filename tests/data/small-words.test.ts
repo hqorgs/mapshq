@@ -91,9 +91,12 @@ describe('one street with and without its small words (#418)', () => {
       { name: 'rua das flores vila rosa', addresses: 9, spots },
       { name: 'rua das flores casa do mar', addresses: 1, spots: ['4100|9|1'] },
       { name: 'rua do sol casa 1', addresses: 1, spots },
+      // A villa on a street with one house of its own.
+      { name: 'travessa do poco', addresses: 1, spots },
+      { name: 'travessa poco casa do poco', addresses: 1, spots },
     ]
     expect(Object.fromEntries(joinSmallWords(names, 'PT'))).toEqual({
-      'rua flores casa azul': 'rua das flores', 'rua das flores casa azul': 'rua das flores', 'rua das flores casa 5': 'rua das flores', 'rua das flores casa 5 anexo': 'rua das flores',
+      'rua flores casa azul': 'rua das flores', 'rua das flores casa azul': 'rua das flores', 'rua das flores casa 5': 'rua das flores', 'rua das flores casa 5 anexo': 'rua das flores', 'travessa poco casa do poco': 'travessa do poco',
     })
     expect(joinSmallWords([{ name: 'calle flores', addresses: 40, spots }, { name: 'calle flores casa azul', addresses: 1, spots }], 'ES').size).toBe(0)
   })

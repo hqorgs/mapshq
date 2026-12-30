@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { bulgarianKindOnce, greekKindWrittenOut, kindOnce, kindWrittenOut } from '../../app/Data/StreetKinds'
+import { bulgarianKindOnce, greekKindWrittenOut, kindOnce, kindWrittenOut, openingOnce } from '../../app/Data/StreetKinds'
 
 describe('the kind of a street written out', () => {
   it.each([
@@ -51,6 +51,13 @@ describe('the kind of a street written out', () => {
       .toEqual(['Rua das Vinhas', 'Allée les ombrees', 'Strada 4', 'Zone d\'Activités de Bel-Air', 'Calea Borsului'])
     for (const name of ['Village Village', 'Rua da Rua', 'Travessa da Travessa', 'Place Placette', 'Rue Rue', 'Rua R. Martins de Freitas'])
       expect(kindOnce(name)).toBe(name)
+  })
+
+  it('says any opening word once that France or Portugal gives twice, also in short (#430)', () => {
+    expect(['Rua Rua das Vinhas', 'Lot Lot les Jardins de Lusigny', 'Lieu Lieu Dit la Panneterie', 'Painel Painel Ribeiro do Buraco', 'Bairro Bairro Novo', 'Rua R Doutor Luís Pinto da Fonseca', 'Avenida Av José Estevão', 'Estrada Estr Coucrel'].map(openingOnce))
+      .toEqual(['Rua das Vinhas', 'Lot les Jardins de Lusigny', 'Lieu Dit la Panneterie', 'Painel Ribeiro do Buraco', 'Bairro Novo', 'Rua Doutor Luís Pinto da Fonseca', 'Avenida José Estevão', 'Estrada Coucrel'])
+    for (const name of ['Le Le', 'Rua R', 'Rua R. Costa', 'Rua da Rua', 'Village Village', 'Avenida Avelino Dias', 'Rua Rainha Santa', 'Praça Pcim Xa'])
+      expect(openingOnce(name)).toBe(name)
   })
 
   it('says a kind once in Mexico and Italy, and in Bulgaria by its register', () => {

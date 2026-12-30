@@ -27,8 +27,11 @@ const MARSHALS = 'brune|de lattre|foch|franchet|gallieni|galliéni|gouvion|joffr
 
 /** Words inside a name. Each keeps the case of its first letter. */
 const INSIDE: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?<![\p{L}\d'’.])(s)t\.?(?=[ -]\p{L}{2})/giu, 'aint'],
-  [/(?<![\p{L}\d'’.])(s)te\.?(?=[ -]\p{L}{2})/giu, 'ainte'],
+  // Also with the dot inside: `S.te Lucie`, `S.t-jacques`, `C.dt Barat`, `N.d'de Grâce` (#375).
+  [/(?<![\p{L}\d'’.])(s)\.?t\.?(?=[ -]\p{L}{2})/giu, 'aint'],
+  [/(?<![\p{L}\d'’.])(s)\.?te\.?(?=[ -]\p{L}{2})/giu, 'ainte'],
+  [/(?<![\p{L}\d'’.-])(c)\.dt\.?(?= \p{L})/giu, 'ommandant'],
+  [/(?<![\p{L}\d'’.-])(n)\.d['’] ?(?=de \p{L})/giu, 'otre-Dame '],
   [/(?<![\p{L}\d'’.-])(p)dt\.?(?= \p{L})/giu, 'résident'],
   [/(?<![\p{L}\d'’.-])(c)dt\.?(?= \p{L})/giu, 'ommandant'],
   // In the south a gal is a rooster: Chemin du Gal Pendu, Route du Gal de Cambes. Streets of a town have generals.

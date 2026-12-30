@@ -463,9 +463,9 @@ describe('staging and joining a county (#28)', () => {
     const matches = join(root, 'matches.ndjson')
     writeFileSync(matches, `${JSON.stringify({ street: 'Main Street', street_match: 'main st' })}\n`)
     const undirected = join(root, 'undirected.ndjson')
-    writeFileSync(undirected, `${JSON.stringify({ street_match: 'main st', name: 'mainst', bare: 'main', compass: '' })}\n`)
+    writeFileSync(undirected, `${JSON.stringify({ street_match: 'main st', name: 'mainst', bare: 'main', compass: '', gives: ['any main'], asks: 'only main' })}\n`)
     const statements = joinRangesSql({ staged: stagedRangesFile(root), addresses: tier2InputFile(root, 'US'), matches, undirected, out: join(root, 'unused.parquet'), maxGapMeters: 200 }).split(/;\n/)
-    for (const table of ['by_zip', 'found', 'fitted', 'twice']) {
+    for (const table of ['by_zip', 'found', 'fitted', 'by_looser', 'twice']) {
       const at = statements.findIndex(s => s.includes(`CREATE TEMP TABLE ${table} AS`))
       expect(at).toBeGreaterThan(0)
       const plan = join(root, `plan-${table}.json`)
