@@ -519,6 +519,12 @@ const checks: Check[] = [
   [424, 'laisvės alėja 2 kowno', 'lt', /^Laisvės al(\.|ėja) 2\b.*Kaunas/],
   [424, '24 william st gaillimh', 'ie', /^(24 )?William St(reet)?\b.*(Galway|Gaillimh)/],
   // A unit before the house, a numbered street behind it, and two houses beside each other.
+  // A street called after a town is no town (#424).
+  [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
+  [424, 'prager straße dresden', 'de', /^Prager Straße, .*Dresden/],
+  [424, 'via parigi bologna', 'it', /^Via Parigi, Bologna/],
+  [424, 'lwowska kraków', 'pl', /^Lwowska, .*Kraków/],
+  [424, 'vídeňská brno', 'cz', /^Vídeňská, .*Brno/],
   [426, '1726 dolphin avenue kelowna', 'ca', /^1726 Dolphin Ave(nue)?, .*Kelowna/],
   [426, '500-1726 dolphin avenue kelowna', 'ca', /^(500-)?1726 Dolphin Ave(nue)?( 500)?, .*Kelowna/i],
   [426, '12-8465 harvard place chilliwack', 'ca', /^(12-)?8465 Harvard Pl(ace)?( 12)?, .*Chilliwack/i],
@@ -548,6 +554,25 @@ const checks: Check[] = [
   [438, 'kardynała stefana wyszyńskiego krosno', 'pl', /^(kard\.|Kardynała) Stefana Wyszyńskiego, .*Krosno/i],
   [438, 'улица генерал гурко бусманци', 'bg', /^Улица (Ген\.|Генерал) Гурко, .*Бусманци/i],
   [438, 'μεγάλου αλεξάνδρου αθήνα', 'gr', /^(Μεγ\.|Μεγάλου) Αλεξάνδρου, .*Αθήνα/],
+  [438, 'čs. armády břeclav', 'cz', /^(Čs\.|Československé) armády, .*Břeclav/],
+  [438, 'kard. stefana wyszyńskiego krosno', 'pl', /^(kard\.|Kardynała) Stefana Wyszyńskiego, .*Krosno/i],
+  [438, 'ул. ген. гурко бусманци', 'bg', /^Улица (Ген\.|Генерал) Гурко, .*Бусманци/i],
+  [438, 'mr. kesperweg ridderkerk', 'nl', /^(Mr\.|Meester) Kesperweg, .*Ridderkerk/],
+  [438, 'kr. barona iela rēzekne', 'lv', /^(Kr\.|Krišjāņa) Barona iela, .*Rēzekne/],
+  // Βας. is Βασιλέως, Βασιλίσσης or Βασιλείου: each finds its street, in full and shortened.
+  [438, 'βας. κωνσταντίνου άρτα', 'gr', /^(Βας\.|Βασιλέως) Κωνσταντίνου, .*Άρτα/],
+  [438, 'βασιλέως παύλου σπάτα', 'gr', /^(Λεωφόρος )?(Βας\.|Βασιλέως) Παύλου, .*Σπάτα/],
+  [438, 'βας. σοφίας μαρούσι', 'gr', /^(Βας\.|Βασιλίσσης) Σοφίας, .*Αμαρούσιο/],
+  [438, 'βασιλίσσης σοφίας αθήνα', 'gr', /^(Λεωφόρος )?(Βας\.|Βασιλίσσης) Σοφίας, .*Αθήνα/],
+  [438, 'βας. βουλγαροκτόνου αχαρνές', 'gr', /^(Βας\.|Βασιλείου) Βουλγαροκτόνου, .*Αχαρνές/],
+  // The Latin spelling of a street that is shown in its own script.
+  [459, 'bulevard slivnitsa sofia', 'bg', /^Булевард Сливница, .*София/],
+  [459, 'ul. georgi s. rakovski sofia', 'bg', /^Улица Георги С. Раковски, .*София/],
+  [459, 'vitosha blvd sofia', 'bg', /^Булевард Витоша, .*София/],
+  [459, 'kozloduy street sofia', 'bg', /^Улица Козлодуй, .*София/],
+  [459, 'ledras street nicosia', 'cy', /^Λήδρας, .*Λευκωσία/],
+  [459, 'gladstonos limassol', 'cy', /^Γλάδστωνος, .*Λεμεσός/],
+  [459, 'nissi avenue ayia napa', 'cy', /^Λεωφόρος Νησσί, .*Αγία Νάπα/],
   [438, 'ελευθερίου βενιζέλου βόλος', 'gr', /^(Ελ\.|Ελευθερίου) Βενιζέλου, .*Βόλος/],
   [438, 'meester kesperweg ridderkerk', 'nl', /^(Mr\.|Meester) Kesperweg, .*Ridderkerk/],
   [438, 'krišjāņa barona iela rēzekne', 'lv', /^(Kr\.|Krišjāņa) Barona iela, .*Rēzekne/],
@@ -663,10 +688,14 @@ for (const query of QUERIES) {
 if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = '', proximity = ''] of checks) {
   const query = { q, countries, types, proximity, limit: String(Math.max(5, n)) }
-  // The first read of a country's file may take too long, and its houses are then missing: such a search is asked once more.
+  // On a machine that has read little yet, the houses of a name many streets share may come too late: as in the golden set, such a search is asked up to four times.
   const answer = async (): Promise<string[]> => {
-    const got = await ask('/v1/suggest', query)
-    return got.some(text => text.includes(DEGRADED)) && !got.slice(0, n).some(text => expect.test(text)) ? ask('/v1/suggest', query) : got
+    let got = await ask('/v1/suggest', query)
+    for (let attempt = 1; attempt < 4 && got.some(text => text.includes(DEGRADED)) && !got.slice(0, n).some(text => expect.test(text)); attempt++) {
+      await Bun.sleep(attempt * 1000)
+      got = await ask('/v1/suggest', query)
+    }
+    return got
   }
   if (await record(issue, q, n, expect, answer) !== false) continue
   // What the engine was asked says whether it is the data or the search that misses.
