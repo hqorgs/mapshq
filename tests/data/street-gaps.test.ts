@@ -210,8 +210,8 @@ describe('a county with streets no address names (#270)', () => {
     expect(streetOf.get('7')).toBe(id('Elm St'))
     expect(streetOf.get('4')).toBe(docs.find(doc => doc.postcodes.includes('89102') && doc.n_addr > 0 && /^5/.test(doc.d_street))!.id)
     // The Census' own were left out for the register's, which take their numbers (#480).
-    expect(['11', '12', '13'].map(edge => streetOf.get(edge))).toEqual(['South 100 East', 'Royal Port Drive', 'Road 13'].map(id))
-    expect(ranges.join!.states).toEqual({ NV: { joinable: 13, joined: 9, joinRate: 0.6923 } })
+    expect(['6', '11', '12', '13'].map(edge => streetOf.get(edge))).toEqual(['CR 210', 'South 100 East', 'Royal Port Drive', 'Road 13'].map(id))
+    expect(ranges.join!.states).toEqual({ NV: { joinable: 13, joined: 10, joinRate: 0.7692 } })
     expect(ranges.join!.streetOnlySha256).toMatch(/^[0-9a-f]{64}$/)
   })
 

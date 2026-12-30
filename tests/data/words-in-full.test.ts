@@ -115,6 +115,12 @@ describe('words a register shortens, written in full (#472)', () => {
     expect(frenchStreet('Chemin LT 12')).toBe('Chemin LT 12')
   })
 
+  it('writes out an Italian word with a dot inside and a Romanian street\'s kind (#375)', () => {
+    expect(['Viale D.co Morea', 'Viale Madonna D.le Grazie'].map(name => wordsInFull(name, 'IT'))).toEqual(['Viale Domenico Morea', 'Viale Madonna delle Grazie'])
+    expect(wordsInFull('S.da Principală', 'RO')).toBe('Strada Principală')
+    expect(wordsInFull('Strada Dr. Lister', 'RO')).toBe('Strada Dr. Lister')
+  })
+
   it('changes nothing elsewhere', () => {
     for (const [name, country] of [['ks. Ignacego Skorupki', 'PL'], ['Ulica sv. Duha', 'HR'], ['Dr. Tricotstraat', 'BE']] as const)
       expect(wordsInFull(name, country)).toBe(name)
