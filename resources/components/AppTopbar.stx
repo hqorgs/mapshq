@@ -74,7 +74,7 @@ useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
 <header class="flex sticky top-0 z-30 gap-2 items-center px-4 sm:px-6 h-16 bg-page border-b border-line">
   <button
     type="button"
-    class="inline-flex lg:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    class="inline-flex lg:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     aria-label="Open navigation"
     aria-controls="app-navigation"
     :aria-expanded="navOpen() ? 'true' : 'false'"
@@ -89,7 +89,7 @@ useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
 
   <button
     type="button"
-    class="flex flex-1 gap-2 items-center px-3 h-9 max-w-md text-fg-soft text-left text-sm bg-field hover:bg-field-hover hover:text-fg border border-line hover:border-line-hover rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    class="flex flex-1 gap-2 items-center px-3 h-9 max-w-md text-fg-soft text-left text-sm bg-field hover:bg-field-hover hover:text-fg border border-line hover:border-line-hover rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     aria-haspopup="dialog"
     @click="openPalette()"
   >
@@ -105,7 +105,7 @@ useHotkey(['meta+k', 'ctrl+k'], (event: KeyboardEvent) => {
     <ThemeToggle variant="button" />
 
     <Dropdown className="relative">
-      <DropdownButton className="inline-flex gap-2 items-center p-1 hover:bg-surface-hover rounded-pill transition-all duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+      <DropdownButton className="inline-flex gap-2 items-center p-1 hover:bg-surface-hover rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <span class="inline-flex items-center justify-center size-8 font-semibold text-accent-soft-ink text-xs bg-accent-soft rounded-pill" aria-hidden="true">{{ initials }}</span>
         <span class="sr-only">Open user menu</span>
       </DropdownButton>

@@ -101,20 +101,20 @@ const menuOpen = state(false)
             data-lang="{{ language.code }}"
             lang="{{ language.code }}"
             @if(language.current)aria-current="true"@endif
-            class="px-2 py-2 font-medium text-xs uppercase rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none hover:bg-surface-hover hover:text-fg active:scale-[0.985] {{ language.current ? 'text-fg' : 'text-fg-muted' }}"
+            class="px-2 py-2 font-medium text-xs uppercase rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none hover:bg-surface-hover hover:text-fg active:scale-[0.985] {{ language.current ? 'text-fg' : 'text-fg-muted' }}"
           >{{ language.code }}<span class="sr-only"> {{ language.name }}</span></button>
         @endforeach
       </div>
       <ThemeToggle variant="button" :label="tr.t('theme.label')" :themeLabel="tr.t('theme.current')" :lightLabel="tr.t('theme.light')" :darkLabel="tr.t('theme.dark')" :systemLabel="tr.t('theme.system')" />
       @if(signedIn)
-      <a href="/dashboard" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-all duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('header.dashboard') }}</a>
+      <a href="/dashboard" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-ui duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('header.dashboard') }}</a>
       @else
       <a href="/login" class="hidden sm:inline-flex px-3 py-2 font-medium text-fg-muted text-sm whitespace-nowrap hover:text-fg hover:bg-surface-hover rounded-control transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('header.sign_in') }}</a>
-      <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-all duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
+      <a href="/register" class="hidden sm:inline-flex px-3 py-2 font-medium text-accent-ink text-sm whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-ui duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
       @endif
       <button
         type="button"
-        class="inline-flex xl:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none"
+        class="inline-flex xl:hidden items-center justify-center size-9 text-fg-muted hover:text-fg hover:bg-surface-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none"
         aria-label="{{ tr.t('header.open_menu') }}"
         aria-controls="site-menu"
         :aria-expanded="menuOpen() ? 'true' : 'false'"
@@ -133,10 +133,10 @@ const menuOpen = state(false)
       @endforeach
       <hr class="my-3 border-line">
       @if(signedIn)
-      <a href="/dashboard" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('header.dashboard') }}</a>
+      <a href="/dashboard" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('header.dashboard') }}</a>
       @else
       <a href="/login" class="px-3 py-2 font-medium text-base text-fg hover:bg-surface-hover rounded-control transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('header.sign_in') }}</a>
-      <a href="/register" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
+      <a href="/register" class="px-3 py-2 font-medium text-accent-ink text-base text-center bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
       @endif
     </nav>
   </Drawer>

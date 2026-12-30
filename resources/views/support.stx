@@ -31,7 +31,7 @@ const statusUrl = config.mapshq.statusUrl
 
   <section class="mb-8 p-6 bg-panel border border-line rounded-panel">
     <h2 class="mb-3 font-semibold text-fg text-xl">{{ tr.t('support_page.contact_title') }}</h2>
-    <a href="{{ contact.href }}" @if(contact.external)target="_blank" rel="noopener"@endif class="inline-flex gap-2 items-center px-4 py-2 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-all duration-150 ease-in-out motion-reduce:transition-none" data-support="contact">
+    <a href="{{ contact.href }}" @if(contact.external)target="_blank" rel="noopener"@endif class="inline-flex gap-2 items-center px-4 py-2 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-ui duration-150 ease-in-out motion-reduce:transition-none" data-support="contact">
       <span class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></span>
       {{ tr.t('support_page.contact_button') }}
     </a>

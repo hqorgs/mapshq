@@ -116,7 +116,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <form data-action="/api/admin/builds/{{ build.id }}/resume" data-confirm="{{ resumeConfirm }}" class="flex gap-2" data-admin="resume-form">
             <label class="sr-only" for="resume-reason">Reason</label>
             <input id="resume-reason" name="reason" required minlength="3" maxlength="500" placeholder="Reason, e.g. the LU licence rule landed" class="flex-1 px-2 py-1.5 text-sm bg-surface border border-line rounded-control" />
-            <button type="submit" class="px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Resume</button>
+            <button type="submit" class="px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Resume</button>
           </form>
         @endif
       @endif
@@ -124,7 +124,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         <form data-action="/api/admin/builds/{{ build.id }}/cancel" data-confirm="{{ cancelConfirm }}" class="flex gap-2" data-admin="cancel-form">
           <label class="sr-only" for="cancel-reason">Reason</label>
           <input id="cancel-reason" name="reason" required minlength="3" maxlength="500" placeholder="Reason" class="flex-1 px-2 py-1.5 text-sm bg-surface border border-line rounded-control" />
-          <button type="submit" class="px-3 py-1.5 text-red-700 text-sm dark:text-red-400 border border-red-500/30 rounded-control bg-surface hover:bg-danger-soft hover:border-red-500/60 hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Cancel build</button>
+          <button type="submit" class="px-3 py-1.5 text-red-700 text-sm dark:text-red-400 border border-red-500/30 rounded-control bg-surface hover:bg-danger-soft hover:border-red-500/60 hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Cancel build</button>
         </form>
       @endif
       <p class="text-fg-muted text-sm" role="status" aria-live="polite">{{ status() }}</p>

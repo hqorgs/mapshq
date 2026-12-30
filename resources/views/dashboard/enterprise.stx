@@ -210,7 +210,7 @@ onMount(() => {
         </select>
       </div>
       <div class="flex items-end">
-        <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none" :disabled="saving()" @click="saveSpendCap()">Save spend cap</button>
+        <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none" :disabled="saving()" @click="saveSpendCap()">Save spend cap</button>
       </div>
     </div>
   </section>
@@ -226,7 +226,7 @@ onMount(() => {
         </select>
         <input class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" aria-label="Issuer URL" placeholder="Issuer URL" :value="ssoIssuer()" @input="ssoIssuer.set($event.target.value)" />
         <input class="px-3 py-2 text-fg text-sm bg-field border border-line rounded-control" aria-label="Verified domain" placeholder="Verified domain (acme.com)" :value="ssoDomain()" @input="ssoDomain.set($event.target.value)" />
-        <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none" :disabled="saving()" @click="createSso()">Add SSO provider</button>
+        <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none" :disabled="saving()" @click="createSso()">Add SSO provider</button>
       </div>
       <div :if="ssoConnections().length" class="space-y-2">
         <div :for="conn in ssoConnections()" :key="conn.id" class="flex flex-wrap gap-3 items-center justify-between p-3 bg-field border border-line rounded-control">
@@ -234,7 +234,7 @@ onMount(() => {
             <p class="font-mono text-fg text-xs">{{ conn.id }} · {{ conn.protocol.toUpperCase() }} · {{ conn.issuer }}</p>
             <p class="mt-0.5 text-fg-muted text-xs">SP metadata: <a :href="conn.metadata_url" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ conn.metadata_url }}</a></p>
           </div>
-          <button type="button" class="px-3 py-1 text-danger text-xs bg-surface border border-line rounded-control hover:bg-danger-soft hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:opacity-60 disabled:pointer-events-none" :disabled="saving()" @click="deleteSso(conn.id)">Delete</button>
+          <button type="button" class="px-3 py-1 text-danger text-xs bg-surface border border-line rounded-control hover:bg-danger-soft hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:opacity-60 disabled:pointer-events-none" :disabled="saving()" @click="deleteSso(conn.id)">Delete</button>
         </div>
       </div>
     </div>

@@ -67,8 +67,8 @@ const requestHtml = (() => {
         <p class="mt-6 font-medium text-fg text-xl sm:text-2xl feature-balance">{{ feature.tagline }}</p>
         <p class="mt-4 max-w-xl text-fg-muted text-lg">{{ feature.body }}</p>
         <div class="flex flex-wrap gap-3 mt-8">
-          <a href="/register" class="inline-flex items-center px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-all duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
-          <a href="{{ feature.docs }}" class="group inline-flex gap-2 items-center px-5 py-3 font-medium text-base text-fg whitespace-nowrap bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-all duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('feature_pages.docs') }}<span class="size-4 transition-transform duration-150 ease-in-out motion-reduce:transition-none group-hover:translate-x-0.5 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+          <a href="/register" class="inline-flex items-center px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-ui duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
+          <a href="{{ feature.docs }}" class="group inline-flex gap-2 items-center px-5 py-3 font-medium text-base text-fg whitespace-nowrap bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-ui duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('feature_pages.docs') }}<span class="size-4 transition-transform duration-150 ease-in-out motion-reduce:transition-none group-hover:translate-x-0.5 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
         </div>
       </div>
 
@@ -103,11 +103,11 @@ const requestHtml = (() => {
       <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-6">
         @foreach(related as item)
           <li class="flex">
-            <a href="/features/{{ item.slug }}" class="flex flex-1 flex-col p-5 bg-panel border border-line rounded-panel hover:border-accent transition-all duration-150 ease-in-out motion-reduce:transition-none feature-card group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <a href="/features/{{ item.slug }}" class="flex flex-1 flex-col p-5 bg-panel border border-line rounded-panel hover:border-accent transition-ui duration-150 ease-in-out motion-reduce:transition-none feature-card group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               <span class="flex gap-3 items-center">
                 <span class="grid place-items-center shrink-0 size-9 text-accent bg-accent-soft rounded-control" aria-hidden="true"><span class="size-5 {{ item.icon }}"></span></span>
                 <span class="font-semibold text-fg">{{ item.name }}</span>
-                <span class="shrink-0 ml-auto size-4 text-fg-subtle group-hover:text-accent group-hover:translate-x-0.5 transition-all duration-150 ease-in-out motion-reduce:transition-none i-hugeicons-arrow-right-02" aria-hidden="true"></span>
+                <span class="shrink-0 ml-auto size-4 text-fg-subtle group-hover:text-accent group-hover:translate-x-0.5 transition-ui duration-150 ease-in-out motion-reduce:transition-none i-hugeicons-arrow-right-02" aria-hidden="true"></span>
               </span>
               <span class="mt-3 text-fg-muted text-sm">{{ item.tagline }}</span>
             </a>
@@ -124,7 +124,7 @@ const requestHtml = (() => {
         <h2 id="feature-cta" class="font-semibold text-2xl text-fg tracking-tight sm:text-3xl">{{ tr.t('home.cta.title') }}</h2>
         <p class="mt-3 max-w-xl text-fg-muted text-lg">{{ ctaBody }}</p>
       </div>
-      <a href="/register" class="inline-flex items-center self-start shrink-0 md:self-auto px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-all duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
+      <a href="/register" class="inline-flex items-center self-start shrink-0 md:self-auto px-5 py-3 font-medium text-accent-ink text-base whitespace-nowrap bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-ui duration-150 ease-in-out motion-reduce:transition-none">{{ tr.t('common.get_key') }}</a>
     </div>
   </section>
 </article>

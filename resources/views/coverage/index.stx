@@ -105,7 +105,7 @@ function escape(text: string): string {
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
   <PageHeader :eyebrow="tr.t('coverage.title')" :title="tr.t('coverage.heading')" :description="tr.t('coverage.intro')">
-    <a href="/api/coverage.json" class="inline-flex items-center px-3 py-1.5 text-fg text-sm bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">JSON</a>
+    <a href="/api/coverage.json" class="inline-flex items-center px-3 py-1.5 text-fg text-sm bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">JSON</a>
   </PageHeader>
 
   <dl class="grid gap-4 grid-cols-2 sm:grid-cols-4 py-6" data-coverage="summary">
@@ -159,10 +159,10 @@ function escape(text: string): string {
   <Section id="countries" :title="tr.t('coverage.table.title')" :description="tr.t('coverage.table.description')">
     <div class="flex flex-wrap gap-3 items-center justify-between mb-4" data-coverage="filters">
       <div class="flex flex-wrap gap-1.5">
-        <button type="button" data-filter="all" aria-pressed="true" class="px-3 py-1 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 active:scale-[0.985] rounded-pill transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.all') }} ({{ rows.length }})</button>
-        <button type="button" data-filter="covered" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.covered') }} ({{ coveredCount }})</button>
-        <button type="button" data-filter="rooftop" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.rooftop') }} ({{ rooftopCount }})</button>
-        <button type="button" data-filter="place" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.place') }} ({{ placeCount }})</button>
+        <button type="button" data-filter="all" aria-pressed="true" class="px-3 py-1 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 active:scale-[0.985] rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.all') }} ({{ rows.length }})</button>
+        <button type="button" data-filter="covered" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.covered') }} ({{ coveredCount }})</button>
+        <button type="button" data-filter="rooftop" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.rooftop') }} ({{ rooftopCount }})</button>
+        <button type="button" data-filter="place" aria-pressed="false" class="px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ tr.t('coverage.filters.place') }} ({{ placeCount }})</button>
       </div>
       <input
         type="search"
@@ -286,8 +286,8 @@ if (table && body) {
         const active = other === btn
         other.setAttribute('aria-pressed', active ? 'true' : 'false')
         other.className = active
-          ? 'px-3 py-1 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 active:scale-[0.985] rounded-pill transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
-          : 'px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+          ? 'px-3 py-1 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 active:scale-[0.985] rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+          : 'px-3 py-1 font-medium text-fg-muted hover:text-fg hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] text-xs bg-surface border border-line rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
       }
       applyFilter()
     })

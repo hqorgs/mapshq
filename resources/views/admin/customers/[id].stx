@@ -192,7 +192,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         <label class="flex-1 text-sm">Until<input name="expires_at" type="date" max="{{ grantMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       </div>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Grant</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Grant</button>
     </form>
 
     @if(account.billing.subscription && account.billing.subscription.status === 'trialing')
@@ -200,7 +200,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       <h3 class="font-medium text-fg">Extend the trial</h3>
       <label class="text-sm">New trial end<input name="until" type="date" max="{{ trialMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Extend</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Extend</button>
     </form>
     @endif
 
@@ -208,14 +208,14 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
     <form data-action="/api/admin/customers/{{ account.team.id }}/unsuspend" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="unsuspend-form">
       <h3 class="font-medium text-fg">Restore API access</h3>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Restore</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Restore</button>
     </form>
     @else
     <form data-action="/api/admin/customers/{{ account.team.id }}/suspend" class="flex flex-col gap-2 p-4 border border-red-500/30 rounded-panel" data-admin="suspend-form">
       <h3 class="font-medium text-fg">Suspend API access</h3>
       <label class="text-sm">Reason, for staff<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Message API callers see (optional)<input name="public_reason" maxlength="255" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-danger-ink text-sm bg-danger-solid hover:bg-danger-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2">Suspend</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-danger-ink text-sm bg-danger-solid hover:bg-danger-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2">Suspend</button>
     </form>
     @endif
   </div>
@@ -235,13 +235,13 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <input id="flag-until-{{ flag.name }}" name="expires_at" type="date" max="{{ flagMax }}" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
           <label class="sr-only" for="flag-reason-{{ flag.name }}">Reason</label>
           <input id="flag-reason-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Set</button>
+          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Set</button>
         </form>
         @if(flag.source === 'decision')
         <form data-action="/api/admin/flags/{{ flag.name }}/teams/{{ account.team.id }}/reset" class="flex gap-2">
           <label class="sr-only" for="flag-reset-{{ flag.name }}">Reason</label>
           <input id="flag-reset-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Reset</button>
+          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Reset</button>
         </form>
         @endif
       </li>
@@ -261,7 +261,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <form data-action="/api/admin/customers/{{ account.team.id }}/grants/{{ grant.id }}/revoke" class="flex gap-2 ml-auto">
             <label class="sr-only" for="grant-reason-{{ grant.id }}">Reason</label>
             <input id="grant-reason-{{ grant.id }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">End now</button>
+            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">End now</button>
           </form>
         @else<span class="text-fg-muted text-sm">expired</span>@endif
       </li>
@@ -291,7 +291,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
               <form data-action="/api/admin/customers/{{ account.team.id }}/keys/{{ k.id }}/revoke" class="flex gap-2 ml-auto">
                 <label class="sr-only" for="key-reason-{{ k.id }}">Reason</label>
                 <input id="key-reason-{{ k.id }}" name="reason" required minlength="3" placeholder="Customer's request: ticket, reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-                <button type="submit" class="px-2 py-1 text-red-700 text-sm dark:text-red-400 border border-red-500/30 rounded-control bg-surface hover:bg-danger-soft hover:border-red-500/60 hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Revoke</button>
+                <button type="submit" class="px-2 py-1 text-red-700 text-sm dark:text-red-400 border border-red-500/30 rounded-control bg-surface hover:bg-danger-soft hover:border-red-500/60 hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Revoke</button>
               </form>
             @endif
           </li>

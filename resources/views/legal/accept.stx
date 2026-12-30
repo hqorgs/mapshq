@@ -92,7 +92,7 @@ async function accept(event: Event): Promise<void> {
       <input type="checkbox" name="agree" required :checked="agreed()" @change="onAgree($event)" class="mt-0.5 size-4">
       <span>{{ tr.t('legal_accept.agree_label') }}</span>
     </label>
-    <button type="submit" :disabled="busy()" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none">{{ busy() ? copy.submitBusy : copy.submitIdle }}</button>
+    <button type="submit" :disabled="busy()" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none">{{ busy() ? copy.submitBusy : copy.submitIdle }}</button>
   </form>
 </div>
 @endsection

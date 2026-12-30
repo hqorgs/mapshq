@@ -514,7 +514,7 @@ const demoMessages = JSON.stringify(Object.fromEntries([
 
       <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mt-10">
         @foreach(productFamilies as family)
-          <article class="flex flex-col p-6 bg-panel border border-line rounded-panel hover:border-accent hover:shadow-sm transition-all duration-150 ease-in-out motion-reduce:transition-none" aria-labelledby="family-{{ family.id }}">
+          <article class="flex flex-col p-6 bg-panel border border-line rounded-panel hover:border-accent hover:shadow-sm transition-ui duration-150 ease-in-out motion-reduce:transition-none" aria-labelledby="family-{{ family.id }}">
             <span class="grid place-items-center size-10 text-accent-ink bg-accent-solid rounded-control" aria-hidden="true"><span class="size-5 {{ family.icon }}"></span></span>
             <h3 id="family-{{ family.id }}" class="mt-4 font-semibold text-fg text-lg">{{ family.title }}</h3>
             <p class="mt-2 text-fg-muted text-sm">{{ family.body }}</p>
@@ -522,7 +522,7 @@ const demoMessages = JSON.stringify(Object.fromEntries([
               @foreach(family.items as item)
                 <li>
                   <a href="{{ item.href }}" class="flex flex-col px-2 py-1.5 hover:bg-surface-hover rounded-control transition-colors duration-150 ease-in-out motion-reduce:transition-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                    <span class="flex gap-2 items-center justify-between font-medium text-fg text-sm">{{ item.name }}<span class="shrink-0 size-4 text-fg-subtle opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-150 ease-in-out motion-reduce:transition-none i-hugeicons-arrow-right-02" aria-hidden="true"></span></span>
+                    <span class="flex gap-2 items-center justify-between font-medium text-fg text-sm">{{ item.name }}<span class="shrink-0 size-4 text-fg-subtle opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-ui duration-150 ease-in-out motion-reduce:transition-none i-hugeicons-arrow-right-02" aria-hidden="true"></span></span>
                     <span class="mt-0.5 font-mono text-fg-soft text-xs truncate">{{ item.request }}</span>
                   </a>
                 </li>
