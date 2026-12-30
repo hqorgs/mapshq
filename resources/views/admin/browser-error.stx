@@ -43,8 +43,8 @@ function rejectPromise(marker: string): void {
 <p class="text-fg text-sm">Search BugHQ for <code class="font-mono" data-admin="marker">{{ marker }}</code>. Each event should arrive within a minute, with a readable stack trace@if(release) and release <code class="font-mono">{{ release }}</code>@endif.</p>
 
 <div class="flex flex-wrap gap-2 mt-4">
-  <button type="button" @click="throwError('{{ marker }}')" class="px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control" data-admin="throw">Throw an error</button>
-  <button type="button" @click="rejectPromise('{{ marker }}')" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-line rounded-control" data-admin="reject">Reject a promise</button>
+  <button type="button" @click="throwError('{{ marker }}')" class="px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-admin="throw">Throw an error</button>
+  <button type="button" @click="rejectPromise('{{ marker }}')" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-line rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-admin="reject">Reject a promise</button>
 </div>
 <p class="mt-3 text-fg-muted text-sm" role="status" aria-live="polite" data-admin="sent">{{ sent() }}</p>
 @endsection

@@ -87,13 +87,13 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       @endif
     @endforeach
     @if(logHqUrl)
-      <p class="text-sm"><a href="{{ logHqUrl }}" target="_blank" rel="noopener" class="text-link underline underline-offset-4 hover:text-link-hover" data-admin="loghq-link">Inspect build and serving logs in LogHQ</a></p>
+      <p class="text-sm"><a href="{{ logHqUrl }}" target="_blank" rel="noopener" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" data-admin="loghq-link">Inspect build and serving logs in LogHQ</a></p>
     @endif
     @if(pointer?.previous)
       <form data-action="/api/admin/release/rollback" data-confirm="Roll back live release {{ live.release }} to {{ pointer.previous.release }}?" class="flex flex-col gap-2 pt-3 border-line border-t" data-admin="rollback-form">
         <p class="text-fg-muted text-xs">Previous release available for rollback: <span class="font-mono">{{ pointer.previous.release }}</span></p>
         <label class="text-sm">Rollback reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-        <button type="submit" class="self-start px-3 py-1.5 font-medium text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Roll back to {{ pointer.previous.release }}</button>
+        <button type="submit" class="self-start px-3 py-1.5 font-medium text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Roll back to {{ pointer.previous.release }}</button>
       </form>
     @endif
   </div>
@@ -101,14 +101,14 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
 
 <Section id="start" title="Start a build" width="prose">
   @if(estimate.busy)
-    <p class="text-fg" data-admin="builder-busy">Build <a href="/admin/builds/{{ estimate.busy.id }}" class="font-mono underline">{{ estimate.busy.release }}</a> is {{ estimate.busy.status }}. One build runs at a time; start the next when it is done, or cancel it.</p>
+    <p class="text-fg" data-admin="builder-busy">Build <a href="/admin/builds/{{ estimate.busy.id }}" class="font-mono underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ estimate.busy.release }}</a> is {{ estimate.busy.status }}. One build runs at a time; start the next when it is done, or cancel it.</p>
   @else
     <form data-action="/api/admin/builds" data-confirm="Start this build? It runs every step for each country on the builder. {{ costText }}" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="start-form">
       <label class="text-sm">Release (the Overture release it is built from)<input name="release" required pattern="\d{4}-\d{2}-\d{2}\.\d+" placeholder="2026-12-16.0" class="block mt-1 px-2 py-1.5 w-full font-mono bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Countries (optional; every launch country with a source when empty)<input name="countries" placeholder="FR,LU" class="block mt-1 px-2 py-1.5 w-full font-mono bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <p class="text-fg-muted text-sm" data-admin="estimate">{{ costText }}</p>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Start build</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Start build</button>
       <p class="text-fg-muted text-sm" role="status" aria-live="polite">{{ status() }}</p>
     </form>
   @endif

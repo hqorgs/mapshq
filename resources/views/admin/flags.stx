@@ -75,7 +75,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
             <form data-action="/api/admin/flags/{{ flag.name }}/rollout/clear" class="flex gap-2">
               <label class="sr-only" for="clear-reason-{{ flag.name }}">Reason</label>
               <input id="clear-reason-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="flex-1 px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-              <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Stop</button>
+              <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Stop</button>
             </form>
           @else
             <p class="text-fg-muted text-sm">None running; accounts without a decision get the flag's default.</p>
@@ -86,7 +86,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
               <label class="flex-1 text-sm">Until (optional)<input name="expires_at" type="date" max="{{ flagMax }}" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
             </div>
             <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-            <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Set rollout</button>
+            <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Set rollout</button>
           </form>
         @endif
       </div>
@@ -99,7 +99,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <label class="flex-1 text-sm">Until (optional)<input name="expires_at" type="date" max="{{ flagMax }}" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
         </div>
         <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-        <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Set</button>
+        <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Set</button>
       </form>
     </div>
 
@@ -108,14 +108,14 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
     <ul class="mt-1 divide-line divide-y" data-admin="decisions">
       @foreach(flag.decisions as d)
         <li class="flex flex-wrap gap-3 items-center py-2 text-sm" data-scope="{{ d.scopeKey }}" data-value="{{ flagText(d.value) }}">
-          @if(d.team)<a href="/admin/customers/{{ d.team.id }}#flags" class="text-fg underline-offset-4 hover:underline">{{ d.team.name }}</a> <span class="text-fg-muted">#{{ d.team.id }}</span>@else<span class="font-mono text-fg">{{ d.scopeKey }}</span>@endif
+          @if(d.team)<a href="/admin/customers/{{ d.team.id }}#flags" class="text-fg underline-offset-4 underline decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ d.team.name }}</a> <span class="text-fg-muted">#{{ d.team.id }}</span>@else<span class="font-mono text-fg">{{ d.scopeKey }}</span>@endif
           <span class="text-fg">{{ flagText(d.value) }}</span>
           <span class="text-fg-muted">{{ d.expiresAt ? `until ${when(d.expiresAt)}` : 'until reset' }}</span>
           @if(d.team)
           <form data-action="/api/admin/flags/{{ flag.name }}/teams/{{ d.team.id }}/reset" class="flex gap-2 ml-auto">
             <label class="sr-only" for="reset-{{ flag.name }}-{{ d.team.id }}">Reason</label>
             <input id="reset-{{ flag.name }}-{{ d.team.id }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Reset</button>
+            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Reset</button>
           </form>
           @endif
         </li>
@@ -132,7 +132,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       <li class="flex flex-wrap gap-3 py-2 text-sm" data-key="{{ k.id }}">
         <span class="text-fg">{{ k.name }}</span>
         <span class="font-mono text-fg-muted text-xs">{{ k.hint }}</span>
-        <span class="text-fg-muted">{{ k.kind }} · {{ k.project.name }} · <a href="/admin/customers/{{ k.team.id }}#projects" class="underline-offset-4 hover:underline">{{ k.team.name }}</a> · last used {{ when(k.lastUsedAt) }}</span>
+        <span class="text-fg-muted">{{ k.kind }} · {{ k.project.name }} · <a href="/admin/customers/{{ k.team.id }}#projects" class="underline-offset-4 underline decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ k.team.name }}</a> · last used {{ when(k.lastUsedAt) }}</span>
       </li>
     @endforeach
   </ul>

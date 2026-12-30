@@ -16,8 +16,8 @@ const threshold = `${(config.mapshq.coverage.regressionDrop * 100).toFixed(0)}%`
 @section('content')
 <PageHeader eyebrow="Operations" title="Coverage changes" description="Per country, the latest build with coverage against the published build before it. A drop in address points beyond {{ threshold }}, or a lower level, is flagged." />
 <p class="py-4 text-fg-muted text-sm" data-admin="compared">
-  @if(overview.build)Build <a href="/admin/builds/{{ overview.build.id }}" class="font-mono underline">{{ overview.build.release }}</a> ({{ overview.build.status }})@if(overview.comparedWith) against <a href="/admin/builds/{{ overview.comparedWith.id }}" class="font-mono underline">{{ overview.comparedWith.release }}</a>@else, with no earlier published build@endif.@else No build has recorded coverage yet.@endif
-  The public view is <a href="/coverage" class="underline">/coverage</a>.
+  @if(overview.build)Build <a href="/admin/builds/{{ overview.build.id }}" class="font-mono underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ overview.build.release }}</a> ({{ overview.build.status }})@if(overview.comparedWith) against <a href="/admin/builds/{{ overview.comparedWith.id }}" class="font-mono underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ overview.comparedWith.release }}</a>@else, with no earlier published build@endif.@else No build has recorded coverage yet.@endif
+  The public view is <a href="/coverage" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">/coverage</a>.
 </p>
 <CoverageChangeTable :rows="rows" />
 @endsection

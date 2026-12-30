@@ -62,7 +62,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         <div class="flex flex-wrap gap-3 items-baseline">
           <span class="font-medium text-fg">{{ k.name }}</span>
           <span class="font-mono text-fg-muted text-xs">{{ k.hint }}</span>
-          <span class="text-fg-muted">{{ k.kind }}@if(k.project) · {{ k.project.name }}@endif@if(k.team) · <a href="/admin/customers/{{ k.team.id }}#abuse" class="underline-offset-4 hover:underline">{{ k.team.name }}</a>@endif · suspended {{ when(k.suspendedAt) }}</span>
+          <span class="text-fg-muted">{{ k.kind }}@if(k.project) · {{ k.project.name }}@endif@if(k.team) · <a href="/admin/customers/{{ k.team.id }}#abuse" class="underline-offset-4 underline decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ k.team.name }}</a>@endif · suspended {{ when(k.suspendedAt) }}</span>
         </div>
         @if(k.latest)
           <p class="text-fg-muted">Window from {{ when(k.latest.windowStart) }}: {{ count(k.latest.requests) }} requests, score {{ score(k.latest.score) }}@if(k.latest.reasons.length): {{ k.latest.reasons.join('; ') }}@endif.</p>
@@ -72,7 +72,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         <form data-action="/api/admin/abuse/keys/{{ k.id }}/reinstate" class="flex gap-2">
           <label class="sr-only" for="reinstate-{{ k.id }}">Reason</label>
           <input id="reinstate-{{ k.id }}" name="reason" required minlength="3" maxlength="500" placeholder="Reason, e.g. what the customer told us" class="flex-1 px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-          <button type="submit" class="px-3 py-1 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Reinstate</button>
+          <button type="submit" class="px-3 py-1 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reinstate</button>
         </form>
       </li>
     @endforeach
@@ -88,7 +88,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <span class="font-medium text-fg">{{ w.action }}</span>
           <span class="text-fg-muted">{{ when(w.windowStart) }} · {{ count(w.requests) }} requests · score {{ score(w.score) }}</span>
           @if(w.key)
-            <span class="text-fg-muted">{{ w.key.name }} <span class="font-mono text-xs">{{ w.key.hint }}</span>@if(w.key.team) · <a href="/admin/customers/{{ w.key.team.id }}#abuse" class="underline-offset-4 hover:underline">{{ w.key.team.name }}</a>@endif</span>
+            <span class="text-fg-muted">{{ w.key.name }} <span class="font-mono text-xs">{{ w.key.hint }}</span>@if(w.key.team) · <a href="/admin/customers/{{ w.key.team.id }}#abuse" class="underline-offset-4 underline decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ w.key.team.name }}</a>@endif</span>
             @if(w.key.revoked)<span class="text-fg-muted">revoked</span>@elseif(w.key.suspended)<span class="text-fg">suspended now</span>@elseif(w.key.throttled)<span class="text-fg">throttled now</span>@endif
           @else
             <span class="text-fg-muted">key no longer exists</span>
@@ -99,7 +99,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <form data-action="/api/admin/abuse/keys/{{ w.key.id }}/unthrottle" class="flex gap-2">
             <label class="sr-only" for="unthrottle-{{ w.id }}">Reason</label>
             <input id="unthrottle-{{ w.id }}" name="reason" required minlength="3" maxlength="500" placeholder="Reason" class="flex-1 px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Lift throttle</button>
+            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Lift throttle</button>
           </form>
         @endif
       </li>

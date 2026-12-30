@@ -24,7 +24,7 @@ const attention = await accountsNeedingAttention()
 <form method="get" action="/admin/customers" class="flex flex-wrap gap-3 py-6" role="search">
   <label for="customer-search" class="sr-only">Search customers</label>
   <input id="customer-search" name="q" type="search" value="{{ q }}" placeholder="acme, dana@acme.com, mapshq_sk_AbCd, a project or request id" autocomplete="off" class="flex-1 px-3 py-2 min-w-64 text-fg bg-surface border border-line rounded-control" />
-  <button type="submit" class="px-4 py-2 font-medium text-accent-ink bg-accent-solid hover:bg-accent-solid-hover rounded-control">Search</button>
+  <button type="submit" class="px-4 py-2 font-medium text-accent-ink bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Search</button>
 </form>
 
 @if(q)
@@ -35,7 +35,7 @@ const attention = await accountsNeedingAttention()
   <ul class="divide-line divide-y" data-admin="results">
     @foreach(hits as hit)
       <li class="flex flex-wrap gap-3 items-baseline py-3" data-team="{{ hit.teamId }}">
-        <a href="/admin/customers/{{ hit.teamId }}" class="font-medium text-fg underline-offset-4 hover:underline">{{ hit.name }}</a>
+        <a href="/admin/customers/{{ hit.teamId }}" class="font-medium text-fg underline-offset-4 underline decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ hit.name }}</a>
         <span class="px-2 py-0.5 text-fg-muted text-xs bg-gray-500/10 rounded-full">{{ hit.matchedLabel }}</span>
         <span class="text-fg-muted text-sm">{{ hit.detail }}</span>
       </li>
@@ -52,7 +52,7 @@ const attention = await accountsNeedingAttention()
       @if(attention.overQuota.length === 0)<p class="mt-2 text-fg-muted text-sm">None.</p>@endif
       <ul class="mt-2 space-y-1 text-sm">
         @foreach(attention.overQuota as row)
-          <li><a href="/admin/customers/{{ row.teamId }}" class="underline">{{ row.name }}</a> <span class="text-fg-muted">{{ count(row.used) }} of {{ count(row.limit) }} {{ row.meter }}</span></li>
+          <li><a href="/admin/customers/{{ row.teamId }}" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ row.name }}</a> <span class="text-fg-muted">{{ count(row.used) }} of {{ count(row.limit) }} {{ row.meter }}</span></li>
         @endforeach
       </ul>
     </div>
@@ -61,7 +61,7 @@ const attention = await accountsNeedingAttention()
       @if(attention.failedPayment.length === 0)<p class="mt-2 text-fg-muted text-sm">None.</p>@endif
       <ul class="mt-2 space-y-1 text-sm">
         @foreach(attention.failedPayment as row)
-          <li><a href="/admin/customers/{{ row.teamId }}" class="underline">{{ row.name }}</a> <span class="text-fg-muted">{{ row.status }}</span></li>
+          <li><a href="/admin/customers/{{ row.teamId }}" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ row.name }}</a> <span class="text-fg-muted">{{ row.status }}</span></li>
         @endforeach
       </ul>
     </div>
@@ -70,7 +70,7 @@ const attention = await accountsNeedingAttention()
       @if(attention.suspended.length === 0)<p class="mt-2 text-fg-muted text-sm">None.</p>@endif
       <ul class="mt-2 space-y-1 text-sm">
         @foreach(attention.suspended as row)
-          <li><a href="/admin/customers/{{ row.teamId }}" class="underline">{{ row.name }}</a> <span class="text-fg-muted">since {{ when(row.since) }}</span></li>
+          <li><a href="/admin/customers/{{ row.teamId }}" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ row.name }}</a> <span class="text-fg-muted">since {{ when(row.since) }}</span></li>
         @endforeach
       </ul>
     </div>

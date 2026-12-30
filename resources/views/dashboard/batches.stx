@@ -212,7 +212,7 @@ setInterval(() => {
     <p :if="batch.error" class="mt-3 px-3 py-2 text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control">{{ batch.error }}</p>
 
     <div :if="batch.result_url" class="mt-4">
-      <a :if="canDownload()" :href="resultsHref(batch)" :download="`${batch.id}.ndjson`" class="inline-flex px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control" data-batch-download>Download results</a>
+      <a :if="canDownload()" :href="resultsHref(batch)" :download="`${batch.id}.ndjson`" class="inline-flex px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-batch-download>Download results</a>
       <p class="mt-3 text-fg-muted text-xs">From a script, with a secret key of {{ batch.project.name }}:</p>
       <pre tabindex="0" role="region" aria-label="Command to download the results" class="overflow-x-auto mt-1 px-3 py-2 font-mono text-fg text-xs bg-surface border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><code>{{ downloadCommand(batch) }}</code></pre>
     </div>
@@ -240,7 +240,7 @@ setInterval(() => {
           </tr>
         </tbody>
       </table>
-      <p :if="batch.deliveries.length > 0" class="mt-1 text-fg-soft text-xs">Send one again from the endpoint's delivery log in <a href="/dashboard/webhooks" class="text-link underline underline-offset-4 hover:text-link-hover">Webhooks</a>.</p>
+      <p :if="batch.deliveries.length > 0" class="mt-1 text-fg-soft text-xs">Send one again from the endpoint's delivery log in <a href="/dashboard/webhooks" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Webhooks</a>.</p>
     </div>
   </article>
   <p :if="batches().length > 0" class="text-fg-soft text-xs">A job's input and results are deleted {{ retentionDays }} days after it was submitted. The 50 most recent jobs are shown.</p>

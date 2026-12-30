@@ -73,7 +73,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
 @extends('admin')
 @section('content')
 @if(account)
-<p class="mb-4 text-sm"><a href="/admin/customers" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Customers</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ account.team.name }}</span></p>
+<p class="mb-4 text-sm"><a href="/admin/customers" class="text-fg-muted underline-offset-4 hover:text-fg underline decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Customers</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ account.team.name }}</span></p>
 <PageHeader eyebrow="Team #{{ account.team.id }} · {{ account.billing.plan }} · {{ account.billing.status }}" title="{{ account.team.name }}">
   @if(account.team.suspension)
     <span class="inline-block px-3 py-1 font-medium text-red-700 text-sm dark:text-red-400 bg-red-500/10 rounded-full" data-admin="suspended">Suspended</span>
@@ -89,7 +89,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
   <div><dt class="text-fg-muted text-sm">Created</dt><dd class="mt-1 text-fg">{{ when(account.team.createdAt) }}</dd></div>
   <div><dt class="text-fg-muted text-sm">Terms accepted</dt><dd class="mt-1 text-fg">{{ when(account.team.termsAcceptedAt) }}</dd></div>
   <div><dt class="text-fg-muted text-sm">Two-factor required</dt><dd class="mt-1 text-fg">{{ account.team.requireTwoFactor ? 'Yes' : 'No' }}</dd></div>
-  <div><dt class="text-fg-muted text-sm">Elsewhere</dt><dd class="flex gap-2 mt-1 text-fg text-sm">@if(account.links.logs)<a href="{{ account.links.logs }}" class="underline" rel="noopener">LogHQ</a>@endif @if(account.links.errors)<a href="{{ account.links.errors }}" class="underline" rel="noopener">BugHQ</a>@endif @if(account.links.stripe)<a href="{{ account.links.stripe }}" class="underline" rel="noopener">Stripe</a>@endif</dd></div>
+  <div><dt class="text-fg-muted text-sm">Elsewhere</dt><dd class="flex gap-2 mt-1 text-fg text-sm">@if(account.links.logs)<a href="{{ account.links.logs }}" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" rel="noopener">LogHQ</a>@endif @if(account.links.errors)<a href="{{ account.links.errors }}" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" rel="noopener">BugHQ</a>@endif @if(account.links.stripe)<a href="{{ account.links.stripe }}" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" rel="noopener">Stripe</a>@endif</dd></div>
 </dl>
 @if(account.team.suspension)
   <p class="p-3 text-red-700 text-sm dark:text-red-400 bg-red-500/5 border border-red-500/20 rounded-panel">Since {{ when(account.team.suspension.since) }}. API callers see: “{{ account.team.suspension.reason }}”</p>
@@ -114,7 +114,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       @endforeach
     </div>
     <details class="mt-2 text-sm" data-admin="usage-days">
-      <summary class="text-fg cursor-pointer">Units by day and endpoint</summary>
+      <summary class="text-fg hover:text-accent cursor-pointer transition-colors duration-150 ease-in-out motion-reduce:transition-none">Units by day and endpoint</summary>
       <table class="mt-2 w-full text-left">
         <caption class="sr-only">Units by day and endpoint over 30 days, newest first</caption>
         <thead class="text-fg-muted border-b border-line"><tr><th class="pr-4 py-2 font-medium">Day</th>@foreach(usage.meters as m)<th class="pr-4 py-2 font-medium text-right">{{ m }}</th>@endforeach</tr></thead>
@@ -192,7 +192,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
         <label class="flex-1 text-sm">Until<input name="expires_at" type="date" max="{{ grantMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       </div>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Grant</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Grant</button>
     </form>
 
     @if(account.billing.subscription && account.billing.subscription.status === 'trialing')
@@ -200,7 +200,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       <h3 class="font-medium text-fg">Extend the trial</h3>
       <label class="text-sm">New trial end<input name="until" type="date" max="{{ trialMax }}" required class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Extend</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Extend</button>
     </form>
     @endif
 
@@ -208,14 +208,14 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
     <form data-action="/api/admin/customers/{{ account.team.id }}/unsuspend" class="flex flex-col gap-2 p-4 border border-line rounded-panel" data-admin="unsuspend-form">
       <h3 class="font-medium text-fg">Restore API access</h3>
       <label class="text-sm">Reason<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Restore</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Restore</button>
     </form>
     @else
     <form data-action="/api/admin/customers/{{ account.team.id }}/suspend" class="flex flex-col gap-2 p-4 border border-red-500/30 rounded-panel" data-admin="suspend-form">
       <h3 class="font-medium text-fg">Suspend API access</h3>
       <label class="text-sm">Reason, for staff<input name="reason" required minlength="3" maxlength="500" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
       <label class="text-sm">Message API callers see (optional)<input name="public_reason" maxlength="255" class="block mt-1 px-2 py-1.5 w-full bg-surface border border-line rounded-control" /></label>
-      <button type="submit" class="self-start px-3 py-1.5 font-medium text-danger-ink text-sm bg-danger-solid hover:bg-danger-solid-hover rounded-control">Suspend</button>
+      <button type="submit" class="self-start px-3 py-1.5 font-medium text-danger-ink text-sm bg-danger-solid hover:bg-danger-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2">Suspend</button>
     </form>
     @endif
   </div>
@@ -235,13 +235,13 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <input id="flag-until-{{ flag.name }}" name="expires_at" type="date" max="{{ flagMax }}" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
           <label class="sr-only" for="flag-reason-{{ flag.name }}">Reason</label>
           <input id="flag-reason-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Set</button>
+          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Set</button>
         </form>
         @if(flag.source === 'decision')
         <form data-action="/api/admin/flags/{{ flag.name }}/teams/{{ account.team.id }}/reset" class="flex gap-2">
           <label class="sr-only" for="flag-reset-{{ flag.name }}">Reason</label>
           <input id="flag-reset-{{ flag.name }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">Reset</button>
+          <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Reset</button>
         </form>
         @endif
       </li>
@@ -261,7 +261,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
           <form data-action="/api/admin/customers/{{ account.team.id }}/grants/{{ grant.id }}/revoke" class="flex gap-2 ml-auto">
             <label class="sr-only" for="grant-reason-{{ grant.id }}">Reason</label>
             <input id="grant-reason-{{ grant.id }}" name="reason" required minlength="3" placeholder="Reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control">End now</button>
+            <button type="submit" class="px-2 py-1 text-sm border border-line rounded-control bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">End now</button>
           </form>
         @else<span class="text-fg-muted text-sm">expired</span>@endif
       </li>
@@ -291,7 +291,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
               <form data-action="/api/admin/customers/{{ account.team.id }}/keys/{{ k.id }}/revoke" class="flex gap-2 ml-auto">
                 <label class="sr-only" for="key-reason-{{ k.id }}">Reason</label>
                 <input id="key-reason-{{ k.id }}" name="reason" required minlength="3" placeholder="Customer's request: ticket, reason" class="px-2 py-1 text-sm bg-surface border border-line rounded-control" />
-                <button type="submit" class="px-2 py-1 text-red-700 text-sm dark:text-red-400 border border-red-500/30 rounded-control">Revoke</button>
+                <button type="submit" class="px-2 py-1 text-red-700 text-sm dark:text-red-400 border border-red-500/30 rounded-control bg-surface hover:bg-danger-soft hover:border-red-500/60 hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Revoke</button>
               </form>
             @endif
           </li>
@@ -310,7 +310,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
       <li>{{ when(a.windowStart) }} · key #{{ a.keyId }} · {{ count(a.requests) }} requests · score {{ a.score }}@if(a.action) · {{ a.action }}@endif</li>
     @endforeach
   </ul>
-  @if(account.abuse.length)<p class="mt-2 text-sm"><a href="/admin/abuse" class="text-fg underline-offset-4 hover:underline">Reinstate a key or lift a throttle in Abuse review</a></p>@endif
+  @if(account.abuse.length)<p class="mt-2 text-sm"><a href="/admin/abuse" class="text-fg underline-offset-4 underline decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Reinstate a key or lift a throttle in Abuse review</a></p>@endif
 </Section>
 
 <Section id="errors" title="Recent errors" description="Issues in BugHQ this account ran into in the last {{ ERROR_DAYS }} days. The count is the issue's total, other accounts included.">
@@ -322,7 +322,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-action]
     <ul class="divide-line divide-y" data-admin="errors">
       @foreach(account.errors as issue)
         <li class="flex flex-wrap gap-3 py-2 text-sm" data-issue="{{ issue.id }}">
-          <a href="{{ issue.url }}" class="text-fg underline-offset-4 hover:underline" rel="noopener">{{ issue.title }}</a>
+          <a href="{{ issue.url }}" class="text-fg underline-offset-4 underline decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" rel="noopener">{{ issue.title }}</a>
           @if(issue.culprit)<span class="font-mono text-fg-muted text-xs">{{ issue.culprit }}</span>@endif
           <span class="ml-auto text-fg-muted">{{ issue.status }} · {{ count(issue.count) }} events · last {{ when(issue.lastSeen) }}</span>
         </li>

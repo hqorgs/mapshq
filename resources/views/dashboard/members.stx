@@ -415,10 +415,10 @@ load()
             <option :for="role in assignableRoles" :key="role" :value="role" :selected="role === inviteRole()">{{ roleName(role) }}</option>
           </select>
         </div>
-        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Send invitation</button>
+        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60 hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:pointer-events-none">Send invitation</button>
         <p :if="inviteError()" role="alert" class="w-full text-danger text-sm" data-members="invite-error">{{ inviteError() }}</p>
       </form>
-      <p class="mt-2 text-fg-muted text-xs">Nobody is invited as owner: ownership moves only by a transfer, from <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover">Settings</a>.</p>
+      <p class="mt-2 text-fg-muted text-xs">Nobody is invited as owner: ownership moves only by a transfer, from <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Settings</a>.</p>
     </Section>
 
     <p :if="peopleView() === 'loading'" class="text-fg-muted text-sm">Loading members...</p>
@@ -451,8 +451,8 @@ load()
                 <td class="px-4 py-3 text-fg whitespace-nowrap">{{ day(invitation.expiresAt) }}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
                   <div class="flex gap-2 justify-end">
-                    <button type="button" :disabled="busy()" @click="resend(invitation)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-members="resend">Resend</button>
-                    <button :if="invitation.status === 'pending'" type="button" @click="revoking.set(invitation)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-members="revoke">Revoke</button>
+                    <button type="button" :disabled="busy()" @click="resend(invitation)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60 hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none" data-members="resend">Resend</button>
+                    <button :if="invitation.status === 'pending'" type="button" @click="revoking.set(invitation)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger" data-members="revoke">Revoke</button>
                   </div>
                 </td>
               </tr>
@@ -487,10 +487,10 @@ load()
                 <td class="px-4 py-3 text-fg whitespace-nowrap" data-members="last-active">{{ member.lastActiveAt ? day(member.lastActiveAt) : 'Never' }}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
                   <div :if="member.role !== 'owner'" class="flex gap-2 justify-end">
-                    <button type="button" @click="openChange(member)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control" data-members="change-role">Change role</button>
-                    <button type="button" @click="removing.set(member)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control" data-members="remove">Remove</button>
+                    <button type="button" @click="openChange(member)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-members="change-role">Change role</button>
+                    <button type="button" @click="removing.set(member)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger" data-members="remove">Remove</button>
                   </div>
-                  <a :if="member.role === 'owner'" href="/dashboard/settings" class="text-link text-xs underline underline-offset-4 hover:text-link-hover" data-members="transfer">Transfer ownership in Settings</a>
+                  <a :if="member.role === 'owner'" href="/dashboard/settings" class="text-link text-xs underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" data-members="transfer">Transfer ownership in Settings</a>
                 </td>
               </tr>
             </tbody>
@@ -527,7 +527,7 @@ load()
         </tbody>
       </table>
     </div>
-    <p class="mt-2 text-fg-muted text-xs">A team always has an owner. Ownership moves only by transfer, from <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover">Settings</a>; nobody is invited or promoted to owner here.</p>
+    <p class="mt-2 text-fg-muted text-xs">A team always has an owner. Ownership moves only by transfer, from <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Settings</a>; nobody is invited or promoted to owner here.</p>
   </Section>
 </div>
 
@@ -552,8 +552,8 @@ load()
       </div>
     </div>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="changing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
-      <button type="button" :disabled="busy() || newRole() === changing()?.role" @click="changeRole" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Change role</button>
+      <button type="button" @click="changing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Cancel</button>
+      <button type="button" :disabled="busy() || newRole() === changing()?.role" @click="changeRole" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60 hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:pointer-events-none">Change role</button>
     </div>
   </DialogPanel>
 </Dialog>
@@ -566,8 +566,8 @@ load()
       {{ removing()?.email }} loses access to {{ teamName() }} at once: its projects, keys, usage and billing. The API keys they created keep working, because keys belong to projects; revoke any they should take with them. To come back they need a new invitation.
     </DialogDescription>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="removing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep them</button>
-      <button type="button" :disabled="busy()" @click="remove" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Remove member</button>
+      <button type="button" @click="removing.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Keep them</button>
+      <button type="button" :disabled="busy()" @click="remove" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60 hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:pointer-events-none">Remove member</button>
     </div>
   </DialogPanel>
 </Dialog>
@@ -580,8 +580,8 @@ load()
       The link in their email stops working and the seat it held is free again. You can invite them again later.
     </DialogDescription>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep it</button>
-      <button type="button" :disabled="busy()" @click="revoke" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Revoke invitation</button>
+      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Keep it</button>
+      <button type="button" :disabled="busy()" @click="revoke" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60 hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:pointer-events-none">Revoke invitation</button>
     </div>
   </DialogPanel>
 </Dialog>

@@ -182,13 +182,13 @@ onMount(() => {
 <div class="flex flex-col gap-6">
   <header class="flex flex-wrap gap-4 items-center justify-between">
     <div>
-      <a href="/dashboard/styles" class="text-fg-muted text-xs hover:underline">← All styles</a>
+      <a href="/dashboard/styles" class="text-fg-muted text-xs underline decoration-transparent underline-offset-4 hover:text-fg hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">← All styles</a>
       <h1 class="mt-1 font-semibold text-2xl text-fg">{{ style()?.name || 'Style editor' }}</h1>
       <code :if="style()" class="font-mono text-fg-muted text-xs">{{ style()?.url }}</code>
     </div>
     <div class="flex gap-2 items-center">
-      <button type="button" @click="saveDraft(false)" :disabled="busy()" class="px-4 py-2 text-fg text-sm bg-field border border-line rounded-control">Save draft</button>
-      <button type="button" @click="publishStyle" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">Publish</button>
+      <button type="button" @click="saveDraft(false)" :disabled="busy()" class="px-4 py-2 text-fg text-sm bg-field border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 disabled:pointer-events-none">Save draft</button>
+      <button type="button" @click="publishStyle" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none">Publish</button>
     </div>
   </header>
 
@@ -216,7 +216,7 @@ onMount(() => {
         <label class="flex flex-col gap-1 text-fg-muted text-xs">Landcover <input type="color" :model="landColor" /></label>
         <label class="flex flex-col gap-1 text-fg-muted text-xs">Roads <input type="color" :model="roadColor" /></label>
       </div>
-      <button type="button" @click="saveDraft(true)" :disabled="busy()" class="px-3 py-2 text-fg text-xs bg-field border border-line rounded-control">Apply palette &amp; save</button>
+      <button type="button" @click="saveDraft(true)" :disabled="busy()" class="px-3 py-2 text-fg text-xs bg-field border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 disabled:pointer-events-none">Apply palette &amp; save</button>
 
       <div class="pt-4 border-line border-t">
         <h3 class="font-medium text-fg text-sm">Version history</h3>
@@ -224,7 +224,7 @@ onMount(() => {
           <li :for="ver in (style()?.versions || [])" :key="ver.version" class="flex gap-2 items-center justify-between text-xs">
             <span class="font-mono text-fg">v{{ ver.version }}</span>
             <span class="text-fg-muted truncate">{{ ver.note || ver.contentHash.slice(0, 8) }}</span>
-            <button type="button" @click="restoreVersion(ver.version)" class="px-2 py-1 text-fg bg-field border border-line rounded-control">Restore</button>
+            <button type="button" @click="restoreVersion(ver.version)" class="px-2 py-1 text-fg bg-field border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Restore</button>
           </li>
         </ul>
       </div>

@@ -292,12 +292,12 @@ load()
 <div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
 <div :if="view() === 'denied'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-audit="denied" data-requires="audit.view">
   <p>Only the team's {{ auditors }} see the audit log.</p>
-  <p class="mt-1 text-fg-muted">You are {{ context()?.role === 'admin' || context()?.role === 'owner' ? 'an' : 'a' }} {{ context()?.role }} of {{ context()?.team.name }}. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover">See what each role can do</a>.</p>
+  <p class="mt-1 text-fg-muted">You are {{ context()?.role === 'admin' || context()?.role === 'owner' ? 'an' : 'a' }} {{ context()?.role }} of {{ context()?.team.name }}. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">See what each role can do</a>.</p>
 </div>
 <div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-audit="forbidden">
   <p>{{ forbidden().message }}</p>
-  <a :if="forbidden().enrolUrl" :href="`${forbidden().enrolUrl}?required=1&return=/dashboard/audit`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Set up two-factor authentication</a>
-  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/audit`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+  <a :if="forbidden().enrolUrl" :href="`${forbidden().enrolUrl}?required=1&return=/dashboard/audit`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Set up two-factor authentication</a>
+  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/audit`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Review and accept the terms</a>
 </div>
 
 <div :if="view() === 'ready'" class="flex flex-col" data-requires="audit.view">
@@ -325,9 +325,9 @@ load()
           <span :if="filters().from && filters().to" class="text-fg-muted text-xs">{{ filters().from }} to {{ filters().to }}</span>
         </div>
       </div>
-      <button :if="filtered()" type="button" @click="clearFilters()" class="px-3 py-2 text-link text-sm underline underline-offset-4 hover:text-link-hover">Clear filters</button>
+      <button :if="filtered()" type="button" @click="clearFilters()" class="px-3 py-2 text-link text-sm underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Clear filters</button>
     </div>
-    <a :href="exportUrl()" download class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" data-audit="export">Export CSV</a>
+    <a :href="exportUrl()" download class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-audit="export">Export CSV</a>
   </div>
   <p class="mt-2 text-fg-muted text-xs">The export holds every entry the filters match, not only those loaded below. Entries are kept for {{ retentionDays }} days, and nobody can change or delete one.</p>
 
@@ -370,7 +370,7 @@ load()
         </tbody>
       </table>
     </div>
-    <button :if="nextBefore() !== null" type="button" :disabled="listBusy()" @click="loadEntries(true)" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60" data-audit="more">Load older entries</button>
+    <button :if="nextBefore() !== null" type="button" :disabled="listBusy()" @click="loadEntries(true)" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60 hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none" data-audit="more">Load older entries</button>
   </Section>
 </div>
 @endsection
