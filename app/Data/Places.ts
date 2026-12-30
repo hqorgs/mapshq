@@ -208,20 +208,38 @@ export function placeDocuments(
     if (!doc.name || seen.has(doc.id)) continue
     seen.add(doc.id)
     documents.push(doc)
+    let phBarangay = false
     const district = districtOf(place)
     if (district) {
-      districts.set(doc.id, district)
       // Philippine barangays and sub-city places belong to an ADM3 city or municipality
-      // (`Poblacion` in Makati or Tagbilaran): index that municipality on the place so
-      // `brgy poblacion makati` and `brgy poblacion tagbilaran` find the barangay directly (#406).
+      // (`Poblacion` in Makati, `Apas` in Cebu City): index that municipality on the place so
+      // `brgy poblacion makati` and `brgy apas cebu city` find the barangay directly (#406).
+      // Major cities (`PPLC`/`PPLA`/`PPLA2`) and places sharing their ADM3 city name
+      // (`Manila` / `Santa Cruz`, `Makati City` / `Makati`, `Davao` / `Davao City`, `Baguio` / `Baguio City`)
+      // must keep a clean `City, Province` display without a redundant or sub-city district.
       if (doc.country === 'PH') {
+        const barePh = (value: string): string => foldText(value.replace(/\s*\([^)]*\)/g, '')).replace(/ city$/, '').trim()
         const localityFolded = foldText(doc.d_locality)
         const regionFolded = foldText(doc.d_region)
         const districtFolded = foldText(district)
-        if (districtFolded && districtFolded !== localityFolded) {
+        const bareDistrict = barePh(district)
+        const bareLocality = barePh(doc.d_locality)
+        const isTopCity = /^PPL(?:C|A2?)$/.test(place.feature)
+        const sameCity = !bareDistrict
+          || bareDistrict === bareLocality
+          || doc.name_alt.includes(districtFolded)
+          || doc.name_alt.includes(bareDistrict)
+        if (sameCity) {
+          for (const alias of [districtFolded, bareDistrict]) {
+            if (alias && alias !== doc.name && alias !== localityFolded && !doc.name_alt.includes(alias))
+              doc.name_alt.push(alias)
+          }
+        }
+        else if (!isTopCity && districtFolded) {
+          phBarangay = true
+          districts.set(doc.id, district)
           if (districtFolded !== regionFolded)
             doc.d_district = district
-          const bareDistrict = districtFolded.replace(/ city$/, '').trim()
           const phProfile = profileFor('PH')
           const aliases = phProfile
             ? [...phProfile.townNames.entries()]
@@ -229,8 +247,12 @@ export function placeDocuments(
                 .map(([alias]) => alias)
             : []
           const extra = [districtFolded, ...(bareDistrict && bareDistrict !== districtFolded ? [bareDistrict] : []), ...aliases]
+          doc.locality = [...new Set([...doc.locality, ...extra])]
           doc.region = [...new Set([...doc.region, ...extra])]
         }
+      }
+      else {
+        districts.set(doc.id, district)
       }
     }
     if (doc.country === 'PH') {
@@ -239,7 +261,7 @@ export function placeDocuments(
         const bare = doc.name.slice(5).trim()
         if (bare && bare !== doc.name) alts.add(bare)
       }
-      else if ((place.feature === 'PPLX' || doc.d_district) && doc.name) {
+      else if ((place.feature === 'PPLX' || phBarangay) && doc.name && !/^PPL(?:C|A2?)$/.test(place.feature)) {
         alts.add(`brgy ${doc.name}`)
       }
       doc.name_alt = [...alts].filter(a => a !== doc.name)

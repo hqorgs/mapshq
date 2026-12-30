@@ -186,7 +186,7 @@ const PH_TYPES: ReadonlyArray<readonly [RegExp, string]> = ([
   ['Ln', 'Lane'], ['Pl', 'Place'], ['Ct', 'Court'], ['Cir', 'Circle'], ['Ter|Terr', 'Terrace'],
   ['Pkwy|Pky', 'Parkway'], ['Hwy|Hi-?way|Hway', 'Highway'], ['Expy|Expwy', 'Expressway'], ['Ext|Extn', 'Extension'],
   ['Subd', 'Subdivision'], ['Vil|Vill', 'Village'], ['Cmpd|Cpd', 'Compound'], ['Kly', 'Kalye'],
-] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?\\.?|cor\\.?|North|South|East|West|N|S|E|W)(?:\\s|$)|$)`, 'gi'), long] as const)
+] as const).map(([short, long]) => [new RegExp(`(?<=\\S )(?:${short})\\.?(?= (?:Ext(?:ension)?\\.?|cor\\.?|corner|North|South|East|West|N|S|E|W)(?:\\s|$)|$)`, 'gi'), long] as const)
 
 /** Everyday Philippine city aliases normalized on business records. */
 const PH_TOWN_ALIASES: Readonly<Record<string, string>> = {
@@ -303,7 +303,7 @@ const RULES: Readonly<Record<string, StreetRules>> = {
   PH: {
     numberFirst: true,
     street: /(?:^(?:kalye|kalsada|daan|daang|eskinita|calle|avenida|paseo|plaza|camino)\s|^(?:road|street|avenue)\s+\d+\b|\b(?:street|road|avenue|boulevard|drive|lane|place|court|circle|terrace|parkway|highway|expressway|extension|subdivision|village|compound|circumferential|edsa|nlex|slex|sctex|tplex|calax|c-?[1-6]|r-?\d{1,2})(?:\s(?:extension|north|south|east|west|n|s|e|w))?$)/u,
-    never: /(?:^(?:brgy|bgy|barangay)\b|\b(?:unit|floor|flr|bldg|building|room|rm|suite|ste|stall|kiosk|tower|level|mall|po\s?box|p\.o\.)\b)/u,
+    never: /(?:^(?:brgy|bgy|barangay|cor\.?|corner)\b|\b(?:unit|floor|flr|bldg|building|room|rm|suite|ste|stall|kiosk|tower|level|mall|po\s?box|p\.o\.)\b)/u,
     writtenOut: [
       [/^(?:kly|kalye)\.?\s+/iu, 'Kalye '],
       [/\bcor\.?\s+/giu, 'cor. '],
@@ -358,6 +358,7 @@ const PH_BLK_LOT_A = new RegExp(String.raw`^(?:blk|block|b)\.?[\s-]*(\d{1,4}[a-z
 const PH_BLK_LOT_B = new RegExp(String.raw`^(?:lot|lt|l)\.?[\s-]*(\d{1,4}[a-z]?)\s*,?\s*(?:blk|block|b)\.?[\s-]*(\d{1,4}[a-z]?)${PH_PHASE},?\s+([^,;]+)`, 'iu')
 const PH_LOT_ONLY = new RegExp(String.raw`^(?:lot|lt)\.?[\s-]*(\d{1,4}[a-z]?)${PH_PHASE},?\s+([^,;]+)`, 'iu')
 const PH_TRAILING_BARANGAY = /\s+(?:brgy|bgy|barangay)\.?\s+.+$/iu
+const PH_TRAILING_CORNER = /^(.+?)[.,]?\s+(?:cor\.?|corner)(?:\s+.*|$)/iu
 const PH_TRAILING_UNIT_OR_FLOOR = /\s+(?:(?:unit|suite|ste|rm|room|bldg|building|flr|floor|stall|kiosk|door|level|tower)\b\.?(?:\s+.*)?|\d{1,2}(?:st|nd|rd|th)\s+(?:flr|floor)\b.*|(?:g|ug|lg|m|\d{1,2})\s?\/\s?f\b.*|\d{1,2}f\b.*)$/iu
 const PH_TRAILING_POSTCODE = /(?<=\b(?:st|street|rd|road|ave|av|avenue|blvd|bvd|boulevard|dr|drive|ln|lane|pl|place|ct|court|cir|circle|ter|terr|terrace|pkwy|pky|parkway|hwy|hi-?way|hway|highway|expy|expwy|expressway|ext|extn|extension|edsa|nlex|slex|sctex|tplex|calax)\.?)\s+(?:[1-8]\d{3}|9[0-7]\d{2}|980\d|981[01])$/iu
 const PH_ALLOWED_DIGITS = /\b(?:\d{1,3}(?:st|nd|rd|th)|[cr]-?\d{1,2}|(?:road|rd|street|st|avenue|ave|kalye|highway|hwy|route)\s+\d{1,3})\b/giu
@@ -373,12 +374,32 @@ function stripPhLeadingPrefix(text: string): string {
   return out
 }
 
+/**
+ * Strip a trailing cross-street clause (`406 Rizal Ave. corner Carriedo st.` -> `Rizal Ave.`)
+ * when the leading text already names a street, so numbered intersection business addresses
+ * land on their primary street instead of creating splinter corner streets (#406).
+ */
+function stripPhCrossStreet(text: string): string {
+  const match = PH_TRAILING_CORNER.exec(text)
+  if (!match)
+    return text
+  const before = match[1]!.trim()
+  if (!before)
+    return text
+  let expanded = before
+  for (const [short, long] of RULES.PH!.writtenOut)
+    expanded = typeof long === 'string' ? expanded.replace(short, long) : expanded.replace(short, long)
+  return namesStreet('PH', expanded.trim()) ? before : text
+}
+
 function cleanPhStreet(raw: string): string | undefined {
-  const trimmed = raw
-    .replace(PH_TRAILING_BARANGAY, '')
-    .replace(PH_TRAILING_UNIT_OR_FLOOR, '')
-    .replace(PH_TRAILING_POSTCODE, '')
-    .trim()
+  const trimmed = stripPhCrossStreet(
+    raw
+      .replace(PH_TRAILING_BARANGAY, '')
+      .replace(PH_TRAILING_UNIT_OR_FLOOR, '')
+      .replace(PH_TRAILING_POSTCODE, '')
+      .trim(),
+  )
   if (!trimmed || !/\p{L}/u.test(trimmed))
     return undefined
   // Reject stray numbers inside the street segment (phone numbers, uncomma'd postcodes on non-streets, extra numbers).
@@ -495,6 +516,8 @@ function readLine(country: string, text: string): BusinessLine | null {
         [, street, number] = /^([^,;]*?[^\d,;\s])[\s,]+#\s*(\d{1,4}[a-z]?)(?:[,;].*)?$/iu.exec(text) ?? []
       if (!street)
         [, street, number] = /^((?:road|street|avenue|kalye)\s+\d{1,3})\s+#?(\d{1,4}[a-z]?)(?:[,;].*)?$/iu.exec(text) ?? []
+      if (street)
+        street = stripPhCrossStreet(street)
       if (street && !namesStreet(country, street.replace(/\s+(?:st|ave|blvd|rd|dr|ext)\.?\s*$/iu, m => m))) {
         // Keep trailing-number parses only when the street itself names a street type (avoids `Makati 1226`).
         let expanded = street.trim()

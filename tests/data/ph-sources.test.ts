@@ -56,20 +56,20 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(makatiPob.province).toBe('Metro Manila')
     expect(makatiPob.region).toBe('NCR')
 
-    const cebuPob = parsePsgcRow({
-      code: '0730600059',
-      name: 'Barangay Poblacion',
+    const cebuApas = parsePsgcRow({
+      code: '0730600004',
+      name: 'Barangay Apas',
       geographicLevel: 'Bgy',
       city: 'Cebu City',
       province: 'Cebu',
       postcode: '6000',
-      lat: 10.2952,
-      lng: 123.9016,
-      population: 12_500,
+      lat: 10.3389,
+      lng: 123.9044,
+      population: 24_500,
     })!
 
     const docMakati = psgcBarangayDocument(makatiPob)!
-    const docCebu = psgcBarangayDocument(cebuPob)!
+    const docCebu = psgcBarangayDocument(cebuApas)!
     expect(docMakati.id).not.toBe(docCebu.id)
     expect(docMakati.name).toBe('brgy poblacion')
     expect(docMakati.name_alt).toContain('barangay poblacion')
@@ -79,7 +79,7 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(docCebu.locality).toContain('cebu')
     expect(docCebu.region).toContain('central visayas')
     expect(docMakati.display).toMatchObject({ locality: 'Brgy. Poblacion', district: 'Makati', region: 'Metro Manila', postcode: '1210' })
-    expect(docCebu.display).toMatchObject({ locality: 'Brgy. Poblacion', district: 'Cebu City', region: 'Cebu', postcode: '6000' })
+    expect(docCebu.display).toMatchObject({ locality: 'Brgy. Apas', district: 'Cebu City', region: 'Cebu', postcode: '6000' })
 
     // PSA `Sta.` / `Sto.` barangay abbreviations canonicalize to match PH query forms and keep raw forms in `name_alt`.
     const staCruz = psgcBarangayDocument(parsePsgcRow({
@@ -112,7 +112,14 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(readBusinessLine('PH', 'Block 5, Lot 12 Sampaguita Street, Paranaque')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
     expect(readBusinessLine('PH', 'Lot 12 Blk 5 Sampaguita St')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
     expect(readBusinessLine('PH', 'B5 L12 Sampaguita St')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
-    expect(readBusinessLine('PH', '123 Rizal Ave cor. Recto Ave')).toEqual({ street: 'Rizal Avenue cor. Recto Avenue', number: '123' })
+    expect(readBusinessLine('PH', '123 Rizal Ave cor. Recto Ave')).toEqual({ street: 'Rizal Avenue', number: '123' })
+    expect(readBusinessLine('PH', '402 Rizal Avenue Corner Carriedo Street')).toEqual({ street: 'Rizal Avenue', number: '402' })
+    expect(readBusinessLine('PH', '406 Rizal Ave. corner Carriedo st., Sta. Cruz')).toEqual({ street: 'Rizal Avenue', number: '406' })
+    expect(readBusinessLine('PH', '813 Rizal Ave Corner Recto Ave')).toEqual({ street: 'Rizal Avenue', number: '813' })
+    expect(readBusinessLine('PH', '1101-1103 Rizal Avenue. Corner Fugoso St. Sta. Cruz')).toEqual({ street: 'Rizal Avenue', number: '1101' })
+    expect(readBusinessLine('PH', '1065 Rizal Ave Corner, 335 Fugoso St')).toEqual({ street: 'Rizal Avenue', number: '1065' })
+    expect(readBusinessLine('PH', '1366-1368 Corner Bambang Street & Rizal Avenue')).toBeNull()
+    expect(readBusinessLine('PH', '123 Old Corner Lane')).toEqual({ street: 'Old Corner Lane', number: '123' })
     expect(readBusinessLine('PH', '450 Chino Roces Ave. Ext.')).toEqual({ street: 'Chino Roces Avenue Extension', number: '450' })
     expect(readBusinessLine('PH', '88 Kly. Mabini')).toEqual({ street: 'Kalye Mabini', number: '88' })
     expect(readBusinessLine('PH', '100 Osmeña Blvd.')).toEqual({ street: 'Osmeña Boulevard', number: '100' })
@@ -149,8 +156,8 @@ describe('Philippines (PH) open data sources and PSGC hierarchy (#406)', () => {
     expect(readBusinessLine('PH', '123 C-5 Road, Taguig')).toEqual({ street: 'C-5 Road', number: '123' })
     expect(readBusinessLine('PH', '123 C-5 Ext., Taguig')).toEqual({ street: 'C-5 Extension', number: '123' })
     expect(readBusinessLine('PH', '45 Road 1, Project 6')).toEqual({ street: 'Road 1', number: '45' })
-    expect(readBusinessLine('PH', '12 5th Ave cor. 28th St, BGC')).toEqual({ street: '5th Avenue cor. 28th Street', number: '12' })
-    expect(readBusinessLine('PH', '500 EDSA cor. 15th Ave, Cubao')).toEqual({ street: 'EDSA cor. 15th Avenue', number: '500' })
+    expect(readBusinessLine('PH', '12 5th Ave cor. 28th St, BGC')).toEqual({ street: '5th Avenue', number: '12' })
+    expect(readBusinessLine('PH', '500 EDSA cor. 15th Ave, Cubao')).toEqual({ street: 'EDSA', number: '500' })
     expect(readBusinessLine('PH', 'Blk 5 Lot 12 Phase 2 Sampaguita St, Parañaque')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
     expect(readBusinessLine('PH', 'Blk-5 Lot-12 Sampaguita St')).toEqual({ street: 'Sampaguita Street', number: 'Blk 5 Lot 12' })
     expect(readBusinessLine('PH', '123 Nat\'l Hwy, Calamba')).toEqual({ street: 'National Highway', number: '123' })
