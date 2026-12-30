@@ -618,9 +618,20 @@ const checks: Check[] = [
   [465, 'briggate leeds', '', /^Briggate, Leeds LS1/],
   [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
   [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
+  // A Swiss city with its canton code, or a German city with its state code (#460).
+  [460, 'zürich zh', '', /^(Zürich|Zurich), Z/],
+  [460, 'genève ge', '', /^(Genève|Geneva), Gen/],
+  [460, 'st. gallen sg', '', /^(St\.|Sankt|Saint) Gallen, S/],
+  [460, 'lausanne vd', '', /^Lausanne, Vaud/],
+  [460, 'sion vs', '', /^Sion, Valais/],
+  [460, 'münchen by', '', /^(München|Munich), (Bavaria|Bayern)/],
+  [460, 'buchs ag', '', /^Buchs, Aargau/],
+  [460, 'buchs zh', '', /^Buchs, Z/],
+  [460, 'küsnacht zh', '', /^Küsnacht, Z/],
   // A quarter of Prague, Horní Počernice, has the word too, and so do its thousands of streets.
   [479, 'horní praha', 'cz', /^Horní, 140 00 Praha/],
   [479, '1463/4 horní praha', 'cz', /^Horní 1463\/4, 140 00 Praha/],
+  [479, 'dolní praha', 'cz', /^Dolní, .*Praha/],
   // Santa Cruz County's register leaves the street type out, and the national file has it.
   [480, '2655 brommer st santa cruz', 'us', /^2655 Brommer (St|Street)\b.*(Santa Cruz|Live Oak)/],
   [480, '3110 gross rd capitola', 'us', /^3110 Gross (Rd|Road)\b/],
