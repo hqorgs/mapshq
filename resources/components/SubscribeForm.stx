@@ -16,7 +16,7 @@ export const heading = $props.heading || 'Get the changelog by email'
   <div class="flex flex-col gap-2 sm:flex-row mt-4">
     <label class="sr-only" for="subscribe-email">Email address</label>
     <input id="subscribe-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com" class="flex-1 px-3 py-2 text-sm bg-surface border border-line rounded-control" />
-    <button type="submit" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Subscribe</button>
+    <button type="submit" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Subscribe</button>
   </div>
 </form>
 @endif

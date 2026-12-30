@@ -19,9 +19,9 @@ export const items = [
 <nav aria-label="Settings" class="flex overflow-x-auto gap-1 mt-6 border-b border-line" data-settings-nav>
   @foreach(items as item)
     @if(item.key === active)
-      <a href="{{ item.href }}" aria-current="page" class="-mb-px px-3 py-2 font-medium text-fg text-sm whitespace-nowrap border-accent border-b-2">{{ item.label }}</a>
+      <a href="{{ item.href }}" aria-current="page" class="-mb-px px-3 py-2 font-medium text-fg text-sm whitespace-nowrap border-accent border-b-2 transition-colors duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ item.label }}</a>
     @else
-      <a href="{{ item.href }}" class="-mb-px px-3 py-2 text-fg-muted text-sm whitespace-nowrap hover:text-fg border-b-2 border-transparent">{{ item.label }}</a>
+      <a href="{{ item.href }}" class="-mb-px px-3 py-2 text-fg-muted text-sm whitespace-nowrap hover:text-fg hover:border-line-hover border-b-2 border-transparent transition-colors duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{{ item.label }}</a>
     @endif
   @endforeach
 </nav>

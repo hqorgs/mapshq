@@ -19,8 +19,8 @@ export const markClasses = size === 'sm' ? 'size-6' : 'size-8'
 export const textClasses = size === 'sm' ? 'text-base' : 'text-lg'
 </script>
 
-<a href="{{ href }}" class="inline-flex gap-2 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="{{ ariaLabel }}">
-  <svg class="{{ markClasses }} shrink-0 text-accent-solid" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<a href="{{ href }}" class="group inline-flex gap-2 items-center rounded-control transition-opacity duration-150 ease-in-out motion-reduce:transition-none hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="{{ ariaLabel }}">
+  <svg class="{{ markClasses }} shrink-0 text-accent-solid transition-transform duration-150 ease-in-out motion-reduce:transition-none group-hover:scale-[1.03]" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
     <rect width="64" height="64" rx="15" fill="currentColor" />
     <path d="M21.3 0h21.4v64H21.3z" fill="#000" fill-opacity=".09" />
     <path d="M42.7 0H49a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15h-6.3z" fill="#000" fill-opacity=".18" />

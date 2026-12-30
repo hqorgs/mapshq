@@ -17,11 +17,11 @@ const hoursLine = `Mon to Fri, ${hours.from} to ${hours.to} ${hours.timezone} ·
   <a
     href="{{ supportHref }}"
     @if(supportEnabled)target="_blank" rel="noopener"@endif
-    class="flex gap-2 items-center px-3 py-2 text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control transition-colors"
+    class="flex gap-2 items-center px-3 py-2 text-fg-muted text-sm hover:text-fg hover:bg-surface-hover rounded-control transition-colors duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
   >
     <span class="shrink-0 h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></span>
     <span>Contact support</span>
   </a>
   <p class="mt-1 px-3 text-fg-soft text-xs">{{ hoursLine }}</p>
-  <a href="/support" class="block mt-1 px-3 text-fg-soft text-xs underline underline-offset-4 hover:text-fg">Support hours and what to include</a>
+  <a href="/support" class="block mt-1 px-3 text-fg-soft text-xs underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-fg hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control">Support hours and what to include</a>
 </div>

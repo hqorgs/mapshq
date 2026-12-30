@@ -27,7 +27,7 @@ export const label = area === 'admin' ? 'Admin navigation' : area === 'docs' ? '
           <li>
             <a
               href="{{ link.href }}"
-              class="flex gap-3 items-center px-3 py-2 text-sm font-medium rounded-control {{ link.current ? 'bg-accent-soft text-accent-soft-ink' : 'text-fg-muted hover:bg-surface-hover hover:text-fg' }}"
+              class="flex gap-3 items-center px-3 py-2 text-sm font-medium rounded-control transition-colors duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent {{ link.current ? 'bg-accent-soft text-accent-soft-ink' : 'text-fg-muted hover:bg-surface-hover hover:text-fg' }}"
               @if(link.current)aria-current="page"@endif
             >
               @if(link.icon)
