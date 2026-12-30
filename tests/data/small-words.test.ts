@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
 import type { DocumentRow } from '../../app/Data/Clustering'
-import { toDocument } from '../../app/Data/Clustering'
+import { clusterCountry, toDocument } from '../../app/Data/Clustering'
 import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { fullestSpelling, joinSmallWords, withoutHouseName, withoutSmallWords } from '../../app/Data/SmallWords'
@@ -67,6 +68,9 @@ describe('one street with and without its small words (#418)', () => {
     expect(fullestSpelling('Κηφισού', ['Κηφισού', 'Λεωφ. Κηφισού'], 'GR')).toBe('Λεωφ. Κηφισού')
     expect(fullestSpelling('Λεωφόρος Κηφισού', ['Κηφισού', 'Λεωφ. Κηφισού'], 'GR')).toBe('Λεωφόρος Κηφισού')
     expect(fullestSpelling('Κηφισού', ['Κηφισού', 'Κηφισου'], 'GR')).toBe('Κηφισού')
+    // A few houses do not make an avenue of a street.
+    const shown = (avenue: number): string => fullestSpelling('Μεγ. Αλεξάνδρου', ['Λεωφόρος Μεγ. Αλεξάνδρου', 'Μεγ. Αλεξάνδρου'], 'GR', new Map([['Λεωφόρος Μεγ. Αλεξάνδρου', avenue], ['Μεγ. Αλεξάνδρου', 158]]))
+    expect([7, 9].map(shown)).toEqual(['Μεγ. Αλεξάνδρου', 'Λεωφόρος Μεγ. Αλεξάνδρου'])
   })
 
   it('knows a house behind the street from a street called after one (#435)', () => {
@@ -140,6 +144,9 @@ describe('one street with and without its small words (#418)', () => {
       ['b3', 'Κηφισού', '73', 37.9925, 23.6902],
       ['c1', 'Λεωφ. Δημοκρατίας', '1', 37.9921, 23.6901],
       ['c2', 'Δημοκρατίας', '9', 38.0321, 23.7301],
+      // One house of 25 calls it an avenue.
+      ...Array.from({ length: 24 }, (_, i): [string, string, string, number, number] => [`d${i}`, 'Σωκράτους', String(i + 1), 38.0001 + i / 100_000, 23.7001]),
+      ['e1', 'Λεωφ. Σωκράτους', '25', 38.0004, 23.7001],
     ]
     const dir = join(root, 'avenue')
     const stage = join(dir, 'stage', 'country=GR')
@@ -149,8 +156,11 @@ describe('one street with and without its small words (#418)', () => {
     await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
     await conflateCountry({ buildDir: dir, country: 'GR', sources: sourceTable([{ slug: 'reg-gr', provider: 'national' }]) })
     const streets = await Array.fromAsync(duckdbRows<{ numbers: string[], names: string[] }>(`SELECT list_sort(list(number)) AS numbers, list_sort(list(DISTINCT street)) AS names FROM read_parquet('${conflatedFile(dir, 'GR')}') WHERE NOT duplicate GROUP BY street_id ORDER BY len(numbers) DESC, names`))
-    expect(streets.map(street => street.numbers)).toEqual([['71', '72', '73', '74'], ['9'], ['1']])
-    expect(streets[0]!.names).toEqual(['Κηφισού', 'Λεωφ. Κηφισού'])
+    expect(streets.map(street => street.numbers.length).sort((a, b) => b - a)).toEqual([25, 4, 1, 1])
+    expect(streets.find(street => street.numbers.length === 4)).toEqual({ numbers: ['71', '72', '73', '74'], names: ['Κηφισού', 'Λεωφ. Κηφισού'] })
+    const { report } = await clusterCountry({ buildDir: dir, country: 'GR' })
+    const docs = new TextDecoder().decode(zstdDecompressSync(readFileSync(report.docsFile))).trim().split('\n').map(line => JSON.parse(line) as { d_street: string, n_addr: number })
+    expect(docs.filter(doc => doc.n_addr > 1).map(doc => [doc.d_street, doc.n_addr]).sort()).toEqual([['Λεωφόρος Κηφισού', 4], ['Σωκράτους', 25]])
   })
 
   it('keeps the name of a villa or a house that is there twice (#435)', async () => {

@@ -158,19 +158,27 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
   return new Map([...joined, ...houses].map(([name, leader]) => [name, street(leader)]))
 }
 
+/** The share of a Greek street's houses that must call it an avenue for it to be shown as one. */
+const AVENUE_SHARE = 0.05
+
 /**
  * How a street with several spellings is shown. An avenue of Greece is shown
- * as one, whichever half of its houses says so. Portugal's register drops the
+ * as one, whichever half of its houses says so, unless hardly any does
+ * (`AVENUE_SHARE`): a shop or two on Athens' `Μεγάλου Αλεξάνδρου` call it an
+ * avenue. `houses` says how many each spelling has. Portugal's register drops the
  * small words and never adds one, so the name with the most of them is whole. A
  * `de` right behind the kind of street says little: `Rua de Amélia Rey Colaço`.
  */
-export function fullestSpelling(street: string, spellings: readonly string[], country: string): string {
+export function fullestSpelling(street: string, spellings: readonly string[], country: string, houses?: ReadonlyMap<string, number>): string {
   if ((country !== 'PT' && country !== 'GR') || spellings.length < 2)
     return street
   const key = withoutSmallWords(foldText(street), country)
   if (country === 'GR') {
     const isAvenue = (name: string): boolean => foldText(name) !== key && withoutSmallWords(foldText(name), country) === key
-    return isAvenue(street) ? street : [...spellings].sort().find(isAvenue) ?? street
+    const count = (names: readonly string[]): number => names.reduce((sum, name) => sum + (houses?.get(name) ?? 0), 0)
+    if (isAvenue(street) || (houses && count(spellings.filter(isAvenue)) < AVENUE_SHARE * count(spellings)))
+      return street
+    return [...spellings].sort().find(isAvenue) ?? street
   }
   const count = (name: string): number => foldText(name).split(' ').filter((word, i) => SMALL.PT!.has(word) && !(i === 1 && word === 'de')).length
   return [street, ...spellings.filter(name => withoutSmallWords(foldText(name), country) === key).sort()]
