@@ -355,3 +355,9 @@ label:has(> input[type="checkbox"]):hover { color: var(--mhq-color-fg-strong); }
 [data-stx-api-reference] [data-stx-copy-code][data-stx-copy-code] { transition: opacity 150ms ease-in-out, background-color 150ms ease-in-out; }
 [data-stx-api-reference] .stx-api-details > summary:hover { color: var(--mhq-color-fg-strong); }
 [data-stx-segmented-control] > button[aria-pressed="false"]:not(:disabled):hover { color: var(--mhq-color-fg-strong); background-color: var(--mhq-color-surface-hover); }
+
+/* The map's attribution chip follows the map, not the page: dark over a dark
+   style, light over a light one. The accent ring measured 2.97:1 on the dark
+   chip, so its links ring in their own text colour, which the chip is drawn
+   to carry. */
+.tsmap-control-attribution a:focus-visible { outline-color: currentColor; }
