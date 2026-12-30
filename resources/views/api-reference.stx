@@ -131,10 +131,10 @@ async function runTryIt() {
         Authenticate requests with a publishable or secret key in the <code>X-MapsHQ-Key</code> header.
       </p>
       <div class="flex flex-wrap gap-4 items-center mt-4 text-sm">
-        <a href="{{ specUrl }}" class="font-medium text-link underline underline-offset-4 hover:text-link-hover" rel="noopener">Raw OpenAPI 3.1 JSON</a>
-        <a href="#schema-geocodingresult" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Shared GeocodingResult schema</a>
-        <a href="/docs/concepts/keys" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Publishable vs secret keys</a>
-        <a href="/docs/api/errors" class="font-medium text-link underline underline-offset-4 hover:text-link-hover">Error codes &amp; problem+json</a>
+        <a href="{{ specUrl }}" class="font-medium text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" rel="noopener">Raw OpenAPI 3.1 JSON</a>
+        <a href="#schema-geocodingresult" class="font-medium text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">Shared GeocodingResult schema</a>
+        <a href="/docs/concepts/keys" class="font-medium text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">Publishable vs secret keys</a>
+        <a href="/docs/api/errors" class="font-medium text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">Error codes &amp; problem+json</a>
       </div>
     </div>
 
@@ -162,7 +162,7 @@ async function runTryIt() {
           Send a live request against <code>{{ apiUrl }}</code> using your publishable key (<code>mapshq_pk_*</code>) or the shared demo key when signed out.
         </p>
       </div>
-      <a href="/dashboard/keys" class="px-3 py-1.5 font-medium text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Manage API keys</a>
+      <a href="/dashboard/keys" class="px-3 py-1.5 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line-strong hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Manage API keys</a>
     </div>
 
     <div class="grid gap-4 md:grid-cols-12 mt-5">
@@ -211,7 +211,7 @@ async function runTryIt() {
     <div class="flex flex-wrap gap-3 items-center mt-4">
       <button
         type="button"
-        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control transition-colors"
+        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none disabled:opacity-60 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         :disabled="running() || hasSecretKeyWarning()"
         @click="runTryIt()"
       >

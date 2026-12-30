@@ -39,9 +39,9 @@ const noticeThresholds = tr.list(config.quota.noticeThresholds.map(n => tr.perce
 // Inline markup the translated sentences place with `{name}`.
 const escape = (text: string): string => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const code = (text: string): string => `<code class="font-mono">${escape(text)}</code>`
-const link = (href: string, key: string): string => `<a href="${href}" class="text-link underline underline-offset-2 hover:text-link-hover">${escape(tr.t(key))}</a>`
+const link = (href: string, key: string): string => `<a href="${href}" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">${escape(tr.t(key))}</a>`
 const freeLimitHtml = tr.rich('pricing.free_limit.body', { allowance: escape(freeAllowance), status: code('429') })
-const noPlanHtml = tr.rich('pricing.calculator.none', { email: `<a href="mailto:${escape(supportEmail)}" class="text-link underline underline-offset-2 hover:text-link-hover">${escape(supportEmail)}</a>` })
+const noPlanHtml = tr.rich('pricing.calculator.none', { email: `<a href="mailto:${escape(supportEmail)}" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">${escape(supportEmail)}</a>` })
 const permanentHtml = tr.rich('pricing.units.permanent_body', { param: code('permanent=true'), link: link('/docs/api/permanent', 'pricing.units.permanent_link') })
 const sourcesHtml = tr.rich('pricing.attribution.sources', { endpoint: code('GET /v1/attribution'), link: link('/attributions', 'pricing.attribution.link') })
 const rateLimitHtml = tr.rich('pricing.faq.rate_a', { status: code('429'), header: code('Retry-After') })
@@ -86,15 +86,15 @@ const intervalLabel = (interval: string): string => interval === 'year' ? calcul
 
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
   <PageHeader :eyebrow="tr.t('pricing.eyebrow')" :title="tr.t('pricing.heading')" :description="tr.t('pricing.intro')" />
-  <p class="mt-4 text-sm"><a class="text-link underline underline-offset-2 hover:text-link-hover" href="https://hqorgs.com/?mapshq=pro#bundle">{{ tr.t('pricing.stacks_bundle') }}</a></p>
+  <p class="mt-4 text-sm"><a class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" href="https://hqorgs.com/?mapshq=pro#bundle">{{ tr.t('pricing.stacks_bundle') }}</a></p>
 
   <div class="py-8" data-pricing="plans">
     <PricingTable headingLevel="2" :plans="plans" :features="features" :labels="labels" :locale="tr.tag" interval="month" :label="tr.t('pricing.table_label')">
       @foreach(plans as plan)
         <PricingPlan headingLevel="2" :plan="plan" :labels="labels" :locale="tr.tag">
           <template #cta>
-            <a href="{{ plan.ctas.month.href }}" data-price-interval="month" data-pricing-cta="{{ plan.id }}" data-cta-interval="month" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover ring-1 ring-inset ring-line' }}">{{ plan.ctas.month.label }}</a>
-            <a href="{{ plan.ctas.year.href }}" data-price-interval="year" data-pricing-cta="{{ plan.id }}" data-cta-interval="year" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover ring-1 ring-inset ring-line' }}">{{ plan.ctas.year.label }}</a>
+            <a href="{{ plan.ctas.month.href }}" data-price-interval="month" data-pricing-cta="{{ plan.id }}" data-cta-interval="month" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none hover:-translate-y-px active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:shadow-md' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover hover:shadow-sm ring-1 ring-inset ring-line hover:ring-line-hover' }}">{{ plan.ctas.month.label }}</a>
+            <a href="{{ plan.ctas.year.href }}" data-price-interval="year" data-pricing-cta="{{ plan.id }}" data-cta-interval="year" class="inline-flex justify-center items-center mt-6 px-4 py-2 w-full font-semibold text-sm rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none hover:-translate-y-px active:translate-y-0 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 {{ plan.highlighted ? 'text-accent-ink bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:shadow-md' : 'text-fg bg-surface-raised hover:bg-surface-raised-hover hover:shadow-sm ring-1 ring-inset ring-line hover:ring-line-hover' }}">{{ plan.ctas.year.label }}</a>
           </template>
         </PricingPlan>
       @endforeach

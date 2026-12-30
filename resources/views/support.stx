@@ -31,7 +31,7 @@ const statusUrl = config.mapshq.statusUrl
 
   <section class="mb-8 p-6 bg-panel border border-line rounded-panel">
     <h2 class="mb-3 font-semibold text-fg text-xl">{{ tr.t('support_page.contact_title') }}</h2>
-    <a href="{{ contact.href }}" @if(contact.external)target="_blank" rel="noopener"@endif class="inline-flex gap-2 items-center px-4 py-2 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-colors" data-support="contact">
+    <a href="{{ contact.href }}" @if(contact.external)target="_blank" rel="noopener"@endif class="inline-flex gap-2 items-center px-4 py-2 font-semibold text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 transition-all duration-150 ease-in-out motion-reduce:transition-none" data-support="contact">
       <span class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></span>
       {{ tr.t('support_page.contact_button') }}
     </a>
@@ -56,8 +56,8 @@ const statusUrl = config.mapshq.statusUrl
   <section class="mb-8">
     <h2 class="mb-2 font-semibold text-fg text-xl">{{ tr.t('support_page.elsewhere_title') }}</h2>
     <ul class="pl-5 space-y-2 list-disc text-fg-muted text-sm">
-      <li>{{ tr.t('support_page.elsewhere_status') }} <a href="{{ statusUrl }}" class="text-link underline underline-offset-4 hover:text-link-hover">{{ tr.t('support_page.status_link') }}</a></li>
-      <li>{{ tr.t('support_page.elsewhere_docs') }} <a href="/docs" class="text-link underline underline-offset-4 hover:text-link-hover">{{ tr.t('support_page.docs_link') }}</a></li>
+      <li>{{ tr.t('support_page.elsewhere_status') }} <a href="{{ statusUrl }}" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">{{ tr.t('support_page.status_link') }}</a></li>
+      <li>{{ tr.t('support_page.elsewhere_docs') }} <a href="/docs" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">{{ tr.t('support_page.docs_link') }}</a></li>
     </ul>
   </section>
 </article>

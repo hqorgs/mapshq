@@ -53,7 +53,7 @@ const englishOnly = true
 @if(post)
 {!! styles !!}
 <article class="mx-auto px-4 py-10 sm:px-6 max-w-3xl" data-post="{{ post.slug }}">
-  <p class="mb-4 text-sm"><a href="/blog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ blogLinkLabel }}</a></p>
+  <p class="mb-4 text-sm"><a href="/blog" class="text-fg-muted underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-fg hover:decoration-current">{{ blogLinkLabel }}</a></p>
   <header class="pb-6 border-b border-line">
     <h1 class="font-semibold text-3xl text-fg tracking-tight sm:text-4xl">{{ post.title }}</h1>
     @if(post.description)<p class="mt-3 text-fg-muted text-lg">{{ post.description }}</p>@endif
@@ -65,7 +65,7 @@ const englishOnly = true
   <div class="mt-8"><Prose>{!! html !!}</Prose></div>
   <footer class="mt-12">
     <SubscribeForm action="{{ signup?.submitUrl ?? '' }}" heading="{{ subscribeHeading }}" />
-    <p class="mt-6 text-sm"><a href="/blog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ allPostsLabel }}</a> · <a href="/changelog" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ changelogLabel }}</a></p>
+    <p class="mt-6 text-sm"><a href="/blog" class="text-fg-muted underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-fg hover:decoration-current">{{ allPostsLabel }}</a> · <a href="/changelog" class="text-fg-muted underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-fg hover:decoration-current">{{ changelogLabel }}</a></p>
   </footer>
 </article>
 {!! script !!}

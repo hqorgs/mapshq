@@ -81,10 +81,10 @@ async function accept(event: Event): Promise<void> {
   <h1 class="font-semibold text-2xl text-fg tracking-tight">{{ tr.t('legal_accept.heading') }}</h1>
   <p class="mt-3 text-fg-muted">{{ tr.t('legal_accept.body_before_version') }} <strong class="text-fg">{{ version }}</strong> {{ tr.t('legal_accept.body_after_version') }}</p>
   <ul class="flex flex-col gap-1 mt-6 text-sm">
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/terms">{{ tr.t('legal_accept.link_terms') }}</a></li>
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/acceptable-use">{{ tr.t('legal_accept.link_aup') }}</a></li>
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/privacy">{{ tr.t('legal_accept.link_privacy') }}</a></li>
-    <li><a class="text-link underline underline-offset-4 hover:text-link-hover" href="/legal/dpa">{{ tr.t('legal_accept.link_dpa') }}</a></li>
+    <li><a class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" href="/legal/terms">{{ tr.t('legal_accept.link_terms') }}</a></li>
+    <li><a class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" href="/legal/acceptable-use">{{ tr.t('legal_accept.link_aup') }}</a></li>
+    <li><a class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" href="/legal/privacy">{{ tr.t('legal_accept.link_privacy') }}</a></li>
+    <li><a class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" href="/legal/dpa">{{ tr.t('legal_accept.link_dpa') }}</a></li>
   </ul>
   <form @submit="accept" class="flex flex-col gap-4 mt-8 p-6 bg-panel border border-line rounded-panel">
     <div :if="error()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
@@ -92,7 +92,7 @@ async function accept(event: Event): Promise<void> {
       <input type="checkbox" name="agree" required :checked="agreed()" @change="onAgree($event)" class="mt-0.5 size-4">
       <span>{{ tr.t('legal_accept.agree_label') }}</span>
     </label>
-    <button type="submit" :disabled="busy()" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60">{{ busy() ? copy.submitBusy : copy.submitIdle }}</button>
+    <button type="submit" :disabled="busy()" class="self-start px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none">{{ busy() ? copy.submitBusy : copy.submitIdle }}</button>
   </form>
 </div>
 @endsection

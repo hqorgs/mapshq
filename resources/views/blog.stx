@@ -31,7 +31,7 @@ const signup = await signupForm()
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
   <PageHeader eyebrow="{{ tr.t('blog.eyebrow') }}" title="{{ tr.t('blog.heading') }}" description="{{ tr.t('blog.intro') }}">
-    <a href="/blog/feed.xml" class="px-3 py-1.5 text-sm hover:bg-surface-hover border border-line rounded-control" data-blog="feed">{{ tr.t('blog.rss_feed') }}</a>
+    <a href="/blog/feed.xml" class="px-3 py-1.5 text-fg text-sm bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-blog="feed">{{ tr.t('blog.rss_feed') }}</a>
   </PageHeader>
 
   @if(posts.length === 0)
@@ -43,7 +43,7 @@ const signup = await signupForm()
       <li class="py-6" data-post="{{ post.slug }}">
         <article>
           <p class="text-fg-muted text-sm"><time datetime="{{ post.date }}">{{ post.day }}</time> · {{ tr.t('blog.min_read', { minutes: String(post.minutes) }) }}</p>
-          <h2 class="mt-1 font-semibold text-fg text-xl"><a href="/blog/{{ post.slug }}" class="underline-offset-4 hover:underline">{{ post.title }}</a></h2>
+          <h2 class="mt-1 font-semibold text-fg text-xl"><a href="/blog/{{ post.slug }}" class="underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-accent hover:decoration-current">{{ post.title }}</a></h2>
           @if(post.description)<p class="mt-2 text-fg-muted">{{ post.description }}</p>@endif
           <p class="flex flex-wrap gap-2 items-center mt-2 text-fg-soft text-sm">
             @if(post.byline)<span>{{ tr.t('blog.by_author', { byline: post.byline }) }}</span>@endif

@@ -40,13 +40,13 @@ const mapCredit = NATURAL_EARTH_CREDIT
     <div class="grid gap-6 md:grid-cols-2">
       @foreach(countries as country)
         <section class="p-4 bg-panel border border-line rounded-panel" data-attributions-country="{{ country.country }}">
-          <h3 class="font-semibold text-fg"><a href="{{ country.href }}" class="underline-offset-4 hover:underline">{{ country.name }}</a></h3>
+          <h3 class="font-semibold text-fg"><a href="{{ country.href }}" class="underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-accent hover:decoration-current">{{ country.name }}</a></h3>
           <ul class="mt-3 space-y-3 text-sm">
             @foreach(country.sources as source)
               <li>
                 <p class="font-medium text-fg">{{ source.name }}</p>
                 <p class="text-fg-muted">
-                  @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? tr.t('attributions.licence_fallback') }}</a>@else{{ source.license ?? tr.t('attributions.licence_missing') }}@endif
+                  @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" rel="noopener">{{ source.license ?? tr.t('attributions.licence_fallback') }}</a>@else{{ source.license ?? tr.t('attributions.licence_missing') }}@endif
                 </p>
                 <p class="text-fg">{{ source.credit }}</p>
               </li>
