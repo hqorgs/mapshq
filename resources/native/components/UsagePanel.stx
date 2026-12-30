@@ -1,7 +1,7 @@
 <script client>
 import type { EndpointBar, ShapedUsageOverview, UsagePeriodOption, UsageReportInput } from '../../functions/usage/series'
 import { apiErrorText } from '../../functions/native/geocoding'
-import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession } from '../../functions/native/session'
+import { createStudioApi, createStudioSession, getStudioCraft, storedStudioSession, studioBaseUrl, takePreloadedStudioUsage } from '../../functions/native/session'
 import { buildLinePath, endpointBars, formatCount, shapeUsageOverview, usagePeriodQuery } from '../../functions/usage/series'
 import { studioAppearance } from '../desktop/appearance'
 
@@ -36,6 +36,21 @@ const bars = derived<EndpointBar[]>(() => endpointBars(overview().endpoints))
 
 let turn = 0
 
+function applyUsageReport(data: UsageReportInput): void {
+  const shaped = shapeUsageOverview(data)
+  overview.set(shaped)
+  if (shaped.isEmpty) {
+    requestsPath.set('')
+    sessionsPath.set('')
+    statusView.set('empty')
+    return
+  }
+  const top = Math.max(...shaped.daily.map(d => Math.max(d.requests, d.sessions)))
+  requestsPath.set(buildLinePath(shaped.daily.map(d => d.requests), top))
+  sessionsPath.set(buildLinePath(shaped.daily.map(d => d.sessions), top))
+  statusView.set('ready')
+}
+
 /** Load a period; only the newest choice may draw, however the answers arrive. */
 async function loadUsage(selected: UsagePeriodOption = period()): Promise<void> {
   const mine = ++turn
@@ -45,18 +60,7 @@ async function loadUsage(selected: UsagePeriodOption = period()): Promise<void> 
     const data = await api.get<UsageReportInput>('/api/usage', { query: usagePeriodQuery(selected) })
     if (mine !== turn)
       return
-    const shaped = shapeUsageOverview(data)
-    overview.set(shaped)
-    if (shaped.isEmpty) {
-      requestsPath.set('')
-      sessionsPath.set('')
-      statusView.set('empty')
-      return
-    }
-    const top = Math.max(...shaped.daily.map(d => Math.max(d.requests, d.sessions)))
-    requestsPath.set(buildLinePath(shaped.daily.map(d => d.requests), top))
-    sessionsPath.set(buildLinePath(shaped.daily.map(d => d.sessions), top))
-    statusView.set('ready')
+    applyUsageReport(data)
   }
   catch (err) {
     if (mine !== turn)
@@ -83,11 +87,30 @@ onMount(() => {
 onMount(async () => {
   const craft = getStudioCraft()
   // The companion app starts here: with no session it signs in first.
-  if (!await storedStudioSession(session)) {
+  const stored = await storedStudioSession(session)
+  if (!stored) {
     craft?.navigation.replace('SignIn')
     return
   }
-  void loadUsage(period())
+  const preloaded = period() === 'this_period'
+    ? takePreloadedStudioUsage(stored.token, studioBaseUrl())
+    : null
+  if (preloaded) {
+    const mine = ++turn
+    const outcome = await preloaded
+    if (mine === turn) {
+      if (outcome.ok) {
+        applyUsageReport(outcome.data)
+      }
+      else {
+        errorText.set(apiErrorText(outcome.error, 'Unable to load usage data.'))
+        statusView.set('error')
+      }
+    }
+  }
+  else {
+    void loadUsage(period())
+  }
   const stopLifecycle = craft?.lifecycle?.onStateChange((nextState: string) => {
     if (nextState === 'active')
       void loadUsage(period())
