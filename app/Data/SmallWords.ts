@@ -15,6 +15,10 @@
  *
  * Greece's names have no word for a street, and its avenues are written with
  * theirs and without: `Λεωφ. Κηφισού` and `Κηφισού` (#473).
+ *
+ * Some communes of France have the village behind the names of its streets,
+ * and the same streets again without it: 105 of La Teste-de-Buch's end in
+ * `Pyla`, beside `Avenue des Alizés` there is `Avenue des Alizés Pyla` (#481).
  */
 
 import { foldText } from '../Search/normalize'
@@ -40,6 +44,11 @@ const HOUSE_ALONE = words('casa vivenda moradia chalet anexo cci cxp sn')
 /** A name with more addresses is an estate with numbers of its own. */
 const HOUSE_ADDRESSES = 3
 
+/** How many streets of a French commune end in a word, each beside the street without it, for that word to be a village's name. */
+const VILLAGE_STREETS = 5
+/** Words behind a French name that make another street of it. */
+const FRENCH_PART = words('nord sud est ouest haut haute hauts hautes bas basse basses prolonge prolongee prolongees superieur superieure inferieur inferieure ancien ancienne neuf neuve nouveau nouvelle droite gauche bis ter')
+
 /** Whether the registers of `country` write one street in two ways. */
 export const writesTwoWays = (country: string): boolean => country in SMALL
 
@@ -51,7 +60,7 @@ const CELLS = 500
  * null without a postcode, but for Greece's; undefined where names are left as they are.
  */
 export function spotSql(country: string, row: string): string | undefined {
-  if (!SMALL[country])
+  if (!SMALL[country] && country !== 'FR')
     return undefined
   // Portugal gives every side of a block its own last three digits. An avenue
   // of Greece runs through several areas, and half of its houses have no postcode.
@@ -118,10 +127,23 @@ export interface RegisteredName {
 
 interface Known { addresses: number, spots: Set<string> }
 
+/** The street each name of a French commune goes by that has a village behind it (`VILLAGE_STREETS`). */
+function withoutVillages(known: ReadonlyMap<string, Known>): Map<string, string> {
+  const pairs = [...known].flatMap(([name, { spots }]) => {
+    const all = name.split(' ')
+    const village = all.pop()!
+    const plain = all.join(' ')
+    const street = all.length > 1 && /^[a-z]{3,}$/.test(village) && !FRENCH_PART.has(village) ? known.get(plain) : undefined
+    return street && standBeside(spots, street.spots) ? [{ village, name, plain }] : []
+  })
+  return new Map([...Map.groupBy(pairs, pair => pair.village).values()]
+    .flatMap(group => group.length >= VILLAGE_STREETS ? group.map(({ name, plain }): [string, string] => [name, plain]) : []))
+}
+
 /** The name each of a town's `names` goes by, for those that go by another's. */
 export function joinSmallWords(names: readonly RegisteredName[], country: string): Map<string, string> {
   const joined = new Map<string, string>()
-  if (!SMALL[country])
+  if (!SMALL[country] && country !== 'FR')
     return joined
   const known = new Map<string, Known>()
   for (const { name, addresses, spots } of names) {
@@ -130,6 +152,8 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
     for (const spot of spots) entry.spots.add(spot)
     known.set(name, entry)
   }
+  if (country === 'FR')
+    return withoutVillages(known)
   /** The names that go by themselves, the largest first, by their key. */
   const streets = new Map<string, Array<[string, Known]>>()
   for (const [key, group] of Map.groupBy(known, ([name]) => withoutSmallWords(name, country))) {
@@ -168,8 +192,13 @@ const AVENUE_SHARE = 0.05
  * avenue. `houses` says how many each spelling has. Portugal's register drops the
  * small words and never adds one, so the name with the most of them is whole. A
  * `de` right behind the kind of street says little: `Rua de Amélia Rey Colaço`.
+ * A French one is shown without the village behind it.
  */
 export function fullestSpelling(street: string, spellings: readonly string[], country: string, houses?: ReadonlyMap<string, number>): string {
+  if (country === 'FR') {
+    const plain = foldText(street).replace(/ [a-z]{3,}$/, '')
+    return (plain === foldText(street) ? undefined : spellings.find(name => foldText(name) === plain)) ?? street
+  }
   if ((country !== 'PT' && country !== 'GR') || spellings.length < 2)
     return street
   const key = withoutSmallWords(foldText(street), country)

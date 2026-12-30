@@ -519,6 +519,10 @@ const checks: Check[] = [
   [424, 'laisvės alėja 2 kowno', 'lt', /^Laisvės al(\.|ėja) 2\b.*Kaunas/],
   [424, '24 william st gaillimh', 'ie', /^(24 )?William St(reet)?\b.*(Galway|Gaillimh)/],
   // A unit before the house, a numbered street behind it, and two houses beside each other.
+  // Once, without the village behind it, and found by both (#481).
+  [481, 'avenue des alizés la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
+  [481, 'avenue des alizés pyla la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
+  [481, 'rue de la clématite terves bressuire', 'fr', /^Rue de la Clématite, .*Bressuire/],
   // A street called after a town is no town (#424).
   [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
   [424, 'prager straße dresden', 'de', /^Prager Straße, .*Dresden/],
