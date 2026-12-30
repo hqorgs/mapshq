@@ -58,7 +58,7 @@ describe('Web UI micro-interaction contracts', () => {
         const tag = match[0]
         if (!/\bhover:/.test(tag))
           continue
-        if (!/\btransition-(?:colors|all|transform|opacity)\b/.test(tag))
+        if (!/\btransition-(?:colors|ui|transform|opacity)\b/.test(tag))
           missingTransition.push(`${file}: ${tag.slice(0, 120)}`)
         if (!/\bduration-150\b/.test(tag))
           missingDuration.push(`${file}: ${tag.slice(0, 120)}`)
@@ -70,6 +70,10 @@ describe('Web UI micro-interaction contracts', () => {
     }
 
     expect(missingTransition, `hover: elements missing transition-*:\n${missingTransition.join('\n')}`).toEqual([])
+    // transition-all also eases width, height and padding; transition-ui is
+    // the same 150ms ease-in-out over paint and short motion only.
+    const transitionAll = WEB_STX_FILES.filter(file => /\btransition-all\b/.test(readFileSync(resolve(file), 'utf8')))
+    expect(transitionAll, 'transition-all is back; write transition-ui').toEqual([])
     expect(missingDuration, `hover: elements missing duration-150:\n${missingDuration.join('\n')}`).toEqual([])
     expect(missingEase, `hover: elements missing ease-in-out:\n${missingEase.join('\n')}`).toEqual([])
     expect(missingReducedMotion, `hover: elements missing motion-reduce:transition-none:\n${missingReducedMotion.join('\n')}`).toEqual([])
