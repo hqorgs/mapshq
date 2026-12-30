@@ -514,15 +514,15 @@ const demoMessages = JSON.stringify(Object.fromEntries([
 
       <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mt-10">
         @foreach(productFamilies as family)
-          <article class="flex flex-col p-6 bg-panel border border-line rounded-panel hover:border-accent transition-colors" aria-labelledby="family-{{ family.id }}">
+          <article class="flex flex-col p-6 bg-panel border border-line rounded-panel hover:border-accent hover:shadow-sm transition-all duration-150 ease-in-out motion-reduce:transition-none" aria-labelledby="family-{{ family.id }}">
             <span class="grid place-items-center size-10 text-accent-ink bg-accent-solid rounded-control" aria-hidden="true"><span class="size-5 {{ family.icon }}"></span></span>
             <h3 id="family-{{ family.id }}" class="mt-4 font-semibold text-fg text-lg">{{ family.title }}</h3>
             <p class="mt-2 text-fg-muted text-sm">{{ family.body }}</p>
             <ul class="flex flex-col gap-1 -mx-2 mt-4">
               @foreach(family.items as item)
                 <li>
-                  <a href="{{ item.href }}" class="flex flex-col px-2 py-1.5 hover:bg-surface-hover rounded-control group">
-                    <span class="flex gap-2 items-center justify-between font-medium text-fg text-sm">{{ item.name }}<span class="shrink-0 size-4 text-fg-subtle opacity-0 group-hover:opacity-100 transition-opacity i-hugeicons-arrow-right-02" aria-hidden="true"></span></span>
+                  <a href="{{ item.href }}" class="flex flex-col px-2 py-1.5 hover:bg-surface-hover rounded-control transition-colors duration-150 ease-in-out motion-reduce:transition-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                    <span class="flex gap-2 items-center justify-between font-medium text-fg text-sm">{{ item.name }}<span class="shrink-0 size-4 text-fg-subtle opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-150 ease-in-out motion-reduce:transition-none i-hugeicons-arrow-right-02" aria-hidden="true"></span></span>
                     <span class="mt-0.5 font-mono text-fg-soft text-xs truncate">{{ item.request }}</span>
                   </a>
                 </li>
@@ -574,7 +574,7 @@ const demoMessages = JSON.stringify(Object.fromEntries([
         </dl>
 
         <p class="mt-8">
-          <a href="/coverage" class="inline-flex gap-2 items-center font-medium text-link hover:text-link-hover group">{{ tr.t('home.coverage.see_all') }}<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+          <a href="/coverage" class="inline-flex gap-2 items-center font-medium text-link underline decoration-transparent underline-offset-4 hover:text-link-hover hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control">{{ tr.t('home.coverage.see_all') }}<span class="size-4 transition-transform duration-150 ease-in-out motion-reduce:transition-none group-hover:translate-x-0.5 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
         </p>
       </div>
 
@@ -584,9 +584,9 @@ const demoMessages = JSON.stringify(Object.fromEntries([
           <h3 class="text-2xl sm:text-3xl font-semibold text-fg tracking-tight">{{ tr.t('home.pricing.title') }}</h3>
           <p class="mt-3 text-fg-muted">{{ tr.t('home.pricing.lead') }}</p>
           <p class="mt-5">
-            <a href="/pricing" class="inline-flex gap-2 items-center font-medium text-link hover:text-link-hover group">{{ tr.t('home.pricing.see_pricing') }}<span class="size-4 transition-transform group-hover:translate-x-1 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
+            <a href="/pricing" class="inline-flex gap-2 items-center font-medium text-link underline decoration-transparent underline-offset-4 hover:text-link-hover hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control">{{ tr.t('home.pricing.see_pricing') }}<span class="size-4 transition-transform duration-150 ease-in-out motion-reduce:transition-none group-hover:translate-x-0.5 i-hugeicons-arrow-right-02" aria-hidden="true"></span></a>
           </p>
-          <p class="mt-3 text-fg-muted text-sm">{{ tr.t('home.pricing.compared_with') }} <a href="/compare/mapbox" class="text-link underline underline-offset-4 hover:text-link-hover">Mapbox</a> {{ tr.t('home.pricing.and') }} <a href="/compare/google" class="text-link underline underline-offset-4 hover:text-link-hover">Google</a>{{ tr.t('home.pricing.with_sources') }}</p>
+          <p class="mt-3 text-fg-muted text-sm">{{ tr.t('home.pricing.compared_with') }} <a href="/compare/mapbox" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">Mapbox</a> {{ tr.t('home.pricing.and') }} <a href="/compare/google" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">Google</a>{{ tr.t('home.pricing.with_sources') }}</p>
         </div>
 
         <div class="lg:col-span-8">

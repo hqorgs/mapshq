@@ -32,7 +32,7 @@ interface InheritedContext {
       </aside>
       <main id="main" tabindex="-1" class="flex-1 py-8 min-w-0">
         <details class="lg:hidden mb-6">
-          <summary class="px-3 py-2 font-medium text-fg text-sm bg-panel border border-line rounded-control cursor-pointer">Documentation menu</summary>
+          <summary class="px-3 py-2 font-medium text-fg text-sm bg-panel hover:bg-surface-hover border border-line hover:border-line-hover rounded-control cursor-pointer transition-all duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Documentation menu</summary>
           <div class="mt-2 p-3 bg-panel border border-line rounded-panel">
             <AppSidebar area="docs" :active="typeof docsActive !== 'undefined' ? docsActive : ''" />
             <SupportWidget />
