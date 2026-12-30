@@ -339,3 +339,19 @@ pre,
 samp {
   font-family: var(--mhq-font-mono);
 }
+
+/* The framework's sign-in and sign-up forms draw their remember and terms
+   labels with no hover of their own; this warms any label that wraps a
+   checkbox so the row reads as the control it is. */
+label:has(> input[type="checkbox"]) { transition: color 150ms ease-in-out; }
+label:has(> input[type="checkbox"]):hover { color: var(--mhq-color-fg-strong); }
+
+/* Shared components (@stacksjs/components) that draw a hover with another
+   easing, or none: the API reference's code tabs, copy buttons and example toggles, and
+   the unselected side of a segmented control such as the pricing interval. */
+[data-stx-api-reference] [data-stx-code-tab] { transition: color 150ms ease-in-out, border-color 150ms ease-in-out, background-color 150ms ease-in-out; }
+[data-stx-api-reference] .stx-api-details > summary { transition: color 150ms ease-in-out; }
+/* Doubled attribute: the component's own 200ms rule has the same weight and loads later. */
+[data-stx-api-reference] [data-stx-copy-code][data-stx-copy-code] { transition: opacity 150ms ease-in-out, background-color 150ms ease-in-out; }
+[data-stx-api-reference] .stx-api-details > summary:hover { color: var(--mhq-color-fg-strong); }
+[data-stx-segmented-control] > button[aria-pressed="false"]:not(:disabled):hover { color: var(--mhq-color-fg-strong); background-color: var(--mhq-color-surface-hover); }
