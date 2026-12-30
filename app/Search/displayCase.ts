@@ -247,7 +247,8 @@ export function displayCase(written: string, languages: readonly Language[] = []
       return token
     if (/\d/.test(token) && token.includes('-')) {
       seen++
-      return token
+      // Hungary's years: `48-as tér`, `Október 6-a utca`.
+      return languages.includes('hu') && !(mixed && !options.capitals) && /^\d+-(?:AS|ES|OS|ÖS|A|E|I)$/.test(token) ? token.toLowerCase() : token
     }
     return token.split(/(-+)/).map((part, j) => {
       if (j % 2 === 1)

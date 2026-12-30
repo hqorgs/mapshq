@@ -735,6 +735,8 @@ describe('staging schema (#21)', () => {
       ['CALLE ESCORIAL DE L\'', 'Moià', 'CALLE DE L\'ESCORIAL', null],
       ['CALLE LOMA (DE LA)', 'Benahavís', 'CALLE DE LA LOMA', null],
       ['CALLE SALINES DE LES', 'Sitges', 'CALLE DE LES SALINES', null],
+      ['AVENIDA CORTS VALENCIANES DE LES', 'Benicarló', 'AVENIDA DE LES CORTS VALENCIANES', null],
+      ['RUA CELESTINO FERNANDEZ DE LA', 'Lugo', 'RUA CELESTINO FERNANDEZ DE LA', null],
       ['CALLE CARMEN_DEL', 'Archena', 'CALLE DEL CARMEN', null],
       ['PLAZA LA', 'Carcastillo', 'LA PLAZA', null],
       ['AVENIDA DOLORES,A LOS', 'Cartagena', 'AVENIDA A LOS DOLORES', null],

@@ -54,6 +54,9 @@ describe('a town no place is called (#419)', () => {
     const places = [place('Clifton', 'US', 31.78, -97.58, 'Texas'), place('Kerrville', 'US', 30.05, -99.14, 'Texas')]
     const none = ['Clifton', 'Chifton', 'Bosque County', 'Unincorporated', 'County of Bosque', '76634'].map(name => town(name, 'US', 31.78, -97.58))
     expect(placesOfTowns(none, places)).toEqual({ added: [], named: [] })
+    // São João dos Montes, misread from a form. Maine's townships are named so.
+    expect(placesOfTowns([town('S4O Joho dos Montes', 'PT', 38.94, -9.03)], [])).toEqual({ added: [], named: [] })
+    expect(placesOfTowns([town('T1 R9 Wels', 'US', 45.8, -69.1)], []).added).toHaveLength(1)
   })
 
   it('takes half a name for a town only where the list of places has one', () => {

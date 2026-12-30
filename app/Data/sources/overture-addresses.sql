@@ -192,7 +192,8 @@ WITH source AS (
     THEN replace(regexp_replace(es.name, '^([^,]+), ?((?:(?:DE|DA|DO|A) )?(?:LA|EL|LAS|LOS|LES|ELS|ES|SA|SES|O|A|OS|AS)|DE|DEL|DELS|DES|DA|DO|DAS|DOS|D''|DE L''|L'')( ?- .*| \(.*)?$', '\2 \1\3'), ''' ', '''')
     WHEN regexp_matches(es.name, '^\S.* (?:D|L|DE L)''$') THEN regexp_replace(es.name, '^(.+?) (D|L|DE L)''$', '\2''\1')
     WHEN length(es.name) < 24 THEN regexp_replace(es.name, '^(.+?) ((?:DE )?(?:LA|EL|LAS|LOS|LES|ELS|SES)|DE SA|DE NA|DE|DEL|DELS|DES|DA|DO)$', '\2 \1')
-    ELSE es.name END AS es_name
+    -- The register cuts names at 25 characters. `CORTS VALENCIANES DE LES` is whole; `CELESTINO FERNANDEZ DE LA` lost its Vega.
+    ELSE regexp_replace(es.name, '^(.+?) (DE (?:LES|LOS))$', '\2 \1') END AS es_name
   FROM spanish
 ), named AS (
   SELECT *, CASE WHEN es IS NULL THEN NULL

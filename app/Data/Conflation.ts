@@ -88,7 +88,8 @@ import { freshWriter } from './sink'
  * 21: a street keeps the other names its duplicates have, #435, and a Greek avenue
  * written with its word and without is one street, #473;
  * 22: postcodes by neighbours are the same from run to run, #369;
- * 23: an American street written with and without its type is one, #480).
+ * 23: an American street written with and without its type is one, #480, and a Portuguese
+ * street has a villa's houses also where it has as few of its own, #435).
  */
 export const CONFLATION_VERSION = 23
 

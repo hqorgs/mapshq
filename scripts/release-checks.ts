@@ -590,6 +590,10 @@ const checks: Check[] = [
   // A quarter of Prague, Horní Počernice, has the word too, and so do its thousands of streets.
   [479, 'horní praha', 'cz', /^Horní, 140 00 Praha/],
   [479, '1463/4 horní praha', 'cz', /^Horní 1463\/4, 140 00 Praha/],
+  // Santa Cruz County's register leaves the street type out, and the national file has it.
+  [480, '2655 brommer st santa cruz', 'us', /^2655 Brommer (St|Street)\b.*(Santa Cruz|Live Oak)/],
+  [480, '3110 gross rd capitola', 'us', /^3110 Gross (Rd|Road)\b/],
+  [480, '1010 fair ave santa cruz', 'us', /^1010 Fair (Ave|Avenue)\b.*Santa Cruz/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

@@ -30,7 +30,9 @@
  * Hwy`; and spaces may fall elsewhere (`Mc Cann Rd`, `D'onofrio Drive`).
  * What is still lost takes a street whose name differs only in its type
  * (`Tombstone Canyon`, `Red Tail Dr` for `Red Tail Rd`), if at least
- * `FITTING_NUMBERS` of its numbers there are the block's.
+ * `FITTING_NUMBERS` of its numbers there are the block's. Last comes the nearest
+ * street within `LOOSER_NAME_M` that is its street by a looser name (#480),
+ * for which the Census' own was left out: `Royal Port` takes the ranges of Royal Port Dr.
  * Two different compass words never meet: `N Main St` is not `S Main St`. A register
  * that calls both halves of a street `4th Street` has every number twice: a
  * number both `E 4th St` and `W 4th St` claim is not served. An edge listed under several names keeps
@@ -57,7 +59,6 @@
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
-import { canonicalText } from '../Search/CountryProfile'
 import { ROAD_NUMBER } from '../Search/numberedRoads'
 import { profileFor } from '../Search/profiles/index'
 import { MAX_NUMERIC_HOUSE_NUMBER, MAX_RANGE_SPAN } from '../Search/tier2/codec'
@@ -66,7 +67,7 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { freshWriter } from './sink'
 import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { meanSql, quoteSql, sha256File } from './Staging'
-import { DIRECTIONS, usStreetMatcher } from './UsStreetNames'
+import { DIRECTIONS, looserNames, usStreetMatcher } from './UsStreetNames'
 
 export { usStreetMatcher } from './UsStreetNames'
 
@@ -88,6 +89,8 @@ export const CONFIRMING_POINTS = 2
 
 /** A street of the range's name with a point this near its middle is its street, whatever their ZIP codes say. */
 export const SAME_STREET_M = 300
+/** A street that is there under a looser name (`looserNames`) runs on this far, as `StreetGaps.ts` takes it to when it leaves the Census' one out. */
+export const LOOSER_NAME_M = 1500
 
 export const TIGER_DROP_REASONS = ['no_street', 'non_numeric', 'too_large', 'no_geometry'] as const
 export type TigerDropReason = typeof TIGER_DROP_REASONS[number]
@@ -386,7 +389,7 @@ export function joinRangesSql(input: { staged: string, addresses: string, street
   const expectedLng = `(${deg('b.start_lng_e6')} + ${t} * (${deg('b.end_lng_e6')} - ${deg('b.start_lng_e6')}))`
   return `
 CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR'});
-CREATE TEMP TABLE u AS SELECT * FROM read_json(${quoteSql(input.undirected)}, format = 'newline_delimited', columns = {street_match: 'VARCHAR', name: 'VARCHAR', bare: 'VARCHAR', compass: 'VARCHAR'});
+CREATE TEMP TABLE u AS SELECT * FROM read_json(${quoteSql(input.undirected)}, format = 'newline_delimited', columns = {street_match: 'VARCHAR', name: 'VARCHAR', bare: 'VARCHAR', compass: 'VARCHAR', gives: 'VARCHAR[]', asks: 'VARCHAR'});
 CREATE TEMP TABLE a AS
   SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.house_number AS number, c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
   FROM read_parquet(${quoteSql(input.addresses)}) c JOIN m ON m.street = c.street;
@@ -413,7 +416,7 @@ CREATE TEMP TABLE by_zip AS
     )
   ) WHERE rn = 1;
 CREATE TEMP TABLE lost AS
-  SELECT r.tlid, r.side, r.street, r.street_match, u.name, u.bare, u.compass, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
+  SELECT r.tlid, r.side, r.street, r.street_match, u.name, u.bare, u.compass, u.asks, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
   FROM read_parquet(${quoteSql(input.staged)}) r JOIN u ON u.street_match = r.street_match
   ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side;
 -- The points of the streets those could be, one for each 50 metres or so.
@@ -454,10 +457,29 @@ CREATE TEMP TABLE fitted AS
       GROUP BY ALL
     ) WHERE numbers >= ${FITTING_NUMBERS}
   ) WHERE rn = 1;
+-- The points of the streets that go by a looser name, one for each 200 metres or so.
+CREATE TEMP TABLE looser AS
+  SELECT street_id, name, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon, CAST(floor(${meanSql('lat')} / ${3 * CELL_LAT}) AS INTEGER) AS cy, CAST(floor(${meanSql('lon')} / ${3 * CELL_LNG}) AS INTEGER) AS cx
+  FROM (
+    SELECT q.street_id, unnest(u.gives) AS name, q.lat, q.lon
+    FROM (SELECT street_id, street_match, lat, lon FROM a UNION ALL SELECT street_id, street_match, lat, lon FROM o) q JOIN u ON u.street_match = q.street_match
+  ) SEMI JOIN (SELECT DISTINCT asks AS name FROM lost) l USING (name)
+  GROUP BY street_id, name, floor(lat * 500), floor(lon * 500);
+CREATE TEMP TABLE by_looser AS
+  SELECT tlid, side, street, street_match, street_id, true AS undirected FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY d, street_id, street) AS rn
+    FROM (
+      SELECT c.tlid, c.side, c.street, c.street_match, p.street_id, ${metresSql('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d
+      FROM (
+        SELECT * EXCLUDE (cell), CAST(floor(lat / ${3 * CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${3 * CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
+        FROM (SELECT *, unnest(range(9)) AS cell FROM lost ANTI JOIN found USING (tlid, side) ANTI JOIN fitted USING (tlid, side))
+      ) c JOIN looser p ON p.name = c.asks AND p.cy = c.cy AND p.cx = c.cx
+    ) WHERE d <= ${LOOSER_NAME_M}
+  ) WHERE rn = 1;
 CREATE TEMP TABLE best AS
   SELECT b.* REPLACE (coalesce(b.street_id, f.street_id) AS street_id, coalesce(f.street, b.street) AS street, coalesce(f.street_match, b.street_match) AS street_match),
     f.street_id IS NOT NULL AS by_place, coalesce(f.undirected, false) AS undirected
-  FROM by_zip b LEFT JOIN (SELECT tlid, side, street, street_match, street_id, undirected FROM found UNION ALL SELECT * FROM fitted) f ON f.tlid = b.tlid AND f.side = b.side;
+  FROM by_zip b LEFT JOIN (SELECT tlid, side, street, street_match, street_id, undirected FROM found UNION ALL SELECT * FROM fitted UNION ALL SELECT * FROM by_looser) f ON f.tlid = b.tlid AND f.side = b.side;
 CREATE TEMP TABLE twice AS
   SELECT DISTINCT b.tlid, b.side FROM best b JOIN best o ON o.street_id = b.street_id
   WHERE b.undirected AND o.street_match <> b.street_match
@@ -547,7 +569,7 @@ export async function joinTigerRanges(buildDir: string, options: { maxGapMeters?
   const undirectedWriter = freshWriter(undirected)
   try {
     for (const key of keys) {
-      undirectedWriter.write(`${JSON.stringify({ street_match: key, ...streetParts(key, streetTypes) })}\n`)
+      undirectedWriter.write(`${JSON.stringify({ street_match: key, ...streetParts(key, streetTypes), ...looserNames(key) })}\n`)
     }
   }
   finally {

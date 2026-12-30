@@ -209,7 +209,9 @@ describe('a county with streets no address names (#270)', () => {
     expect(streetOf.get('3')).toBe(id('Boulder Rd'))
     expect(streetOf.get('7')).toBe(id('Elm St'))
     expect(streetOf.get('4')).toBe(docs.find(doc => doc.postcodes.includes('89102') && doc.n_addr > 0 && /^5/.test(doc.d_street))!.id)
-    expect(ranges.join!.states).toEqual({ NV: { joinable: 10, joined: 6, joinRate: 0.6 } })
+    // The Census' own were left out for the register's, which take their numbers (#480).
+    expect(['11', '12', '13'].map(edge => streetOf.get(edge))).toEqual(['South 100 East', 'Royal Port Drive', 'Road 13'].map(id))
+    expect(ranges.join!.states).toEqual({ NV: { joinable: 13, joined: 9, joinRate: 0.6923 } })
     expect(ranges.join!.streetOnlySha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
@@ -262,7 +264,7 @@ describe('a county with streets no address names (#270)', () => {
       expect(await currentStreetGaps(again, '2026')).not.toBeNull()
       await writeAddresses(again, [...ADDRESSES, ['a6', 'Las Vegas', '89101', 'Fremont Street', '110', 36.17, -115.1395]])
       expect(await currentStreetGaps(again, '2026')).toBeNull()
-      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 5 })
+      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 8 })
       expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
     }
     finally {

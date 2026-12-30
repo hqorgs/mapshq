@@ -149,7 +149,7 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
   for (const [name, { addresses, spots }] of [...streets.values()].flat()) {
     const street = (addresses <= HOUSE_ADDRESSES ? withoutHouseName(name) : [])
       .flatMap(plain => streets.get(withoutSmallWords(plain, country)) ?? [])
-      .find(([, other]) => other.addresses > addresses && standBeside(spots, other.spots))
+      .find(([, other]) => other.addresses >= addresses && standBeside(spots, other.spots))
     if (street)
       houses.set(name, street[0])
   }

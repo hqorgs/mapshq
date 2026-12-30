@@ -83,8 +83,8 @@ export interface StreetTown extends LatLng {
   parts: readonly LatLng[]
 }
 
-/** What a register writes in place of a town, folded. */
-const NO_TOWN = /^(?:county|co|md|rm|municipal district|regional municipality|district) |(?: |^)(?:county|counties|parish|regional district|unorgani[sz]ed|unincorporated|incorporated|unknown|kommun)$|^(?:un)?incorporated |^unorgani[sz]ed |^centro$|^[\d ]+$| area \d+$| county (?:island|park)$/
+/** What a register writes in place of a town, folded, and a name misread from a form: `S4O Joho dos Montes`. Maine's `T1 R9 WELS` is a township. */
+const NO_TOWN = /^(?:county|co|md|rm|municipal district|regional municipality|district) |(?: |^)(?:county|counties|parish|regional district|unorgani[sz]ed|unincorporated|incorporated|unknown|kommun)$|^(?:un)?incorporated |^unorgani[sz]ed |^centro$|^[\d ]+$| area \d+$| county (?:island|park)$|^[a-z]\d[a-z] /
 
 /** Half a name, or a register's own code. Where a town is really called so, the list of places has it: North in South Carolina. */
 const NORTH_AMERICAN_NO_TOWN = /^(?:north|south|east|west|fort|mount|grove|saint|new|\S{1,2})$/

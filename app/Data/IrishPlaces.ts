@@ -93,7 +93,8 @@ const cased = (name: string): string => displayCase(/\p{Lu}{3}/u.test(name) ? na
 
 /** `BARCONNY (Cuppage)` as `Barconny (Cuppage)`; both names of `ASHGLEN or GLENNAFUNSHOGE`. */
 export function irishNames(written: string): string[] {
-  return written.split(/ or /i).map((name) => {
+  // One townland has the road through it behind its name: `ROUGHAN B2133`.
+  return written.replace(/ [BLNR]\d{3,4}$/i, '').split(/ or /i).map((name) => {
     const [, own, told] = /^(.*?)\s*(\([^()]*\))?$/.exec(name.trim().replace(/\s+/g, ' ')) ?? []
     return [cased(own || name.trim()), told && `(${cased(told.slice(1, -1))})`].filter(Boolean).join(' ')
   }).filter(name => foldText(name).length > 0)

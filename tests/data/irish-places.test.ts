@@ -16,6 +16,7 @@ describe('Ireland\'s towns and townlands (#356)', () => {
 
   it('writes a townland as people do, and takes both names of one', () => {
     expect(irishNames('BAWNBOY')).toEqual(['Bawnboy'])
+    expect(irishNames('ROUGHAN B2133')).toEqual(['Roughan'])
     expect(irishNames('ASHGLEN or GLENNAFUNSHOGE')).toEqual(['Ashglen', 'Glennafunshoge'])
     expect(irishNames('BARCONNY (Cuppage)')).toEqual(['Barconny (Cuppage)'])
     expect(irishNames('KILCOMMON MORE (NORTH)')).toEqual(['Kilcommon More (North)'])
