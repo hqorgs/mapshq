@@ -25,7 +25,11 @@
  *    registers without ZIP codes and streets along a ZIP code's edge;
  * 3. nearly the same name (a compass word or the street type missing) in the
  *    same or a touching cell of about `NEAR_CELL_KM`: the register's `Hardee`
- *    is the Census' `N Hardee St`.
+ *    is the Census' `N Hardee St`;
+ * 4. the same name but for a street type only one of them has, or for the
+ *    county's or state's word before a road's number, in the same or a touching
+ *    cell of about `NAME_CELL_KM`: `Royal Port` is Royal Port Drive, Utah's
+ *    `S 100 East St` is South 100 East, `Co Rd 13` is Road 13 (#480).
  *
  * Names are compared by match key (`usStreetMatcher`), so `5th Ave` is `5 Avenue`.
  * When in doubt an edge is left out: a street missing from a list is better
@@ -47,7 +51,6 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROAD_NUMBER } from '../Search/numberedRoads'
 import { profileFor } from '../Search/profiles/index'
-import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { municipalName, placeAreasSql } from './LocalityTable'
 import { freshWriter } from './sink'
@@ -55,10 +58,11 @@ import { SourceMappingError, US_NAMELESS_STREET } from './sources'
 import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { supersededSources } from './SourcePriority'
 import { meanSql, quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
-import { stagedRangesFile, tigerDir, usStreetMatcher } from './TigerRanges'
+import { stagedRangesFile, tigerDir } from './TigerRanges'
+import { DIRECTIONS as COMPASS, looserNames, usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the gaps change for the same input. */
-export const STREET_GAPS_VERSION = 2
+export const STREET_GAPS_VERSION = 3
 
 /** The same name within about this distance is the same street. */
 export const NAME_CELL_KM = 1.5
@@ -92,8 +96,6 @@ export const TIGER_STREETS_MAPPING: SourceMapping = {
 export const streetGapsFile = (buildDir: string): string => join(tigerDir(buildDir), 'street-gaps.parquet')
 export const streetGapsReportFile = (buildDir: string): string => join(tigerDir(buildDir), 'street-gaps.json')
 
-const COMPASS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
-
 export interface StreetNameKeys {
   /** The match key ranges and addresses are joined by. */
   key: string
@@ -103,6 +105,10 @@ export interface StreetNameKeys {
   bare: string
   /** Whether the name is a road number (`US Hwy 60`, `I- 95`, `Co Rd 12`). */
   numbered: boolean
+  /** The looser names an address's street answers to. */
+  gives: string[]
+  /** The looser name an edge is found by among them. */
+  asks: string
 }
 
 /** Gives a US street name the keys it is compared by. */
@@ -122,7 +128,7 @@ export function usStreetKeys(): (street: string) => StreetNameKeys {
     const bare = words.length > 1 && isType(words.at(-1)) ? words.slice(0, -1).join(' ') : near
     // One road has several numbers' names (`Highway 60`, `US 60`): nearby, the number alone tells.
     const road = ROAD_NUMBER.exec(key)?.[1]
-    return road ? { key, near: `road ${road}`, bare: `road ${road}`, numbered: true } : { key, near, bare, numbered: false }
+    return { key, ...road ? { near: `road ${road}`, bare: `road ${road}`, numbered: true } : { near, bare, numbered: false }, ...looserNames(key) }
   }
 }
 
@@ -155,12 +161,12 @@ export function streetGapsSql(input: { addresses: string, ranges: string, names:
     `SELECT q.tlid FROM (SELECT tlid, name, x, unnest([y - 1, y, y + 1]) AS y FROM (SELECT tlid, ${name} AS name, unnest([${x} - 1, ${x}, ${x} + 1]) AS x, ${y} AS y FROM e)) q
     SEMI JOIN ${table} b ON b.${key} = q.name AND b.x = q.x AND b.y = q.y`
   return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
-CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN'});
+CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN', gives: 'VARCHAR[]', asks: 'VARCHAR'});
 -- Every name of every edge, at the edge's middle.
 CREATE TEMP TABLE e AS
   SELECT *, ${coarseE.x} AS cx, ${coarseE.y} AS cy, ${fineE.x} AS fx, ${fineE.y} AS fy
   FROM (
-    SELECT r.tlid, r.street, k.key, k.near, k.bare, k.numbered, any_value(r.state) AS state, min(r.zip) AS zip,
+    SELECT r.tlid, r.street, k.key, k.near, k.bare, k.numbered, any_value(k.asks) AS asks, any_value(r.state) AS state, min(r.zip) AS zip,
       avg(r.start_lat_e6 + r.end_lat_e6) / 2e6 AS lat, avg(r.start_lng_e6 + r.end_lng_e6) / 2e6 AS lon
     FROM read_parquet(${quoteSql(input.ranges)}) r JOIN k ON k.street = r.street
     GROUP BY r.tlid, r.street, k.key, k.near, k.bare, k.numbered
@@ -171,6 +177,7 @@ CREATE TEMP TABLE by_zip AS
   FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_cell AS SELECT DISTINCT k.key, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_near AS SELECT DISTINCT k.near, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
+CREATE TEMP TABLE by_looser AS SELECT DISTINCT unnest(k.gives) AS name, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 -- Each rule is a join on equalities: with any other condition DuckDB compares every edge with every street.
 CREATE TEMP TABLE covered AS
   SELECT DISTINCT tlid FROM (
@@ -178,6 +185,7 @@ CREATE TEMP TABLE covered AS
     UNION ALL ${nearby('key', 'cx', 'cy', 'by_cell', 'key')}
     UNION ALL ${nearby('near', 'fx', 'fy', 'by_near', 'near')}
     UNION ALL ${nearby('bare', 'fx', 'fy', 'by_near', 'near')}
+    UNION ALL ${nearby('asks', 'cx', 'cy', 'by_looser', 'name')}
   );
 CREATE TEMP TABLE gap AS
   SELECT tlid, any_value(state) AS state, min(zip) AS zip, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon,

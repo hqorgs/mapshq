@@ -19,6 +19,7 @@
  *     Tower`, and in Mississippi the town: `Aqua Drive Iuka`.
  *   - A word of the register's own around the name (#477): `Vz County Road 3501`,
  *     `Bilter Road Part`, `Null Konklin Rd`.
+ *     A dash before it is none either: Calgary's `- 54th Avenue S.E.`.
  *   - `520 -1/2` and `13759 -A` for 520 1/2 and 13759 A (17,000 rows).
  *   - A town with its state, its ZIP code, a remark or a stray mark:
  *     `SILVER CITY, NM`, `MIDKIFF 79755`, `DRAPER CITY (SL CO)`, `HOLLISTER,`.
@@ -47,9 +48,9 @@ const SIDE = 'N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST'
 const UNIT_KIND = '^(?:apt|ste|suite|rm|trlr|lot|unit|bldg)\\.? +(\\S+ +\\S.*)$'
 /** Carrollton in Texas lists its blocks among its houses: `Block Luna Road` (#430). Elsewhere it is a name: Block Island Road. */
 const CARROLLTON_LOCALITY = '(^| )carrollton($|[, ]+(tx|texas|\\d{5})\\b)'
-const BLOCK_STREET = '^block +\\S'
+const BLOCK_STREET = '^(?:(?:north|south|east|west|[nsew]) +)?block +\\S'
 /** `Block Road` is a road called Block, there too. */
-const BLOCK_ROAD = `^block +(${NUMBERED})\\.?$`
+const BLOCK_ROAD = `^(?:(?:north|south|east|west|[nsew]) +)?block +(${NUMBERED})\\.?$`
 const CARROLLTON = `region = 'TX' AND regexp_matches(trim(locality), '${CARROLLTON_LOCALITY}', 'i')`
 const isBlock = (expr: string): string => `${CARROLLTON} AND regexp_matches(${expr}, '${BLOCK_STREET}', 'i') AND NOT regexp_matches(${expr}, '${BLOCK_ROAD}', 'i')`
 const BLOCK = isBlock('street')
@@ -89,7 +90,7 @@ const carrolltonBlockSql = (expr: string): string =>
   `CASE WHEN ${isBlock(expr)} THEN 'Unnamed Road' ELSE ${expr} END`
 
 /** What the name of a street ends with: its type, a side or a number. A label stands behind one of them. */
-const STREET_END = `(?:${NUMBERED}|PKWY|PARKWAY|PIKE|HWY|HIGHWAY|SQ|SQUARE|PLZ|PLAZA|AV|BL|CV|COVE|PW|WY|TR|CI|AL|ALY|ALLEY|${SIDE}|\\d+)\\.?`
+const STREET_END = `(?:${NUMBERED}|PKWY|PARKWAY|PIKE|HWY|HIGHWAY|SQ|SQUARE|PLZ|PLAZA|AV|BL|CV|COVE|PW|WY|TR|CI|AL|ALY|ALLEY|BROADWAY|${SIDE}|\\d+)\\.?`
 const VALUE = '#?(?:[A-Z]{0,3}-?\\d+[A-Z]?|[A-Z])'
 /** A unit's label by itself. */
 const BARE_UNIT = 'REAR|GARAG|LAUNDRY(?: ROOM)?|HANGAR|OFFICE|LIFT STATION'
@@ -97,7 +98,7 @@ const UNIT = `(?:APT|UNIT|STE|SUITE|BLDG|LOT|SITE|RM|CAMPER|LIFT STATION|POOLHOU
 /** Labels one register uses, by its state: elsewhere they may be the street's name. */
 const UNIT_IN: Readonly<Record<string, string>> = { CA: `(?:SP|CND) ${VALUE}`, FL: 'ACC \\d+', WY: 'SHOP|TRLR|TRAILER|HOUSE \\d+' }
 /** Labels that are no unit. */
-const REMARK_IN: Readonly<Record<string, string>> = { AR: 'WC \\d+', IL: 'PM|BARN|METER|PART|ROW|2M', TN: 'CELL TOWER' }
+const REMARK_IN: Readonly<Record<string, string>> = { AR: 'WC \\d+', IL: 'PM|BARN|METER|PART|ROW|[1-9]M', TN: 'CELL TOWER' }
 
 /** Behind the street's type, or after a comma or a number sign, which set a label off by themselves: `Paseo Del Pueblo Norte, Unit 4`, `Pacific St #Bldg G`. */
 const behind = (label: string): string => `^(.*\\S ${STREET_END} |.*\\S, |.*\\S,? #)(${label})$`
@@ -106,21 +107,23 @@ const UNITS: ReadonlyArray<[label: string, state?: string]> = [[UNIT], ...Object
 const LABELS = [...UNITS, ...Object.entries(REMARK_IN).map(([state, label]): [string, string] => [label, state])]
 /**
  * Words around a street's name that are no part of it, on roads without houses too (#477): the county before the Census
- * Bureau's name of a road (`Vz County Road 3501` in Van Zandt County), Fox Island's and California Pines' letters
+ * Bureau's name of a road (`Vz County Road 3501` in Van Zandt County, also `Vz Co Rd 1104`, `Rs Counrt Road 2370` and `Vz 4811`), Fox Island's and California Pines' letters
  * behind theirs, Madera County's empty field (`Null Konklin Rd`, `Null Avenue 14 1/2 Null`), and Washington County's own number of a road
  * without a type (`Tyree Mountain WC 14`, #436). `Null Road` is a road.
  */
-const AROUND: ReadonlyArray<[state: string, pattern: string]> = [
-  ['TX', '^(?:VZ|RS) (COUNTY ROAD \\d.*)$'],
+const AROUND: ReadonlyArray<[state: string, pattern: string, road?: string]> = [
+  ['TX', '^(?:VZ|RS) (?:(?:COUNTY|COUNRT|CO) (?:ROAD|RD) ?|CR )?(\\d.*)$', 'County Road'],
+  ['TX', '^(?:VZ|RS) (?:COUNTY|CO) (?:PRIVATE|PRV|PVT) (?:ROAD|RD) (\\d.*)$', 'Private Road'],
   ['CA', '^NULL (\\S+ \\S.*?)(?: NULL)?$'],
   ['AR', '^(\\S.*) WC \\d+$'],
+  ['AR', `^(.*\\S ${STREET_END}) NULL$`],
   ['WA', `^(.*\\S ${STREET_END}) FI$`],
   ['CA', `^(.*\\S ${STREET_END}) CP$`],
 ]
-/** What a road goes on as, shortened in ways nobody reads (#477): the Census Bureau's `Franklin St Exd`, `Love Loop Spr` and `Cll Seis`, Canada's `Park Street EXTEN`. */
+/** What a road goes on as, shortened in ways nobody reads (#477): the Census Bureau's `Franklin St Exd`, `Love Loop Spr` and `Cll Seis`, Canada's `Park Street EXTEN`. A `Spr` behind a name may be a spring (`Cold Spr`). */
 const GOES_ON: ReadonlyArray<[country: 'US' | 'CA', pattern: string, word: string]> = [
-  ['US', `^(.*\\S ${STREET_END} )EXD$`, 'Extended'],
-  ['US', `^(.*\\S ${STREET_END} )EXN$`, 'Extension'],
+  ['US', '^(.*\\S )EXD$', 'Extended'],
+  ['US', '^(.*\\S )EXN$', 'Extension'],
   ['US', `^(.*\\S ${STREET_END} )SPR$`, 'Spur'],
   ['CA', '^(.*\\S )EXTEN$', 'Extension'],
 ]
@@ -138,7 +141,8 @@ const streetIn = (country: 'US' | 'CA'): string => `CASE WHEN length(number) >= 
     WHEN region = 'MO' AND regexp_matches(street, '${UNIT_KIND}', 'i') AND NOT regexp_matches(street, '${SAINTE}', 'i') THEN regexp_extract(street, '${UNIT_KIND}', 1, 'i')
     WHEN (${ONLY_UNIT}) OR ${BLOCK} THEN 'Unnamed Road'
     ${LABELS.map(([label, state]) => `WHEN ${labelled(label, state)} THEN rtrim(regexp_extract(street, '${behind(label)}', 1, 'i'), ' ,#')`).join('\n    ')}
-    ${AROUND.map(([state, pattern]) => `WHEN region = '${state}' AND regexp_matches(street, '${pattern}', 'i') THEN regexp_extract(street, '${pattern}', 1, 'i')`).join('\n    ')}
+    ${AROUND.map(([state, pattern, road]) => `WHEN region = '${state}' AND regexp_matches(street, '${pattern}', 'i') THEN ${road ? `'${road} ' || ` : ''}regexp_extract(street, '${pattern}', 1, 'i')`).join('\n    ')}
+    WHEN regexp_matches(street, '^- *\\S') THEN ltrim(street, '- ')
     ${goesOn(country)}${country === 'US' ? `
     WHEN regexp_matches(street, '^(?:[NSEW] )?Cll \\S') THEN replace(street, 'Cll ', 'Calle ')` : ''}
     WHEN ${TOWN_AGAIN} THEN left(street, length(street) - length(regexp_replace(locality, ' (CITY|TOWN)$', '', 'i')) - 1)

@@ -660,6 +660,7 @@ describe('staging schema (#21)', () => {
     expect(await read('Cholet', ['Rue de la Vendée Psb', 'Rue de Pontoise Abd', 'quai danton abd', 'None la Combrie', 'Rue Abd El Kader', 'Rue Abd', 'Avenue du Système Métrique']))
       .toEqual(['Rue de la Vendée', 'Rue de Pontoise', 'quai danton', 'la Combrie', 'Rue Abd El Kader', 'Rue Abd', 'Avenue du Système Métrique'])
     expect(await read('Trets', ['Avenue Cambois métrique', 'Chemin de la Grande Pugère Metrique'])).toEqual(['Avenue Cambois', 'Chemin de la Grande Pugère'])
+    expect(await read('Corcy', ['Ruelle des Bois métrique', 'Chemin du Clôt partie métrique', 'rue rue saint denis abd', 'Rue Métrique'])).toEqual(['Ruelle des Bois', 'Chemin du Clôt', 'rue saint denis', 'Rue Métrique'])
     expect(await read('Marseille', ['Impasse charmasson ramifiee', 'Boulevard de brazza ramifie'])).toEqual(['Impasse charmasson', 'Boulevard de brazza'])
   })
 
@@ -734,6 +735,10 @@ describe('staging schema (#21)', () => {
       ['CALLE ESCORIAL DE L\'', 'Moià', 'CALLE DE L\'ESCORIAL', null],
       ['CALLE LOMA (DE LA)', 'Benahavís', 'CALLE DE LA LOMA', null],
       ['CALLE SALINES DE LES', 'Sitges', 'CALLE DE LES SALINES', null],
+      ['CALLE CARMEN_DEL', 'Archena', 'CALLE DEL CARMEN', null],
+      ['PLAZA LA', 'Carcastillo', 'LA PLAZA', null],
+      ['AVENIDA DOLORES,A LOS', 'Cartagena', 'AVENIDA A LOS DOLORES', null],
+      ['CARRETERA MANGA, A LA', 'Cartagena', 'CARRETERA A LA MANGA', null],
       ['PLAZA TORRE DE SA', 'Sóller', 'PLAZA DE SA TORRE', null],
       ['CALLE GREMI (DELS)', 'Llíria', 'CALLE DELS GREMI', null],
       ['CALLE FLORS (DE LES)', 'Llíria', 'CALLE DE LES FLORS', null],

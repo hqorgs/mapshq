@@ -58,21 +58,20 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from '@stacksjs/config'
 import { canonicalText } from '../Search/CountryProfile'
-import { ROAD_NUMBER, roadNumberKey } from '../Search/numberedRoads'
-import { numberedKey } from '../Search/numberedStreets'
+import { ROAD_NUMBER } from '../Search/numberedRoads'
 import { profileFor } from '../Search/profiles/index'
-import { foldText } from '../Search/normalize'
-import { NORTH_AMERICAN_DIRECTIONALS } from '../Search/profiles/languages'
-import { US_TYPES_AFTER, US_TYPES_BEFORE, US_TYPES_IN_REGISTERS } from '../Search/profiles/usStreetTypes'
 import { MAX_NUMERIC_HOUSE_NUMBER, MAX_RANGE_SPAN } from '../Search/tier2/codec'
 import { streetOnlyFile, tier2InputFile } from './Clustering'
 import { duckdbExec, duckdbRows } from './duckdb'
 import { freshWriter } from './sink'
 import { STATE_BY_FIPS, TIGER_SOURCE_SLUG } from './sources/tiger'
 import { meanSql, quoteSql, sha256File } from './Staging'
+import { DIRECTIONS, usStreetMatcher } from './UsStreetNames'
+
+export { usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 11
+export const TIGER_RANGES_VERSION = 12
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -240,52 +239,6 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
     end_lng_e6: e6(reversed ? raw.start_lng : raw.end_lng),
     offset: (raw.offset_flag ?? '').trim().toUpperCase() === 'Y',
   }
-}
-
-/**
- * The US match key of a street name: folded, street types and directionals
- * in one form, and a number in one spelling, whether it is the street's name
- * (`5th Ave` and New York City's `5 Avenue`) or a road's (`Co Rd 12`, `CR 12`).
- * A street type in its official short form is the word it stands for: the
- * Census writes `Laurel Crst` and `N Cll Seis`, the registers Laurel Crest and
- * North Calle Seis. So is a county's own: Alameda has `Mission Bl` and `Oak Wy`
- * where the Census has Mission Blvd and Oak Way (#349).
- */
-export function usStreetMatcher(): (street: string) => string {
-  const profile = profileFor('US')
-  if (!profile)
-    throw new Error('No US country profile')
-  const cache = new Map<string, string>()
-  return (street) => {
-    let key = cache.get(street)
-    if (key === undefined) {
-      key = roadNumberKey(numberedKey(canonicalText(writtenOut(street, profile.nameEndings), profile), profile))
-      cache.set(street, key)
-    }
-    return key
-  }
-}
-
-const DIRECTIONS: ReadonlySet<string> = new Set(Object.entries(NORTH_AMERICAN_DIRECTIONALS).flat())
-
-/** What the Census Bureau's files write behind a street and no table lists (`NorthAmericanNames.ts` writes them out, #477). */
-const CENSUS_ENDINGS: ReadonlyMap<string, string> = new Map([['exd', 'extended'], ['spr', 'spur']])
-
-/** A folded name with the short forms that open and close it written out; a name of one word is that word. */
-function writtenOut(street: string, nameEndings: ReadonlyMap<string, string>): string {
-  // Two counties of Texas stand before their roads' names, and Washington County's number in Arkansas behind them:
-  // `Vz County Road 3501`, `Bottoms Wc 4692`.
-  const words = foldText(street).replace(/^(?:vz|rs) (?=county (?:rd|road) \d)/, '').replace(/(?<=\S) wc \d+$/, '').split(' ')
-  const first = words.length > 2 && DIRECTIONS.has(words[0]!) ? 1 : 0
-  const last = words.length > 2 && DIRECTIONS.has(words.at(-1)!) ? words.length - 2 : words.length - 1
-  if (last > first) {
-    // `Avenida Cochise` is an avenue, as the Census' `Ave Cochise` reads.
-    words[first] = words[first] === 'avenida' ? 'avenue' : US_TYPES_BEFORE.get(words[first]!) ?? words[first]!
-    // `Co Rd Cv` is Dane County's highway CV, and no cove.
-    if (!(words[last]!.length <= 2 && /^(?:rd|road|hwy|highway|cth)$/.test(words[last - 1]!)))
-      words[last] = US_TYPES_AFTER.get(words[last]!) ?? US_TYPES_IN_REGISTERS.get(words[last]!) ?? nameEndings.get(words[last]!) ?? CENSUS_ENDINGS.get(words[last]!) ?? words[last]!
-  }
-  return words.join(' ')
 }
 
 /** What is no name without the word after it: `Avenue E`, `County Rd E`, Utah's `400 S`. */

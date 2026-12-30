@@ -133,7 +133,7 @@ WITH source AS (
         WHEN village.name <> '' THEN CASE WHEN regexp_matches(village.part, '^(rue|voie|route|chemin|allée|impasse|place|avenue|résidence|lotissement|hameau)\b', 'i') THEN village.name || ' - ' || village.part ELSE village.name END
         WHEN country IN ('PL', 'FR', 'IT', 'PT') AND regexp_matches(split_part(trim(street), ' ', 1), '^(gen\.|kpt\.|płk|ks\.|św\.|plac|aleja|rue|route|place|chemin|avenue|allée|impasse|lotissement|boulevard|résidence|hameau|voie|quai|cours|sentier|clos|cité|domaine|villa|square|passage|via|viale|piazza|vicolo|strada|corso|contrada|circonvallazione|circumvallazione|rua|avenida|travessa|largo|praceta|praça|bairro|beco|estrada|calçada|alameda|rotunda|cais|caminho|quinta|urbanização|loteamento|lugar|pátio)$', 'i')
           AND lower(split_part(trim(street), ' ', 1)) = lower(split_part(trim(street), ' ', 2)) AND split_part(trim(street), ' ', 3) <> ''
-        THEN substr(trim(street), length(split_part(trim(street), ' ', 1)) + 2)
+        THEN CASE WHEN country = 'FR' THEN regexp_replace(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 2), '^(\S+ .*\S) (abd|psb)$', '\1', 'i') ELSE substr(trim(street), length(split_part(trim(street), ' ', 1)) + 2) END
         -- The kind once more, shortened (`Route Rte Du Stade`), and a name that is one word twice (`Village Village`, #430).
         WHEN country IN ('FR', 'PT') AND regexp_matches(strip_accents(trim(street)), '^(route rte|boulevard bd|allee all(ee)?|avenue ave?|impasse imp|chemin che?|place pl|estrada estr|avenida ave?|travessa trav?|praca pc)\.? \S', 'i')
         THEN regexp_replace(trim(street), '^(\S+) \S+ ', '\1 ')
@@ -141,8 +141,8 @@ WITH source AS (
         -- Marks of a few towns' files, and no part of the name (#477): `Rue de Pontoise Abd`, Cholet's `Psb`, `None la Combrie`.
         WHEN country = 'FR' AND regexp_matches(trim(street), '^\S+ .*\S (abd|psb)$', 'i') THEN regexp_replace(trim(street), ' \S+$', '')
         WHEN country = 'FR' AND trim(street) LIKE 'None _%' THEN substr(trim(street), 6)
-        -- Trets numbers its lanes by the metre, and Marseille has the side arms of a street apart.
-        WHEN country = 'FR' AND address_levels[len(address_levels)].value ILIKE 'trets' AND regexp_matches(trim(street), ' m[ée]trique$', 'i') THEN regexp_replace(trim(street), ' \S+$', '')
+        -- Trets and other towns number their lanes by the metre (`Test Fontenils métrique`, `Chemin du Clôt partie métrique`), and Marseille has the side arms of a street apart.
+        WHEN country = 'FR' AND regexp_matches(trim(street), '^\S+ .*\S m[ée]trique$', 'i') AND NOT regexp_matches(trim(street), 'syst[èe]me m[ée]trique$', 'i') THEN regexp_replace(trim(street), '( partie)? \S+$', '', 'i')
         WHEN country = 'FR' AND address_levels[len(address_levels)].value ILIKE 'marseille%' AND regexp_matches(trim(street), ' ramifi[ée]+$', 'i') THEN regexp_replace(trim(street), ' \S+$', '')
         ELSE street END AS street,
       CASE WHEN fi_house THEN replace(fi.house, ' ', '') WHEN court.name <> '' THEN court.house || '/' || trim(number) ELSE number END AS number),
@@ -175,7 +175,8 @@ WITH source AS (
     THEN {'code': regexp_extract(trim(street), '^\w+, ?(\w+) ', 1), 'kind': '', 'name': regexp_replace(trim(street), '^\w+, ?\w+ ', '')}
     WHEN regexp_matches(trim(street), '^(CALLEJA, ?CALLEJON|PASAJE, ?PASADIZO) .')
     THEN {'code': if(trim(street) LIKE 'CALLEJA%', 'CALLEJA', 'PASADIZO'), 'kind': if(trim(street) LIKE 'CALLEJA%', 'CALLEJON', 'PASAJE'), 'name': regexp_replace(trim(street), '^\w+, ?\w+ ', '')}
-    ELSE {'code': '', 'kind': split_part(trim(street), ' ', 1), 'name': trim(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 1))} END AS es
+    -- Archena and Navalosa have a line for the space: `CALLE CARMEN_DEL`.
+    ELSE {'code': '', 'kind': split_part(trim(street), ' ', 1), 'name': replace(trim(substr(trim(street), length(split_part(trim(street), ' ', 1)) + 1)), '_', ' ')} END AS es
   FROM records
 ), turned AS (
   SELECT *, CASE WHEN es IS NULL THEN NULL
@@ -188,13 +189,15 @@ WITH source AS (
     WHEN regexp_matches(es.name, '^[^()]+ ?\((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|LES|ELS|O|A|OS|AS)\)$|^[^()]+ ?\((?:DE|DEL|DELS|DA|DO|DAS|DOS)\)$')
     THEN regexp_replace(es.name, '^([^()]+?) ?\((.+)\)$', '\2 \1')
     WHEN es.name LIKE '%,%'
-    THEN replace(regexp_replace(es.name, '^([^,]+), ?((?:(?:DE|DA|DO) )?(?:LA|EL|LAS|LOS|LES|ELS|ES|SA|SES|O|A|OS|AS)|DE|DEL|DELS|DES|DA|DO|DAS|DOS|D''|DE L''|L'')( ?- .*| \(.*)?$', '\2 \1\3'), ''' ', '''')
+    THEN replace(regexp_replace(es.name, '^([^,]+), ?((?:(?:DE|DA|DO|A) )?(?:LA|EL|LAS|LOS|LES|ELS|ES|SA|SES|O|A|OS|AS)|DE|DEL|DELS|DES|DA|DO|DAS|DOS|D''|DE L''|L'')( ?- .*| \(.*)?$', '\2 \1\3'), ''' ', '''')
     WHEN regexp_matches(es.name, '^\S.* (?:D|L|DE L)''$') THEN regexp_replace(es.name, '^(.+?) (D|L|DE L)''$', '\2''\1')
     WHEN length(es.name) < 24 THEN regexp_replace(es.name, '^(.+?) ((?:DE )?(?:LA|EL|LAS|LOS|LES|ELS|SES)|DE SA|DE NA|DE|DEL|DELS|DES|DA|DO)$', '\2 \1')
     ELSE es.name END AS es_name
   FROM spanish
 ), named AS (
   SELECT *, CASE WHEN es IS NULL THEN NULL
+    -- `PLAZA LA` and `RIBERA LA` are La Plaza and La Ribera.
+    WHEN es.kind <> '' AND es.name IN ('LA', 'EL', 'LAS', 'LOS') THEN es.name || ' ' || es.kind
     WHEN es_name = '' OR es.kind IN (split_part(es_name, ' ', 1), split_part(es_name, ' ', 1) || 'S') THEN coalesce(nullif(es_name, ''), es.kind)
     -- A street that is only a number or a letter needs a word before it.
     WHEN es.code = 'CARRER' AND regexp_matches(es_name, '^\P{L}*\p{L}?\P{L}*$') THEN 'CARRER ' || es_name

@@ -16,6 +16,10 @@ describe('French street names with their words written out (#464)', () => {
 
   it('writes out saints and titles', () => {
     expect(frenchStreet('Impasse St Exupéry')).toBe('Impasse Saint Exupéry')
+    expect(frenchStreet('Clos S.te Lucie')).toBe('Clos Sainte Lucie')
+    expect(frenchStreet('Place S.t-jacques')).toBe('Place Saint-jacques')
+    expect(frenchStreet('Impasse C.dt Barat')).toBe('Impasse Commandant Barat')
+    expect(frenchStreet('Evedet N.d’de Grâce')).toBe('Evedet Notre-Dame de Grâce')
     expect(frenchStreet('Rue ste marguerite')).toBe('Rue sainte marguerite')
     expect(frenchStreet('Rue St-Jean')).toBe('Rue Saint-Jean')
     expect(frenchStreet('Bd du Pdt J Fitzgerald Kennedy')).toBe('Boulevard du Président J Fitzgerald Kennedy')

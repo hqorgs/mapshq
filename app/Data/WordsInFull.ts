@@ -23,8 +23,8 @@ const anywhere = (short: string, full: string): InFull =>
 
 /** Families and first names, the same in Spain and in Mexico. */
 const SPANISH: readonly InFull[] = [
-  // Galicia's parishes: `Lugar Igrexa - Toiriz Sta.ma`. A name cut off behind the word (`Asma Sta.eu`) stays.
-  [/(?<![\p{L}\p{M}\d'’.])sta\.? ?ma(?![\p{L}\p{M}])\.?/giu, 'Santa María'],
+  // Galicia's parishes: `Lugar Igrexa - Toiriz Sta.ma`, `Lugar Ribela - Cospeito S.ma`. A name cut off behind the word (`Asma Sta.eu`) stays.
+  [/(?<![\p{L}\p{M}\d'’.])(?:sta\.? ?|st?\.)ma(?![\p{L}\p{M}])\.?/giu, 'Santa María'],
   before('sta', 'Santa', '\\p{L}{3}'),
   before('sto', 'Santo', '\\p{L}{3}'),
   before('fco', 'Francisco', '\\p{L}'),
@@ -114,6 +114,7 @@ const ITALY: readonly InFull[] = [
   ...Object.entries({
     'gen[./]le': 'Generale', 'prov\\.le': 'Provinciale', 'stat\\.le': 'Statale', 'com\\.le': 'Comunale', 'vici?\\.le': 'Vicinale', 'priv\\.ta': 'Privata',
     'card\\.le': 'Cardinale', 'com\\.te': 'Comandante', 'm\\.te': 'Monte', 's\\.ta': 'Santa', 'loc\\.t[aà]\'?': 'Località', 'strada\\.da': 'Strada',
+    'd\\.co': 'Domenico', 'd\\.le': 'delle',
     'l\\.da(?= vinci)': 'Leonardo da', 'g\\.da(?= verrazzano)': 'Giovanni da',
   }).map(([short, full]): InFull => [new RegExp(`(?<![\\p{L}\\p{M}\\d'’.-])${short}(?!\\p{L})\\.?`, 'giu'), full]),
 ]
@@ -153,6 +154,8 @@ export function wordsInFull(name: string, country: string, postcode?: string | n
       return ITALIAN_KIND.test(name) ? written(name, ITALY) : name
     case 'PT':
       return written(name, PORTUGAL)
+    case 'RO':
+      return name.replace(/^s\.da\.? (?=\p{L})/iu, 'Strada ')
     default:
       return name
   }

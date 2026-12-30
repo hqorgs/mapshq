@@ -435,7 +435,7 @@ function formerReadings(name: string, country: string): string[] {
       break
     // Labels of the registers, and short forms now written out (#477).
     case 'US':
-      readings.push(name.replace(/ (?:part|row|2m|fi|cp|wc \d+)$/, ''), name.replace(/^(?:null (?=\S+ \S)|(?:vz|rs) (?=county (?:rd|road) \d))/, ''), name.replace(/ exd$/, ' extended'), name.replace(/ exn$/, ' extension'), name.replace(/ spr$/, ' spur'), name.replace(/^((?:[nsew] )?)cll /, '$1calle '))
+      readings.push(name.replace(/ (?:part|row|\dm|null|fi|cp|wc \d+)$/, ''), name.replace(/^(?:null (?=\S+ \S)|(?:vz|rs) (?=county (?:rd|road) \d))/, ''), name.replace(/^(?:vz|rs) (?:(?:county|counrt|co) (?:rd|road) ?|cr )?(?=\d)/, 'county rd '), name.replace(/ exd$/, ' extended'), name.replace(/ exn$/, ' extension'), name.replace(/ spr$/, ' spur'), name.replace(/^((?:[nsew] )?)cll /, '$1calle '))
       break
     case 'CA':
       readings.push(name.replace(/ exten$/, ' extension'))

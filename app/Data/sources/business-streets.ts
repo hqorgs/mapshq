@@ -297,7 +297,7 @@ const RULES: Readonly<Record<string, StreetRules>> = {
   IE: {
     numberFirst: true,
     street: /\b(?:street|road|avenue|lane|drive|place|square|terrace|court|crescent|gardens|quay|mall|parade|row|hill|green|grove|close|walk|bridge|sráid|bóthar)(?:\s(?:upper|lower|north|south|east|west|n|s|e|w))?$/u,
-    never: /\b(?:no|unit|floor|suite|block|centre|center|business|industrial|retail|shopping|estate|building|house|km|co)\b/u,
+    never: /\b(?:no|unit|floor|suite|block|centre|center|business|industrial|retail|shopping|estate|building|house(?! (?:road|street|lane|hill|square)$)|km|co)\b/u,
     writtenOut: [[/\s+unit$/i, ''], ...IRISH_TYPES, ...IRISH_SIDES],
   },
   PH: {
@@ -408,15 +408,15 @@ export function readBusinessLine(country: string, line: string, town?: string): 
   return found && country === 'HU' && town ? { ...found, street: withoutTownBefore(found.street, town) } : found
 }
 
-/** A district of Budapest before the street, but no day: `11 Október 23. utca`. */
-const DISTRICT_BEFORE = /^(?:0?[1-9]|1\d|2[0-3])\.? (?!(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)(?!\p{L}))(?=\S+ \S)/iu
+/** A number before the street of a line that has the house's behind it, Budapest's district or the house's again, but no day: `11 Október 23. utca`. */
+const NUMBER_AGAIN = /^\d{1,3}\.? (?!(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)(?!\p{L}))(?=\S+ \S)/iu
 
-/** The street without the town or Budapest's district that many Hungarian businesses write before it: `Budapest Gádor utca`, `16 Arany János utca` (#477). `Budapest út` is a street. */
+/** The street without the town or number that many Hungarian businesses write before it: `Budapest Gádor utca`, `16 Arany János utca` (#477). `Budapest út` is a street. */
 function withoutTownBefore(street: string, town: string): string {
   const key = townKey('HU', town)
   const first = /^(\S+) (?=\S+ \S)/u.exec(street)
   const bare = first && townKey('HU', first[1]!) === key ? street.slice(first[0].length) : street
-  return key === townKey('HU', 'Budapest') ? bare.replace(DISTRICT_BEFORE, '') : bare
+  return bare.replace(NUMBER_AGAIN, '')
 }
 
 function readParts(country: string, line: string, town?: string): BusinessLine | null {

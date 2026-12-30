@@ -66,9 +66,11 @@ import { readBackSql } from './WrongLetters'
  * United States, Canada, France and Hungary, and `SALINES DE LES` turned round whole, #477; 33: Washington County's
  * number behind a name without a type, #436, no `Apt A` for a street in Missouri, #428, and more of Pontorson's
  * postcodes and of the kinds said twice in France and Portugal, #430; 34: a street of businesses that
- * two towns of one postcode have in one place is one, #478).
+ * two towns of one postcode have in one place is one, #478; 35: more of the registers' own words around a street of the
+ * United States and Canada, small words behind Spanish names in every spelling, numbers before Hungarian streets, #477,
+ * France's `métrique` in every town and Carrollton's blocks with a side, #430).
  */
-export const STAGING_VERSION = 34
+export const STAGING_VERSION = 35
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

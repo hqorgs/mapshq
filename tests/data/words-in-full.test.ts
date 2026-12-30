@@ -15,6 +15,8 @@ describe('words a register shortens, written in full (#472)', () => {
     ['Diseminados Ctra Bailén-Motril', '23009', 'Diseminados Carretera Bailén-Motril'],
     ['Camino Pampaloas-Sta Mariña', '36770', 'Camino Pampaloas-Santa Mariña'],
     ['Lugar Igrexa - Toiriz Sta.ma', '27430', 'Lugar Igrexa - Toiriz Santa María'],
+    ['Lugar Ribela - Cospeito S.ma', '27377', 'Lugar Ribela - Cospeito Santa María'],
+    ['Lugar San Eufrasio-Pq Mao St.ma', '27346', 'Lugar San Eufrasio-Pq Mao Santa María'],
     ['Calle Mtro Gonzalo Mnez Catalán', '46620', 'Calle Maestro Gonzalo Martínez Catalán'],
     ['Calle Sancho Abarca, Ntra. Sra.', '50001', 'Calle Sancho Abarca, Nuestra Señora'],
     ['Calle Alc Diego Espino de la Cu', '35250', 'Calle Alcalde Diego Espino de la Cu'],
