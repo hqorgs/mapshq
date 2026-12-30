@@ -135,6 +135,7 @@ describe('reading a business address (#323)', () => {
     // The town or its district before a Hungarian street (#477).
     expect(inTown('HU', 'Budapest Gádor utca 12', 'Budapest')).toBe('Gádor utca | 12')
     expect(inTown('HU', '16 Arany János utca 4', 'Budapest')).toBe('Arany János utca | 4')
+    expect(inTown('HU', '43 Sopron utca 43.', 'Keszthely')).toBe('Sopron utca | 43')
     expect(inTown('HU', '11 Október utca 4', 'Budapest')).toBe('11 Október utca | 4')
     expect(inTown('HU', 'Szeged Kossuth Lajos sugárút 9', 'Szeged')).toBe('Kossuth Lajos sugárút | 9')
     expect(inTown('HU', 'Budapest út 9', 'Budapest')).toBe('Budapest út | 9')
@@ -205,7 +206,7 @@ describe('reading a business address (#323)', () => {
   })
 
   it('knows a name that says it is a street', () => {
-    expect([['SE', 'Storgatan'], ['HU', 'Fő utca'], ['RO', 'Strada Unirii'], ['BG', 'Булевард Витоша'], ['IE', 'Camden Street Lower']].map(([c, s]) => namesStreet(c!, s!))).toEqual([true, true, true, true, true])
+    expect([['SE', 'Storgatan'], ['HU', 'Fő utca'], ['RO', 'Strada Unirii'], ['BG', 'Булевард Витоша'], ['IE', 'Camden Street Lower'], ['IE', 'Court House Road']].map(([c, s]) => namesStreet(c!, s!))).toEqual([true, true, true, true, true, true])
     expect([['SE', 'Bosjöholm'], ['HU', 'Marispuszta'], ['RO', 'Școala Generală'], ['IE', 'Merrion']].map(([c, s]) => namesStreet(c!, s!))).toEqual([false, false, false, false])
   })
 

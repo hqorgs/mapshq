@@ -211,4 +211,10 @@ describe('display case for names in capitals only (#52)', () => {
     expect(displayCase('SLEX SERVICE ROAD', ph)).toBe('SLEX Service Road')
     expect(displayCase('BGC HIGH STREET', ph)).toBe('BGC High Street')
   })
+
+  it('writes the ending of a Hungarian year in small letters', () => {
+    expect(['48-AS TÉR', '56-OS UTCA', 'OKTÓBER 6-A UTCA'].map(name => displayCase(name, ['hu']))).toEqual(['48-as Tér', '56-os Utca', 'Október 6-a Utca'])
+    // A house's letter elsewhere is one.
+    expect(displayCase('ROUTE 5-A', ['en'])).toBe('Route 5-A')
+  })
 })

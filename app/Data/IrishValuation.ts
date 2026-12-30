@@ -81,10 +81,31 @@ const MARK_BETWEEN = /^(\d{1,4}\s?[A-Z]?)?\s*[-/&.*]\s*(?:[A-Z]\s+)?(?=\p{L}{2})
 const OTHER_STREET = /(?<=\b(?:st|street|rd|road|lane|ave|avenue|sq|square)\.?)\s+or\s+\p{L}.*$/iu
 const COUNTY = /^(?:co|county)\b\.?\s*\p{L}+$|\s+(?:co|county)\b\.?\s*\p{L}+$/iu
 
+/** A part of the house whose number follows, and a floor told by its number: `PT 9 HARSTONGE STREET`, `IN 46A (GR FL) MAIN STREET`, `51 FLR 1 GLADSTONE STREET`. */
+const PART_OF = /^(?:(?:in|on|pt|part|ln)\.?\s*(?:of\s+)?)+(?=\d)/i
+/** Several houses for one: `6 TO 9 ABBEY STREET`, `53-57/4 St Kieran Street`, `10 11A MAIN STREET`, `21/UNIT 7 DENNY STREET`. The first stands for all. */
+const SEVERAL = /^(\d{1,4}[A-Z]?)(?:\s*(?:-|to|&|\+|,|\s)\s*\d{1,4}[A-Z]?)*(?:\s*\/\s*\d{1,2})?(?:\s*[-/]\s*unit\s+\w{1,3})?\s+(?=\p{L}|\()/iu
+const FLOOR_NUMBER = /(?<=\d[A-Z]?\s+)(?:fl|flr|floor)\b\.?\s*-?\d\b/gi
+
 function cleanValuationPart(part: string): string {
-  return part.replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(ASIDE, ' ').replace(/\s+/g, ' ').trim()
+  return part.replace(PART_OF, '').replace(FLOOR_NUMBER, ' ').replace(SEVERAL, '$1 ').replace(MAP_REFERENCE, ' ').replace(LOCAL_NUMBER, ' ').replace(NOTE, ' ').replace(ASIDE, ' ').replace(/\s+/g, ' ').trim()
     .replace(NOTE_END, '').replace(FIRM, '$1').replace(LETTER_APART, '$1$2 ').replace(MARK_BETWEEN, '$1 ').trim().replace(NOTE_BEFORE, '$1').replace(OTHER_STREET, '')
 }
+
+/**
+ * What is left of a note once the lots are off the line: `3AB/2 GR.FL CHURCH ROAD`, `51 FLR 1 GLADSTONE STREET`,
+ * `14-17 (0 & -1). LEITRIM PLACE`, `22 PT GERALD GRIFFIN ST LOWER`, `OFF MAIN STREET` (#430). A word that a street
+ * may be called by goes only where two more follow: `Rear Main Street`, and not `Shop Street`.
+ */
+const LEFT_OF_NOTE = new RegExp(`^(?:${[
+  '[-/&.*()\\]\\s]+(?:[A-Z]\\s+(?=\\p{L}{2}))?',
+  '\'[^\']+\'\\s+(?=\\S+\\s+\\S)',
+  '(?:pt|part)\\b\\.?\\s*(?:of\\s+)?(?=\\S+\\s+\\S)',
+  'inc(?:l|luding)?\\b\\.?\\s*(?=\\S+\\s+\\S)',
+  '(?:(?:f|g|gd|gr|grd|gnd|ground|first|second|third|fourth|top|ist|lst|\\d(?:st|nd|rd|th))\\b\\.?\\s*)?(?:fl|flr|floor)\\b\\.?\\s*(?:-?\\d\\b\\s*)?(?:(?:front|left|right|shop)\\s+(?=\\S+\\s+\\S))?',
+  '(?:and\\s+)?(?:gf|gfl|attic|basement|bsmt|bsmnt)\\b\\.?\\s*(?:front\\s+)?(?=\\S+\\s+\\S)',
+  '(?:(?:front\\s*&\\s*)?rear|rere|off|at|local)\\s+(?:of\\s+)?(?=\\S+\\s+\\S)',
+].join('|')})+`, 'iu')
 
 /** The street, house number and places of one property's address lines; null when no line names a street. */
 export function readValuationAddress(row: ValuationRow): ValuationAddress | null {
@@ -98,11 +119,12 @@ export function readValuationAddress(row: ValuationRow): ValuationAddress | null
     const joinedNext = /^\d{1,4}\s?[A-Z]?$/i.test(name) && parts[i + 1] ? cleanValuationPart(parts[i + 1]!) : ''
     const numbered = local ? `${local} ${name.replace(/^\d+\s?[A-Z]?\s+/i, '')}` : lots ? `1 ${name}` : joinedNext ? `${name} ${joinedNext}` : name
     const found = readBusinessLine('IE', numbered) ?? readBusinessLine('IE', `1 ${name}`)
-    if (!found || !namesStreet('IE', found.street))
+    const street = found?.street.replace(LEFT_OF_NOTE, '').trim()
+    if (!found || !street || !namesStreet('IE', street))
       continue
     const own = local || (!lots && /^\d/.test(numbered))
     const rest = parts.slice(joinedNext ? i + 2 : i + 1)
-    return { street: found.street, ...own ? { number: found.number } : {}, places: rest.flatMap(placesOf) }
+    return { street, ...own ? { number: found.number } : {}, places: rest.flatMap(placesOf) }
   }
   return null
 }

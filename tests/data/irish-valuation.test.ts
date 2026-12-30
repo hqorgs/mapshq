@@ -73,6 +73,30 @@ describe('Ireland\'s valuation list (#381)', () => {
     expect(read('9 Front Street', 'Tuam')).toBe('9 | Front Street | Tuam')
   })
 
+  it('takes what is left of a note from behind the lots (#430)', () => {
+    expect(read('3AB/2 GR.FL CHURCH ROAD', 'GREYSTONES/DELGANY')).toBe('- | Church Road | GREYSTONES | DELGANY')
+    expect(read('51 FLR 1 GLADSTONE STREET', 'CLONMEL')).toBe('51 | Gladstone Street | CLONMEL')
+    expect(read('46 FLR 0 MAIN STREET NORTH', 'WEXFORD')).toBe('46 | Main Street North | WEXFORD')
+    expect(read('14-17 (0 & -1). LEITRIM PLACE', 'WICKLOW')).toBe('14 | Leitrim Place | WICKLOW')
+    expect(read('22 PT GERALD GRIFFIN ST LOWER', 'LIMERICK')).toBe('22 | Gerald Griffin Street Lower | LIMERICK')
+    expect(read('PT HIGH STREET', 'KILLARNEY')).toBe('- | High Street | KILLARNEY')
+    expect(read('Rear Main Street', 'Donegal')).toBe('- | Main Street | Donegal')
+    expect(read('Off Main Street', 'Swords')).toBe('- | Main Street | Swords')
+    // Several houses for one.
+    expect(read('6 TO 9 ABBEY STREET', 'WICKLOW')).toBe('6 | Abbey Street | WICKLOW')
+    expect(read('53-57/4 St Kieran Street', 'Kilkenny')).toBe('53 | St Kieran Street | Kilkenny')
+    expect(read('10 11A MAIN STREET', 'BRAY')).toBe('10 | Main Street | BRAY')
+    expect(read('21/UNIT 7 (GR FL) DENNY STREET', 'TRALEE')).toBe('21 | Denny Street | TRALEE')
+    expect(read('IN6 ASHE STREET', 'TRALEE')).toBe('6 | Ashe Street | TRALEE')
+    expect(read('15 COURT HOUSE ROAD', 'LISTOWEL')).toBe('15 | Court House Road | LISTOWEL')
+    // Streets that are called so.
+    expect(read('4 Shop Street', 'Westport')).toBe('4 | Shop Street | Westport')
+    expect(read('4 Front Street', 'Ardee')).toBe('4 | Front Street | Ardee')
+    expect(read('PT 9 HARSTONGE STREET', 'LIMERICK')).toBe('9 | Harstonge Street | LIMERICK')
+    expect(read('IN 46A (GR FL) MAIN STREET', 'CASTLEISLAND')).toBe('46A | Main Street | CASTLEISLAND')
+    expect(read('6 Part Lane', 'Naas')).toBe('6 | Part Lane | Naas')
+  })
+
   it('takes no lot number of the valuer for a house', () => {
     expect(read('43.44/1    (LOCAL NO 26) TRIMGATE STREET', 'NAVAN', 'CO. MEATH')).toBe('26 | Trimgate Street | NAVAN')
     expect(read('1AD MAIN STREET', 'VIRGINIA', 'CO. CAVAN')).toBe('- | Main Street | VIRGINIA')
