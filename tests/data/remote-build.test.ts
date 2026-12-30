@@ -249,12 +249,15 @@ describe('remote builds: recording the outcome (#38, #42)', () => {
     const { api, objects } = fakeApi()
     const job = builderJob({ release: 'remote-gated' })
     const id = await started('remote-gated', 'run-gated')
-    const failed = { ...gate, passed: false, failures: ['FR golden recall 50% < 95%'] }
+    const times = [{ country: 'FR', seconds: 991, steps: { staging: 400, clustering: 591 } }]
+    const failed = { ...gate, passed: false, failures: ['FR golden recall 50% < 95%'], times }
     objects.set(keyOf('run-gated'), JSON.stringify([{ id: 1, release: 'remote-gated', status: 'failed', error: 'gate: FR golden recall 50% < 95%', gate: JSON.stringify(failed), report: null, steps: null }]))
     await mirrorRun({ job: 'index-build', runId: 'run-gated', outcome: 'succeeded', reason: 'finished', tail: [] }, api, job)
     const build = IndexBuild.find(id)!
     expect(build.status).toBe('failed')
     expect(String(build.error)).toStartWith('gate: FR golden recall')
+    // The builder measured its countries, and its files are gone with it (#369).
+    expect(JSON.parse(String(build.report)).times).toEqual(times)
     expect(JSON.parse(String(build.gate))).toMatchObject({ passed: false })
   })
 

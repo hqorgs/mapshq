@@ -126,8 +126,11 @@ function recordStepTime(build: Build, country: string, step: string, state: Step
   writeFileSync(file, `${JSON.stringify(seconds)}\n`)
 }
 
+/** How long one country took to build, and each of its steps. */
+export interface CountryTime { country: string, seconds: number, steps: Record<string, number> }
+
 /** Seconds per step of each country built here (#369), the longest country first; empty where no country was. */
-export function stepTimes(release: string): Array<{ country: string, seconds: number, steps: Record<string, number> }> {
+export function stepTimes(release: string): CountryTime[] {
   const dir = join(buildDir(release), 'timings')
   if (!existsSync(dir)) return []
   return readdirSync(dir).filter(name => name.endsWith('.json')).map((name) => {

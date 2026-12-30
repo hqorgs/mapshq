@@ -27,6 +27,7 @@ import type { CoverageQaInput, CoverageQaReport, RoundTripSettings, TrendPoint }
 import type { GoldenReport, GoldenRow, GoldenSearch, GoldenThresholds, GoldenVerdict } from '../Search/golden'
 import type { StreetIdCounts } from '../Search/redirects'
 import type { StreetIndex } from '../Search/StreetIndex'
+import type { CountryTime } from './BuildProgress'
 import type { CountryCounts, ReleaseManifest } from './Manifest'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -84,6 +85,8 @@ export interface GateReport {
   coverage: CoverageQaReport | null
   /** How long the gate's searches took against the loaded release (suggest end to end); absent when none ran. */
   latency?: SearchLatency
+  /** How long each country and its steps took to build (#369); absent where the release was not built on this machine. */
+  times?: CountryTime[]
 }
 
 /** Search timings: what the release's engine took to answer the gate's queries. */
@@ -491,6 +494,14 @@ export function renderGateMarkdown(report: GateReport): string {
     for (const c of report.coverage.countries) {
       const v = c.roundTrip.variants
       lines.push(`| ${countryName(c.code)} | ${c.level} | ${c.roundTrip.sampled.toLocaleString('en')} | ${v.full ? percent(v.full.top1) : '-'} | ${rate(v.full)} | ${rate(v.no_postcode)} | ${rate(v.no_locality)} | ${rate(v.abbreviated)} | ${c.roundTrip.levelVerified ? 'yes' : 'no'} |`)
+    }
+    lines.push('')
+  }
+  if (report.times?.length) {
+    lines.push('## Time to build', '', '| Country | Seconds | Its steps, the longest first |', '|---|---:|---|')
+    for (const t of report.times) {
+      const steps = Object.entries(t.steps).sort((a, b) => b[1] - a[1]).map(([step, s]) => `${step} ${Math.round(s).toLocaleString('en')}`)
+      lines.push(`| ${countryName(t.country)} | ${t.seconds.toLocaleString('en')} | ${steps.join(', ')} |`)
     }
     lines.push('')
   }
