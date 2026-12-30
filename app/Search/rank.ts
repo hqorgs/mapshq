@@ -481,12 +481,6 @@ function endsInMisspelt(words: readonly string[], town: string): boolean {
   return typed.length >= MIN_MISSPELLED && !/\d/.test(typed) && editDistance(typed, town, 1) === 1
 }
 
-/** Whether the query is more than this name, and has it once: that says a street's name or its town, not both. */
-function isTypedOnce(words: readonly string[], name: string): boolean {
-  const parts = name.split(' ')
-  return words.length > parts.length && words.filter((_, at) => parts.every((part, i) => words[at + i] === part)).length === 1
-}
-
 /** What a street agrees with the query at least when the query names both it and its own town (`agreementOf`). */
 const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
 
@@ -501,8 +495,6 @@ const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
  * names only another locality it lists (a postal city, the municipality).
  * The word being typed is not the start of a town when it already ends the
  * street's name: the `st` of "10 downing st" is not Stockton (#266).
- * A street called just what its town is, is named by one of them: `horní praha`
- * is Horní in Prague before the street Praha there (`isTypedOnce`).
  * A town misspelled at the end of the query counts for less (`MISSPELLED_TOWN`).
  * What only says where the town lies may be left out (`namedWithoutSite`):
  * `berliner str frankfurt` is in Frankfurt am Main as much as in Frankfurt (Oder).
@@ -551,9 +543,8 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   }
   const ends = (text: string): boolean => names.some(n => text === n || text.endsWith(` ${n}`))
   const nameEndsQuery = ends(words.join(' ')) || ends(indexSpelling(words, doc.country).join(' '))
-  const isNameAgain = (town: string): boolean => doc.kind !== 'place' && names.includes(town) && isTypedOnce(words, town) && !names.some(n => n !== town && nameInQuery(words, n))
-  const named = (town: string): boolean => !isNameAgain(town) && (phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
-    || (!!doc.country && phraseInQuery(spelledAsNamed(words, town, doc.country) ?? [], town, nameEndsQuery ? words.length : 0)))
+  const named = (town: string): boolean => phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
+    || (!!doc.country && phraseInQuery(spelledAsNamed(words, town, doc.country) ?? [], town, nameEndsQuery ? words.length : 0))
   const localities = doc.locality ?? []
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]

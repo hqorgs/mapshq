@@ -89,8 +89,8 @@ describe('what American registers write into the wrong column (#307)', () => {
     }
     expect(await read([['Tyree Mountain WC 14', 'AR'], ['Bottoms Wc 4692', 'AR'], ['WC 14', 'AR'], ['Tyree Mountain WC 14', 'OK']])).toEqual(['Tyree Mountain', 'Bottoms', 'WC 14', 'Tyree Mountain WC 14'])
     expect(await read([['Apt A', 'MO'], ['Ste Artist', 'MO'], ['Lot Dr', 'MO'], ['Ste Genevieve', 'MO'], ['Unit A', 'KS']])).toEqual(['Unnamed Road', 'Unnamed Road', 'Lot Dr', 'Ste Genevieve', 'Unit A'])
-    expect(await read([['Vz County Road 3501', 'TX'], ['Rs County Road 1301', 'TX'], ['Null Konklin Rd', 'CA'], ['Null Road 35 1/2', 'CA'], ['NULL AVENUE 14 1/2 NULL', 'CA'], ['12th Lane Fi', 'WA'], ['Canon Rd Cp', 'CA']]))
-      .toEqual(['County Road 3501', 'County Road 1301', 'Konklin Rd', 'Road 35 1/2', 'AVENUE 14 1/2', '12th Lane', 'Canon Rd'])
+    expect(await read([['Vz County Road 3501', 'TX'], ['Rs County Road 1301', 'TX'], ['Null Konklin Rd', 'CA'], ['Null Road 35 1/2', 'CA'], ['12th Lane Fi', 'WA'], ['Canon Rd Cp', 'CA']]))
+      .toEqual(['County Road 3501', 'County Road 1301', 'Konklin Rd', 'Road 35 1/2', '12th Lane', 'Canon Rd'])
     const kept: Array<[string, string]> = [['Null Road', 'CA'], ['Null Hollow Road', 'KY'], ['Vz Ranch Road', 'TX'], ['Semper Fi', 'WA'], ['Girl Scout Cp', 'CA'], ['Rs County Road 5', 'OK'], ['Rotten Row', 'IL'], ['Bilter Road Part', 'IL']]
     expect(await read(kept)).toEqual(kept.map(([street]) => street))
   })

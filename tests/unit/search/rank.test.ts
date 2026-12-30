@@ -417,20 +417,6 @@ describe('a street named without its small words', () => {
   })
 })
 
-describe('a street called what its town is (#479)', () => {
-  const street = (name: string, town: string) => ({ kind: 'street' as const, country: 'CZ', name, name_alt: [], locality: [town], region: [] })
-
-  it('counts a word typed once for its name or for its town, not for both', () => {
-    expect(agreementOf(['horni', 'praha'], street('horni', 'praha'))).toBe(1)
-    expect(agreementOf(['horni', 'praha'], street('praha', 'praha'))).toBe(0.5)
-    expect(agreementOf(['12', 'praha', 'praha'], street('praha', 'praha'))).toBe(1)
-  })
-
-  it('still has its town where the name is all that was typed', () => {
-    expect(agreementOf(['praha'], street('praha', 'praha'))).toBeGreaterThan(agreementOf(['praha'], street('praha', 'kladno')))
-  })
-})
-
 describe('a street named without the first name (#273)', () => {
   const asked = (q: string, name: string, country: string, towns: string[] = []): boolean => firstNameLeftOut(q.split(' '), name, country, towns)
 

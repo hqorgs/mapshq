@@ -258,23 +258,6 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
       expect(await found({ text: 'pennsylvania ave pitttsb' })).toEqual([])
     })
 
-    it('reads a word that stands alone as finished when nothing starts so (#224)', async () => {
-      const file = join(root, prefixIndexFileName('alone'))
-      const town = (id: string, name: string): StreetDocument => ({ ...FIXTURE[0]!, id, kind: 'place', name, locality: [name] })
-      await buildPrefixIndex(file, [town('1', 'balzan'), town('2', 'balzers'), town('3', 'mosta')], 'alone')
-      const towns = SqlitePrefixStreetIndex.open(file)
-      const asked = async (h: StreetHypothesis): Promise<Array<[string, number]>> => (await towns.search([h]))[0]!.map(hit => [hit.document.id, hit.typos])
-      try {
-        expect(await asked({ text: 'balzakn' })).toEqual([['1', 1]])
-        expect(await asked({ text: 'balza' })).toEqual([['1', 0]])
-        expect(await asked({ text: 'balzakn', typos: false })).toEqual([])
-        expect(await asked({ text: 'balzakkn' })).toEqual([])
-      }
-      finally {
-        towns.close()
-      }
-    })
-
     it('reads the last word as finished, and a short one as a mistake, before it gives a word up', async () => {
       const street = (id: string, name: string, town: string): StreetDocument => ({ ...FIXTURE[0]!, id, name, locality: [town] })
       const file = join(root, prefixIndexFileName('given-up'))
@@ -458,46 +441,6 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     }
   })
 
-  it('stops at its share of the time once it has an answer and others wait (#41)', async () => {
-    const own = SqlitePrefixStreetIndex.open(dbPath, 'r1')
-    let now = 1_000
-    const clock = spyOn(Date, 'now').mockImplementation(() => now += 100)
-    const ask = async (texts: string[], waiting: boolean): Promise<{ found: number, partial: number }> => {
-      let partial = 0
-      const lists = await own.search(texts.map(text => ({ text })), { othersWait: () => waiting, onPartial: () => { partial++ } })
-      expect(lists).toHaveLength(texts.length)
-      return { found: lists.filter(hits => hits.length).length, partial }
-    }
-    try {
-      const many = Array.from({ length: 50 }, () => 'rue')
-      expect(await ask(many, true)).toEqual({ found: 1, partial: 1 })
-      expect(await ask(many, false)).toEqual({ found: 50, partial: 0 })
-      // With nothing found yet it goes on: a share that ends in no answer helps nobody.
-      expect(await ask(['zzqxv wwvkj', 'zzqxw wwvkk', 'rue', 'rue'], true)).toEqual({ found: 1, partial: 1 })
-    }
-    finally {
-      clock.mockRestore()
-      own.close()
-    }
-  })
-
-  it('gives a waiting search to the first worker that is free, not to one a slow search holds (#41)', async () => {
-    const pool = new WorkerPrefixStreetIndex(dbPath, 'r1', 3000, 2)
-    try {
-      await Promise.all([pool.search([{ text: 'baker' }]), pool.search([{ text: 'baker' }])])
-      const letters = (i: number): string => i.toString(36).replace(/\d/g, digit => 'abcdefghij'[Number(digit)]!)
-      let slowIsDone = false
-      const slow = pool.search(Array.from({ length: 200_000 }, (_, i) => ({ text: `zzqx${letters(i)} wwvk${letters(i)}` }))).catch(() => {}).finally(() => { slowIsDone = true })
-      const quick = await Promise.all(Array.from({ length: 8 }, () => pool.search([{ text: 'rue de riv' }])))
-      expect(slowIsDone).toBe(false)
-      expect(quick.every(([hits]) => hits!.length > 0)).toBe(true)
-      await slow
-    }
-    finally {
-      pool.close()
-    }
-  })
-
   it('tells a worker that ran out of time from one that failed (#41)', async () => {
     const late = new WorkerPrefixStreetIndex(dbPath, 'r1', 1000)
     try {
@@ -674,14 +617,6 @@ describe('SqlitePrefixStreetIndex — ADR 0002 degraded mode (#9)', () => {
     expect([late.degraded, asked.disk > 0, asked.finished]).toEqual([true, true, 0])
     await Bun.sleep(300)
     expect(asked.finished).toBeGreaterThan(0)
-
-    // It is asked sooner, and an engine that still answers in its half of the time is taken first.
-    asked.disk = 0
-    const inTime = await ask(160)
-    expect([inTime.degraded, asked.disk > 0]).toEqual([false, true])
-    // One that takes longer than what is left of the other half is in time all the same.
-    const costly = await ask(320, { disk: async (...args) => { await Bun.sleep(140); return index.search(...args) } })
-    expect([costly.degraded, costly.body.results.length > 0]).toEqual([true, true])
 
     // A file that fails or finds nothing takes nothing from an engine that answers after all.
     const nothing = async (searches: Parameters<typeof index.search>[0]) => searches.map(() => [])

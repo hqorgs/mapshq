@@ -307,14 +307,6 @@ describe('streets from business addresses (#323)', () => {
     ['BG', 'бул. Прага 5', 'София', '1000', SOF[0], SOF[1] + 0.001], ['BG', 'Prague Blvd 7', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1] + 0.001],
     // One street, written with another type (#459).
     ['BG', 'ул. Алеко Богориди 25', 'София', '1000', SOF[0], SOF[1] - 0.001], ['BG', 'Aleko Bogoridi Blvd 26', 'Sofia', '1000', SOF[0] + 0.0002, SOF[1] - 0.001],
-    // One house under both towns keeps the other name, though most give the suburb.
-    ...[0, 1].map((): Place => ['SE', 'Strandpromenaden 8', 'Hovås', '42671', GOT[0] + 0.0014, GOT[1]]),
-    ['SE', 'Strandpromenaden 8', 'Göteborg', '42671', GOT[0] + 0.0014, GOT[1]],
-    // The suburb has most of its postcode, and so the street that half its businesses put in the city.
-    ...[1, 2, 3, 4, 5, 6].map((n): Place => ['SE', `Strandpromenaden ${n}`, 'Hovås', '42671', GOT[0] + n / 5000, GOT[1]]),
-    // Two villages with one postcode have a street of one name each.
-    ...[1, 2, 3, 4].map((n): Place => ['SE', `Byvägen ${n}`, 'Norrby', '79090', 60.6 + n / 5000, 14.5]),
-    ...[11, 12, 13, 14].map((n): Place => ['SE', `Byvägen ${n}`, 'Söderby', '79090', 60.57 + n / 5000, 14.5]),
   ]
 
   it('gives one clean row per house, and stages it as an approximate one', async () => {
@@ -328,13 +320,8 @@ describe('streets from business addresses (#323)', () => {
     const towns = (street: string): string[] => [...new Set(rows.filter(r => r.street === street).map(r => r.locality))].sort()
     expect(towns('Ringgatan')).toEqual(['Göteborg'])
     expect(rows.some(r => r.postal_city === 'Götebborg')).toBe(true)
-    // One street, half of it written with the city: it is the suburb's, and both names find it.
-    expect(towns('Hamngatan')).toEqual(['Hovås'])
-    expect(new Set(rows.filter(r => r.street === 'Hamngatan').map(r => r.postal_city))).toEqual(new Set(['Göteborg', null]))
-    expect(towns('Strandpromenaden')).toEqual(['Hovås'])
-    expect(rows.filter(r => r.street === 'Strandpromenaden' && r.number === '8').map(r => r.postal_city)).toEqual(['Göteborg'])
-    expect(towns('Byvägen')).toEqual(['Norrby', 'Söderby'])
-    const of = (country: string): string[] => rows.filter(r => r.country === country && !['Ringgatan', 'Hamngatan', 'Strandpromenaden', 'Byvägen'].includes(r.street)).map(r => [r.street, r.number, r.locality, r.postcode].join(' | '))
+    expect(towns('Hamngatan')).toEqual(['Göteborg', 'Hovås'])
+    const of = (country: string): string[] => rows.filter(r => r.country === country && r.street !== 'Ringgatan' && r.street !== 'Hamngatan').map(r => [r.street, r.number, r.locality, r.postcode].join(' | '))
     expect(of('SE')).toEqual([
       'Fiskgatan | 2 | Göteborg | 411 24', 'Fiskgatan | 3 | Göteborg | 411 24',
       'Storgatan | 1 | Göteborg | 411 24', 'Storgatan | 9 | Göteborg | 411 24',

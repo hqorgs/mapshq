@@ -8,7 +8,7 @@
 //   gh workflow run load.yml -f queries='us@41.88,-87.63:main s|us/address:high st'
 // QUERIES asks only those searches, each "country:text" with an optional point
 // (`@lat,lng`) and types (`/address`), and shows the answers and the API's time.
-// One that ends in `?` also shows where each answer is, and lists what the search engine was asked and how long each search took it.
+// One that ends in `?` also lists what the search engine was asked, and how long each search took it.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const BASE = process.env.BASE ?? 'https://api.mapshq.org'
@@ -503,32 +503,11 @@ const checks: Check[] = [
   [451, 'aheri tee raudsepa küla', 'ee', /^Aheri tee, .*Raudsepa/],
   [451, 'lauri tee änglema küla', 'ee', /^Lauri tee, .*Änglema/],
   [469, 'λεωφόρος κηφισίας αθήνα', 'gr', /^Λεωφόρος Κηφισίας,/],
-  [473, 'λεωφόρος κηφισίας 306 χαλάνδρι', 'gr', /^Λεωφόρος Κηφισίας 306, .*Χαλάνδρι/],
-  [473, 'λεωφόρος πεντέλης 72 χαλάνδρι', 'gr', /^Λεωφόρος Πεντέλης 72, .*Χαλάνδρι/],
   [464, 'route de la mothe', 'fr', /^Route de la Mothe\b/i],
   [464, 'boulevard du président kennedy', 'fr', /^Boulevard (?:du )?Président (?:J\.F\. |John )?Kennedy\b/i],
   // A villa's name behind the street: the plain street answers.
   [435, 'rua josé régio casa da courela 2890-314', 'pt', /^Rua José R[eé]gio, 2890-314/],
   [436, '4600 beechwood st bakersfield ca', 'us', /^4600 Beechwood St(reet)?, Bakersfield/],
-  [435, 'rua mindelo casa das pinhas colares', 'pt', /^Rua Mindelo, .*Colares/],
-  [435, 'rua de paris casa romão palmela', 'pt', /^Rua de Paris, .*Palmela/],
-  // A town by its name in another language (#256 has the ones kept by hand).
-  [424, 'rue du rhône 10 genf', 'ch', /^Rue du Rhône 10, .*Genève/],
-  [424, 'korzo 1 szabadka', 'rs', /^Korzo 1\b.*Subotica/i],
-  [424, 'hlavná 1 kassa', 'sk', /^Hlavná \S*1\b.*Košice/],
-  [424, 'laisvės alėja 2 kowno', 'lt', /^Laisvės al(\.|ėja) 2\b.*Kaunas/],
-  [424, '24 william st gaillimh', 'ie', /^(24 )?William St(reet)?\b.*(Galway|Gaillimh)/],
-  // A unit before the house, a numbered street behind it, and two houses beside each other.
-  [426, '1726 dolphin avenue kelowna', 'ca', /^1726 Dolphin Ave(nue)?, .*Kelowna/],
-  [426, '500-1726 dolphin avenue kelowna', 'ca', /^(500-)?1726 Dolphin Ave(nue)?( 500)?, .*Kelowna/i],
-  [426, '12-8465 harvard place chilliwack', 'ca', /^(12-)?8465 Harvard Pl(ace)?( 12)?, .*Chilliwack/i],
-  [426, '3330 - 22nd avenue prince george', 'ca', /^3330 (22nd|22) Ave(nue)?, .*Prince George/],
-  [426, '19-21 west st corner brook', 'ca', /^19(-21)? West St(reet)?, .*Corner Brook/],
-  // One street that half its businesses put in the city, half in the district.
-  [478, 'fabriksvägen 2 hagalund', 'se', /^Fabriksvägen 2, 171 48/],
-  [478, 'fabriksvägen 2 solna', 'se', /^Fabriksvägen 2, 171 48/],
-  [478, 'östra malmskogen 1 linköping', 'se', /^Östra Malmskogen 1, 582 72/],
-  [478, 'östra malmskogen 1 tallboda', 'se', /^Östra Malmskogen 1, 582 72/],
   // A unit is no street, nor a part of one.
   [428, '506 n william st columbia mo', 'us', /^506 (N|North) William St(reet)?, Columbia/],
   [430, 'block island road branford ct', 'us', /^Block Island Road, Branford/],
@@ -577,7 +556,7 @@ const checks: Check[] = [
   [467, 'viale montegrappa milano', 'it', /^Viale Monte Grappa, .*Milano/],
   [467, 'viale montenero milano', 'it', /^Viale Monte Nero, .*Milano/],
   [471, '2 rue de l\'escalier bruxelles', 'be', /^Rue de l'Escalier 2, 1000 Bruxelles/],
-  [471, 'via della scala firenze', 'it', /^Via della Scala, (\d{5} )?Firenze/],
+  [471, 'via della scala firenze', 'it', /^Via della Scala, Firenze/],
   [411, '10 rue saint-denis montréal', '', /^rue Saint-Denis, Montréal/],
   // Of two towns with one name the far larger one comes first, whatever borough its street is in.
   [462, 'oxford street london', '', /^Oxford Street, (City of Westminster|London W1)/],
@@ -587,9 +566,6 @@ const checks: Check[] = [
   [465, 'briggate leeds', '', /^Briggate, Leeds LS1/],
   [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
   [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
-  // A quarter of Prague, Horní Počernice, has the word too, and so do its thousands of streets.
-  [479, 'horní praha', 'cz', /^Horní, 140 00 Praha/],
-  [479, '1463/4 horní praha', 'cz', /^Horní 1463\/4, 140 00 Praha/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [
@@ -604,14 +580,10 @@ const reverse: Array<[number, number, number, string, RegExp]> = [
   [451, 57.8431, 26.9990, 'address', /^(?!.* [TL]\d)[^,]+ \d+[a-z]?(?:\/\d+)?, .*Võru/],
 ]
 
-/** What an answer is marked with that part of the data was missing from. */
-const DEGRADED = '(degraded: part of the data could not be read)'
 /** What the API said its last answer took; a cached answer says nothing. */
 let apiTime = ''
 /** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts), and what the host is short of. */
 let engine: string[] = []
-/** Where the last answers are, and what they are called for good. */
-let where: string[] = []
 let host = ''
 interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number, kept?: true }> }
 const ask = async (path: string, query: Record<string, string>): Promise<string[]> => {
@@ -623,14 +595,13 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   apiTime = stages.length ? `${stages.reduce((sum, { ms }) => sum + ms, 0).toFixed(1)} ms${slow.length ? ` (${slow.join(', ')})` : ''}` : ''
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  const degraded = response.headers.get('x-mapshq-degraded') ? ` ${DEGRADED}` : ''
-  const body = await response.json() as { results?: Array<{ id: string, text: string, center?: { lat: number, lng: number } }>, debug_searches?: Round[], debug_host?: unknown }
+  const degraded = response.headers.get('x-mapshq-degraded') ? ' (degraded: part of the data could not be read)' : ''
+  const body = await response.json() as { results?: Array<{ text: string }>, debug_searches?: Round[], debug_host?: unknown }
   host = body.debug_host ? JSON.stringify(body.debug_host) : ''
   engine = body.debug_searches?.flatMap(({ ms, searches }, i) => [
     `round ${i + 1}: ${ms.toFixed(1)} ms`,
     ...searches.map(s => `  ${s.kept ? 'kept' : `${s.ms} ms`}, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
   ]) ?? []
-  where = body.results?.map(({ id, center }) => `${center?.lat}, ${center?.lng} ${id}`) ?? []
   const texts = body.results?.map(r => r.text + degraded) ?? []
   return texts.length || !degraded ? texts : [degraded.trim()]
 }
@@ -654,17 +625,12 @@ for (const query of QUERIES) {
   const [, countries = '', proximity = '', types = ''] = /^([a-z,]*)(?:@([-\d.,]+))?(?:\/([a-z,]+))?$/.exec(scope) ?? []
   const explained = q.endsWith('?')
   const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
-  console.log([`${q} [${scope}] ${apiTime}`, ...got.map((text, i) => `    ${text}${explained && where[i] ? ` (${where[i]})` : ''}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
+  console.log([`${q} [${scope}] ${apiTime}`, ...got.map(text => `    ${text}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
 for (const [issue, q, countries, expect, n = 1, types = '', proximity = ''] of checks) {
   const query = { q, countries, types, proximity, limit: String(Math.max(5, n)) }
-  // The first read of a country's file may take too long, and its houses are then missing: such a search is asked once more.
-  const answer = async (): Promise<string[]> => {
-    const got = await ask('/v1/suggest', query)
-    return got.some(text => text.includes(DEGRADED)) && !got.slice(0, n).some(text => expect.test(text)) ? ask('/v1/suggest', query) : got
-  }
-  if (await record(issue, q, n, expect, answer) !== false) continue
+  if (await record(issue, q, n, expect, () => ask('/v1/suggest', query)) !== false) continue
   // What the engine was asked says whether it is the data or the search that misses.
   await ask('/v1/suggest', { ...query, debug: '1' }).then(() => console.log(engine.map(line => `      | ${line.slice(0, 220)}`).join('\n')), () => {})
 }

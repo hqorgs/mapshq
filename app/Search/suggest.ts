@@ -189,16 +189,11 @@ function searchKey(h: StreetHypothesis): string {
 }
 
 /**
- * What is left of a request's time when an answer of the index on disk is
- * taken for a slow engine's; half of it where less is left. Of 225,417 test
- * searches on a full release the disk took 1 ms at the median and 483 at most.
+ * What is left of a request's time when the index on disk is asked beside a
+ * slow engine; half of it where less is left. Of 225,417 test searches on a
+ * full release the disk took 1 ms at the median and 483 at most.
  */
 const DISK_RESERVE_MS = 500
-/**
- * The disk is asked before that, at this part of the engine's time: with every
- * CPU busy a costly search and those before it took longer than what was left (#41).
- */
-const DISK_ASKED_AT = 0.6
 
 /** Searches the index on disk has at once for a slow engine: it reads one after another, and all of them come in the same moment. */
 const MAX_BESIDE_SLOW = 16
@@ -207,18 +202,15 @@ const besideSlowNow = new WeakMap<StreetIndex, number>()
 /**
  * The first of a slow engine and the index on disk to answer. The disk knows
  * fewer misspellings, so where it finds nothing the engine is waited for until
- * its time is up, and where it fails the engine can still answer. What the
- * disk finds is kept for `engineFirstMs`, unless the engine fails sooner.
+ * its time is up, and where it fails the engine can still answer.
  */
-async function besideSlow<T extends { hitLists: StreetHit[][] }>(engine: Promise<T>, index: StreetIndex, fromDisk: (index: StreetIndex) => Promise<T>, engineFirstMs: number): Promise<T> {
+async function besideSlow<T extends { hitLists: StreetHit[][] }>(engine: Promise<T>, index: StreetIndex, fromDisk: (index: StreetIndex) => Promise<T>): Promise<T> {
   const running = besideSlowNow.get(index) ?? 0
   if (running >= MAX_BESIDE_SLOW) return engine
   besideSlowNow.set(index, running + 1)
   const disk = fromDisk(index).finally(() => besideSlowNow.set(index, besideSlowNow.get(index)! - 1))
-  const engineHadItsTime = within(engine.catch(() => {}), engineFirstMs)
-  const found = disk.then(async (answer) => {
+  const found = disk.then((answer) => {
     if (!answer.hitLists.some(hits => hits.length)) throw new Error('nothing on disk')
-    await engineHadItsTime
     return answer
   })
   return Promise.any([engine, found]).catch(() => disk.catch((failure: unknown) => engine.catch((error: unknown) => {
@@ -275,12 +267,11 @@ async function searchTier1(
     let partial = false
     const engine = deps.index.search(unique, { ...options, onPartial: () => { partial = true } }).then((lists): Answer => ({ hitLists: expand(lists), degraded: partial }))
     if (deps.degradedIndex?.boundedReads !== true) return await engine
-    const engineMs = Math.max(options.cutoffMs - DISK_RESERVE_MS, options.cutoffMs / 2)
-    const answer = await within(engine, engineMs * DISK_ASKED_AT)
+    const answer = await within(engine, Math.max(options.cutoffMs - DISK_RESERVE_MS, options.cutoffMs / 2))
     if (answer) return answer
     // The engine is slow, as while a release is imported (#41). Its own search goes on until its time is up, so that a
     // costly answer is kept for the next one who asks.
-    return await besideSlow(engine, deps.degradedIndex, fromDisk, engineMs * (1 - DISK_ASKED_AT))
+    return await besideSlow(engine, deps.degradedIndex, fromDisk)
   }
   catch (error) {
     // The on-disk index (ADR 0002) answers for an engine that is down, and for
@@ -579,10 +570,9 @@ function typedUnit(h: Hypothesis, country: string): string {
  * important streets, so `via verdi 5 milano` did not find the one in Milan
  * (#273). With the words before it, which name the street. Undefined when a
  * street of the town itself is among them, or when the word is in a street's
- * name: `via roma` is asked in every town. A street that has no word of the
- * name typed does not count for either: all of Tallinn is found for `harju
- * tänav tallinn`, because it lies in Harju maakond, and for `horní praha` a
- * street called Praha, because it lies in a quarter called Horní something (#479).
+ * name: `via roma` is asked in every town. A street of the town that has no
+ * word of the name typed does not count: all of Tallinn is found for `harju
+ * tänav tallinn`, because it lies in Harju maakond.
  */
 function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): InTown | undefined {
   const words = addressWords(reading, search)
@@ -597,7 +587,7 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
     const street = words.slice(0, -n)
     // Found with a letter wrong, or by words that name no street of their own (`5 avenue`): nothing to go by.
     const named = (hit: StreetHit): boolean => hit.typos > 0 || sharesNameWord(street, hit.document) || !hasTellingWord(street, hit.document.country)
-    if (streets.some(hit => named(hit) && (ownTowns(hit.document).some(typed) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName))))
+    if (streets.some(hit => (ownTowns(hit.document).some(typed) && named(hit)) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName)))
       return undefined
     for (const hit of streets) {
       const town = hit.document.locality.find(typed)

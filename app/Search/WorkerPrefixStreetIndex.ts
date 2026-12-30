@@ -4,10 +4,9 @@
  * `prefix-<release>.sqlite` handle; this facade posts each call to it and
  * waits at most `timeoutMs` for the answer, so a lookup stuck on the disk
  * is shed like a slow engine (`IndexTimeoutError`) and never holds up the
- * requests behind it. `workers` of them take the calls from one queue, each
- * the next as soon as it is free, so one slow lookup holds up no other while
- * a worker is left. When all are busy the running searches are told that
- * others wait, and stop once they have something and their share of the time.
+ * requests behind it. Each worker answers its calls in the order they are
+ * sent, so the first can follow the constructor at once; `workers` of them
+ * share the calls, so one slow lookup does not hold up all the others.
  */
 import type {
   ImportResult,
@@ -28,56 +27,62 @@ type Call = PrefixWorkerRequest extends infer R ? R extends { req: number } ? Om
 /** The part of a call's time its worker may use: what it has found by then still has to be read and sent before the caller leaves. */
 const WORKER_SHARE = 0.85
 
-interface Queued { message: Call, deadline?: number, resolve: (value: unknown) => void, reject: (error: Error) => void }
+interface Waiting { resolve: (value: unknown) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }
 
-/** One worker with a handle of its own on the file, and the call it is answering. */
+/** One worker with a handle of its own on the file, and the calls it has not answered yet. */
 class Lane {
+  readonly waiting = new Map<number, Waiting>()
   failure: string | null = null
   private readonly worker: Worker
   private seq = 0
-  private running: Queued | null = null
 
-  /** `queued` is the number of calls that wait for a worker; `freed` is called when this one can take the next, or never will again. */
-  constructor(file: string, release: string, queued: Int32Array<SharedArrayBuffer>, private readonly freed: () => void, opened: (file: PrefixWorkerOpened) => void = () => {}) {
+  constructor(file: string, release: string, opened: (file: PrefixWorkerOpened) => void = () => {}) {
     this.worker = new Worker(new URL('./prefix-index.worker.ts', import.meta.url).href)
     this.worker.onmessage = (event: MessageEvent<PrefixWorkerReply>) => {
-      const { running } = this
-      if (!running || event.data.req !== this.seq) return
-      this.running = null
-      if (event.data.type === 'ok') running.resolve(event.data.value)
-      else running.reject(new (event.data.unavailable ? IndexUnavailableError : event.data.late ? IndexTimeoutError : Error)(event.data.message))
-      this.freed()
+      const waiting = this.waiting.get(event.data.req)
+      if (!waiting) return // timed out already
+      this.waiting.delete(event.data.req)
+      clearTimeout(waiting.timer)
+      if (event.data.type === 'ok') waiting.resolve(event.data.value)
+      else waiting.reject(new (event.data.unavailable ? IndexUnavailableError : event.data.late ? IndexTimeoutError : Error)(event.data.message))
     }
     this.worker.onerror = event => this.fail(event.message || 'worker error')
     this.worker.addEventListener('close', () => this.fail('worker exited'))
-    // Opening can take longer than a lookup: it gets no deadline, and the calls that wait for it have their own.
-    this.run({ message: { type: 'open', file, release, queued }, resolve: value => opened(value as PrefixWorkerOpened), reject: () => {} })
-  }
-
-  get free(): boolean {
-    return !this.failure && !this.running
+    // Opening can take longer than a lookup: it gets no deadline, and the
+    // calls after it wait their own.
+    void this.call<PrefixWorkerOpened>({ type: 'open', file, release }, 0).then(opened).catch(() => {})
   }
 
   private fail(detail: string): void {
-    if (this.failure) return
     this.failure = detail
-    this.stop(`Degraded prefix index worker failed: ${detail}`)
-    this.freed()
+    this.rejectAll(`Degraded prefix index worker failed: ${detail}`)
   }
 
-  private stop(message: string): void {
-    this.running?.reject(new IndexUnavailableError(message))
-    this.running = null
+  private rejectAll(message: string): void {
+    for (const waiting of this.waiting.values()) {
+      clearTimeout(waiting.timer)
+      waiting.reject(new IndexUnavailableError(message))
+    }
+    this.waiting.clear()
   }
 
-  /** The worker is busy with a call until it has answered it, whether or not its caller still waits. */
-  run(call: Queued): void {
-    this.running = call
-    this.worker.postMessage({ ...call.message, req: ++this.seq, ...(call.deadline !== undefined ? { deadline: call.deadline } : {}) } as PrefixWorkerRequest)
+  call<T>(message: Call, timeoutMs: number): Promise<T> {
+    const req = ++this.seq
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const waiting = this.waiting.get(req)
+        if (!waiting) return
+        // Kept as the worker's until it answers: it may still be busy with this one.
+        waiting.resolve = waiting.reject = () => {}
+        reject(new IndexTimeoutError(`The degraded prefix index did not answer within ${timeoutMs} ms`))
+      }, timeoutMs > 0 ? timeoutMs : 2 ** 31 - 1)
+      this.waiting.set(req, { resolve: resolve as (value: unknown) => void, reject, timer })
+      this.worker.postMessage({ ...message, req, ...(timeoutMs > 0 ? { deadline: Date.now() + timeoutMs * WORKER_SHARE } : {}) } as PrefixWorkerRequest)
+    })
   }
 
   close(): void {
-    this.stop('Degraded prefix index is closed')
+    this.rejectAll('Degraded prefix index is closed')
     this.worker.terminate()
   }
 }
@@ -87,59 +92,37 @@ export class WorkerPrefixStreetIndex implements StreetIndex {
   readonly streetsByDistance = true
   /** False until the file is open and known to be one that keeps it. */
   boundedReads = false
-  private readonly lanes: Lane[] = []
-  private readonly queue: Queued[] = []
-  /** The queue's length, where the workers see it while they search. */
-  private readonly queued = new Int32Array(new SharedArrayBuffer(4))
+  private readonly lanes: Lane[]
   private closed = false
 
   /** `workers`: how many lookups may run at once. The first opens the file now, the others when every open one is busy. */
   constructor(private readonly file: string, private readonly release: string, private readonly timeoutMs: number, private readonly workers = 1) {
-    this.addLane((opened) => { this.boundedReads = opened.boundedReads })
+    this.lanes = [new Lane(file, release, (opened) => { this.boundedReads = opened.boundedReads })]
   }
 
   private get failure(): string | null {
     return this.lanes.every(lane => lane.failure) ? this.lanes[0]!.failure : null
   }
 
-  private addLane(opened?: (file: PrefixWorkerOpened) => void): void {
-    this.lanes.push(new Lane(this.file, this.release, this.queued, () => this.next(), opened))
-  }
-
-  /** Gives the calls that wait to the workers that are free. */
-  private next(): void {
-    for (let lane = this.lanes.find(lane => lane.free); lane && this.queue.length; lane = this.lanes.find(lane => lane.free))
-      lane.run(this.queue.shift()!)
-    if (this.failure) {
-      for (const call of this.queue.splice(0))
-        call.reject(new IndexUnavailableError(`Degraded prefix index worker failed: ${this.failure}`))
+  /** The least busy worker, or one more when all are busy: a slow lookup then holds up only its own worker's calls. */
+  private lane(): Lane | null {
+    const working = this.lanes.filter(lane => !lane.failure)
+    const idlest = working.sort((a, b) => a.waiting.size - b.waiting.size)[0]
+    if (idlest && idlest.waiting.size > 0 && this.lanes.length < this.workers) {
+      const next = new Lane(this.file, this.release)
+      this.lanes.push(next)
+      return next
     }
-    Atomics.store(this.queued, 0, this.queue.length)
+    return idlest ?? null
   }
 
   private call<T>(message: Call): Promise<T> {
     if (this.closed)
       return Promise.reject(new IndexUnavailableError('Degraded prefix index is closed'))
-    if (this.failure)
-      return Promise.reject(new IndexUnavailableError(`Degraded prefix index worker failed: ${this.failure}`))
-    const { timeoutMs } = this
-    return new Promise<T>((resolve, reject) => {
-      const call: Queued = { message, resolve: resolve as (value: unknown) => void, reject, ...(timeoutMs > 0 ? { deadline: Date.now() + timeoutMs * WORKER_SHARE } : {}) }
-      if (timeoutMs > 0) {
-        const timer = setTimeout(() => {
-          const waits = this.queue.indexOf(call)
-          if (waits >= 0) this.queue.splice(waits, 1)
-          Atomics.store(this.queued, 0, this.queue.length)
-          reject(new IndexTimeoutError(`The degraded prefix index did not answer within ${timeoutMs} ms`))
-        }, timeoutMs)
-        call.resolve = (value) => { clearTimeout(timer); resolve(value as T) }
-        call.reject = (error) => { clearTimeout(timer); reject(error) }
-      }
-      this.queue.push(call)
-      if (!this.lanes.some(lane => lane.free) && this.lanes.length < this.workers)
-        this.addLane()
-      this.next()
-    })
+    const lane = this.lane()
+    return lane
+      ? lane.call<T>(message, this.timeoutMs)
+      : Promise.reject(new IndexUnavailableError(`Degraded prefix index worker failed: ${this.failure}`))
   }
 
   search(hypotheses: StreetHypothesis[], options: SearchOptions = {}): Promise<StreetHit[][]> {
@@ -171,8 +154,6 @@ export class WorkerPrefixStreetIndex implements StreetIndex {
     if (this.closed)
       return
     this.closed = true
-    for (const call of this.queue.splice(0))
-      call.reject(new IndexUnavailableError('Degraded prefix index is closed'))
     for (const lane of this.lanes)
       lane.close()
   }

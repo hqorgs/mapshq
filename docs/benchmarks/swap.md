@@ -212,23 +212,3 @@ Run 20261229t140827z, the same with that change: **3 of 41,287 failed** (`101 ca
 41 seconds, while the disk took 78 to 149 MB/s of writes: one read of the index then lasts longer than the whole second it
 has, and the time was looked at only between reads. Since then it is looked at after every row, and the rows read by then are
 the answer. They come most important first.
-
-Run 20261229t160153z, the same with that: **1 of 41,644 failed** (`144 west ca`), p95 132 ms, p99 404 ms, and none failed in
-any other phase. It had failed at the same moment of the run before, as the load repeats its order. The disk was not the
-reason: the machine waited for it 2% of the time, and its processors were 80 to 97% busy, with other prefixes of the same
-address running beside it. The index on disk was asked after a second and had one second. Next it is asked after 0.6 seconds
-and has 1.4, while the engine's answer is still taken first for a second.
-
-Run 20261229t182853z, the same with that: **2 of 41,661 failed** (`åled halland`, `9 anna-louisa-karsch-str`), p95 130 ms, p99
-415 ms, and none failed in any other phase. So more time was not what they lacked. Neither is a costly search: eleven prefixes
-of `144 west canton street` had come within three seconds, held the engine's four slots and all three readers of the index on disk
-for over a second each, and these two waited behind them. A search was also tied to one reader when it came, though another
-was free sooner. Next the readers take searches from one queue, and one that has an answer stops after 0.3 seconds while
-others wait.
-
-Run 20261229t202018z, the same with that: **no request failed in any phase, 75,850 in all.** The publish took 34.2 minutes and
-41,057 requests, 220 of them degraded, p95 132 ms, p99 422 ms; the rollback 2.9 minutes and 3,511 requests, 26 degraded.
-The four runs before it had one to three failures each, so a run without any may have some luck in it. What the last two runs
-failed on, waiting behind another person's searches, is what the readers' queue takes away.
-
-The live engine does not have the 128 MB write buffers yet, which all runs of this section used.

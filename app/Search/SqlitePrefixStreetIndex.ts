@@ -128,8 +128,6 @@ const RARE_WORD = 500
 const MAX_CORRECTIONS = 24
 /** Words whose corrections are kept: the readings of one text, and the next letter typed, share most of theirs. */
 const REMEMBERED_WORDS = 5000
-/** How long a search that has an answer goes on looking for better ones while others wait for its worker (ms): most take less than 50. */
-const SHARE_MS = 300
 /** What a corrected word takes off the text score. */
 const TYPO_SCORE = 0.9
 /** Matches read for one search before ranking, at least. */
@@ -429,11 +427,6 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   private closed = false
   /** When the caller of the search that runs stops waiting (epoch ms). */
   private deadline = Infinity
-  /** When its share of the time is up, if others wait for this index (epoch ms). */
-  private shareEnds = Infinity
-  private othersWait: () => boolean = () => false
-  /** Whether it has an answer already, if not its best one. */
-  private hasAnswer = false
   /** Whether its time was up before it had read all it wanted. */
   private cutShort = false
   private readonly corrections = new Map<string, { known: boolean, words: string[] }>()
@@ -495,15 +488,11 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   /**
    * A search that is not done by its `deadline` (epoch ms) stops there, as others wait for its worker. What was found and
    * read by then is the answer, as the engine's is that ran out of time (`onPartial`); with nothing found it throws.
-   * Once it has an answer it stops after `SHARE_MS` already while `othersWait`.
    */
-  async search(hypotheses: StreetHypothesis[], options: SearchOptions & { deadline?: number, othersWait?: () => boolean } = {}): Promise<StreetHit[][]> {
+  async search(hypotheses: StreetHypothesis[], options: SearchOptions & { deadline?: number } = {}): Promise<StreetHit[][]> {
     if (this.closed)
       throw new IndexUnavailableError('Degraded prefix index is closed')
     this.deadline = options.deadline ?? Infinity
-    this.shareEnds = options.othersWait ? Date.now() + SHARE_MS : Infinity
-    this.othersWait = options.othersWait ?? (() => false)
-    this.hasAnswer = false
     this.cutShort = false
     const lists: StreetHit[][] = []
     for (const h of hypotheses) {
@@ -520,8 +509,7 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
   }
 
   private isLate(): boolean {
-    const now = Date.now()
-    if (now > this.deadline || (this.hasAnswer && now > this.shareEnds && this.othersWait()))
+    if (Date.now() > this.deadline)
       this.cutShort = true
     return this.cutShort
   }
@@ -561,9 +549,6 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
       return exact.length || h.typos === false ? exact : this.runCorrected(words, fields, prefix, h, limit, options, dropped, h.shortTypos ? MIN_SHORT_TYPO_LETTERS : MIN_TYPO_LETTERS)
     }
     let hits = attempt(tokens, allowPrefix, 0)
-    // A letter too many is no mistake in a word still being typed. Alone and typed to its end, as `balzakn` for Balzan, it is one.
-    if (!hits.length && allowPrefix && tokens.length === 1 && h.typos !== false)
-      hits = this.runCorrected(tokens, fields, false, h, limit, options, 0, MIN_TYPO_LETTERS)
     if (hits.length === 0 && h.dropTokens && tokens.length > 1) {
       // Before a word is given up a short one is corrected too: the other words must match beside it.
       if (h.typos !== false)
@@ -666,7 +651,6 @@ export class SqlitePrefixStreetIndex implements StreetIndex {
     }
     const wanted = Math.max(limit * 5, MIN_CANDIDATES)
     const rows = new Map(this.candidates(tokens, fields, prefixLast, h, wanted).map(row => [row.r, row]))
-    this.hasAnswer ||= rows.size > 0
     if (rows.size >= wanted) {
       // More matches than are ranked: make sure of the ones named so, which a
       // town's more important streets would crowd out, and of the near ones.
