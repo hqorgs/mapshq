@@ -187,6 +187,41 @@ describe('one street with and without its small words (#418)', () => {
     expect(names.map(row => row.names)).toEqual([['Rua José Régio', 'Rua José Régio Casa da Courela'], ['Rua Mina', 'Rua da Mina']])
   })
 
+  it('leaves the village behind a French commune\'s streets out, where many have it (#481)', () => {
+    const streets = ['alizes', 'sarcelles', 'bouvreuils', 'arbousiers', 'pins'].map(name => `avenue des ${name}`)
+    const at = (i: number): string => `33115|${22000 + 10 * i}|-600`
+    const names = [
+      ...streets.flatMap((name, i) => [{ name, addresses: 24, spots: [at(i)] }, { name: `${name} pyla`, addresses: 20, spots: [at(i)] }]),
+      // A street of its own: far from the other, the other end of one, or without a plain one.
+      { name: 'rue de la gare', addresses: 9, spots: ['33260|21900|-590'] },
+      { name: 'rue de la gare pyla', addresses: 9, spots: [at(1)] },
+      ...streets.map((name, i) => ({ name: `${name} prolongee`, addresses: 9, spots: [at(i)] })),
+      { name: 'square floreal pyla', addresses: 9, spots: [at(2)] },
+    ]
+    expect([...joinSmallWords(names, 'FR')]).toEqual(streets.map(name => [`${name} pyla`, name]))
+    // Four of them may be chance.
+    expect(joinSmallWords(names.slice(2), 'FR').size).toBe(0)
+    expect(fullestSpelling('Avenue des Alizés Pyla', ['Avenue des Alizés', 'Avenue des Alizés Pyla'], 'FR')).toBe('Avenue des Alizés')
+    expect(fullestSpelling('Rue de la Gare', ['Rue de la Gare', 'Rue de la gare'], 'FR')).toBe('Rue de la Gare')
+  })
+
+  it('has every house of such a street once, shown without the village', async () => {
+    const rows = ['des Alizés', 'des Sarcelles', 'des Pins', 'des Dunes', 'du Garoulet'].flatMap((name, i) => ['Avenue ' + name, `Avenue ${name} Pyla`].flatMap((street, j) =>
+      [1, 3, 5 + 2 * j].map((number): [string, string, string, number, number] => [`${i}-${j}-${number}`, street, String(number), 44.58 + i / 100 + number / 10_000, -1.20])))
+    const dir = join(root, 'village')
+    const stage = join(dir, 'stage', 'country=FR')
+    mkdirSync(stage, { recursive: true })
+    const values = rows.map(([id, street, number, lat, lon]) =>
+      `('ban-fr', ${lit(id)}, 'FR', NULL::VARCHAR, NULL::VARCHAR, 'La Teste-de-Buch', NULL::VARCHAR, '33115', ${lit(street)}, ${lit(number)}, NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'rooftop', false, NULL::VARCHAR)`).join(', ')
+    await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
+    const conflated = await conflateCountry({ buildDir: dir, country: 'FR', sources: sourceTable([{ slug: 'ban-fr', provider: 'national' }]) })
+    expect(conflated.report).toMatchObject({ rowsIn: 30, addresses: 20, streets: 5 })
+    const { report } = await clusterCountry({ buildDir: dir, country: 'FR' })
+    const docs = new TextDecoder().decode(zstdDecompressSync(readFileSync(report.docsFile))).trim().split('\n').map(line => JSON.parse(line) as { d_street: string, n_addr: number, name: string, name_alt?: string[] })
+    expect(docs.map(doc => [doc.d_street, doc.n_addr]).sort()).toEqual([['Avenue des Alizés', 4], ['Avenue des Dunes', 4], ['Avenue des Pins', 4], ['Avenue des Sarcelles', 4], ['Avenue du Garoulet', 4]])
+    expect(docs.find(doc => doc.d_street === 'Avenue des Pins')!.name_alt).toEqual(expect.arrayContaining([expect.stringMatching(/ pyla$/)]))
+  })
+
   it('is found by either name', () => {
     const at = { lat: 39.2339, lon: -9.0655, min_lat: 39.2338, min_lon: -9.0655, max_lat: 39.2341, max_lon: -9.0655 }
     const doc = toDocument({ id: '1', country: 'PT', street: 'Rua Amoreiras', spellings: ['Rua Amoreiras', 'Rua das Amoreiras'], locality: 'Lamas', region: null, postcode: '2550-368', localities: ['Lamas'], postal_cities: null, districts: null, regions: null, postcodes: ['2550-368'], n_addr: 4, locality_addresses: 5, source: 'reg-pt', ...at })
