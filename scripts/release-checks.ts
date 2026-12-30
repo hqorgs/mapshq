@@ -492,7 +492,9 @@ const checks: Check[] = [
   [406, 'j.p. laurel avenue davao city', 'ph', /Laurel Ave.*Davao/i],
   [406, 'j.p. rizal avenue makati', 'ph', /(?:J\.P\.|JP) Rizal Ave.*Makati/i],
   [406, 'brgy poblacion makati', 'ph', /(?:Barangay |Brgy\. )?Poblacion, .*Makati/i],
-  [406, 'brgy poblacion tagbilaran bohol', 'ph', /(?:Barangay |Brgy\. )?Poblacion, .*Tagbilaran/i],
+  [406, 'brgy apas cebu city', 'ph', /(?:Barangay |Brgy\. )?Apas, .*Cebu City/i],
+  [406, 'brgy buhangin davao city', 'ph', /(?:Barangay |Brgy\. )?Buhangin, .*Davao City/i],
+  [406, 'rizal ave cor recto ave manial', 'ph', /^Rizal Avenue, Manila/i],
   // Written out, however the register shortens it.
   [432, 'mommsenstr 5 50935 köln', 'de', /^Mommsenstraße 5, 50935 Köln/],
   [432, 'velper str 11 tecklenburg', 'de', /^Velper Straße 11, .*Tecklenburg/],
