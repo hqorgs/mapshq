@@ -105,20 +105,18 @@ onMount(() => {
   const loginItem = craft?.desktop?.launchAtLogin
   void Promise.all([
     session.get().then(existing => accountEmail.set(existing?.email || 'Signed out')).catch(() => accountEmail.set('Signed out')),
-    loadQuickGeocodePrefs(craft).then((prefs) => {
+    Promise.all([
+      loadQuickGeocodePrefs(craft).catch(() => DEFAULT_QUICK_GEOCODE_PREFS),
+      loginItem ? loginItem.get().catch(() => null) : Promise.resolve(null),
+    ]).then(([prefs, current]) => {
       batch(() => {
         hotkey.set(prefs.hotkey)
         copyFormat.set(prefs.copyFormat)
         countryBias.set(prefs.countryBias)
-        launchAtLogin.set(prefs.launchAtLogin)
+        // The system decides whether the app starts at login: show what it says.
+        launchAtLogin.set(current?.supported ? current.enabled : prefs.launchAtLogin)
       })
-    }).catch(() => {}),
-    loginItem
-      ? loginItem.get().then((current) => {
-          if (current.supported)
-            launchAtLogin.set(current.enabled)
-        }).catch(() => {})
-      : Promise.resolve(),
+    }),
     updater
       ? updater.status().then(status => updateStatus.set(status)).catch(() => {})
       : Promise.resolve(),
