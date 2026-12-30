@@ -228,7 +228,9 @@ describe('Philippines (PH) address parsing, normalization, and formatting (#406)
     expect(megamall[0]!.unit?.value).toBe('2')
     const megamallStreet = megamall.find(h => h.reason === 'without-name' && h.search.text === 'edsa cor julia vargas ave ortigas center mandaluyong')
     expect(megamallStreet).toBeDefined()
-    expect(megamallStreet?.withoutNeighbourhood?.map(w => w.text)).toContain('edsa cor julia vargas ave mandaluyong')
+    expect(megamallStreet?.withoutNeighbourhood?.map(w => w.text)).toEqual(
+      expect.arrayContaining(['edsa cor julia vargas ave mandaluyong', 'edsa mandaluyong']),
+    )
 
     // Leading unit + floor + building before an unnumbered street emits `without-name` for the street.
     const ayalaTower = buildHypotheses('Unit 14B, 14/F Ayala Tower One, Ayala Ave, Makati', { countries: ['PH'] })

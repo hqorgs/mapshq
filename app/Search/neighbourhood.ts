@@ -6,6 +6,8 @@
  */
 
 import type { StreetDocument } from './StreetIndex'
+import { editDistance } from './MemoryStreetIndex'
+import { MIN_TYPO_LETTERS } from './StreetIndex'
 
 /** A word a query is searched by, as it stands behind the house number. */
 export interface WordBehindNumber {
@@ -57,10 +59,18 @@ export function withoutNeighbourhood(street: readonly string[], behind: readonly
   ]
 }
 
+function matchesWord(word: string, list: readonly string[], allowPrefix: boolean): boolean {
+  if (list.includes(word))
+    return true
+  if (allowPrefix && list.some(other => other.startsWith(word)))
+    return true
+  return word.length >= MIN_TYPO_LETTERS && !/\d/.test(word) && list.some(other => editDistance(word, other, 1) === 1)
+}
+
 /** Whether a street found that way is the one typed, in the place typed: `durango 200 roma cuauhtemoc` is no Calle Cuauhtémoc in Durango. */
 export function fitsNeighbourhood({ name, name_alt, locality, region, postcodes }: Pick<StreetDocument, 'name' | 'name_alt' | 'locality' | 'region' | 'postcodes'>, { street, place }: WithoutNeighbourhood, prefix: boolean): boolean {
   const names = [name, ...(name_alt ?? [])].map(text => text.split(' '))
   const places = [...[...locality, ...(region ?? [])].flatMap(text => text.split(' ')), ...(postcodes ?? [])]
-  return names.some(words => street.every(word => words.includes(word)))
-    && place.every((word, i) => places.includes(word) || (prefix && i === place.length - 1 && places.some(other => other.startsWith(word))))
+  return names.some(words => street.every(word => matchesWord(word, words, false)))
+    && place.every((word, i) => matchesWord(word, places, prefix && i === place.length - 1))
 }
