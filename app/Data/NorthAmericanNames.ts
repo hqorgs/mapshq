@@ -107,12 +107,12 @@ const LABELS = [...UNITS, ...Object.entries(REMARK_IN).map(([state, label]): [st
 /**
  * Words around a street's name that are no part of it, on roads without houses too (#477): the county before the Census
  * Bureau's name of a road (`Vz County Road 3501` in Van Zandt County), Fox Island's and California Pines' letters
- * behind theirs, Madera County's empty field (`Null Konklin Rd`), and Washington County's own number of a road
+ * behind theirs, Madera County's empty field (`Null Konklin Rd`, `Null Avenue 14 1/2 Null`), and Washington County's own number of a road
  * without a type (`Tyree Mountain WC 14`, #436). `Null Road` is a road.
  */
 const AROUND: ReadonlyArray<[state: string, pattern: string]> = [
   ['TX', '^(?:VZ|RS) (COUNTY ROAD \\d.*)$'],
-  ['CA', '^NULL (\\S+ \\S.*)$'],
+  ['CA', '^NULL (\\S+ \\S.*?)(?: NULL)?$'],
   ['AR', '^(\\S.*) WC \\d+$'],
   ['WA', `^(.*\\S ${STREET_END}) FI$`],
   ['CA', `^(.*\\S ${STREET_END}) CP$`],

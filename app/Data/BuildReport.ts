@@ -8,6 +8,7 @@
  */
 
 import type { NotificationPayload } from '@stacksjs/notifications'
+import type { CountryTime } from './BuildProgress'
 import type { BuildStatus } from './BuildState'
 import type { CountCheck, GateReport } from './Gate'
 import { config } from '@stacksjs/config'
@@ -56,7 +57,7 @@ export interface BuildReport {
   override: string | null
   countries: CountryDiff[]
   /** How long each country and its steps took, the longest first (#369); reports before it have none. */
-  times?: Array<{ country: string, seconds: number, steps: Record<string, number> }>
+  times?: CountryTime[]
 }
 
 /** The report of a build as it stands: what happened and what changed against the release before. */
@@ -109,7 +110,8 @@ export function buildReport(build: Build, now = new Date()): BuildReport {
     warnings: gate?.warnings ?? [],
     override: gate?.override?.reason ?? null,
     countries,
-    times: stepTimes(String(build.release)),
+    // A builder's times come with its gate report; its files are gone with the machine.
+    times: gate?.times ?? stepTimes(String(build.release)),
   }
 }
 

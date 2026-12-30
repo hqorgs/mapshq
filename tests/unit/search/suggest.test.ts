@@ -283,6 +283,27 @@ describe('suggest pipeline (#53)', () => {
     expect(asked.filter(Boolean)).toEqual([])
   })
 
+  it('horní praha: the street of Prague, where the quarter Horní Počernice is full of others (#479)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const ulice = (id: string, name: string, localities: string[], importance: number) => ({ ...base, id, name: foldText(name), name_alt: [], country: 'CZ', locality: localities.map(foldText), region: [], postcodes: [], importance, display: { street: name, locality: localities[0]! } })
+    const prague = new MemoryStreetIndex()
+    await prague.createRelease('prague')
+    await prague.import('prague', [
+      ...Array.from({ length: 40 }, (_, i) => ulice(String(9100 + i), `Náchodská ${i}`, ['Praha', 'Horní Počernice'], 600_000 + i)),
+      // Prague has a street called after itself, in a quarter with the same word.
+      ulice('9200', 'Praha', ['Praha', 'Horní Počernice'], 900_000),
+      ulice('9001', 'Horní', ['Praha', 'Nusle'], 400_000),
+      ulice('9002', 'Horní', ['Ostrava'], 800_000),
+    ])
+    await prague.activate('prague')
+    // As Typesense does: two words in one field come before two words in two.
+    const search = prague.search.bind(prague)
+    prague.search = async (hypotheses, options) => (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town ? hits : hits.filter(hit => hit.document.locality.includes('horni pocernice')))
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['CZ'] }) }, { index: prague, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('horní praha'))[0]).toBe('mhq:street:9001')
+    expect((await find('horní 1463/4 praha'))[0]).toBe('mhq:street:9001')
+  })
+
   it('via xx settembre genova: the street Genoa writes Via Venti Settembre, before a village\'s XX Settembre (#279)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const via = (id: string, name: string, localities: string[], importance: number) => ({ ...base, id, name, name_alt: [], country: 'IT', locality: localities.map(l => l.toLowerCase()), region: [], postcodes: [], importance, display: { street: name, locality: localities[0]! } })

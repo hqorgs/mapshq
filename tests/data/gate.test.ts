@@ -210,6 +210,10 @@ describe('release gate: golden queries and the verdict (#40)', () => {
     expect(report.passed).toBe(false)
     expect(report.failures.join(' ')).toMatch(/DE/)
     expect(renderGateMarkdown(report)).toContain('"unter den linden 1 berlin" not found')
+    // How long the countries took stands in it where they were built (#369).
+    expect(renderGateMarkdown(report)).not.toContain('## Time to build')
+    expect(renderGateMarkdown({ ...report, times: [{ country: 'DE', seconds: 1573, steps: { staging: 171.4, clustering: 1401.2 } }] }))
+      .toContain('| Germany (DE) | 1,573 | clustering 1,401, staging 171 |')
   })
 
   it('accepts a failing release only with a reason, and records it', async () => {

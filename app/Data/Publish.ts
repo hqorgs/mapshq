@@ -31,7 +31,7 @@ import DataSource from '../Models/DataSource'
 import IndexBuild from '../Models/IndexBuild'
 import { artifactKey, publishLatest, pruneReleases, readLatest, readRemoteManifest, uploadRelease } from './Artifacts'
 import { buildableCountries } from './Orchestration'
-import { buildDir, enterStatus, failBuild, loadBuild } from './BuildProgress'
+import { buildDir, enterStatus, failBuild, loadBuild, stepTimes } from './BuildProgress'
 import { assertNoBuildCollisions, BuildIdCollisionError } from './Conflation'
 import { countryName, GATE_MARKDOWN_FILE, GATE_REPORT_FILE, gateAccepts, runGate, writeGateReport } from './Gate'
 import { buildManifest, withFiles, writeManifest } from './Manifest'
@@ -202,6 +202,8 @@ export async function gateAndPublish(buildId: number, options: PublishOptions): 
       concurrency: config.mapshq.gate.queries,
       override: options.override,
     })
+    const times = stepTimes(manifest.release)
+    if (times.length) report.times = times
     const written = writeGateReport(dir, report)
     if (report.coverage) {
       written.push(writeCoverageQa(dir, report.coverage))
