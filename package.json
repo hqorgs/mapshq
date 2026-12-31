@@ -47,6 +47,7 @@
     "typecheck": "bun run typecheck:app",
     "typecheck:app": "bun x --bun tsc --noEmit -p tsconfig.json --pretty false",
     "typecheck:views": "bun x --bun stx typecheck --lib storage/framework/types/request-context.d.ts --lib storage/framework/types/stx-serve-context.d.ts --lib storage/framework/types/browser-composables.d.ts --lib storage/framework/types/env.d.ts --lib config/mapshq.ts 'resources/**/*.stx'",
+    "interactions:validate": "bun scripts/validate-interactions.ts",
     "build:packages": "bun scripts/build-packages.ts",
     "build:examples": "bun scripts/build-examples.ts",
     "typecheck:packages": "bun scripts/extract-example-code.ts && bun x --bun tsc --noEmit -p tsconfig.packages.json --pretty false",
