@@ -179,7 +179,7 @@ onMount(() => {
         type="button"
         @click="createStyle"
         :disabled="busy()"
-        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none"
+        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px"
       >
         Create style
       </button>

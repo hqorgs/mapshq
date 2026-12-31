@@ -340,7 +340,7 @@ load()
           <input id="team-name" type="text" required maxlength="100" :model="nameValue" class="px-3.5 py-2 w-72 text-fg text-sm bg-surface border border-line-strong rounded-control" :aria-invalid="nameError() ? 'true' : 'false'">
           <p :if="nameError()" role="alert" class="mt-1 text-danger text-xs">{{ nameError() }}</p>
         </div>
-        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === context().team.name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60 hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:pointer-events-none">Save</button>
+        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === context().team.name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Save</button>
       </form>
       <p :if="!canManage()" class="mt-4 font-medium text-fg text-sm">{{ context().team.name }}</p>
     </section>
@@ -388,14 +388,14 @@ load()
     <section :if="isOwner()" class="p-6 bg-panel border border-line rounded-panel" data-settings="transfer" aria-labelledby="transfer-title">
       <h2 id="transfer-title" class="font-semibold text-base text-fg">Transfer ownership</h2>
       <p class="mt-1 text-fg-muted text-sm">Make another member the owner. You stay on the team as an admin; only the owner can delete the team or hand it on again.</p>
-      <button type="button" :disabled="!peopleLoaded() || candidates().length === 0" @click="openTransfer" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60 hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none">Transfer ownership</button>
+      <button type="button" :disabled="!peopleLoaded() || candidates().length === 0" @click="openTransfer" class="mt-4 px-4 py-2 text-fg text-sm enabled:hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Transfer ownership</button>
       <p :if="peopleLoaded() && candidates().length === 0" class="mt-2 text-fg-muted text-xs">There is nobody else on the team yet. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Invite someone</a> first.</p>
     </section>
 
     <section class="p-6 bg-panel border border-line rounded-panel" data-settings="leave" aria-labelledby="leave-title">
       <h2 id="leave-title" class="font-semibold text-base text-fg">Leave {{ context().team.name }}</h2>
       <p class="mt-1 text-fg-muted text-sm">You lose access to the team's projects, keys, usage and billing at once. To come back, an owner or admin has to invite you again.</p>
-      <button type="button" :disabled="lastOwner()" @click="openLeave" class="mt-4 px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60 hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:pointer-events-none">Leave team</button>
+      <button type="button" :disabled="lastOwner()" @click="openLeave" class="mt-4 px-4 py-2 text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Leave team</button>
       <p :if="lastOwner()" class="mt-2 text-fg-muted text-xs" data-settings="last-owner">You are the team's only owner. Transfer ownership to another member before you leave, or delete the team.</p>
     </section>
 
@@ -427,7 +427,7 @@ load()
       </div>
       <div class="flex gap-3 justify-end">
         <button type="button" @click="transferOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Cancel</button>
-        <button type="submit" :disabled="busy() !== '' || !chosenCandidate() || transferPassword() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60 hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:pointer-events-none">Transfer ownership</button>
+        <button type="submit" :disabled="busy() !== '' || !chosenCandidate() || transferPassword() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Transfer ownership</button>
       </div>
     </form>
   </DialogPanel>
@@ -441,7 +441,7 @@ load()
     <div :if="leaveError()" role="alert" class="mt-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ leaveError() }}</div>
     <div class="flex gap-3 justify-end mt-6">
       <button type="button" @click="leaveOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Stay</button>
-      <button type="button" :disabled="busy() !== ''" @click="leave" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60 hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:pointer-events-none">Leave team</button>
+      <button type="button" :disabled="busy() !== ''" @click="leave" class="px-4 py-2 text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Leave team</button>
     </div>
   </DialogPanel>
 </Dialog>
@@ -474,7 +474,7 @@ load()
       </div>
       <div class="flex gap-3 justify-end">
         <button type="button" @click="deleteOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Keep the team</button>
-        <button type="submit" :disabled="!deleteReady() || busy() !== ''" class="px-4 py-2 font-medium text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60 hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger disabled:pointer-events-none" data-settings="delete-confirm">Delete team</button>
+        <button type="submit" :disabled="!deleteReady() || busy() !== ''" class="px-4 py-2 font-medium text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" data-settings="delete-confirm">Delete team</button>
       </div>
     </form>
   </DialogPanel>

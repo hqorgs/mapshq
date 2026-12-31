@@ -361,3 +361,25 @@ label:has(> input[type="checkbox"]):hover { color: var(--mhq-color-fg-strong); }
    chip, so its links ring in their own text colour, which the chip is drawn
    to carry. */
 .tsmap-control-attribution a:focus-visible { outline-color: currentColor; }
+
+/* ts-maps eases its controls over 120ms `ease`; the site's controls take 150ms
+   ease-in-out. Same properties as ts-maps' own rules, so nothing else starts to
+   animate: the zoom pair and compass, the layers toggle and its rows, and the
+   popup's close button. */
+.tsmap-bar a, .tsmap-container a.tsmap-popup-close-button { transition: background-color 150ms ease-in-out, color 150ms ease-in-out; }
+.tsmap-control-layers-toggle, .tsmap-control-layers label { transition: background-color 150ms ease-in-out; }
+
+/* The shared Switch (@stacksjs/components) draws no hover and eases its track
+   over 200ms. Its whole row is the label, so hovering the words or the track
+   rings the track in the accent, over the site's 150ms ease-in-out, and never
+   while it is disabled. The macOS variant draws its own. */
+label:has(> button[role="switch"]:not(.stx-mac-switch)) { transition: color 150ms ease-in-out; }
+button[role="switch"][data-stx-native-host-root]:not(.stx-mac-switch) { transition: background-color 150ms ease-in-out, box-shadow 150ms ease-in-out; }
+label:hover > button[role="switch"][data-stx-native-host-root]:not(.stx-mac-switch, :disabled),
+button[role="switch"][data-stx-native-host-root]:not(.stx-mac-switch, :disabled):hover { box-shadow: 0 0 0 4px color-mix(in oklab, var(--mhq-color-accent) 22%, transparent); }
+
+/* The framework's Button (data-dashboard-button) deepens its shadow on hover
+   even while disabled, as the reset form's submit is until an address is
+   typed. A disabled button lies flat; the :hover form outranks the utility. */
+[data-dashboard-button]:is(:disabled, [aria-disabled="true"]),
+[data-dashboard-button]:is(:disabled, [aria-disabled="true"]):hover { box-shadow: none; }

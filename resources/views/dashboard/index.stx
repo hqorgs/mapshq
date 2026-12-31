@@ -312,7 +312,7 @@ loadChecklist()
       <p>{{ planName(report()?.plan) }} plan · {{ dayLabel(report()?.period.start) }} to {{ dayLabel(periodLast()) }}</p>
       <div class="flex gap-3 items-center">
         <p role="status">Updated {{ loadedAt() }}. A request reaches these numbers within about {{ lagSeconds }} seconds.</p>
-        <button type="button" :disabled="busy()" @click="refresh()" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60 hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none">Refresh</button>
+        <button type="button" :disabled="busy()" @click="refresh()" class="px-3 py-1.5 text-fg text-sm enabled:hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Refresh</button>
       </div>
     </div>
     <div class="grid gap-4 sm:grid-cols-2" data-overview="meters">

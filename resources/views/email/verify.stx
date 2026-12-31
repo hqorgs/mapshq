@@ -127,7 +127,7 @@ load()
     <div :if="status() === 'pending' || (status() === 'invalid' && email())" class="mt-6">
       <div :if="notice()" role="status" class="mb-4 px-3 py-2 text-fg text-sm bg-surface border border-line rounded-control">{{ notice() }}</div>
       <div :if="error()" role="alert" class="mb-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ error() }}</div>
-      <button type="button" :disabled="busy()" @click="resend" class="px-4 py-2.5 font-medium text-fg text-sm bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] border border-line-strong rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none disabled:opacity-60 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-verify="resend">{{ tr.t('verify_email.resend_button') }}</button>
+      <button type="button" :disabled="busy()" @click="resend" class="px-4 py-2.5 font-medium text-fg text-sm bg-surface enabled:hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" data-verify="resend">{{ tr.t('verify_email.resend_button') }}</button>
     </div>
   </div>
 </div>
