@@ -20,22 +20,23 @@ const BESIDE_M = 75
 const FAR_M = 1000
 /** The next house number is at most this many away, and stands within `30 + 8 * away` metres. */
 const NEXT_NUMBERS = 10
+/** Or, where numbers jump by dozens, the house is this close to the line between the numbers before and after it (metres), ... */
+const ASIDE_M = 40
+/** ... which are no farther apart than this. */
+const LINE_M = 600
 
 /**
  * Countries where numbers that only fill the other's gaps are enough. Elsewhere a register rarely has
  * a letter wrong, and streets named as a set (`Berkenwede`, `Beukenwede`) number on from each other.
  */
-const FILLS_GAPS: ReadonlySet<string> = new Set(['BG', 'CA', 'ES', 'FI', 'GR', 'HU', 'IE', 'MX', 'PT', 'RO', 'SE'])
+const FILLS_GAPS: ReadonlySet<string> = new Set(['BG', 'CA', 'ES', 'FI', 'GR', 'HU', 'IE', 'MX', 'PT', 'RO', 'SE', 'US'])
 
 /** Words a letter apart that are both right. */
 const OTHER_WORDS: ReadonlySet<string> = new Set(['julio junio', 'este oeste', 'dessous dessus', 'primera primero', 'segunda segundo', 'tercera tercero'])
 
-/** The Census map and the national address file write American streets apart in their own ways (#480). */
-export const looksForMisspelt = (country: string): boolean => country !== 'US'
-
 /** Names of one town that differ in one letter of one word. `ids` is what conflation numbered: `{ id, r, lf, n }`. */
 export function misspeltPairsSql(ids: string, out: string): string {
-  const word = (list: string): string => `${list}[at[1]]`
+  const word = (list: string): string => `${list}[differ[1]]`
   return `COPY (
   WITH name AS (
     SELECT id, r, lf, n, string_split(n, ' ') AS w, left(n, 1) AS letter
@@ -43,12 +44,12 @@ export function misspeltPairsSql(ids: string, out: string): string {
     WHERE length(n) >= 6 GROUP BY ALL
   ),
   pair AS (
-    SELECT a.id AS a, b.id AS b, a.w, b.w AS v, list_filter(range(1, len(a.w) + 1), lambda i: a.w[i] <> b.w[i]) AS at
+    SELECT a.id AS a, b.id AS b, a.w, b.w AS v, list_filter(range(1, len(a.w) + 1), lambda i: a.w[i] <> b.w[i]) AS differ
     FROM name a JOIN name b ON a.r = b.r AND a.lf = b.lf AND len(a.w) = len(b.w) AND a.letter = b.letter
     WHERE a.n < b.n AND a.id <> b.id AND abs(length(a.n) - length(b.n)) <= 1 AND damerau_levenshtein(a.n, b.n) = 1
   )
   SELECT a, b, ${word('w')} AS one, ${word('v')} AS other FROM pair
-  WHERE len(at) = 1 AND length(${word('w')}) >= 4 AND length(${word('v')}) >= 4
+  WHERE len(differ) = 1 AND length(${word('w')}) >= 4 AND length(${word('v')}) >= 4
     AND regexp_full_match(${word('w')}, '\\p{L}+') AND regexp_full_match(${word('v')}, '\\p{L}+')
     AND NOT (regexp_full_match(${word('w')}, '[ivxl]+') AND regexp_full_match(${word('v')}, '[ivxl]+'))
   ORDER BY a, b
@@ -67,6 +68,28 @@ export function housesSql(rows: string, pairs: string): string {
 
 const metres = (a: House, b: House): number => 111_195 * Math.hypot(a[2] - b[2], (a[3] - b[3]) * Math.cos(a[2] * Math.PI / 180))
 
+/** Whether a house stands on the line between the numbers before and after its own. */
+function isOnLine(house: House, larger: readonly House[]): boolean {
+  let before: House | undefined
+  let after: House | undefined
+  for (const other of larger) {
+    if (metres(house, other) > FAR_M)
+      continue
+    if (other[0] < house[0] && (!before || other[0] > before[0]))
+      before = other
+    if (other[0] > house[0] && (!after || other[0] < after[0]))
+      after = other
+  }
+  if (!before || !after)
+    return false
+  const from = (other: House): [number, number] => [111_195 * (other[3] - house[3]) * Math.cos(house[2] * Math.PI / 180), 111_195 * (other[2] - house[2])]
+  const [x, y] = from(before)
+  const [dx, dy] = from(after).map((to, i) => to - [x, y][i]!) as [number, number]
+  const length = Math.hypot(dx, dy)
+  const along = length ? Math.max(0, Math.min(1, -(x * dx + y * dy) / length ** 2)) : 0
+  return length <= LINE_M && Math.hypot(x + along * dx, y + along * dy) <= ASIDE_M
+}
+
 /** How many houses of `lesser` say that it is `larger` under another spelling; 0 when it is a street of its own. */
 export function housesInCommon(lesser: readonly House[], larger: readonly House[], country: string): number {
   const at = Map.groupBy(larger, ([number]) => number)
@@ -84,7 +107,7 @@ export function housesInCommon(lesser: readonly House[], larger: readonly House[
       beside++
     else if (near.some(({ other }) => other[1] === suffix) || !larger.some(other => metres(house, other) <= FAR_M))
       elsewhere++
-    else if (Array.from({ length: NEXT_NUMBERS }, (_, i) => i + 1).some(away => [number - away, number + away].some(next => at.get(next)?.some(other => metres(house, other) <= 30 + 8 * away))))
+    else if (Array.from({ length: NEXT_NUMBERS }, (_, i) => i + 1).some(away => [number - away, number + away].some(next => at.get(next)?.some(other => metres(house, other) <= 30 + 8 * away))) || isOnLine(house, larger))
       between++
   }
   if (beside > same)

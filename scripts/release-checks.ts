@@ -547,6 +547,7 @@ const checks: Check[] = [
   [483, 'calle vicente aleixandre 3 la carlota', 'es', /^Calle Vicente Ale\w+ 3,.*La Carlota/i],
   [483, 'θεμιστοκλέους 61 ξάνθη', 'gr', /^Θεμιστοκλ.*61,.*Ξάνθη/],
   [483, 'calle adolfo cisneros 1279 guadalajara', 'mx', /^Calle Adolfo Cis?neros 1279,.*Guadalajara/i],
+  [483, 'university drive juneau', 'us', /^Univer\w+ Drive, Juneau/],
   // A street called after a town is no town (#424).
   [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
   [424, 'prager straße dresden', 'de', /^Prager Straße, .*Dresden/],

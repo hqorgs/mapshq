@@ -58,7 +58,7 @@ import { placementRankSql, sourceTableSql, supersededSources } from './SourcePri
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
 import type { House, MisspeltPair } from './Misspelt'
-import { housesSql, joinMisspelt, looksForMisspelt, misspeltPairsSql } from './Misspelt'
+import { housesSql, joinMisspelt, misspeltPairsSql } from './Misspelt'
 import { joinStreetTypes } from './UsStreetNames'
 import { joinWordBreaks } from './WordBreaks'
 import { canonicalStreet } from '../Search/CountryProfile'
@@ -500,8 +500,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     respelledStreets = respelled
     await idWriter.end()
     await keyWriter.end()
-    if (looksForMisspelt(country))
-      respelledStreets += await respellMisspelt(country, dir, { staged, keys, ids, keyText, superseded: copies, towns })
+    respelledStreets += await respellMisspelt(country, dir, { staged, keys, ids, keyText, superseded: copies, towns })
 
     await duckdbExec(`COPY (SELECT DISTINCT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(keyText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'}) ORDER BY street_id) TO ${quoteSql(keysTmp)} (FORMAT parquet, COMPRESSION zstd);`)
     rmSync(keyText, { force: true })

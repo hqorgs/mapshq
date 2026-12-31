@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { conflateCountry, conflatedFile, streetKeysFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import type { House } from '../../app/Data/Misspelt'
-import { housesInCommon, joinMisspelt, looksForMisspelt } from '../../app/Data/Misspelt'
+import { housesInCommon, joinMisspelt } from '../../app/Data/Misspelt'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 
@@ -25,6 +25,9 @@ describe('one street with a letter wrong for some of its houses (#483)', () => {
     expect(housesInCommon(street(upTo(7)), street(upTo(9), 45), 'ES')).toBe(0)
     // Numbers that go on from the other's, where a register has few letters wrong: Berkenwede and Beukenwede.
     expect(housesInCommon(street([4]), street([1, 2, 3, 5, 6]), 'NL')).toBe(0)
+    // American numbers jump: the house is on the line between the ones before and after it, and not in the next street.
+    expect(housesInCommon(street([25]), street([1, 13, 39]), 'US')).toBe(1)
+    expect(housesInCommon(street([25], 70), street([1, 13, 39]), 'US')).toBe(0)
     // On the other side of the town, and with a number the other has elsewhere.
     expect(housesInCommon(street([4], 5000), street([1, 2, 3, 5, 6]), 'ES')).toBe(0)
     expect(housesInCommon(street([4, 6], 0, 200), street([3, 4, 5, 6]), 'ES')).toBe(0)
@@ -39,7 +42,6 @@ describe('one street with a letter wrong for some of its houses (#483)', () => {
     expect(joinMisspelt([{ a: '1', b: '2', one: 'pino', other: 'pinos' }, { a: '1', b: '3', one: 'pino', other: 'pinar' }], houses, 'ES').size).toBe(0)
     expect(joinMisspelt([{ a: '1', b: '9', one: 'pino', other: 'pinos' }], houses, 'ES').size).toBe(0)
     expect(joinMisspelt([{ a: '1', b: '2', one: 'junio', other: 'julio' }], houses, 'ES').size).toBe(0)
-    expect(looksForMisspelt('US')).toBe(false)
   })
 
   describe('in a country', () => {
