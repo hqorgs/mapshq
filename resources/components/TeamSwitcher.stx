@@ -118,7 +118,7 @@ load()
 
 <div class="w-full" data-team-switcher>
   <Dropdown className="relative w-full">
-    <DropdownButton className="flex gap-3 items-center px-2 py-2 w-full text-left bg-panel hover:bg-surface-hover border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+    <DropdownButton className="flex gap-3 items-center px-2 py-2 w-full text-left bg-panel hover:bg-surface-hover border border-line hover:border-line-hover rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
       <span class="inline-flex items-center justify-center shrink-0 size-8 font-semibold text-accent-ink text-sm bg-accent-solid rounded-control" aria-hidden="true" :text="badge()">{{ initial }}</span>
       <span class="flex-1 min-w-0">
         <span class="block text-fg-soft text-xs" :text="current().role ? `Team · ${roleLabel(current().role)}` : 'Team'">Team</span>
@@ -129,7 +129,7 @@ load()
     <DropdownItems className="left-0 w-full">
       <div class="py-1" data-team-switcher="teams">
         <div :for="item in list()" :key="item.id" class="contents">
-          <DropdownItem as="button" type="button" @click="choose(item)" className="flex gap-2 items-center justify-between px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover">
+          <DropdownItem as="button" type="button" @click="choose(item)" className="flex gap-2 items-center justify-between px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover transition-colors duration-150 ease-in-out motion-reduce:transition-none">
             <span class="min-w-0">
               <span class="block truncate" :class="item.current ? 'font-medium' : ''">{{ item.name }}</span>
               <span :if="item.role" class="block text-fg-soft text-xs">{{ roleLabel(item.role) }}</span>
@@ -141,7 +141,7 @@ load()
       </div>
       <p :if="switchError()" role="alert" class="px-4 py-2 text-danger text-xs">{{ switchError() }}</p>
       <div class="py-1 border-line border-t">
-        <DropdownItem as="button" type="button" @click="openCreate" className="flex gap-2 items-center px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover" data-team-switcher="create">
+        <DropdownItem as="button" type="button" @click="openCreate" className="flex gap-2 items-center px-4 py-2 w-full text-fg text-left text-sm hover:bg-surface-hover transition-colors duration-150 ease-in-out motion-reduce:transition-none" data-team-switcher="create">
           <span class="shrink-0 size-4 text-fg-soft i-hugeicons-add-01" aria-hidden="true"></span>
           <span>Create a team</span>
         </DropdownItem>
@@ -162,8 +162,8 @@ load()
           <input type="text" required maxlength="100" autocomplete="organization" placeholder="Acme Engineering" :model="createName" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </label>
         <div class="flex gap-3 justify-end">
-          <button type="button" @click="closeCreate" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
-          <button type="submit" :disabled="creating() || createName().trim() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">
+          <button type="button" @click="closeCreate" class="px-4 py-2 text-fg text-sm bg-surface hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] border border-line-strong rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Cancel</button>
+          <button type="submit" :disabled="creating() || createName().trim() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">
             <span :if="!creating()">Create team</span>
             <span :if="creating()">Creating...</span>
           </button>

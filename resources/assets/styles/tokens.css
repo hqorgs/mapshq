@@ -72,12 +72,17 @@
   --mhq-radius-panel: 0.75rem;
   --mhq-radius-pill: 9999px;
 
+  /* Motion */
+  --mhq-duration-fast: 150ms;
+  --mhq-ease-standard: ease-in-out;
+
   /* Elevation */
   --mhq-shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.05);
   --mhq-shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.08);
   --mhq-shadow-md: 0 4px 8px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.06);
   --mhq-shadow-lg: 0 12px 24px -6px rgb(15 23 42 / 0.12), 0 4px 8px -4px rgb(15 23 42 / 0.08);
   --mhq-shadow-xl: 0 24px 48px -12px rgb(15 23 42 / 0.18);
+  --mhq-shadow-cta-hover: 0 8px 20px -8px color-mix(in srgb, var(--mhq-color-accent-solid) 38%, transparent), 0 2px 6px -2px rgb(15 23 42 / 0.12);
 
   /* Layout */
   --mhq-sidebar-width: 16rem;
@@ -179,6 +184,37 @@
     outline: 2px solid var(--mhq-color-accent);
     outline-offset: 2px;
   }
+
+  /* Consistent 150ms ease-in-out micro-interactions across links, buttons, and menu controls. */
+  a,
+  button,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'] {
+    transition-property: color, background-color, border-color, opacity, box-shadow, transform, text-decoration-color, filter;
+    transition-duration: var(--mhq-duration-fast);
+    transition-timing-function: var(--mhq-ease-standard);
+  }
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    filter: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    a,
+    button,
+    summary,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'] {
+      transition: none !important;
+    }
+  }
 }
 
 .dark {
@@ -189,6 +225,7 @@
   --mhq-shadow-md: 0 4px 8px -2px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
   --mhq-shadow-lg: 0 12px 24px -6px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.45);
   --mhq-shadow-xl: 0 24px 48px -12px rgb(0 0 0 / 0.65);
+  --mhq-shadow-cta-hover: 0 10px 26px -8px color-mix(in srgb, var(--mhq-color-accent-solid) 45%, transparent), 0 2px 8px -2px rgb(0 0 0 / 0.48);
 
   --mhq-color-fg: #e8eef4;
   --mhq-color-fg-strong: #d3dce6;
@@ -302,3 +339,47 @@ pre,
 samp {
   font-family: var(--mhq-font-mono);
 }
+
+/* The framework's sign-in and sign-up forms draw their remember and terms
+   labels with no hover of their own; this warms any label that wraps a
+   checkbox so the row reads as the control it is. */
+label:has(> input[type="checkbox"]) { transition: color 150ms ease-in-out; }
+label:has(> input[type="checkbox"]):hover { color: var(--mhq-color-fg-strong); }
+
+/* Shared components (@stacksjs/components) that draw a hover with another
+   easing, or none: the API reference's code tabs, copy buttons and example toggles, and
+   the unselected side of a segmented control such as the pricing interval. */
+[data-stx-api-reference] [data-stx-code-tab] { transition: color 150ms ease-in-out, border-color 150ms ease-in-out, background-color 150ms ease-in-out; }
+[data-stx-api-reference] .stx-api-details > summary { transition: color 150ms ease-in-out; }
+/* Doubled attribute: the component's own 200ms rule has the same weight and loads later. */
+[data-stx-api-reference] [data-stx-copy-code][data-stx-copy-code] { transition: opacity 150ms ease-in-out, background-color 150ms ease-in-out; }
+[data-stx-api-reference] .stx-api-details > summary:hover { color: var(--mhq-color-fg-strong); }
+[data-stx-segmented-control] > button[aria-pressed="false"]:not(:disabled):hover { color: var(--mhq-color-fg-strong); background-color: var(--mhq-color-surface-hover); }
+
+/* The map's attribution chip follows the map, not the page: dark over a dark
+   style, light over a light one. The accent ring measured 2.97:1 on the dark
+   chip, so its links ring in their own text colour, which the chip is drawn
+   to carry. */
+.tsmap-control-attribution a:focus-visible { outline-color: currentColor; }
+
+/* ts-maps eases its controls over 120ms `ease`; the site's controls take 150ms
+   ease-in-out. Same properties as ts-maps' own rules, so nothing else starts to
+   animate: the zoom pair and compass, the layers toggle and its rows, and the
+   popup's close button. */
+.tsmap-bar a, .tsmap-container a.tsmap-popup-close-button { transition: background-color 150ms ease-in-out, color 150ms ease-in-out; }
+.tsmap-control-layers-toggle, .tsmap-control-layers label { transition: background-color 150ms ease-in-out; }
+
+/* The shared Switch (@stacksjs/components) draws no hover and eases its track
+   over 200ms. Its whole row is the label, so hovering the words or the track
+   rings the track in the accent, over the site's 150ms ease-in-out, and never
+   while it is disabled. The macOS variant draws its own. */
+label:has(> button[role="switch"]:not(.stx-mac-switch)) { transition: color 150ms ease-in-out; }
+button[role="switch"][data-stx-native-host-root]:not(.stx-mac-switch) { transition: background-color 150ms ease-in-out, box-shadow 150ms ease-in-out; }
+label:hover > button[role="switch"][data-stx-native-host-root]:not(.stx-mac-switch, :disabled),
+button[role="switch"][data-stx-native-host-root]:not(.stx-mac-switch, :disabled):hover { box-shadow: 0 0 0 4px color-mix(in oklab, var(--mhq-color-accent) 22%, transparent); }
+
+/* The framework's Button (data-dashboard-button) deepens its shadow on hover
+   even while disabled, as the reset form's submit is until an address is
+   typed. A disabled button lies flat; the :hover form outranks the utility. */
+[data-dashboard-button]:is(:disabled, [aria-disabled="true"]),
+[data-dashboard-button]:is(:disabled, [aria-disabled="true"]):hover { box-shadow: none; }

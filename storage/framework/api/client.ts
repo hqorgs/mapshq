@@ -2208,13 +2208,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /api/dashboard/realtime
-   */
-  getDashboardRealtime(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/dashboard/realtime", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /api/dashboard/releases
    */
   getDashboardReleases(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -4469,20 +4462,6 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
-   * GET /realtime/stats
-   */
-  getRealtimeStats(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/realtime/stats", {}, [], null, "application/json", [], options)
-  },
-
-  /**
-   * GET /realtime/websockets
-   */
-  getRealtimeWebsockets(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/realtime/websockets", {}, [], null, "application/json", [], options)
-  },
-
-  /**
    * GET /referrals
    */
   getReferrals(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -5197,6 +5176,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /webhooks/email/commshq
+   */
+  postWebhooksEmailCommshq(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/webhooks/email/commshq", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * POST /webhooks/email/mailgun
    */
   postWebhooksEmailMailgun(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
@@ -5208,6 +5194,13 @@ export function createClient(config: ClientConfig) {
    */
   postWebhooksEmailPostmark(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
     return request(config, "POST", "/webhooks/email/postmark", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * POST /webhooks/email/postshiba
+   */
+  postWebhooksEmailPostshiba(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/webhooks/email/postshiba", {}, [], null, "application/json", [], options)
   },
 
   /**

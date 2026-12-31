@@ -90,9 +90,10 @@ import { freshWriter } from './sink'
  * 22: postcodes by neighbours are the same from run to run, #369;
  * 23: an American street written with and without its type is one, #480, and a Portuguese
  * street has a villa's houses also where it has as few of its own, #435;
- * 24: a French street written with and without its village is one, #481).
+ * 24: a French street written with and without its village is one, #481;
+ * 25: so is one with and without a first name, its kind or its year, #482).
  */
-export const CONFLATION_VERSION = 24
+export const CONFLATION_VERSION = 25
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75

@@ -229,17 +229,33 @@ body[data-home-bento='true'] #main {
   font-weight: 600;
   white-space: nowrap;
   text-decoration: none;
-  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition:
+    color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    opacity 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    transform 150ms ease-in-out,
+    filter 150ms ease-in-out;
 }
 
 .rex-pill--primary {
   background: var(--hb-accent);
   color: var(--hb-accent-ink);
+  box-shadow: 0 4px 12px -6px rgba(var(--hb-accent-rgb), 0.42);
 }
 
 .rex-pill--primary:hover {
   background: var(--hb-accent-hover);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px -10px rgba(var(--hb-accent-rgb), 0.58), 0 2px 6px -2px rgba(0, 0, 0, 0.16);
   transform: translateY(-1px);
+}
+
+.rex-pill--primary:active {
+  filter: brightness(0.98);
+  box-shadow: 0 4px 10px -6px rgba(var(--hb-accent-rgb), 0.4);
+  transform: translateY(0) scale(0.985);
 }
 
 .rex-pill--ghost {
@@ -250,9 +266,24 @@ body[data-home-bento='true'] #main {
 }
 
 .rex-pill--ghost:hover {
+  background: color-mix(in srgb, var(--hb-accent) 9%, var(--hb-pane-2));
   border-color: var(--hb-accent);
   color: var(--hb-accent-text);
+  box-shadow: 0 6px 16px -10px rgba(var(--hb-accent-rgb), 0.35);
   transform: translateY(-1px);
+}
+
+.rex-pill--ghost:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.rex-pill:disabled,
+.rex-pill[aria-disabled='true'] {
+  opacity: 0.55;
+  pointer-events: none;
+  transform: none;
+  box-shadow: none;
+  filter: none;
 }
 
 .rex-pill-disc {
@@ -262,7 +293,7 @@ body[data-home-bento='true'] #main {
   height: 32px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
-  transition: transform 0.18s ease;
+  transition: transform 150ms ease-in-out, background-color 150ms ease-in-out;
 }
 
 :root.dark .rex-pill--primary .rex-pill-disc {
@@ -311,6 +342,12 @@ body[data-home-bento='true'] #main {
   gap: 0.65rem;
   text-decoration: none;
   width: fit-content;
+  border-radius: 10px;
+  transition: opacity 150ms ease-in-out, transform 150ms ease-in-out;
+}
+
+.hero-brand:hover {
+  opacity: 0.9;
 }
 
 .hero-brand-icon {
@@ -319,6 +356,12 @@ body[data-home-bento='true'] #main {
   height: 40px;
   border-radius: 10px;
   box-shadow: 0 6px 18px -6px rgba(var(--hb-accent-rgb), 0.45);
+  transition: transform 150ms ease-in-out, box-shadow 150ms ease-in-out;
+}
+
+.hero-brand:hover .hero-brand-icon {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -6px rgba(var(--hb-accent-rgb), 0.55);
 }
 
 .hero-brand-name {
@@ -399,11 +442,22 @@ body[data-home-bento='true'] #main {
   font-size: 0.8rem;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition:
+    border-color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    transform 150ms ease-in-out;
 }
 
 .hero-install-chip:hover {
   border-color: var(--hb-accent);
+  background: color-mix(in srgb, var(--hb-accent) 7%, var(--hb-pane-2));
+  box-shadow: 0 6px 16px -12px rgba(var(--hb-accent-rgb), 0.45);
+  transform: translateY(-1px);
+}
+
+.hero-install-chip:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .hero-install-cmd {
@@ -695,12 +749,28 @@ body[data-home-bento='true'] #main {
   user-select: none;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition:
+    color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    transform 150ms ease-in-out;
 }
 
 .hero-pause-btn:hover {
   border-color: #5fd4ca;
-  background: rgba(7, 22, 27, 0.9);
+  background: rgba(11, 31, 38, 0.92);
+  box-shadow: 0 6px 18px -8px rgba(95, 212, 202, 0.45);
+  transform: translateY(-1px);
+}
+
+.hero-pause-btn:active {
+  transform: translateY(0) scale(0.985);
+}
+
+#hero-pause:focus-visible ~ .home-hero-grid .hero-pause-btn {
+  outline: 2px solid #5fd4ca;
+  outline-offset: 2px;
 }
 
 .hero-pause-play { display: none; }
@@ -962,12 +1032,21 @@ body[data-home-bento='true'] #main {
   cursor: pointer;
   user-select: none;
   border: 1px solid transparent;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    transform 150ms ease-in-out;
 }
 
 .hb-tab:hover {
   color: #e6f4f4;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(214, 240, 238, 0.16);
+}
+
+.hb-tab:active {
+  transform: scale(0.985);
 }
 
 /* Radio checked state for 5 API tabs */
@@ -1060,12 +1139,23 @@ body[data-home-bento='true'] #main {
   color: #7ee3da;
   font-weight: 600;
   white-space: nowrap;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: color 150ms ease-in-out, text-decoration-color 150ms ease-in-out, opacity 150ms ease-in-out;
+}
+
+.hb-tab-link [class*='arrow-right'] {
+  transition: transform 150ms ease-in-out;
 }
 
 .hb-tab-link:hover {
   color: #a6f2eb;
-  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+
+.hb-tab-link:hover [class*='arrow-right'] {
+  transform: translateX(2px);
 }
 
 /* 4-up Metrics Strip */
@@ -1172,12 +1262,22 @@ body[data-home-bento='true'] #main {
   border: 1px solid rgba(214, 240, 238, 0.08);
   background: rgba(255, 255, 255, 0.02);
   cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition:
+    color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    transform 150ms ease-in-out;
 }
 
 .hb-dx-trigger:hover {
-  border-color: rgba(95, 212, 202, 0.34);
-  background: rgba(63, 191, 180, 0.06);
+  border-color: rgba(95, 212, 202, 0.38);
+  background: rgba(63, 191, 180, 0.08);
+  transform: translateY(-1px);
+}
+
+.hb-dx-trigger:active {
+  transform: translateY(0) scale(0.99);
 }
 
 .hb-dx-head {
@@ -1339,6 +1439,11 @@ body[data-home-bento='true'] #main {
   font-weight: 620;
   cursor: pointer;
   list-style: none;
+  transition: color 150ms ease-in-out;
+}
+
+.hb-faq-item summary:hover {
+  color: var(--hb-accent-text);
 }
 
 .hb-faq-item summary::-webkit-details-marker {
@@ -1350,7 +1455,7 @@ body[data-home-bento='true'] #main {
   width: 18px;
   height: 18px;
   color: var(--hb-accent-text);
-  transition: transform 0.2s ease;
+  transition: transform 150ms ease-in-out, color 150ms ease-in-out;
 }
 
 .hb-faq-item[open] .hb-faq-chevron {
@@ -1499,11 +1604,19 @@ body[data-home-bento='true'] #main {
   }
 
   html[data-home-nav='ready'] body[data-home-bento='true'] .site-header,
+  .hero-brand,
+  .hero-brand-icon,
+  .hero-install-chip,
+  .hero-pause-btn,
   .rex-pill,
   .rex-pill-disc,
+  .hb-faq-item summary,
   .hb-faq-chevron,
   .hb-dx-trigger,
-  .hb-tab {
+  .hb-tab,
+  .hb-tab-link,
+  .hb-tab-link [class*='arrow-right'] {
     transition: none !important;
+    transform: none !important;
   }
 }

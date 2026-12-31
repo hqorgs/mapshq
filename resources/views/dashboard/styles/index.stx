@@ -179,7 +179,7 @@ onMount(() => {
         type="button"
         @click="createStyle"
         :disabled="busy()"
-        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control"
+        class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px"
       >
         Create style
       </button>
@@ -193,7 +193,7 @@ onMount(() => {
       <li :for="item in stylesList()" :key="item.id" class="flex flex-wrap gap-4 items-center justify-between p-4">
         <div class="flex flex-col gap-1">
           <div class="flex gap-2 items-center">
-            <a :href="`/dashboard/styles/${item.id}`" class="font-medium text-fg hover:underline">{{ item.name }}</a>
+            <a :href="`/dashboard/styles/${item.id}`" class="font-medium text-fg underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ item.name }}</a>
             <span class="px-2 py-0.5 font-mono text-fg-muted text-xs bg-field border border-line rounded-pill">v{{ item.version }}</span>
             <span class="px-2 py-0.5 text-fg-muted text-xs bg-field border border-line rounded-pill">{{ item.visibility }}</span>
             <span class="px-2 py-0.5 text-fg-muted text-xs bg-field border border-line rounded-pill">{{ item.status }}</span>
@@ -201,8 +201,8 @@ onMount(() => {
           <code class="font-mono text-fg-muted text-xs">{{ item.url }}</code>
         </div>
         <div class="flex gap-2 items-center">
-          <a :href="`/dashboard/styles/${item.id}`" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control">Edit</a>
-          <button type="button" @click="removeStyle(item.id)" class="px-3 py-1.5 text-danger text-xs bg-field border border-line rounded-control">Delete</button>
+          <a :href="`/dashboard/styles/${item.id}`" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Edit</a>
+          <button type="button" @click="removeStyle(item.id)" class="px-3 py-1.5 text-danger text-xs bg-field border border-line rounded-control hover:bg-danger-soft hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Delete</button>
         </div>
       </li>
     </ul>
@@ -215,8 +215,8 @@ onMount(() => {
         <p class="mt-0.5 text-fg-muted text-xs">Publish and edit shareable palette themes or Snazzy Maps imports in the live split-screen Theme Studio.</p>
       </div>
       <div class="flex gap-2 items-center">
-        <a href="/themes" data-no-router class="px-3 py-1.5 font-medium text-fg text-xs bg-field hover:bg-surface-hover border border-line rounded-control">Browse gallery</a>
-        <a href="/themes?studio=new" data-no-router class="px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control">Create theme</a>
+        <a href="/themes" data-no-router class="px-3 py-1.5 font-medium text-fg text-xs bg-field hover:bg-surface-hover border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Browse gallery</a>
+        <a href="/themes?studio=new" data-no-router class="px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Create theme</a>
       </div>
     </div>
 
@@ -231,13 +231,13 @@ onMount(() => {
             <div :style="`background:${t.palette.buildings}`"></div>
           </div>
           <div>
-            <a :href="`/themes?theme=${encodeURIComponent(t.slug)}`" data-no-router class="font-medium text-fg text-sm hover:underline">{{ t.name }}</a>
+            <a :href="`/themes?theme=${encodeURIComponent(t.slug)}`" data-no-router class="font-medium text-fg text-sm underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ t.name }}</a>
             <p class="text-fg-muted text-xs">{{ t.mode }} mode · ▲ {{ t.votesCount }}</p>
           </div>
         </div>
         <div class="flex gap-2 items-center">
-          <a :href="`/themes?theme=${encodeURIComponent(t.slug)}`" data-no-router class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control">View</a>
-          <a :href="`/themes?theme=${encodeURIComponent(t.slug)}&studio=edit`" data-no-router class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control">Edit in Studio</a>
+          <a :href="`/themes?theme=${encodeURIComponent(t.slug)}`" data-no-router class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">View</a>
+          <a :href="`/themes?theme=${encodeURIComponent(t.slug)}&studio=edit`" data-no-router class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Edit in Studio</a>
         </div>
       </li>
     </ul>

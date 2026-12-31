@@ -216,15 +216,31 @@ onDestroy(() => {
   color: var(--mhq-color-fg-muted);
   border-radius: 999px;
   cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
+  transition:
+    color 150ms ease-in-out,
+    background-color 150ms ease-in-out,
+    transform 150ms ease-in-out,
+    box-shadow 150ms ease-in-out;
 }
 
-.showcase-bar button:hover { color: var(--mhq-color-fg); background: var(--mhq-color-surface-hover); }
+.showcase-bar button:hover {
+  color: var(--mhq-color-fg);
+  background: var(--mhq-color-surface-hover);
+}
+.showcase-bar button:active { transform: scale(0.985); }
 .showcase-bar button:focus-visible { outline: 2px solid var(--mhq-color-accent); outline-offset: 1px; }
 
 .showcase-tabs button.is-active {
   color: var(--mhq-color-accent-ink);
   background: var(--mhq-color-accent-solid);
+}
+.showcase-tabs button.is-active:hover {
+  color: var(--mhq-color-accent-ink);
+  background: var(--mhq-color-accent-solid-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase-bar button { transition: none; transform: none; }
 }
 
 .showcase-play {

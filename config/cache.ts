@@ -9,50 +9,21 @@ import { env } from '@stacksjs/env'
  * for memory and Redis drivers.
  */
 export default {
-  /**
-   * The cache driver the default `cache` uses: 'memory', 'redis',
-   * 'singlestore', or 'sqlite' (entries kept in a file, across restarts and
-   * deploys).
-   */
-  //
   // Production uses Redis: rate-limit state (the `/v1` per-key budgets and the
-  // per-address budget for refused keys, #74) and the login lockout count in
-  // the cache's store, and only a shared one holds them across processes.
+  // per-address budget for refused keys, #74) and the login lockout count live
+  // in the cache's store, and only a shared one holds them across processes.
   driver: String(env.CACHE_DRIVER || (env.APP_ENV === 'production' ? 'redis' : 'memory')) as 'memory' | 'redis' | 'singlestore' | 'sqlite',
 
-  /**
-   * Key prefix for cache namespacing
-   */
   prefix: 'stacks:cache',
-
-  /**
-   * Default TTL in seconds (0 = no expiration)
-   */
-  ttl: 3600,
-
-  /**
-   * Maximum number of keys (-1 = unlimited)
-   */
   maxKeys: 20000,
 
-  /**
-   * Clone values on get/set (disable for better performance with immutable data)
-   */
-  useClones: true,
-
   drivers: {
-    /**
-     * Memory driver configuration
-     */
     memory: {
       maxKeys: 20000,
       checkPeriod: 120,
       deleteOnExpire: true,
     },
 
-    /**
-     * Redis driver configuration
-     */
     // The same variables as the Redis queue driver in config/queue.ts. A
     // REDIS_URL wins; otherwise the parts build one, and an empty value
     // counts as unset.
@@ -64,34 +35,6 @@ export default {
       password: String(env.REDIS_PASSWORD || ''),
       database: Number(env.REDIS_DB || 0),
       tls: false,
-    },
-
-    /**
-     * SingleStore driver configuration
-     *
-     * Persists cache entries in a SingleStore rowstore table (MySQL wire
-     * protocol, port 3306). Set `ssl: true` for managed SingleStore (Helios).
-     */
-    singlestore: {
-      host: '127.0.0.1',
-      port: 3306,
-      username: 'root',
-      password: '',
-      database: 'stacks',
-      table: 'stacks_cache',
-      ssl: false,
-    },
-
-    /**
-     * SQLite driver configuration
-     *
-     * Keeps entries in a table of a SQLite file, so they outlive the process.
-     * Point `path` at a file the deploy keeps, such as one beside the app's
-     * database.
-     */
-    sqlite: {
-      path: 'storage/framework/cache/cache.sqlite',
-      table: 'stacks_cache',
     },
   },
 } satisfies CacheConfig

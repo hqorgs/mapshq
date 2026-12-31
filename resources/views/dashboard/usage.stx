@@ -441,7 +441,7 @@ load()
     </div>
     <div class="flex gap-3 items-center text-fg-muted text-xs" data-usage="freshness">
       <p role="status">Updated {{ loadedAt() }}. A request reaches these numbers within about {{ lagSeconds }} seconds.</p>
-      <button type="button" :disabled="busy()" @click="load()" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Refresh</button>
+      <button type="button" :disabled="busy()" @click="load()" class="px-3 py-1.5 text-fg text-sm enabled:hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Refresh</button>
     </div>
   </div>
   <p :if="clipped()" class="mt-3 text-fg-muted text-xs">This period began on {{ dayLabel(periodStart()) }}, so the range starts there.</p>
@@ -462,7 +462,7 @@ load()
     <p class="mt-3 text-fg-muted text-xs">
       {{ periodChoice() === 'previous' ? 'That period, for the whole team:' : 'This period so far, for the whole team:' }}
       <span :for="meter in report()?.meters ?? []" :key="meter.meter" class="mr-3">{{ meter.meter === 'sessions' ? 'Sessions' : meter.meter === 'geocode_permanent' ? 'Permanent requests' : 'Requests' }} {{ count(meter.used) }} of {{ count(meter.limit) }}</span>
-      <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">Plan and billing</a>
+      <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Plan and billing</a>
     </p>
   </Section>
 

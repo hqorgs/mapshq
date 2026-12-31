@@ -57,6 +57,16 @@ export default {
   minify: false,
 
   /*
+   * `transition-ui` is what views write instead of `transition-all`: the
+   * same 150ms ease-in-out, but over the paint and short-motion properties
+   * only, so a control never eases its width, height or padding.
+   */
+  shortcuts: {
+    'transition-ui': '[transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,translate,scale,filter] '
+      + '[transition-duration:150ms] [transition-timing-function:ease-in-out]',
+  },
+
+  /*
    * Design tokens (#114). The values live in
    * resources/assets/styles/tokens.css, light and dark; these entries point
    * ts-css utilities at them so a view writes `bg-panel`, `text-sm`,

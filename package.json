@@ -46,7 +46,8 @@
     "generate": "./buddy generate",
     "typecheck": "bun run typecheck:app",
     "typecheck:app": "bun x --bun tsc --noEmit -p tsconfig.json --pretty false",
-    "typecheck:views": "bun x --bun stx typecheck --lib storage/framework/types/request-context.d.ts --lib storage/framework/types/browser-composables.d.ts --lib storage/framework/types/env.d.ts --lib config/mapshq.ts 'resources/**/*.stx'",
+    "typecheck:views": "bun x --bun stx typecheck --lib storage/framework/types/request-context.d.ts --lib storage/framework/types/stx-serve-context.d.ts --lib storage/framework/types/browser-composables.d.ts --lib storage/framework/types/env.d.ts --lib config/mapshq.ts 'resources/**/*.stx'",
+    "interactions:validate": "bun scripts/validate-interactions.ts",
     "build:packages": "bun scripts/build-packages.ts",
     "build:examples": "bun scripts/build-examples.ts",
     "typecheck:packages": "bun scripts/extract-example-code.ts && bun x --bun tsc --noEmit -p tsconfig.packages.json --pretty false",
@@ -63,12 +64,11 @@
     "probe:integrations": "./buddy integrations:probe"
   },
   "dependencies": {
-    "@stacksjs/actions": "^0.76.27",
-    "@stacksjs/env": "^0.76.27",
-    "@stacksjs/path": "^0.76.27",
-    "@stacksjs/stx": "0.2.1097",
-    "@stacksjs/ts-cloud": "^0.17.14",
-    "stacks": "^0.76.27"
+    "@stacksjs/actions": "^0.76.43",
+    "@stacksjs/env": "^0.76.43",
+    "@stacksjs/path": "^0.76.43",
+    "@stacksjs/stx": "0.2.1106",
+    "stacks": "^0.76.43"
   },
   "workspaces": [
     "storage/framework",
@@ -87,10 +87,10 @@
     "@actions/expressions": "0.3.61",
     "@expo-google-fonts/inter": "^0.4.2",
     "@stacksjs/bunpress": "^0.2.43",
-    "@stacksjs/components": "0.2.1097",
+    "@stacksjs/components": "0.2.1106",
     "better-dx": "^0.2.44",
-    "bun-plugin-stx": "0.2.1097",
-    "craft-native": "^0.0.615",
+    "bun-plugin-stx": "0.2.1106",
+    "craft-native": "^0.0.619",
     "ts-maps": "latest"
   },
   "overrides": {

@@ -63,9 +63,9 @@ jobs:
 
       - name: Setup Pantry
         if: steps.check.outputs.configured == 'true'
-        uses: pantry-pm/pantry/packages/action@6583b13842e0e034da6c51193ce56ebe9d25c93d # main, after v0.11.236
+        uses: pantry-pm/pantry/packages/action@e9b3c9baf80a75c2650f0bb5dbf509158d874811 # v0.11.239
         with:
-          version: '0.11.231'
+          version: '0.11.239'
 
       - name: Install dependencies
         if: steps.check.outputs.configured == 'true'

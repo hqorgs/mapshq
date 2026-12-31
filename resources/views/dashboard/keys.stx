@@ -507,8 +507,8 @@ load()
 <div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
 <div :if="view() === 'forbidden'" class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-keys="forbidden">
   <p>{{ forbidden().message }}</p>
-  <a :if="forbidden().enrolUrl" :href="`${forbidden().enrolUrl}?required=1&return=/dashboard/keys`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Set up two-factor authentication</a>
-  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/keys`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover">Review and accept the terms</a>
+  <a :if="forbidden().enrolUrl" :href="`${forbidden().enrolUrl}?required=1&return=/dashboard/keys`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Set up two-factor authentication</a>
+  <a :if="forbidden().acceptUrl" :href="`${forbidden().acceptUrl}?return=/dashboard/keys`" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Review and accept the terms</a>
 </div>
 
 <div :if="view() === 'ready'" class="flex flex-col">
@@ -521,7 +521,7 @@ load()
 
   <div :if="canManage() && unverified()" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel" data-keys="unverified">
     <p>Verify your email address to create or rotate keys.</p>
-    <p class="mt-1 text-fg-muted">Open the link we sent when you signed up. <a href="/email/verify" class="text-link underline underline-offset-4 hover:text-link-hover">Send it again</a></p>
+    <p class="mt-1 text-fg-muted">Open the link we sent when you signed up. <a href="/email/verify" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Send it again</a></p>
   </div>
 
   <div :if="projects().length === 0" data-keys="no-projects">
@@ -531,7 +531,7 @@ load()
           <label for="new-project-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Project name</label>
           <input id="new-project-name" type="text" required maxlength="100" placeholder="Checkout" :model="newProjectName" class="px-3.5 py-2 w-64 text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
-        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Create project</button>
+        <button type="submit" :disabled="busy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Create project</button>
       </form>
       <p :if="projectError()" role="alert" class="text-danger text-sm">{{ projectError() }}</p>
     </EmptyState>
@@ -547,7 +547,7 @@ load()
       </div>
       <div class="flex flex-wrap gap-3 items-center">
         <p class="text-fg-muted text-xs">{{ activeKeys().length }} of {{ keyRules.maxPerProject }} active keys</p>
-        <button :if="canManage()" type="button" :disabled="atLimit() || unverified()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60" data-keys="create">Create key</button>
+        <button :if="canManage()" type="button" :disabled="atLimit() || unverified()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" data-keys="create">Create key</button>
       </div>
     </div>
     <p :if="canManage() && atLimit()" class="mt-2 text-warning text-xs">This project has {{ keyRules.maxPerProject }} active keys, the most it can have. Revoke one to create another.</p>
@@ -558,7 +558,7 @@ load()
 
       <div :if="!keysLoading() && !keysError() && activeKeys().length === 0" data-keys="empty">
         <EmptyState title="No active keys" :description="canManage() ? 'Create a publishable key for your website or app, or a secret key for your server.' : 'This project has no active keys yet.'">
-          <button :if="canManage()" type="button" :disabled="unverified()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Create key</button>
+          <button :if="canManage()" type="button" :disabled="unverified()" @click="openCreate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Create key</button>
         </EmptyState>
       </div>
 
@@ -579,7 +579,7 @@ load()
           <tbody class="divide-line divide-y">
             <tr :for="key in shownKeys()" :key="key.id" :class="selectedId() === key.id ? 'bg-surface' : ''" :data-key="key.id">
               <td class="px-4 py-3 align-top">
-                <button type="button" @click="selectedId.set(selectedId() === key.id ? '' : key.id)" :aria-expanded="selectedId() === key.id" class="font-medium text-fg text-left hover:underline">{{ key.name }}</button>
+                <button type="button" @click="selectedId.set(selectedId() === key.id ? '' : key.id)" :aria-expanded="selectedId() === key.id" class="font-medium text-fg text-left underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ key.name }}</button>
                 <p class="mt-0.5 font-mono text-fg-muted text-xs">{{ key.hint }}</p>
                 <p class="mt-1"><Badge size="sm" :variant="key.kind === 'secret' ? 'secondary' : 'primary'">{{ key.kind === 'secret' ? 'Secret' : 'Publishable' }}</Badge></p>
               </td>
@@ -595,14 +595,14 @@ load()
               <td class="px-4 py-3 text-fg whitespace-nowrap align-top">{{ key.lastUsedAt ? moment(key.lastUsedAt) : 'Never' }}</td>
               <td class="px-4 py-3 align-top" data-keys="trend">
                 <Sparkline :data="key.usage_14d || []" :label="`${key.name}: requests per day, last 14 days`" area className="w-28" />
-                <a :href="`/dashboard?key=${encodeURIComponent(key.id)}`" class="block mt-1 text-link text-xs underline underline-offset-4 hover:text-link-hover" :aria-label="`${key.name}: see this key's requests on the overview`">{{ recentRequests(key) }} in 14 days</a>
+                <a :href="`/dashboard?key=${encodeURIComponent(key.id)}`" class="block mt-1 text-link text-xs underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" :aria-label="`${key.name}: see this key's requests on the overview`">{{ recentRequests(key) }} in 14 days</a>
               </td>
               <td class="px-4 py-3 whitespace-nowrap align-top"><Badge size="sm" :variant="stateVariant(key)">{{ stateLabel(key) }}</Badge></td>
               <td class="px-4 py-3 text-right whitespace-nowrap align-top">
                 <div :if="canManage() && !key.revokedAt" class="flex gap-2 justify-end">
-                  <button type="button" @click="openEdit(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Edit</button>
-                  <button :if="keyState(key) === 'active' && !unverified()" type="button" @click="openRotate(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Rotate</button>
-                  <button type="button" @click="revoking.set(key)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control">Revoke</button>
+                  <button type="button" @click="openEdit(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Edit</button>
+                  <button :if="keyState(key) === 'active' && !unverified()" type="button" @click="openRotate(key)" class="px-3 py-1.5 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Rotate</button>
+                  <button type="button" @click="revoking.set(key)" class="px-3 py-1.5 text-danger text-xs hover:bg-danger-soft border border-danger-line rounded-control hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Revoke</button>
                 </div>
               </td>
             </tr>
@@ -677,8 +677,8 @@ load()
       </div>
 
       <div class="flex gap-3 justify-end">
-        <button type="button" @click="closeForm()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
-        <button type="submit" :disabled="busy() || originMissing()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">{{ editingId() ? 'Save' : 'Create key' }}</button>
+        <button type="button" @click="closeForm()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Cancel</button>
+        <button type="submit" :disabled="busy() || originMissing()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">{{ editingId() ? 'Save' : 'Create key' }}</button>
       </div>
     </form>
   </DialogPanel>
@@ -696,7 +696,7 @@ load()
     </div>
     <p :if="issued().previousValidUntil" class="mt-3 text-fg text-sm">The key it replaces keeps working until {{ moment(issued().previousValidUntil) }}, then stops. Move your clients to the new key before then.</p>
     <div class="flex justify-end mt-6">
-      <button type="button" @click="closeIssued()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control">I have copied it</button>
+      <button type="button" @click="closeIssued()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">I have copied it</button>
     </div>
   </DialogPanel>
 </Dialog>
@@ -713,8 +713,8 @@ load()
       <option :for="option in overlapOptions" :key="option.seconds" :value="option.seconds" :selected="rotationOverlap() === option.seconds">{{ option.label }}</option>
     </select>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="rotating.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
-      <button type="button" :disabled="busy()" @click="rotate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Rotate key</button>
+      <button type="button" @click="rotating.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Cancel</button>
+      <button type="button" :disabled="busy()" @click="rotate" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Rotate key</button>
     </div>
   </DialogPanel>
 </Dialog>
@@ -727,8 +727,8 @@ load()
       Every request with {{ revoking()?.hint }} is refused within {{ cacheTtlText }}, from every client that uses it. This cannot be undone: to restore access, create a new key and deploy it.
     </DialogDescription>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep it</button>
-      <button type="button" :disabled="busy()" @click="revoke" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Revoke key</button>
+      <button type="button" @click="revoking.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Keep it</button>
+      <button type="button" :disabled="busy()" @click="revoke" class="px-4 py-2 text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Revoke key</button>
     </div>
   </DialogPanel>
 </Dialog>

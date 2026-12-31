@@ -138,6 +138,7 @@ describe('places from GeoNames (#29)', () => {
     expect(makatiPob.name).toBe('poblacion')
     expect(makatiPob.name_alt).toContain('brgy poblacion')
     expect(makatiPob.d_district).toBe('Makati')
+    expect(makatiPob.locality).toEqual(expect.arrayContaining(['poblacion', 'makati', 'makati city']))
     expect(makatiPob.region).toEqual(expect.arrayContaining(['metro manila', 'ncr', 'makati', 'makati city']))
     expect(streetDocumentProblems(makatiPob)).toEqual([])
 
@@ -145,8 +146,40 @@ describe('places from GeoNames (#29)', () => {
     expect(tagbilaranPob.name).toBe('poblacion')
     expect(tagbilaranPob.name_alt).toContain('brgy poblacion')
     expect(tagbilaranPob.d_district).toBe('Tagbilaran City')
+    expect(tagbilaranPob.locality).toEqual(expect.arrayContaining(['poblacion', 'tagbilaran city', 'tagbilaran']))
     expect(tagbilaranPob.region).toEqual(expect.arrayContaining(['bohol', 'tagbilaran city', 'tagbilaran']))
     expect(streetDocumentProblems(tagbilaranPob)).toEqual([])
+
+    // Top-level PH cities keep clean `City, Province` display without a redundant or sub-city ADM3 district.
+    const cityRes = placeDocuments(
+      [
+        place({ id: 1701668, name: 'Manila', ascii: 'Manila', country: 'PH', admin1: 'NCR', lat: 14.6042, lng: 120.9822, feature: 'PPLC', population: 1_600_000, timezone: 'Asia/Manila' }),
+        place({ id: 1703417, name: 'Makati City', ascii: 'Makati City', country: 'PH', admin1: 'NCR', lat: 14.5503, lng: 121.0327, feature: 'PPLA2', population: 510_383, timezone: 'Asia/Manila' }),
+        place({ id: 1715348, name: 'Davao', ascii: 'Davao', country: 'PH', admin1: '11', lat: 7.0731, lng: 125.6128, feature: 'PPLA', population: 1_848_947, timezone: 'Asia/Manila' }),
+        place({ id: 10628881, name: 'Apas', ascii: 'Apas', country: 'PH', admin1: '07', lat: 10.3389, lng: 123.9044, feature: 'PPL', population: 22_566, timezone: 'Asia/Manila' }),
+      ],
+      new Map([['PH.NCR', 'National Capital Region'], ['PH.11', 'Davao'], ['PH.07', 'Central Visayas']]),
+      ['PH'],
+      () => 'geonames-ph',
+      undefined,
+      p => p.admin1 === 'NCR'
+        ? countyOf({ country: 'PH', name: 'Southern Manila District' })
+        : p.admin1 === '11'
+          ? countyOf({ country: 'PH', name: 'Province of Davao del Sur' })
+          : countyOf({ country: 'PH', name: 'Province of Cebu' }),
+      p => p.id === 1701668 ? 'Santa Cruz' : p.id === 1703417 ? 'Makati' : p.id === 1715348 ? 'Davao City' : 'Cebu City',
+    )
+    const cityById = new Map(cityRes.documents.map(doc => [doc.id, doc]))
+    expect(cityById.get(placeId(1701668))?.d_district).toBeUndefined()
+    expect(cityById.get(placeId(1701668))?.name_alt).not.toContain('brgy manila')
+    expect(cityById.get(placeId(1703417))?.d_district).toBeUndefined()
+    expect(cityById.get(placeId(1703417))?.name_alt).toContain('makati')
+    expect(cityById.get(placeId(1715348))?.d_district).toBeUndefined()
+    expect(cityById.get(placeId(1715348))?.name_alt).toContain('davao city')
+    const cebuApas = cityById.get(placeId(10628881))!
+    expect(cebuApas.d_district).toBe('Cebu City')
+    expect(cebuApas.name_alt).toContain('brgy apas')
+    expect(cebuApas.locality).toEqual(expect.arrayContaining(['apas', 'cebu city', 'cebu']))
 
     const cebuPob = byId.get(placeId(1693042))!
     expect(cebuPob.name).toBe('brgy poblacion')

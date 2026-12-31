@@ -290,18 +290,22 @@ describe('suggest pipeline (#53)', () => {
     await prague.createRelease('prague')
     await prague.import('prague', [
       ...Array.from({ length: 40 }, (_, i) => ulice(String(9100 + i), `Náchodská ${i}`, ['Praha', 'Horní Počernice'], 600_000 + i)),
+      ...Array.from({ length: 40 }, (_, i) => ulice(String(9150 + i), `Dolnoměcholupská ${i}`, ['Praha', 'Dolní Měcholupy'], 600_000 + i)),
       // Prague has a street called after itself, in a quarter with the same word.
       ulice('9200', 'Praha', ['Praha', 'Horní Počernice'], 900_000),
       ulice('9001', 'Horní', ['Praha', 'Nusle'], 400_000),
       ulice('9002', 'Horní', ['Ostrava'], 800_000),
+      ulice('9003', 'Dolní', ['Praha', 'Nusle'], 400_000),
     ])
     await prague.activate('prague')
     // As Typesense does: two words in one field come before two words in two.
     const search = prague.search.bind(prague)
-    prague.search = async (hypotheses, options) => (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town ? hits : hits.filter(hit => hit.document.locality.includes('horni pocernice')))
+    prague.search = async (hypotheses, options) => (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town ? hits : hits.filter(hit => hit.document.locality.includes('horni pocernice') || hit.document.locality.includes('dolni mecholupy')))
     const find = async (q: string) => (await suggest({ q, params: params({ countries: ['CZ'] }) }, { index: prague, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
     expect((await find('horní praha'))[0]).toBe('mhq:street:9001')
+    expect((await find('1463/4 horní praha'))[0]).toBe('mhq:street:9001')
     expect((await find('horní 1463/4 praha'))[0]).toBe('mhq:street:9001')
+    expect((await find('dolní praha'))[0]).toBe('mhq:street:9003')
   })
 
   it('via xx settembre genova: the street Genoa writes Via Venti Settembre, before a village\'s XX Settembre (#279)', async () => {
@@ -1634,25 +1638,79 @@ describe('suggest pipeline (#53)', () => {
 
   it('answers a town typed with the code of its canton or state (#460)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
-    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, country: string, region: string, importance: number) => {
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, country: string, region: string, importance: number, alts: string[] = []) => {
       const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor(country)!) : { name: foldText(shown), alt: [] }
-      return { ...base, id, kind, name, name_alt: alt, country, locality: [foldText(town)], region: region ? [foldText(region)] : [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+      return { ...base, id, kind, name, name_alt: [...alt, ...alts.map(foldText)], country, locality: [foldText(town)], region: region ? [foldText(region)] : [], postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}), ...(region ? { region } : {}) } }
     }
     const index = new MemoryStreetIndex()
     await index.createRelease('cantons')
     await index.import('cantons', [
-      doc('9961', 'place', 'Zürich', 'Zürich', 'CH', 'Zurich', 900_000), doc('9962', 'place', 'Wetzikon', 'Wetzikon', 'CH', 'Zurich', 500_000),
-      doc('9963', 'place', 'Lausanne', 'Lausanne', 'CH', 'Vaud', 800_000), doc('9964', 'street', 'Rue de Lausanne', 'Renens VD', 'CH', '', 600_000),
-      doc('9965', 'place', 'Buchs', 'Buchs', 'CH', 'Aargau', 500_000), doc('9966', 'place', 'Buchs', 'Buchs', 'CH', 'Zurich', 510_000),
+      doc('9961', 'place', 'Zürich', 'Zürich', 'CH', 'Zurich', 900_000, ['Zurich']),
+      ...Array.from({ length: 10 }, (_, i) => doc(String(9800 + i), 'street', 'Zürichstrasse', `Wetzikon ${i} ZH`, 'CH', 'Zurich', 500_000 + i)),
+      doc('9962', 'place', 'Wetzikon', 'Wetzikon', 'CH', 'Zurich', 500_000),
+      doc('9963', 'place', 'Lausanne', 'Lausanne', 'CH', 'Vaud', 800_000),
+      ...Array.from({ length: 10 }, (_, i) => doc(String(9820 + i), 'street', 'Rue de Lausanne', `Renens ${i} VD`, 'CH', '', 600_000 + i)),
+      doc('9964', 'street', 'Rue de Lausanne', 'Renens VD', 'CH', '', 600_000),
+      doc('9965', 'place', 'Buchs', 'Buchs', 'CH', 'Aargau', 500_000),
+      doc('9966', 'place', 'Buchs', 'Buchs', 'CH', 'Zurich', 510_000),
       doc('9967', 'street', 'Bahnhofstrasse', 'Buchs ZH', 'CH', '', 500_000),
-      doc('9968', 'place', 'München', 'München', 'DE', 'Bavaria', 900_000), doc('9969', 'street', 'Münchenstraße', 'Bayreuth', 'DE', 'by', 500_000),
-      doc('9970', 'place', 'Magdeburg', 'Magdeburg', 'DE', 'Saxony-Anhalt', 700_000), doc('9971', 'street', 'Magdeburg Straße', 'Barby', 'DE', 'st', 500_000),
+      doc('9968', 'place', 'München', 'München', 'DE', 'Bavaria', 900_000, ['Munich']),
+      doc('9969', 'street', 'Münchenstraße', 'Bayreuth', 'DE', 'by', 500_000),
+      doc('9970', 'place', 'Magdeburg', 'Magdeburg', 'DE', 'Saxony-Anhalt', 700_000),
+      doc('9971', 'street', 'Magdeburg Straße', 'Barby', 'DE', 'st', 500_000),
+      doc('9972', 'place', 'Genève', 'Genève', 'CH', 'Geneva', 880_000, ['Geneva', 'Genf']),
+      ...Array.from({ length: 10 }, (_, i) => doc(String(9840 + i), 'street', `Quai du Général-Guisan ${i}`, 'Genève', 'CH', 'Geneva', 500_000 + i)),
+      doc('9973', 'place', 'Sankt Gallen', 'Sankt Gallen', 'CH', 'Saint Gallen', 750_000, ['St. Gallen']),
+      ...Array.from({ length: 10 }, (_, i) => doc(String(9860 + i), 'street', `St. Gallerstrasse ${i}`, `Gossau ${i} SG`, 'CH', 'Saint Gallen', 500_000 + i)),
+      doc('9974', 'place', 'Sion', 'Sion', 'CH', 'Valais', 700_000, ['Sitten']),
+      ...Array.from({ length: 10 }, (_, i) => doc(String(9880 + i), 'street', 'Route de Sion', `Sierre ${i} VS`, 'CH', 'Valais', 500_000 + i)),
+      doc('9975', 'place', 'Küsnacht', 'Küsnacht', 'CH', 'Zurich', 520_000),
+      doc('9976', 'place', 'Mértola', 'Mértola', 'PT', 'Beja', 450_000),
+      doc('9977', 'street', 'Rua de Beja', 'Mértola', 'PT', 'Beja', 400_000),
     ])
     await index.activate('cantons')
+    const first = async (q: string, country?: string) => (await suggest({ q, params: params(country ? { countries: [country] } : {}) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    const wanted = [
+      ['Zürich ZH', 'CH', 'place:9961'],
+      ['genève ge', 'CH', 'place:9972'],
+      ['st. gallen sg', 'CH', 'place:9973'],
+      ['lausanne vd', 'CH', 'place:9963'],
+      ['sion vs', 'CH', 'place:9974'],
+      ['buchs ag', 'CH', 'place:9965'],
+      ['buchs zh', 'CH', 'place:9966'],
+      ['küsnacht zh', 'CH', 'place:9975'],
+      ['bahnhofstrasse buchs zh', 'CH', 'street:9967'],
+      ['münchen by', 'DE', 'place:9968'],
+      ['magdeburg st', 'DE', 'street:9971'],
+      // Prefix-region lookup in another country (`be` -> Beja in Portugal) stays intact beside CH/DE `BE`.
+      ['mértola be', 'PT', 'place:9976'],
+    ] as const
+    for (const [q, country, id] of wanted) {
+      expect([`scoped:${q}`, await first(q, country)]).toEqual([`scoped:${q}`, `mhq:${id}`])
+      expect([`global:${q}`, await first(q)]).toEqual([`global:${q}`, `mhq:${id}`])
+    }
+  })
+
+  it('expands Grn, Bhf, and Gr. end-to-end across GB, DE, and CA streets (#476)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const street = (id: string, shown: string, town: string, country: string, postcodes: string[], importance = 500_000) => {
+      const { name, alt } = canonicalStreet(shown, profileFor(country)!)
+      return { ...base, id, kind: 'street' as const, name, name_alt: alt, country, locality: [foldText(town)], region: [], postcodes, importance, addresses: 0, display: { street: shown, locality: town, postcode: postcodes[0] } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('short-words-e2e')
+    await index.import('short-words-e2e', [
+      street('9701', 'Broad Green', 'Wellingborough', 'GB', ['nn8 4lh']),
+      street('9702', 'Am Bahnhof', 'Wilkau-Haßlau', 'DE', ['08112']),
+      street('9703', 'Am Schmelzbach', 'Wilkau-Haßlau', 'DE', ['08112'], 600_000),
+      street('9704', 'Boulevard de la Grande-Allée', 'Boisbriand', 'CA', ['j7h']),
+    ])
+    await index.activate('short-words-e2e')
     const first = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
-    const wanted = [['Zürich ZH', 'CH', 'place:9961'], ['lausanne vd', 'CH', 'place:9963'], ['buchs ag', 'CH', 'place:9965'], ['buchs zh', 'CH', 'place:9966'], ['bahnhofstrasse buchs zh', 'CH', 'street:9967'], ['münchen by', 'DE', 'place:9968'], ['magdeburg st', 'DE', 'street:9971']] as const
-    for (const [q, country, id] of wanted)
-      expect([q, await first(q, country)]).toEqual([q, `mhq:${id}`])
+    expect(await first('49 Broad Grn, Wellingborough NN8 4LH', 'GB')).toBe('mhq:street:9701')
+    expect(await first('Am Bhf 7, 08112 Wilkau-Haßlau', 'DE')).toBe('mhq:street:9702')
+    expect(await first('1000 Boul De La Gr. Allee, Boisbriand', 'CA')).toBe('mhq:street:9704')
+    expect(await first('1000 Boul De La Gr.', 'CA')).toBe('mhq:street:9704')
   })
 
   it('puts the streets of a far larger town before those of its namesake in another country (#462)', async () => {

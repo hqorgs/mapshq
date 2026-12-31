@@ -27,7 +27,7 @@ onMount(async () => {
 <a
   :href="href() || undefined"
   :if="status() !== 'unknown'"
-  class="hidden sm:inline-flex gap-2 items-center px-2.5 h-8 text-fg-muted text-xs hover:text-fg border border-line rounded-pill hover:border-line-strong"
+  class="hidden sm:inline-flex gap-2 items-center px-2.5 h-8 text-fg-muted text-xs hover:text-fg hover:bg-surface-hover border border-line hover:border-line-hover rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
   rel="noopener"
   :aria-label="`Service status: ${LABELS[status()]}`"
 >

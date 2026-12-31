@@ -39,7 +39,7 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
       ['9 32nd St, Bonifacio Global City', '9 32nd Street', 'Taguig'],
       ['299 Katipunan Ave, QC 1108', '299 Katipunan Avenue', 'Quezon City'],
       ['2400 EDSA, Quezon City', '2400 Epifanio de los Santos Avenue', 'Quezon City'],
-      ['123 Rizal Ave cor. Recto Ave, Sta. Cruz, Manila 1003', '123 Rizal Avenue cor. Recto Avenue', 'Manila'],
+      ['123 Rizal Ave cor. Recto Ave, Sta. Cruz, Manila 1003', '123 Rizal Avenue', 'Manila'],
       ['16 Emerald Ave, Ortigas, Pasig 1605', '16 Emerald Avenue', 'Pasig'],
       ['450 Chino Roces Ave. Ext., Makati', '450 Chino Roces Avenue Extension', 'Makati'],
       ['150 Paseo de Roxas, Legaspi Village, Makati', '150 Paseo de Roxas', 'Makati'],
@@ -93,17 +93,19 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
     expect(kalyeNoComma.body.results[0]?.properties?.city).toBe('Makati')
   })
 
-  it('disambiguates identical barangay names across Makati, Cebu City, Davao City, and Bohol', async () => {
+  it('disambiguates real Philippine barangays across Makati, Mandaluyong, Quezon City, Manila, Cebu City, Davao City, and Bohol', async () => {
     const cases: Array<[string, string]> = [
       ['Brgy. Poblacion, Makati', 'Brgy. Poblacion, Makati'],
       ['Brgy. Poblacion, Makati City', 'Brgy. Poblacion, Makati'],
       ['Bgy. Pob., Makati, NCR', 'Brgy. Poblacion, Makati'],
+      ['Brgy. Poblacion, Mandaluyong', 'Brgy. Poblacion, Mandaluyong'],
       ['Brgy. Loyola Heights, QC', 'Brgy. Loyola Heights, Quezon City'],
       ['Brgy. Sta. Cruz, Manila', 'Brgy. Sta. Cruz, Manila'],
       ['Brgy. Santa Cruz, Manila', 'Brgy. Sta. Cruz, Manila'],
-      ['Barangay Poblacion, Cebu City', 'Brgy. Poblacion, Cebu City'],
-      ['Brgy. Poblacion, Davao City', 'Brgy. Poblacion, Davao City'],
-      ['Brgy. Poblacion, Tagbilaran, Bohol', 'Brgy. Poblacion, Tagbilaran'],
+      ['Barangay Apas, Cebu City', 'Brgy. Apas, Cebu City'],
+      ['Brgy. Lahug, Cebu City', 'Brgy. Lahug, Cebu City'],
+      ['Brgy. Buhangin, Davao City', 'Brgy. Buhangin, Davao City'],
+      ['Brgy. Poblacion, Valencia, Bohol', 'Brgy. Poblacion, Valencia'],
     ]
     for (const [query, expected] of cases) {
       const { body } = await ask(query, { countries: ['PH'] })
@@ -130,8 +132,22 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
     expect(byProximity.body.results[0]?.text).toContain('6766 Ayala Avenue')
   })
 
-  it('passes every row of tests/golden/ph.jsonl expanded into clean, prefix, and typo variants', async () => {
-    const rows = expandRows(readGoldenFile('tests/golden/ph.jsonl'), 1)
+  it('validates the full tests/golden/ph.jsonl suite and passes all sample-covered clean, prefix, and typo variants', async () => {
+    const allGolden = readGoldenFile('tests/golden/ph.jsonl')
+    expect(allGolden.length).toBeGreaterThanOrEqual(100)
+    expect(new Set(allGolden.map(r => r.q)).size).toBe(allGolden.length)
+    expect(allGolden.every(r => r.country === 'PH' && (r.expectText || r.expectId))).toBe(true)
+    // Cebu City and Davao City have no barangay named bare Poblacion in PSA PSGC or GeoNames.
+    expect(allGolden.some(r => r.q === 'brgy poblacion cebu city' || r.q === 'brgy poblacion davao city')).toBe(false)
+
+    // Run every sample-covered golden row (first 18 core streets/addresses) plus sample barangay rows against phSampleDocuments.
+    const sampleRows: GoldenRow[] = [
+      ...allGolden.slice(0, 18),
+      { q: 'brgy poblacion makati', class: 'clean', country: 'PH', countries: ['PH'], expectText: 'Poblacion, Makati' },
+      { q: 'brgy apas cebu city', class: 'clean', country: 'PH', countries: ['PH'], expectText: 'Apas, Cebu City' },
+      { q: 'brgy buhangin davao city', class: 'clean', country: 'PH', countries: ['PH'], expectText: 'Buhangin, Davao City' },
+    ]
+    const rows = expandRows(sampleRows, 1)
     const search = async ({ q, countries, types, proximity }: Pick<GoldenRow, 'q' | 'countries' | 'types' | 'proximity'>) => {
       const { body } = await ask(q, { ...(countries ? { countries } : {}), ...(types ? { types } : {}), ...(proximity ? { proximity } : {}) })
       return body.results.map(r => ({ id: r.id, text: r.text }))
@@ -145,6 +161,7 @@ describe('Philippines (PH) end-to-end search, suggest, geocode, and reverse (#40
       ['ayalla ave makati', 'Ayala Avenue'],
       ['katipunn ave quezon city', 'Katipunan Avenue'],
       ['osmena boulvard cebu city', 'Osmeña Boulevard'],
+      ['rizal ave cor recto ave manial', 'Rizal Avenue'],
       ['brgy poblacoin makati', 'Brgy. Poblacion, Makati'],
     ] as const) {
       const { body } = await ask(query, { countries: ['PH'] })

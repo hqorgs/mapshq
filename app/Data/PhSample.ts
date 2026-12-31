@@ -165,8 +165,8 @@ export const PH_SAMPLE_STREETS: readonly PhSampleStreet[] = [
   },
   {
     id: '9008',
-    street: 'Rizal Avenue cor. Recto Avenue',
-    streetAlt: ['rizal ave', 'rizal ave corner recto ave'],
+    street: 'Rizal Avenue',
+    streetAlt: ['rizal ave'],
     district: 'Brgy. 310, Sta. Cruz',
     locality: 'Manila',
     extraLocalities: ['Sta. Cruz', 'Santa Cruz', 'City of Manila', 'Metro Manila'],
@@ -370,12 +370,13 @@ const PH_SAMPLE_PLACES: readonly StreetDocument[] = [
 const PH_SAMPLE_BARANGAYS = [
   { code: '1380300023', name: 'Barangay Poblacion', geographicLevel: 'Bgy', city: 'Makati', province: 'Metro Manila', postcode: '1210', lat: 14.5653, lng: 121.0318, population: 16_700 },
   { code: '1380300027', name: 'Barangay San Lorenzo', geographicLevel: 'Bgy', city: 'Makati', province: 'Metro Manila', postcode: '1223', lat: 14.5529, lng: 121.0226, population: 14_000 },
+  { code: '1380500023', name: 'Barangay Poblacion', geographicLevel: 'Bgy', city: 'Mandaluyong', province: 'Metro Manila', postcode: '1550', lat: 14.5767, lng: 121.0312, population: 16_300 },
   { code: '1381300062', name: 'Barangay Loyola Heights', geographicLevel: 'Bgy', city: 'Quezon City', province: 'Metro Manila', postcode: '1108', lat: 14.6396, lng: 121.0746, population: 21_200 },
   { code: '1380600310', name: 'Barangay Sta. Cruz', geographicLevel: 'Bgy', city: 'Manila', province: 'Metro Manila', postcode: '1003', lat: 14.6038, lng: 120.9822, population: 18_500 },
-  { code: '0730600059', name: 'Barangay Poblacion', geographicLevel: 'Bgy', city: 'Cebu City', province: 'Cebu', postcode: '6000', lat: 10.2952, lng: 123.9016, population: 12_500 },
+  { code: '0730600004', name: 'Barangay Apas', geographicLevel: 'Bgy', city: 'Cebu City', province: 'Cebu', postcode: '6000', lat: 10.3389, lng: 123.9044, population: 24_500 },
   { code: '0730600043', name: 'Barangay Lahug', geographicLevel: 'Bgy', city: 'Cebu City', province: 'Cebu', postcode: '6000', lat: 10.3312, lng: 123.9014, population: 45_800 },
-  { code: '1130700101', name: 'Barangay Poblacion', geographicLevel: 'Bgy', city: 'Davao City', province: 'Davao del Sur', postcode: '8000', lat: 7.0644, lng: 125.6078, population: 21_000 },
-  { code: '0701242010', name: 'Barangay Poblacion', geographicLevel: 'Bgy', city: 'Tagbilaran', province: 'Bohol', postcode: '6300', lat: 9.6496, lng: 123.8547, population: 9_800 },
+  { code: '1130700026', name: 'Barangay Buhangin', geographicLevel: 'Bgy', city: 'Davao City', province: 'Davao del Sur', postcode: '8000', lat: 7.1103, lng: 125.6122, population: 67_500 },
+  { code: '0701242010', name: 'Barangay Poblacion', geographicLevel: 'Bgy', city: 'Valencia', province: 'Bohol', postcode: '6306', lat: 9.6085, lng: 124.2089, population: 3_500 },
 ] as const
 
 export function phSampleDocuments(): StreetDocument[] {

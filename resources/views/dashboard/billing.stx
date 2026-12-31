@@ -477,7 +477,7 @@ load().then(startRequestedPlan)
 <div :show="view() === 'forbidden'" @if(refusal)x-no-cloak@endif class="p-6 text-fg text-sm bg-panel border border-line rounded-panel" data-billing="forbidden">
   <p :text="forbidden().message">@if(refusal){{ refusal.message }}@endif</p>
   <p :show="forbidden().reason === 'role'" @if(refusal && refusal.reason === 'role')x-no-cloak@endif class="mt-2 text-fg-muted">Only your team's owners and billing members manage billing.</p>
-  <a :show="forbidden().href" @if(refusal && refusal.href)x-no-cloak href="{{ refusal.href }}"@endif :href="forbidden().href" :text="forbidden().action" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover" data-billing="next-step">@if(refusal){{ refusal.action }}@endif</a>
+  <a :show="forbidden().href" @if(refusal && refusal.href)x-no-cloak href="{{ refusal.href }}"@endif :href="forbidden().href" :text="forbidden().action" class="inline-block mt-3 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" data-billing="next-step">@if(refusal){{ refusal.action }}@endif</a>
 </div>
 
 <div :if="view() === 'ready'" class="flex flex-col">
@@ -486,9 +486,9 @@ load().then(startRequestedPlan)
     <p class="mt-1">
       <span :if="account().past_due?.next_attempt_at">Stripe tries the card again on {{ day(account().past_due?.next_attempt_at) }}. </span>
       Your plan stays active meanwhile; if every retry fails the team moves to Free.
-      <a :if="account().past_due?.hosted_invoice_url" :href="account().past_due?.hosted_invoice_url" target="_blank" rel="noopener" class="underline underline-offset-4">Pay the invoice now</a>
+      <a :if="account().past_due?.hosted_invoice_url" :href="account().past_due?.hosted_invoice_url" target="_blank" rel="noopener" class="underline underline-offset-4 decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Pay the invoice now</a>
     </p>
-    <button type="button" :disabled="busy() !== ''" @click="portal" class="mt-3 px-4 py-2 font-medium text-sm bg-panel hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60" data-billing="update-card">Update your card</button>
+    <button type="button" :disabled="busy() !== ''" @click="portal" class="mt-3 px-4 py-2 font-medium text-sm bg-panel enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" data-billing="update-card">Update your card</button>
   </div>
   <div :if="actionError()" role="alert" class="mb-6 px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ actionError() }}</div>
   <div :if="notice()" role="status" class="mb-6 px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
@@ -510,12 +510,12 @@ load().then(startRequestedPlan)
       </div>
       <p :if="status().pending_change" class="mt-4 text-fg text-sm">Changes to {{ planName(priceOf(status().pending_change?.price)?.plan) }} ({{ priceOf(status().pending_change?.price)?.interval }}ly) on {{ day(status().pending_change?.at) }}.</p>
       <div :if="paid()" class="flex flex-wrap gap-3 mt-6">
-        <button :if="cancelling()" type="button" :disabled="busy() !== ''" @click="resume" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Keep my plan</button>
-        <button :if="!cancelling() && !confirmCancel()" type="button" @click="confirmCancel.set(true)" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control">Cancel plan</button>
+        <button :if="cancelling()" type="button" :disabled="busy() !== ''" @click="resume" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Keep my plan</button>
+        <button :if="!cancelling() && !confirmCancel()" type="button" @click="confirmCancel.set(true)" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Cancel plan</button>
         <div :if="confirmCancel()" class="flex flex-wrap gap-3 items-center">
           <p class="text-fg text-sm">Cancel at the end of this period? Until then nothing changes.</p>
-          <button type="button" :disabled="busy() !== ''" @click="cancel" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Yes, cancel</button>
-          <button type="button" @click="confirmCancel.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep it</button>
+          <button type="button" :disabled="busy() !== ''" @click="cancel" class="px-4 py-2 text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Yes, cancel</button>
+          <button type="button" @click="confirmCancel.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Keep it</button>
         </div>
       </div>
     </div>
@@ -540,8 +540,8 @@ load().then(startRequestedPlan)
 
   <Section title="Change plan" description="Upgrades apply now, prorated; moving to a smaller plan applies at the end of the period.">
     <div class="flex gap-2 mb-4" role="group" aria-label="Billing interval">
-      <button type="button" @click="interval.set('month')" :aria-pressed="interval() === 'month'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'month' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-line-strong hover:bg-surface-hover'">Monthly</button>
-      <button type="button" @click="interval.set('year')" :aria-pressed="interval() === 'year'" class="px-3 py-1.5 text-sm border rounded-control" :class="interval() === 'year' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-line-strong hover:bg-surface-hover'">Yearly</button>
+      <button type="button" @click="interval.set('month')" :aria-pressed="interval() === 'month'" class="px-3 py-1.5 text-sm border rounded-control active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="interval() === 'month' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-line-strong hover:bg-surface-hover'">Monthly</button>
+      <button type="button" @click="interval.set('year')" :aria-pressed="interval() === 'year'" class="px-3 py-1.5 text-sm border rounded-control active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="interval() === 'year' ? 'bg-accent-soft text-accent-soft-ink border-transparent' : 'text-fg border-line-strong hover:bg-surface-hover'">Yearly</button>
     </div>
     <div class="grid gap-4 md:grid-cols-2" data-billing="plans">
       <div :for="plan in paidPlans" :key="plan.key" class="flex flex-col p-6 bg-panel border rounded-panel" :class="priceOf(status().price)?.plan === plan.key ? 'border-accent' : 'border-line'">
@@ -554,7 +554,7 @@ load().then(startRequestedPlan)
         </ul>
         <div class="mt-auto pt-6">
           <p :if="status().price === priceFor(plan)?.key" class="font-medium text-fg text-sm">Your current plan</p>
-          <button :if="status().price !== priceFor(plan)?.key" type="button" :disabled="busy() !== '' || cancelling()" @click="choose(priceFor(plan)?.key)" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">{{ paid() ? `Switch to ${plan.name}` : `Upgrade to ${plan.name}` }}</button>
+          <button :if="status().price !== priceFor(plan)?.key" type="button" :disabled="busy() !== '' || cancelling()" @click="choose(priceFor(plan)?.key)" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">{{ paid() ? `Switch to ${plan.name}` : `Upgrade to ${plan.name}` }}</button>
         </div>
       </div>
     </div>
@@ -565,16 +565,16 @@ load().then(startRequestedPlan)
       <p :if="review()?.preview.at === 'period_end'" class="mt-2 text-fg text-sm">The switch applies on {{ day(review()?.preview.effective_at) }}, when this period ends; nothing changes until then. Your first invoice on the new plan, on that day, comes to {{ money(review()?.preview.total, review()?.preview.currency) }}.</p>
       <p class="mt-1 text-fg-muted text-xs">Amounts are Stripe's preview, before any usage still to be counted this period.</p>
       <div class="flex flex-wrap gap-3 mt-4">
-        <button type="button" :disabled="busy() !== ''" @click="confirmChange" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Confirm the switch</button>
-        <button type="button" @click="review.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Not now</button>
+        <button type="button" :disabled="busy() !== ''" @click="confirmChange" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Confirm the switch</button>
+        <button type="button" @click="review.set(null)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Not now</button>
       </div>
     </div>
     <p class="mt-4 text-fg-muted text-xs" data-billing="legal-links">
       Subscriptions and overages are governed by the
-      <a href="/legal/terms" class="text-link underline underline-offset-4 hover:text-link-hover">Terms of Service</a>,
-      <a href="/legal/privacy" class="text-link underline underline-offset-4 hover:text-link-hover">Privacy Policy</a>,
-      <a href="/legal/dpa" class="text-link underline underline-offset-4 hover:text-link-hover">Data Processing Addendum</a>, and
-      <a href="/legal/acceptable-use" class="text-link underline underline-offset-4 hover:text-link-hover">Acceptable Use Policy</a>.
+      <a href="/legal/terms" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Terms of Service</a>,
+      <a href="/legal/privacy" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Privacy Policy</a>,
+      <a href="/legal/dpa" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Data Processing Addendum</a>, and
+      <a href="/legal/acceptable-use" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Acceptable Use Policy</a>.
     </p>
   </Section>
 
@@ -582,7 +582,7 @@ load().then(startRequestedPlan)
     <div class="flex flex-wrap gap-4 items-center justify-between p-6 bg-panel border border-line rounded-panel" data-billing="payment-method">
       <p :if="account().payment_method" class="text-fg text-sm"><span class="capitalize">{{ account().payment_method?.brand }}</span> ending in {{ account().payment_method?.last4 }} · expires {{ String(account().payment_method?.exp_month).padStart(2, '0') }}/{{ account().payment_method?.exp_year }}</p>
       <p :if="!account().payment_method" class="text-fg-muted text-sm">{{ paid() ? 'No card on file.' : 'You add a card when you upgrade.' }}</p>
-      <button :if="paid() || account().details" type="button" :disabled="busy() !== ''" @click="portal" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Manage in Stripe</button>
+      <button :if="paid() || account().details" type="button" :disabled="busy() !== ''" @click="portal" class="px-4 py-2 text-fg text-sm enabled:hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Manage in Stripe</button>
     </div>
   </Section>
 
@@ -607,19 +607,19 @@ load().then(startRequestedPlan)
             <td class="px-6 py-3 capitalize" :class="invoice.status === 'open' ? 'text-warning' : 'text-fg-muted'">{{ invoice.status === 'open' ? 'Due' : invoice.status }}</td>
             <td class="px-6 py-3 tabular-nums text-fg text-right">{{ money(invoice.total, invoice.currency) }}</td>
             <td class="px-6 py-3 text-right whitespace-nowrap">
-              <a :if="invoice.hosted_invoice_url" :href="invoice.hosted_invoice_url" target="_blank" rel="noopener" class="text-link underline underline-offset-4 hover:text-link-hover">{{ invoice.status === 'open' ? 'Pay' : 'View' }}</a>
-              <a :if="invoice.invoice_pdf" :href="invoice.invoice_pdf" target="_blank" rel="noopener" class="ml-4 text-link underline underline-offset-4 hover:text-link-hover">PDF</a>
+              <a :if="invoice.hosted_invoice_url" :href="invoice.hosted_invoice_url" target="_blank" rel="noopener" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ invoice.status === 'open' ? 'Pay' : 'View' }}</a>
+              <a :if="invoice.invoice_pdf" :href="invoice.invoice_pdf" target="_blank" rel="noopener" class="ml-4 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">PDF</a>
             </td>
           </tr>
         </tbody>
       </table>
       <div :if="invoicesMore()" class="px-6 py-3 border-line border-t">
-        <button type="button" :disabled="invoicesBusy()" @click="moreInvoices" class="text-link text-sm underline underline-offset-4 hover:text-link-hover disabled:opacity-60">Show older invoices</button>
+        <button type="button" :disabled="invoicesBusy()" @click="moreInvoices" class="text-link text-sm underline underline-offset-4 enabled:hover:text-link-hover disabled:opacity-60 duration-150 ease-in-out transition-colors motion-reduce:transition-none disabled:pointer-events-none decoration-transparent enabled:hover:decoration-current">Show older invoices</button>
       </div>
     </div>
     <p class="mt-3 text-fg-muted text-sm" data-billing="support">
       Questions about your plan, a charge or an invoice?
-      <a href="{{ support.href }}" @if(support.external)target="_blank" rel="noopener"@endif class="text-link underline underline-offset-4 hover:text-link-hover">Contact support</a>
+      <a href="{{ support.href }}" @if(support.external)target="_blank" rel="noopener"@endif class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Contact support</a>
     </p>
   </Section>
 
@@ -687,7 +687,7 @@ load().then(startRequestedPlan)
         </div>
       </div>
       <div>
-        <button type="submit" :disabled="detailsBusy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Save details</button>
+        <button type="submit" :disabled="detailsBusy()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Save details</button>
       </div>
     </form>
   </Section>

@@ -8,7 +8,9 @@
 
 import type { NativeCraft } from '@stacksjs/stx/native/runtime/craft'
 import type { KeychainSession, NativeApi, NativeSession } from '@stacksjs/stx/native/session'
+import type { UsageReportInput } from '../usage/series'
 import { isNativeScreen, keychainSession, nativeApi, NativeApiError, nativeCraft } from '@stacksjs/stx/native/session'
+import { usagePeriodQuery } from '../usage/series'
 
 export interface StudioSession extends NativeSession {
   token: string
@@ -51,18 +53,99 @@ export function studioHomeScreen(): 'Main' | 'Overview' {
 /** What the Settings window posts once it has signed the account out. */
 export const SIGNED_OUT_MESSAGE = 'mapshq:signed-out'
 
+/** Shared native window configuration for MapsHQ Studio Settings. */
+export const SETTINGS_WINDOW_OPTIONS = {
+  name: 'settings',
+  route: 'Settings',
+  title: 'MapsHQ Settings',
+  titlebarStyle: 'transparent',
+  width: 800,
+  height: 560,
+  minWidth: 740,
+  minHeight: 460,
+} as const
+
 /** Opens Settings in a window of its own, or brings the open one forward. */
 export async function openStudioSettings(craft: NativeCraft | null = getStudioCraft()): Promise<void> {
-  await craft?.desktop?.openWindow({
-    name: 'settings',
-    route: 'Settings',
-    title: 'MapsHQ Settings',
-    titlebarStyle: 'transparent',
-    width: 800,
-    height: 560,
-    minWidth: 740,
-    minHeight: 460,
-  })
+  await craft?.desktop?.openWindow({ ...SETTINGS_WINDOW_OPTIONS })
+}
+
+/**
+ * Prewarms the Settings window off-screen during launch splash when the host
+ * supports `desktop.preloadWindow`. Safe no-op on hosts without prewarming.
+ */
+export async function preloadStudioSettingsWindow(craft: NativeCraft | null = getStudioCraft()): Promise<boolean> {
+  const desktop = craft?.desktop as (NativeCraft['desktop'] & {
+    preloadWindow?: (options: Record<string, unknown>) => unknown
+  }) | undefined
+  if (typeof desktop?.preloadWindow !== 'function')
+    return false
+  try {
+    await Promise.resolve(desktop.preloadWindow({ ...SETTINGS_WINDOW_OPTIONS }))
+    return true
+  }
+  catch {
+    return false
+  }
+}
+
+export type PreloadedUsageOutcome =
+  | { ok: true, data: UsageReportInput }
+  | { ok: false, error: unknown }
+
+interface PreloadedUsageEntry {
+  key: string
+  expiresAt: number
+  promise: Promise<PreloadedUsageOutcome>
+}
+
+const PRELOAD_USAGE_TTL_MS = 15_000
+let preloadedUsage: PreloadedUsageEntry | null = null
+
+function usagePreloadKey(token: string, baseUrl: string): string {
+  return `${baseUrl.replace(/\/+$/, '')}::${token}`
+}
+
+/**
+ * Starts loading the current-period usage overview during launch splash so
+ * `UsagePanel` paints without a duplicate fetch or loading spinner flash.
+ */
+export function preloadStudioUsage(
+  token: string,
+  api: NativeApi,
+  baseUrl: string = studioBaseUrl(),
+): Promise<PreloadedUsageOutcome> {
+  const key = usagePreloadKey(token, baseUrl)
+  const now = Date.now()
+  if (preloadedUsage && preloadedUsage.key === key && preloadedUsage.expiresAt > now)
+    return preloadedUsage.promise
+
+  const promise: Promise<PreloadedUsageOutcome> = api
+    .get<UsageReportInput>('/api/usage', { query: usagePeriodQuery('this_period') })
+    .then(data => ({ ok: true as const, data }))
+    .catch(error => ({ ok: false as const, error }))
+
+  preloadedUsage = { key, expiresAt: now + PRELOAD_USAGE_TTL_MS, promise }
+  return promise
+}
+
+/** Consumes a fresh launch-preloaded usage overview for this session, if any. */
+export function takePreloadedStudioUsage(
+  token: string,
+  baseUrl: string = studioBaseUrl(),
+): Promise<PreloadedUsageOutcome> | null {
+  if (!preloadedUsage)
+    return null
+  const entry = preloadedUsage
+  preloadedUsage = null
+  if (entry.key !== usagePreloadKey(token, baseUrl) || entry.expiresAt <= Date.now())
+    return null
+  return entry.promise
+}
+
+/** Drops any cached launch preload (called on sign-out and between test runs). */
+export function clearPreloadedStudioUsage(): void {
+  preloadedUsage = null
 }
 
 /** Keychain-backed session store scoped to MapsHQ Studio. */
@@ -162,6 +245,7 @@ export async function signOutStudio(
   session: KeychainSession<StudioSession> = createStudioSession(),
   api: NativeApi = createStudioApi(session),
 ): Promise<void> {
+  clearPreloadedStudioUsage()
   try {
     await api.post('/logout', {})
   }

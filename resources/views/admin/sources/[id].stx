@@ -23,13 +23,13 @@ const trend = (source?.releases ?? []).slice().reverse().map((r, i, all) => {
 @extends('admin')
 @section('content')
 @if(source)
-<p class="mb-4 text-sm"><a href="/admin/sources" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">Data sources</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ source.name }}</span></p>
+<p class="mb-4 text-sm"><a href="/admin/sources" class="text-fg-muted underline-offset-4 hover:text-fg underline decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Data sources</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ source.name }}</span></p>
 <PageHeader eyebrow="{{ source.country }} · {{ source.provider }} · {{ source.tier }}" title="{{ source.name }}">
   <span class="inline-block px-3 py-1 rounded-full text-sm font-medium {{ statusBadge }}" data-admin="status">{{ source.status }}</span>
 </PageHeader>
 
 <dl class="grid gap-4 sm:grid-cols-2 py-6">
-  <div><dt class="text-fg-muted text-sm">Licence</dt><dd class="mt-1 text-fg">@if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? 'Licence' }}</a>@else{{ source.license ?? '—' }}@endif@if(source.shareAlike) (share-alike)@endif</dd></div>
+  <div><dt class="text-fg-muted text-sm">Licence</dt><dd class="mt-1 text-fg">@if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" rel="noopener">{{ source.license ?? 'Licence' }}</a>@else{{ source.license ?? '—' }}@endif@if(source.shareAlike) (share-alike)@endif</dd></div>
   <div><dt class="text-fg-muted text-sm">Credit line</dt><dd class="mt-1 text-fg" data-admin="credit">{{ source.credit ?? '—' }}</dd></div>
   <div class="sm:col-span-2"><dt class="text-fg-muted text-sm">Licence review notes</dt><dd class="mt-1 text-fg whitespace-pre-line" data-admin="notes">{{ source.notes ?? 'None recorded.' }}</dd></div>
 </dl>
@@ -45,7 +45,7 @@ const trend = (source?.releases ?? []).slice().reverse().map((r, i, all) => {
             <td class="pr-4 py-2 tabular-nums text-right">{{ count(release.rowCount) }}</td>
             <td class="pr-4 py-2 tabular-nums text-right">{{ release.diff }}</td>
             <td class="pr-4 py-2 whitespace-nowrap">{{ when(release.fetchedAt) }}</td>
-            <td class="pr-4 py-2">@foreach(release.builds as b)<a href="/admin/builds/{{ b.id }}" class="mr-2 font-mono underline">{{ b.release }}</a>@endforeach</td>
+            <td class="pr-4 py-2">@foreach(release.builds as b)<a href="/admin/builds/{{ b.id }}" class="mr-2 font-mono underline decoration-transparent underline-offset-4 hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ b.release }}</a>@endforeach</td>
           </tr>
         @endforeach
       </tbody>

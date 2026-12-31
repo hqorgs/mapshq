@@ -26,34 +26,34 @@ const nativeScreens = {
 // The screens draw in the theme for the phone's Light or Dark Mode, so the shell
 // follows it as well. Its backgrounds are those of the default pair, Glacier
 // Mint and Basalt Shore (resources/native/desktop/appearance.ts).
-const look = {
-  appearance: 'system',
+const shared = {
+  appName: 'MapsHQ',
+  url: appUrl,
+  renderer: 'native' as const,
+  nativeScreens,
+  tabs: [
+    { id: '/', title: 'Overview', symbol: 'chart.bar.xaxis' },
+    { id: '/alerts', title: 'Alerts', symbol: 'bell' },
+  ],
+  appearance: 'system' as const,
   backgroundColor: '#f4fbf8',
   backgroundColorDark: '#181c1e',
   // Back, the bar's buttons and the selected tab.
   tintColor: '#059669',
   // Full-bleed: each system cuts its own shape (scripts/brand-assets.ts). The launch screen shows it as well.
   appIcon: 'resources/assets/images/app-icon-phone.png',
-} as const
-
-const tabs = [
-  { id: '/', title: 'Overview', symbol: 'chart.bar.xaxis' },
-  { id: '/alerts', title: 'Alerts', symbol: 'bell' },
-]
+}
 
 export default {
   ios: {
-    ...look,
-    renderer: 'native',
-    nativeScreens,
-    tabs,
-    nativeScreensDir: 'resources/native',
-    appName: 'MapsHQ',
+    ...shared,
     bundleId: 'org.mapshq.companion',
-    url: appUrl,
     deploymentTarget: '16.0',
     orientations: ['portrait'],
     urlSchemes: ['mapshq'],
+    splash: {
+      preloadRoutes: ['/alerts'],
+    },
     capabilities: {
       pushNotifications: true,
       secureStorage: true,
@@ -61,14 +61,8 @@ export default {
     },
   },
   android: {
-    ...look,
-    renderer: 'native',
-    nativeScreens,
-    tabs,
-    nativeScreensDir: 'resources/native',
-    appName: 'MapsHQ',
+    ...shared,
     packageName: 'org.mapshq.companion',
-    url: appUrl,
     googleServicesFile,
     capabilities: {
       pushNotifications: Boolean(googleServicesFile),

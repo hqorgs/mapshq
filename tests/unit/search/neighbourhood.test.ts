@@ -61,6 +61,33 @@ describe('a neighbourhood behind the house number (#434)', () => {
     expect(await first('6766 Ayala Ave, Brgy. San Lorenzo, Makati')).toBe('mhq:street:9202')
   })
 
+  it('drops Philippine cross-street clauses and matches 1-edit city typos (#406)', async () => {
+    expect(without('Rizal Ave cor. Recto Ave, Manila', 'PH')).toContain('rizal ave manila')
+    expect(without('rizal ave cor recto ave manial', 'PH')).toContain('rizal ave manial')
+    expect(without('EDSA cor Julia Vargas Ave, Ortigas Center, Mandaluyong', 'PH')).toEqual(
+      expect.arrayContaining(['edsa cor julia vargas ave mandaluyong', 'edsa mandaluyong']),
+    )
+
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const phDoc = (id: string, shown: string, town: string, importance: number, addresses: number) => {
+      const { name, alt } = canonicalStreet(shown, profileFor('PH')!)
+      return { ...base, id, kind: 'street' as const, name, name_alt: alt, country: 'PH', locality: [foldText(town)], region: ['metro manila', 'ncr'], postcodes: [], importance, addresses, display: { street: shown, locality: town, region: 'Metro Manila' } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('ph-cor')
+    await index.import('ph-cor', [
+      phDoc('9301', 'Rizal Avenue', 'Manila', 500_000, 43),
+      phDoc('9302', 'Rizal Ave. corner Carriedo Street', 'Manila', 50_000, 2),
+      phDoc('9303', 'EDSA', 'Mandaluyong', 600_000, 99),
+    ])
+    await index.activate('ph-cor')
+    const first = async (q: string) => (await suggest({ q, params: params({ countries: ['PH'] }) }, { index, store: null, attribution }, CONFIG)).body.results[0]?.id
+    expect(await first('rizal ave cor recto ave manila')).toBe('mhq:street:9301')
+    expect(await first('rizal ave cor recto ave manial')).toBe('mhq:street:9301')
+    expect(await first('rzial ave cor recto ave manila')).toBe('mhq:street:9301')
+    expect(await first('EDSA cor Julia Vargas Ave, Ortigas Center, Mandaluyong')).toBe('mhq:street:9303')
+  })
+
   it('finds the street typed, in the place typed', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string, postcodes: string[], importance = 500_000) => {

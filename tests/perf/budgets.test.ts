@@ -85,7 +85,8 @@ const DASHBOARD_PAGE: RouteBudget = { blockingKb: 0, totalKb: 131 }
 export const DASHBOARD_ROUTES: Record<string, RouteBudget> = {
   '/dashboard': { blockingKb: 0, totalKb: 140 },
   '/dashboard/keys': { blockingKb: 0, totalKb: 143 },
-  '/dashboard/usage': { blockingKb: 0, totalKb: 150 },
+  // DataGrid gained pinned columns, column reordering, and cell-range selection in @stacksjs/components 0.2.1106 (~150.2 KB total, ~5% headroom).
+  '/dashboard/usage': { blockingKb: 0, totalKb: 158 },
   // 418 KB in all with ts-maps in the head, less its 288 KB.
   '/dashboard/playground': { blockingKb: 0, totalKb: 145 },
   '/dashboard/billing': DASHBOARD_PAGE,

@@ -64,7 +64,7 @@ const plannedLine = expected && expected.label !== info.label ? tr.t('coverage.c
 const boundariesLine = country
   ? tr.rich('coverage.country.boundaries_more', {
       levels: escape(country.adminLevels.join(', ')),
-      link: `<a href="/docs/api/boundaries" class="text-link underline underline-offset-4 hover:text-link-hover">${escape(tr.t('coverage.country.boundaries_link'))}</a>`,
+      link: `<a href="/docs/api/boundaries" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">${escape(tr.t('coverage.country.boundaries_link'))}</a>`,
     })
   : ''
 const roundTripLine = roundTrip
@@ -74,8 +74,8 @@ const roundTripLine = roundTrip
 const reportLine = country
   ? tr.rich('coverage.report.country_body', {
       country: escape(name),
-      link: `<a href="${escape(report.reportProblem.url)}" class="underline" data-coverage="report-problem">${escape(tr.t('coverage.report.link'))}</a>`,
-      api: `<a href="/api/coverage/${lowerCode}" class="underline">/api/coverage/${lowerCode}</a>`,
+      link: `<a href="${escape(report.reportProblem.url)}" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" data-coverage="report-problem">${escape(tr.t('coverage.report.link'))}</a>`,
+      api: `<a href="/api/coverage/${lowerCode}" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">/api/coverage/${lowerCode}</a>`,
     })
   : ''
 </script>
@@ -83,7 +83,7 @@ const reportLine = country
 @section('content')
 @if(country)
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-6xl">
-  <p class="mb-4 text-sm"><a href="/coverage" class="text-fg-muted underline-offset-4 hover:text-fg hover:underline">{{ tr.t('coverage.title') }}</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ name }}</span></p>
+  <p class="mb-4 text-sm"><a href="/coverage" class="text-fg-muted underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-fg hover:decoration-current">{{ tr.t('coverage.title') }}</a> <span class="text-fg-soft">/</span> <span class="text-fg">{{ name }}</span></p>
   <PageHeader eyebrow="{{ group }}" title="{{ name }}" description="{{ info.description }}">
     <span class="inline-block px-3 py-1 rounded-full text-sm font-medium {{ info.badge }}" data-level="{{ country.level }}">{{ info.label }}</span>
   </PageHeader>
@@ -107,7 +107,7 @@ const reportLine = country
         <li class="p-4 bg-panel border border-line rounded-panel" data-source="{{ source.slug }}">
           <p class="font-medium text-fg">{{ source.name }}</p>
           <p class="mt-1 text-fg-muted text-sm">
-            @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="underline" rel="noopener">{{ source.license ?? tr.t('coverage.country.licence') }}</a>@else{{ source.license ?? tr.t('coverage.country.licence_missing') }}@endif
+            @if(source.licenseUrl)<a href="{{ source.licenseUrl }}" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current" rel="noopener">{{ source.license ?? tr.t('coverage.country.licence') }}</a>@else{{ source.license ?? tr.t('coverage.country.licence_missing') }}@endif
           </p>
           <p class="mt-2 text-fg text-sm">{{ source.credit }}</p>
         </li>
@@ -190,7 +190,7 @@ const reportLine = country
     <ul class="space-y-2" data-coverage="examples">
       @foreach(examples as example)
         <li class="flex flex-wrap gap-x-3 items-baseline">
-          <a href="{{ playground(example.q) }}" class="font-mono text-fg underline-offset-4 hover:underline">{{ example.q }}</a>
+          <a href="{{ playground(example.q) }}" class="font-mono text-fg underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-accent hover:decoration-current">{{ example.q }}</a>
           <span class="text-fg-muted text-sm">{{ example.gives }}</span>
         </li>
       @endforeach

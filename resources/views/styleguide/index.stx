@@ -97,7 +97,7 @@ const toastShown = state(false)
     <ul class="grid gap-4 sm:grid-cols-2">
       @foreach(layouts as layout)
         <li class="p-4 bg-panel border border-line rounded-panel">
-          <a href="{{ layout.href }}" class="font-medium text-link underline-offset-4 hover:text-link-hover hover:underline">{{ layout.name }}</a>
+          <a href="{{ layout.href }}" class="font-medium text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">{{ layout.name }}</a>
           <p class="mt-1 text-fg-muted text-sm">{{ layout.description }}</p>
         </li>
       @endforeach
@@ -222,13 +222,13 @@ const toastShown = state(false)
     <div class="flex flex-wrap gap-4 items-center p-6 bg-panel border border-line rounded-panel">
       <Button variant="outline" @click="dialogOpen.set(true)">Open dialog</Button>
       <Dropdown className="relative">
-        <DropdownButton className="inline-flex gap-2 items-center px-4 py-2 font-medium text-fg text-sm bg-panel hover:bg-surface-hover border border-line rounded-control">
+        <DropdownButton className="inline-flex gap-2 items-center px-4 py-2 font-medium text-fg text-sm bg-panel hover:bg-surface-hover hover:border-line-hover active:scale-[0.985] border border-line rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           Options <span class="size-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
         </DropdownButton>
         <DropdownItems className="left-0 w-48">
           <div class="py-1">
-            <DropdownItem className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover">Rotate key</DropdownItem>
-            <DropdownItem className="block px-4 py-2 text-danger-fg text-sm hover:bg-surface-hover">Revoke key</DropdownItem>
+            <DropdownItem className="block px-4 py-2 text-fg text-sm hover:bg-surface-hover transition-colors duration-150 ease-in-out motion-reduce:transition-none">Rotate key</DropdownItem>
+            <DropdownItem className="block px-4 py-2 text-danger-fg text-sm hover:bg-surface-hover transition-colors duration-150 ease-in-out motion-reduce:transition-none">Revoke key</DropdownItem>
           </div>
         </DropdownItems>
       </Dropdown>

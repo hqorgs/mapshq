@@ -47,6 +47,7 @@ describe('MapsHQ mobile companion app (#137)', () => {
     const icon = readFileSync(join(ROOT, mobileConfig.ios!.appIcon!))
     expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([1024, 1024])
     expect(mobileConfig.ios?.capabilities?.pushNotifications).toBe(true)
+    expect(mobileConfig.ios?.splash && typeof mobileConfig.ios.splash === 'object' ? mobileConfig.ios.splash.preloadRoutes : []).toEqual(['/alerts'])
     // Android push needs the Firebase google-services.json; without it the app builds without push.
     expect(mobileConfig.android?.capabilities?.pushNotifications).toBe(Boolean(mobileConfig.android?.googleServicesFile))
   })

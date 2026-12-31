@@ -1,9 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { renderHostConfig, resolveMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import desktopConfig from '../../config/desktop'
+import uiConfig from '../../config/ui'
+import { SETTINGS_WINDOW_OPTIONS } from '../../resources/functions/native/session'
 import { sidebarIconStroke, themeSwatches } from '../../resources/native/desktop/appearance'
 
 const ROOT = join(import.meta.dir, '..', '..')
@@ -40,11 +43,29 @@ function testNativeBridge(keychain: Record<string, string>, storage: Record<stri
 
 describe('MapsHQ Studio native shell (#132)', () => {
   it('declares macos nativeScreens in config/desktop.ts, compiles cleanly, and imports session helpers from @stacksjs/stx/native/session', () => {
+    const resolved = resolveMacosDesktop(desktopConfig.macos!)
     expect(desktopConfig.macos?.appName).toBe('MapsHQ Studio')
-    expect(desktopConfig.macos?.nativeScreensDir).toBe('resources/native')
+    expect(resolved.nativeScreensDir).toBe('resources/native')
+    expect(resolved.initialScreen).toBe('Main')
+    expect(validateMacosDesktop(resolved)).toEqual([])
     expect(desktopConfig.macos?.nativeScreens).toContain('Main')
     expect(desktopConfig.macos?.nativeScreens).toContain('SignIn')
     expect(desktopConfig.macos?.nativeScreens).toContain('Settings')
+
+    const hostConfig = JSON.parse(renderHostConfig(resolved, 'development')) as {
+      width?: number
+      height?: number
+      prewarmWindows?: Array<{ name: string, screen: string, keepAlive: boolean, closeBehavior: string, when: string }>
+    }
+    expect(hostConfig.width).toBe(1180)
+    expect(hostConfig.height).toBe(760)
+    expect(hostConfig.prewarmWindows).toContainEqual(expect.objectContaining({
+      name: 'settings',
+      screen: 'Settings',
+      keepAlive: true,
+      closeBehavior: 'hide',
+      when: 'splash',
+    }))
     expect(bundleIssues).toEqual([])
 
     const wrapper = readFileSync(join(ROOT, 'resources/functions/native/session.ts'), 'utf8')
@@ -213,4 +234,74 @@ describe('MapsHQ Studio native shell (#132)', () => {
       }
     }
   }, 30_000)
+
+  it('preloads initial Overview usage and prewarms Settings during launch without duplicate usage fetches', async () => {
+    const keychain = { 'mapshq.session': JSON.stringify({ token: 'tok-preload-1', email: 'warm@mapshq.test' }) }
+    const preloadedWindows: Array<Record<string, unknown>> = []
+    const usageRequests: string[] = []
+
+    const main = mountNativeScreen(bundleCode, 'Main', {
+      platform: 'macos',
+      appURL: 'https://mapshq.org',
+      apiBase: 'https://mapshq.org',
+      secureStorage: keychain,
+      native: testNativeBridge(keychain),
+      craft: {
+        desktop: {
+          setMenus: async () => true,
+          onCommand: () => () => {},
+          onMessage: () => () => {},
+          openWindow: async (window: { name: string }) => ({ name: window.name }),
+          preloadWindow: async (window: Record<string, unknown>) => { preloadedWindows.push(window) },
+        },
+      },
+      api: (path) => {
+        if (path.startsWith('/api/usage')) {
+          usageRequests.push(path)
+          return {
+            plan: 'pro',
+            meters: [
+              { meter: 'requests', used: 4_200, limit: 100_000 },
+              { meter: 'sessions', used: 800, limit: 10_000 },
+            ],
+            daily: [{ day: '2026-12-30', meter: 'geocode_requests', count: 4_200 }],
+          }
+        }
+        return status(404)
+      },
+    })
+
+    await main.waitFor(() => main.byTestID('overview-ready') !== undefined, 'Overview renders preloaded data')
+    await main.waitFor(() => preloadedWindows.length === 1, 'Settings window prewarmed during launch')
+    expect(main.texts()).toContain('4,200')
+    expect(usageRequests).toHaveLength(1)
+    expect(preloadedWindows[0]).toMatchObject({
+      name: SETTINGS_WINDOW_OPTIONS.name,
+      route: SETTINGS_WINDOW_OPTIONS.route,
+      title: SETTINGS_WINDOW_OPTIONS.title,
+    })
+  }, 30_000)
+
+  it('ships canonical web favicons matching the native app icon and links them in config/ui.ts', () => {
+    const faviconSvg = readFileSync(join(ROOT, 'public/favicon.svg'), 'utf8')
+    const faviconIco = readFileSync(join(ROOT, 'public/favicon.ico'))
+    const favicon32 = readFileSync(join(ROOT, 'public/favicon-32x32.png'))
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'public/site.webmanifest'), 'utf8')) as {
+      icons?: Array<{ src?: string }>
+    }
+
+    expect(existsSync(join(ROOT, desktopConfig.macos!.icon!))).toBe(true)
+    expect(faviconSvg).toContain('#0d7377')
+    expect(faviconIco.includes(favicon32)).toBe(true)
+    expect(existsSync(join(ROOT, 'public/favicon-192x192.png'))).toBe(true)
+    expect(existsSync(join(ROOT, 'public/favicon-512x512.png'))).toBe(true)
+    expect(existsSync(join(ROOT, 'public/apple-touch-icon.png'))).toBe(true)
+    expect(manifest.icons?.map(icon => icon.src)).toEqual(['/favicon-192x192.png', '/favicon-512x512.png'])
+
+    const headLinks = (uiConfig.app?.head?.link ?? []).map(entry => entry.href)
+    expect(headLinks).toContain('/favicon.ico')
+    expect(headLinks).toContain('/favicon.svg')
+    expect(headLinks).toContain('/apple-touch-icon.png')
+    expect(headLinks).toContain('/site.webmanifest')
+  })
 })

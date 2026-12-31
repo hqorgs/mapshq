@@ -28,7 +28,7 @@ const families = featureFamiliesFor(tr)
     <p class="mt-5 max-w-2xl text-fg-muted text-lg">{{ tr.t('feature_pages.index_lead') }}</p>
     <nav class="flex flex-wrap gap-2 mt-8" aria-label="{{ tr.t('feature_pages.menu_label') }}">
       @foreach(families as family)
-        <a href="#{{ family.id }}" class="inline-flex gap-2 items-center px-3 py-1.5 font-medium text-fg text-sm bg-panel hover:bg-surface-hover border border-line rounded-pill transition-colors"><span class="size-4 text-accent {{ family.icon }}" aria-hidden="true"></span>{{ family.title }}</a>
+        <a href="#{{ family.id }}" class="inline-flex gap-2 items-center px-3 py-1.5 font-medium text-fg text-sm bg-panel hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><span class="size-4 text-accent {{ family.icon }}" aria-hidden="true"></span>{{ family.title }}</a>
       @endforeach
     </nav>
   </div>
@@ -47,11 +47,11 @@ const families = featureFamiliesFor(tr)
       <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-6">
         @foreach(family.features as feature)
           <li class="flex">
-            <a href="/features/{{ feature.slug }}" class="flex flex-1 flex-col p-5 bg-panel border border-line rounded-panel hover:border-accent features-card group">
+            <a href="/features/{{ feature.slug }}" class="flex flex-1 flex-col p-5 bg-panel border border-line rounded-panel hover:border-accent transition-ui duration-150 ease-in-out motion-reduce:transition-none features-card group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               <span class="flex gap-3 items-center">
                 <span class="grid place-items-center shrink-0 size-9 text-accent bg-accent-soft rounded-control" aria-hidden="true"><span class="size-5 {{ feature.icon }}"></span></span>
                 <span class="font-semibold text-fg">{{ feature.name }}</span>
-                <span class="shrink-0 ml-auto size-4 text-fg-subtle group-hover:text-accent transition-colors i-hugeicons-arrow-right-02" aria-hidden="true"></span>
+                <span class="shrink-0 ml-auto size-4 text-fg-subtle group-hover:text-accent group-hover:translate-x-0.5 transition-ui duration-150 ease-in-out motion-reduce:transition-none i-hugeicons-arrow-right-02" aria-hidden="true"></span>
               </span>
               <span class="mt-3 text-fg-muted text-sm">{{ feature.tagline }}</span>
             </a>
@@ -76,7 +76,7 @@ const families = featureFamiliesFor(tr)
 .features-balance { text-wrap: balance; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .features-card { transition: border-color 0.2s, transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s; }
+  .features-card { transition: border-color 150ms ease-in-out, transform 150ms ease-in-out, box-shadow 150ms ease-in-out; }
   .features-card:hover {
     transform: translateY(-2px);
     box-shadow: 0 16px 36px -22px color-mix(in srgb, var(--mhq-color-accent-solid) 55%, transparent);

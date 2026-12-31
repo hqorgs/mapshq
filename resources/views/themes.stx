@@ -805,7 +805,7 @@ onDestroy(() => {
         :if="isSignedIn() && myThemesCount() > 0"
         type="button"
         @click="filterTab.set('mine')"
-        class="inline-flex gap-1.5 items-center px-3.5 py-2.5 font-medium text-fg text-sm bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+        class="inline-flex gap-1.5 items-center px-3.5 py-2.5 font-medium text-fg text-sm bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         data-theme-my-shortcut
       >
         My themes
@@ -814,7 +814,7 @@ onDestroy(() => {
       <button
         type="button"
         @click="studioOpen() ? closeStudio() : openCreateStudio()"
-        class="inline-flex gap-2 items-center px-4 py-2.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control transition-colors"
+        class="inline-flex gap-2 items-center px-4 py-2.5 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         data-theme-submit-open
       >
         <span class="size-4 i-hugeicons-add-01" aria-hidden="true"></span>
@@ -825,7 +825,7 @@ onDestroy(() => {
 
   <p :if="notice()" role="status" class="flex items-center justify-between gap-3 mt-4 px-4 py-2.5 text-fg text-sm bg-surface border border-line rounded-control">
     <span>{{ notice() }}</span>
-    <button type="button" @click="notice.set('')" class="text-fg-muted hover:text-fg text-xs" aria-label="Dismiss notice">✕</button>
+    <button type="button" @click="notice.set('')" class="text-fg-muted hover:text-fg text-xs transition-colors duration-150 ease-in-out motion-reduce:transition-none" aria-label="Dismiss notice">✕</button>
   </p>
   <p :if="errorMsg()" role="alert" class="mt-4 px-4 py-2.5 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ errorMsg() }}</p>
 
@@ -842,8 +842,9 @@ onDestroy(() => {
             <button
               type="button"
               @click="selectCity('{{ cityId }}')"
-              class="px-2.5 py-1 font-medium text-xs rounded-pill transition-colors"
+              class="px-2.5 py-1 font-medium text-xs rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               :class="activeCity() === '{{ cityId }}' ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg hover:bg-surface-hover'"
+              :aria-pressed="activeCity() === '{{ cityId }}' ? 'true' : 'false'"
             >{{ cityId === 'london' ? 'London · Thames' : cityId === 'manhattan' ? 'Manhattan' : cityId === 'paris' ? 'Paris · Seine' : 'San Francisco' }}</button>
           @endforeach
         </div>
@@ -853,7 +854,7 @@ onDestroy(() => {
           <button
             type="button"
             @click="toggleTilt3D"
-            class="px-2.5 py-1 font-semibold text-xs rounded-pill transition-colors"
+            class="px-2.5 py-1 font-semibold text-xs rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             :class="tilt3D() ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg hover:bg-surface-hover'"
             :aria-pressed="tilt3D() ? 'true' : 'false'"
             title="Toggle 3D tilt view"
@@ -862,7 +863,7 @@ onDestroy(() => {
           <button
             type="button"
             @click="resetMapView"
-            class="px-2.5 py-1 font-medium text-fg-muted hover:text-fg text-xs hover:bg-surface-hover rounded-pill transition-colors"
+            class="px-2.5 py-1 font-medium text-fg-muted hover:text-fg text-xs hover:bg-surface-hover active:scale-[0.985] rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             title="Reset map camera"
           >Reset</button>
         </div>
@@ -906,8 +907,8 @@ onDestroy(() => {
           type="button"
           @click="handleVote(selectedTheme())"
           :disabled="votingSlug() === selectedTheme().slug"
-          class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium text-xs border rounded-pill transition-colors"
-          :class="selectedTheme().voted ? 'bg-accent-solid text-accent-ink border-transparent' : 'bg-surface text-fg border-line hover:bg-surface-hover'"
+          class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium text-xs border rounded-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px"
+          :class="selectedTheme().voted ? 'bg-accent-solid hover:bg-accent-solid-hover text-accent-ink border-transparent hover:brightness-105' : 'bg-surface text-fg border-line hover:bg-surface-hover hover:border-line-hover'"
           data-theme-vote-active
         >
           <span aria-hidden="true">▲</span>
@@ -926,7 +927,7 @@ onDestroy(() => {
             :href="selectedTheme().sourceUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-accent hover:underline"
+            class="text-accent underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current"
           >Source ↗</a>
         </p>
         <p :if="selectedTheme().description" class="mt-2.5 text-fg-muted text-sm leading-relaxed">{{ selectedTheme().description }}</p>
@@ -937,7 +938,7 @@ onDestroy(() => {
             :key="tag"
             type="button"
             @click="applyTagFilter(tag)"
-            class="px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg bg-surface hover:bg-surface-hover border border-line rounded-pill transition-colors"
+            class="px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg bg-surface hover:bg-surface-hover border border-line hover:border-line-hover active:scale-[0.985] rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none"
           >#{{ tag }}</button>
         </div>
       </div>
@@ -957,7 +958,7 @@ onDestroy(() => {
             :key="swatch.key"
             type="button"
             @click="copySwatchHex(swatch.key, swatchColor(swatch.key))"
-            class="flex gap-2 items-center px-2.5 py-1.5 text-left bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+            class="flex gap-2 items-center px-2.5 py-1.5 text-left bg-surface hover:bg-surface-hover border border-line hover:border-line-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <span
               class="shrink-0 size-4 border border-line rounded-full"
@@ -979,20 +980,22 @@ onDestroy(() => {
             <button
               type="button"
               @click="codeTab.set('snippet')"
-              class="px-2.5 py-1 font-medium text-[11px] rounded transition-colors"
+              :aria-pressed="codeTab() === 'snippet' ? 'true' : 'false'"
+              class="px-2.5 py-1 font-medium text-[11px] rounded transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985]"
               :class="codeTab() === 'snippet' ? 'bg-panel text-fg shadow-xs' : 'text-fg-muted hover:text-fg'"
             >ts-maps</button>
             <button
               type="button"
               @click="codeTab.set('json')"
-              class="px-2.5 py-1 font-medium text-[11px] rounded transition-colors"
+              :aria-pressed="codeTab() === 'json' ? 'true' : 'false'"
+              class="px-2.5 py-1 font-medium text-[11px] rounded transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985]"
               :class="codeTab() === 'json' ? 'bg-panel text-fg shadow-xs' : 'text-fg-muted hover:text-fg'"
             >Palette JSON</button>
           </div>
           <button
             type="button"
             @click="copyActiveCode"
-            class="font-medium text-accent text-xs hover:underline"
+            class="font-medium text-accent text-xs underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current"
             data-theme-copy-code
           >{{ copiedKey() === `code:${selectedTheme().slug}` ? 'Copied!' : (codeTab() === 'json' ? 'Copy JSON' : 'Copy snippet') }}</button>
         </div>
@@ -1004,7 +1007,7 @@ onDestroy(() => {
         <button
           type="button"
           @click="openRemixStudio(selectedTheme())"
-          class="inline-flex gap-1.5 items-center justify-center px-3.5 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control transition-colors"
+          class="inline-flex gap-1.5 items-center justify-center px-3.5 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           data-theme-remix-btn
         >
           Remix / Customize
@@ -1012,7 +1015,7 @@ onDestroy(() => {
         <button
           type="button"
           @click="copyShareLink(selectedTheme())"
-          class="inline-flex gap-1.5 items-center justify-center px-3.5 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+          class="inline-flex gap-1.5 items-center justify-center px-3.5 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           data-theme-share-btn
         >
           {{ copiedKey() === `link:${selectedTheme().slug}` ? 'Link copied!' : 'Copy share link' }}
@@ -1029,14 +1032,14 @@ onDestroy(() => {
             :if="selectedTheme().canEdit"
             type="button"
             @click="openEditStudio(selectedTheme())"
-            class="flex-1 px-3 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+            class="flex-1 px-3 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             data-theme-edit-btn
           >Edit theme</button>
           <button
             :if="selectedTheme().canDelete"
             type="button"
             @click="confirmDeleteSlug.set(selectedTheme().slug)"
-            class="px-3 py-2 font-medium text-danger text-xs bg-danger-soft hover:opacity-90 border border-danger-line rounded-control transition-opacity"
+            class="px-3 py-2 font-medium text-danger text-xs bg-danger-soft hover:brightness-95 hover:border-danger hover:-translate-y-px active:translate-y-0 active:scale-[0.985] border border-danger-line rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
             data-theme-delete-btn
           >Delete</button>
         </div>
@@ -1051,13 +1054,13 @@ onDestroy(() => {
             <button
               type="button"
               @click="confirmDeleteSlug.set('')"
-              class="px-2.5 py-1 font-medium text-fg text-xs bg-panel border border-line rounded-control"
+              class="px-2.5 py-1 font-medium text-fg text-xs bg-panel hover:bg-surface-hover border border-line hover:border-line-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none"
             >Cancel</button>
             <button
               type="button"
               @click="handleConfirmDelete(selectedTheme())"
               :disabled="deletingSlug() === selectedTheme().slug"
-              class="px-2.5 py-1 font-medium text-danger-soft-ink text-xs bg-danger-soft hover:opacity-90 border border-danger-line rounded-control disabled:opacity-60"
+              class="px-2.5 py-1 font-medium text-danger-soft-ink text-xs bg-danger-soft border border-danger-line rounded-control enabled:hover:border-danger disabled:opacity-60 enabled:hover:brightness-95 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] disabled:pointer-events-none"
               data-theme-delete-confirm-btn
             >{{ deletingSlug() === selectedTheme().slug ? 'Deleting...' : 'Confirm delete' }}</button>
           </div>
@@ -1084,7 +1087,7 @@ onDestroy(() => {
         <button
           type="button"
           @click="closeStudio"
-          class="px-2 py-1 text-fg-muted hover:text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+          class="px-2 py-1 text-fg-muted hover:text-fg text-xs bg-surface hover:bg-surface-hover border border-line hover:border-line-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label="Close Studio"
           data-theme-studio-close
         >✕</button>
@@ -1134,13 +1137,13 @@ onDestroy(() => {
               <button
                 type="button"
                 @click="formColorMode.set('dark'); livePreviewDraft()"
-                class="py-1.5 font-medium text-xs rounded transition-colors"
+                class="py-1.5 font-medium text-xs rounded transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985]"
                 :class="formColorMode() === 'dark' ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg'"
               >Dark</button>
               <button
                 type="button"
                 @click="formColorMode.set('light'); livePreviewDraft()"
-                class="py-1.5 font-medium text-xs rounded transition-colors"
+                class="py-1.5 font-medium text-xs rounded transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985]"
                 :class="formColorMode() === 'light' ? 'bg-accent-solid text-accent-ink' : 'text-fg-muted hover:text-fg'"
               >Light</button>
             </div>
@@ -1213,7 +1216,7 @@ onDestroy(() => {
           <button
             type="button"
             @click="snazzyOpen.set(!snazzyOpen())"
-            class="flex items-center justify-between w-full px-3 py-2 text-left font-medium text-fg text-xs hover:bg-surface-hover rounded-control transition-colors"
+            class="flex items-center justify-between w-full px-3 py-2 text-left font-medium text-fg text-xs hover:bg-surface-hover rounded-control transition-colors duration-150 ease-in-out motion-reduce:transition-none"
             data-studio-snazzy-toggle
           >
             <span>Import Snazzy Maps JSON</span>
@@ -1233,7 +1236,7 @@ onDestroy(() => {
               <button
                 type="button"
                 @click="importSnazzyIntoStudio"
-                class="px-3 py-1.5 font-medium text-accent text-xs bg-accent-soft hover:opacity-90 rounded-control"
+                class="px-3 py-1.5 font-medium text-accent text-xs bg-accent-soft hover:brightness-95 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none"
                 data-studio-snazzy-apply
               >Apply Snazzy JSON to map</button>
             </div>
@@ -1289,18 +1292,18 @@ onDestroy(() => {
           <button
             type="button"
             @click="resetStudioColors"
-            class="px-3 py-2 font-medium text-fg-muted hover:text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+            class="px-3 py-2 font-medium text-fg-muted hover:text-fg text-xs bg-surface hover:bg-surface-hover border border-line hover:border-line-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none"
           >Reset colours</button>
           <div class="flex gap-2 items-center">
             <button
               type="button"
               @click="closeStudio"
-              class="px-3.5 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+              class="px-3.5 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line hover:border-line-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none"
             >Cancel</button>
             <button
               type="submit"
               :disabled="saving()"
-              class="px-4 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60 transition-colors"
+              class="px-4 py-2 font-medium text-accent-ink text-xs bg-accent-solid enabled:hover:bg-accent-solid-hover enabled:hover:brightness-105 enabled:hover:-translate-y-px enabled:hover:shadow-md enabled:active:translate-y-0 enabled:active:scale-[0.985] rounded-control disabled:opacity-60 disabled:pointer-events-none transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               data-theme-studio-submit
             >
               {{ saving() ? (studioMode() === 'edit' ? 'Saving...' : 'Publishing...') : (!isSignedIn() ? 'Sign in to publish' : (studioMode() === 'edit' ? 'Save changes' : 'Publish theme')) }}
@@ -1327,8 +1330,8 @@ onDestroy(() => {
           role="tab"
           @click="filterTab.set('{{ tab.id }}')"
           :aria-selected="filterTab() === '{{ tab.id }}' ? 'true' : 'false'"
-          class="px-3 py-1.5 font-medium text-xs rounded-pill transition-colors"
-          :class="filterTab() === '{{ tab.id }}' ? 'bg-accent-solid text-accent-ink' : 'bg-surface text-fg-muted hover:text-fg'"
+          class="px-3 py-1.5 font-medium text-xs rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          :class="filterTab() === '{{ tab.id }}' ? 'bg-accent-solid text-accent-ink hover:bg-accent-solid-hover' : 'bg-surface text-fg-muted hover:text-fg hover:bg-surface-hover'"
         >{{ tab.label }}</button>
       @endforeach
       <button
@@ -1337,8 +1340,8 @@ onDestroy(() => {
         role="tab"
         @click="filterTab.set('mine')"
         :aria-selected="filterTab() === 'mine' ? 'true' : 'false'"
-        class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium text-xs rounded-pill transition-colors"
-        :class="filterTab() === 'mine' ? 'bg-accent-solid text-accent-ink' : 'bg-surface text-fg-muted hover:text-fg'"
+        class="inline-flex gap-1.5 items-center px-3 py-1.5 font-medium text-xs rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        :class="filterTab() === 'mine' ? 'bg-accent-solid text-accent-ink hover:bg-accent-solid-hover' : 'bg-surface text-fg-muted hover:text-fg hover:bg-surface-hover'"
         data-theme-tab-mine
       >
         <span>My themes</span>
@@ -1383,13 +1386,13 @@ onDestroy(() => {
       :if="filterTab() === 'mine'"
       type="button"
       @click="openCreateStudio"
-      class="px-4 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover rounded-control"
+      class="px-4 py-2 font-medium text-accent-ink text-xs bg-accent-solid hover:bg-accent-solid-hover hover:brightness-105 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >Create your first theme</button>
     <button
       :if="filterTab() !== 'mine'"
       type="button"
       @click="clearFilters"
-      class="px-4 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control"
+      class="px-4 py-2 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >Reset filters</button>
   </div>
 
@@ -1398,8 +1401,8 @@ onDestroy(() => {
     <article
       :for="item in filteredThemes()"
       :key="item.slug"
-      class="flex flex-col justify-between p-4 bg-panel border rounded-panel transition-colors cursor-pointer"
-      :class="selectedSlug() === item.slug ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-strong'"
+      class="flex flex-col justify-between p-4 bg-panel border rounded-panel transition-ui duration-150 ease-in-out motion-reduce:transition-none hover:-translate-y-px hover:shadow-sm cursor-pointer"
+      :class="selectedSlug() === item.slug ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-hover'"
       @click="selectTheme(item, true)"
       :data-theme-card="item.slug"
     >
@@ -1425,8 +1428,8 @@ onDestroy(() => {
             type="button"
             @click.stop="handleVote(item)"
             :disabled="votingSlug() === item.slug"
-            class="inline-flex gap-1 items-center shrink-0 px-2.5 py-1 font-medium text-xs border rounded-pill transition-colors"
-            :class="item.voted ? 'bg-accent-solid text-accent-ink border-transparent' : 'bg-surface text-fg border-line hover:bg-surface-hover'"
+            class="inline-flex gap-1 items-center shrink-0 px-2.5 py-1 font-medium text-xs border rounded-pill transition-ui duration-150 ease-in-out motion-reduce:transition-none enabled:active:scale-[0.985] disabled:opacity-60 disabled:pointer-events-none"
+            :class="item.voted ? 'bg-accent-solid hover:bg-accent-solid-hover text-accent-ink border-transparent' : 'bg-surface text-fg border-line hover:bg-surface-hover hover:border-line-hover'"
             :aria-label="`Upvote ${item.name}`"
           >
             <span aria-hidden="true">▲</span>
@@ -1446,13 +1449,13 @@ onDestroy(() => {
             :if="item.canEdit"
             type="button"
             @click.stop="openEditStudio(item)"
-            class="px-2 py-0.5 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line rounded-control transition-colors"
+            class="px-2 py-0.5 font-medium text-fg text-xs bg-surface hover:bg-surface-hover border border-line hover:border-line-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none"
             :data-card-edit="item.slug"
           >Edit</button>
           <button
             type="button"
             @click.stop="openRemixStudio(item)"
-            class="px-2 py-0.5 font-medium text-fg-muted hover:text-fg text-xs hover:bg-surface-hover rounded-control transition-colors"
+            class="px-2 py-0.5 font-medium text-fg-muted hover:text-fg text-xs hover:bg-surface-hover active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none"
             :data-card-remix="item.slug"
           >Remix</button>
           <span class="font-medium text-accent text-xs">{{ selectedSlug() === item.slug ? 'Viewing' : 'View →' }}</span>

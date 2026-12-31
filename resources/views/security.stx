@@ -44,9 +44,9 @@ const retentionText = tr.t('security.privacy_retention_body', {
     <h2 class="mb-2 font-semibold text-fg text-xl">{{ tr.t('security.subprocessors_title') }}</h2>
     <p class="text-fg-muted text-sm">
       {{ tr.t('security.subprocessors_intro') }}
-      <a href="/legal/subprocessors" class="text-fg underline">{{ tr.t('security.subprocessors_link') }}</a>
+      <a href="/legal/subprocessors" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">{{ tr.t('security.subprocessors_link') }}</a>
       {{ tr.t('security.subprocessors_and') }}
-      <a href="/legal/dpa" class="text-fg underline">{{ tr.t('security.dpa_link') }}</a>.
+      <a href="/legal/dpa" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">{{ tr.t('security.dpa_link') }}</a>.
     </p>
   </section>
 
@@ -61,8 +61,8 @@ const retentionText = tr.t('security.privacy_retention_body', {
   <section class="mb-8">
     <h2 class="mb-2 font-semibold text-fg text-xl">{{ tr.t('security.disclosure_title') }}</h2>
     <p class="text-fg-muted text-sm">
-      {{ tr.t('security.disclosure_intro') }} <a href="mailto:security@mapshq.org" class="text-fg underline">security@mapshq.org</a>.
-      {{ tr.t('security.disclosure_see') }} <a href="/.well-known/security.txt" class="text-fg underline">/.well-known/security.txt</a> {{ tr.t('security.disclosure_outro') }}
+      {{ tr.t('security.disclosure_intro') }} <a href="mailto:security@mapshq.org" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">security@mapshq.org</a>.
+      {{ tr.t('security.disclosure_see') }} <a href="/.well-known/security.txt" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">/.well-known/security.txt</a> {{ tr.t('security.disclosure_outro') }}
     </p>
   </section>
 </article>

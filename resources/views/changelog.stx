@@ -26,7 +26,7 @@ const delta = changeText
 @section('content')
 <div class="mx-auto px-4 py-10 sm:px-6 max-w-3xl">
   <PageHeader eyebrow="{{ tr.t('changelog.eyebrow') }}" title="{{ tr.t('changelog.heading') }}" description="{{ tr.t('changelog.intro') }}">
-    <a href="/changelog/feed.xml" class="px-3 py-1.5 text-sm hover:bg-surface-hover border border-line rounded-control" data-changelog="feed">{{ tr.t('changelog.rss_feed') }}</a>
+    <a href="/changelog/feed.xml" class="px-3 py-1.5 text-fg text-sm bg-surface hover:bg-surface-hover border border-line hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] rounded-control transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-changelog="feed">{{ tr.t('changelog.rss_feed') }}</a>
   </PageHeader>
 
   @if(items.length === 0)
@@ -44,7 +44,7 @@ const delta = changeText
                 <span class="px-2 py-0.5 font-medium text-xs bg-surface-raised border border-line rounded-full" data-tag="{{ tag }}">{{ tag }}</span>
               @endforeach
             </p>
-            <h2 class="mt-2 font-semibold text-fg text-xl"><a href="#{{ item.id }}" class="underline-offset-4 hover:underline">{{ item.title }}</a></h2>
+            <h2 class="mt-2 font-semibold text-fg text-xl"><a href="#{{ item.id }}" class="underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-accent hover:decoration-current">{{ item.title }}</a></h2>
           </header>
           @if(item.kind === 'note')
             <div class="mt-4"><Prose>{!! item.html !!}</Prose></div>
@@ -63,8 +63,8 @@ const delta = changeText
                   </thead>
                   <tbody>
                     @foreach(item.refresh.changed as c)
-                      <tr class="border-b border-line" data-country="{{ c.country }}">
-                        <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="/coverage/{{ c.country.toLowerCase() }}" class="underline-offset-4 hover:underline">{{ c.name }}</a></th>
+                      <tr class="border-b border-line transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:bg-surface-hover/50" data-country="{{ c.country }}">
+                        <th scope="row" class="pr-4 py-2 font-medium text-fg"><a href="/coverage/{{ c.country.toLowerCase() }}" class="underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-accent hover:decoration-current">{{ c.name }}</a></th>
                         <td class="pr-4 py-2">{{ c.level ?? tr.t('changelog.not_covered') }}@if(c.previousLevel && c.previousLevel !== c.level) <span class="text-fg-muted">{{ tr.t('changelog.was_level', { level: c.previousLevel }) }}</span>@endif</td>
                         <td class="pr-4 py-2 tabular-nums text-right">{{ count(c.change === 'removed' ? null : c.addressPoints) }}</td>
                         <td class="pr-4 py-2 tabular-nums text-right">{{ delta(c) }}</td>
@@ -74,7 +74,7 @@ const delta = changeText
                 </table>
               </div>
             @endif
-            <p class="mt-3 text-fg-muted text-sm">{{ tr.t('changelog.release_prefix') }} <span class="font-mono">{{ item.refresh?.release }}</span>@if(item.refresh?.previousRelease){{ tr.t('changelog.replacing_prefix') }} <span class="font-mono">{{ item.refresh.previousRelease }}</span>@endif. <a href="/coverage" class="underline underline-offset-4">{{ tr.t('changelog.coverage_today') }}</a>.</p>
+            <p class="mt-3 text-fg-muted text-sm">{{ tr.t('changelog.release_prefix') }} <span class="font-mono">{{ item.refresh?.release }}</span>@if(item.refresh?.previousRelease){{ tr.t('changelog.replacing_prefix') }} <span class="font-mono">{{ item.refresh.previousRelease }}</span>@endif. <a href="/coverage" class="text-link underline decoration-transparent underline-offset-4 transition-colors duration-150 ease-in-out motion-reduce:transition-none hover:text-link-hover hover:decoration-current">{{ tr.t('changelog.coverage_today') }}</a>.</p>
           @endif
         </article>
       </li>

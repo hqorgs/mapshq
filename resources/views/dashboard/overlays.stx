@@ -176,7 +176,7 @@ onMount(() => {
     </div>
     <div class="flex flex-wrap gap-3 items-center mt-3">
       <input class="flex-1 px-3 py-2 min-w-48 text-fg text-sm bg-field border border-line rounded-control" aria-label="Aliases" placeholder="Aliases, comma-separated (optional)" :value="aliases()" @input="aliases.set($event.target.value)" />
-      <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid rounded-control" :disabled="busy()" @click="addPlace()">Add overlay</button>
+      <button type="button" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" :disabled="busy()" @click="addPlace()">Add overlay</button>
     </div>
   </section>
 
@@ -185,7 +185,7 @@ onMount(() => {
     <p class="mt-1 text-fg-muted text-xs">Columns: <code>label,lat,lng,country,street,city,region,postcode,aliases</code></p>
     <textarea aria-labelledby="csv-import-heading" rows="3" class="mt-3 p-3 w-full font-mono text-fg text-xs bg-field border border-line rounded-control" placeholder="label,lat,lng,country&#10;Warehouse North,40.7128,-74.006,US" :value="csvText()" @input="csvText.set($event.target.value)"></textarea>
     <div class="mt-3">
-      <button type="button" class="px-4 py-2 font-medium text-fg text-sm bg-field border border-line rounded-control" :disabled="busy()" @click="importCsv()">Import CSV</button>
+      <button type="button" class="px-4 py-2 font-medium text-fg text-sm bg-field enabled:hover:bg-field-hover border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" :disabled="busy()" @click="importCsv()">Import CSV</button>
     </div>
   </section>
 
@@ -194,7 +194,7 @@ onMount(() => {
       <h2 class="font-medium text-base text-fg">Stored overlays</h2>
       <div class="flex gap-2">
         <input class="px-3 py-1.5 text-fg text-sm bg-field border border-line rounded-control" aria-label="Filter overlays by prefix" placeholder="Filter by prefix…" :value="query()" @input="query.set($event.target.value)" />
-        <button type="button" class="px-3 py-1.5 text-fg text-sm bg-field border border-line rounded-control" @click="load()">Search</button>
+        <button type="button" class="px-3 py-1.5 text-fg text-sm bg-field border border-line rounded-control hover:bg-field-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="load()">Search</button>
       </div>
     </div>
 
@@ -217,7 +217,7 @@ onMount(() => {
             <td class="pr-4 py-2 font-mono text-fg-muted text-xs">{{ item.lat.toFixed(5) }}, {{ item.lng.toFixed(5) }}</td>
             <td class="pr-4 py-2 text-fg-muted">{{ item.country }}</td>
             <td class="py-2 text-right">
-              <button type="button" class="text-danger text-xs hover:underline" :disabled="busy()" @click="removePlace(item.id)">Delete</button>
+              <button type="button" class="text-danger text-xs underline underline-offset-4 disabled:opacity-60 duration-150 ease-in-out transition-colors motion-reduce:transition-none disabled:pointer-events-none decoration-transparent enabled:hover:decoration-current" :disabled="busy()" @click="removePlace(item.id)">Delete</button>
             </td>
           </tr>
         </tbody>

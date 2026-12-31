@@ -798,18 +798,30 @@ function hypothesisFrom(
     const kindOf = (word: string, i: number): WordBehindNumber['kind'] => i === reading.postcode ? 'postcode' : profile.regionShortForms.get(tokens[i]!.text) === word ? 'region' : 'word'
     let street: string[] = []
     let behind: WordBehindNumber[] = []
+    const extra: ReturnType<typeof withoutNeighbourhood> = []
+    const pushWithout = (s: string[], b: WordBehindNumber[]): void => {
+      for (const item of withoutNeighbourhood(s, b)) {
+        if (!extra.some(existing => existing.text === item.text))
+          extra.push(item)
+      }
+    }
     if (reading.houseNumber && profile.numberPosition === 'last') {
       street = kept.filter(({ i }) => i < reading.houseNumber!.token).map(({ word }) => word)
       behind = kept.filter(({ i }) => i > reading.houseNumber!.token).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+      pushWithout(street, behind)
     }
     else if (profile.code === 'PH') {
-      // Philippine addresses place the barangay, subdivision, or village between the street
-      // and the city (`88 Kalye Mabini, Brgy. Poblacion, Makati` or `6766 Ayala Ave, Salcedo Village, Makati`),
-      // while business-derived streets carry only the city (#406).
-      const marker = kept.findIndex(({ word }, idx) => idx > 0 && word === 'brgy')
-      if (marker > 0) {
-        street = kept.slice(0, marker).map(({ word }) => word)
-        behind = kept.slice(marker).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+      // Philippine addresses place the barangay, subdivision, village, or intersecting cross-street
+      // between the primary street and the city (`88 Kalye Mabini, Brgy. Poblacion, Makati`,
+      // `6766 Ayala Ave, Salcedo Village, Makati`, `Rizal Ave cor. Recto Ave, Manila`),
+      // while business-derived streets carry only the primary street and city (#406).
+      const brgy = kept.findIndex(({ word }, idx) => idx > 0 && word === 'brgy')
+      const cor = kept.findIndex(({ word }, idx) => idx > 0 && word === 'cor')
+      if (brgy > 0) {
+        pushWithout(
+          kept.slice(0, brgy).map(({ word }) => word),
+          kept.slice(brgy).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) })),
+        )
       }
       else if (kept.length > 2 && kept[0]!.word !== 'brgy') {
         const streetSegment = reading.houseNumber ? tokens[reading.houseNumber.token]!.segment : tokens[kept[0]!.i]!.segment
@@ -817,16 +829,37 @@ function hypothesisFrom(
         if (split > 0) {
           const after = kept.slice(split).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
           // Only when at least two segments follow the street (`<street>, <subdivision/village>, <city>`).
-          if (after.length >= 2 && after.some(w => w.segment !== after[0]!.segment)) {
-            street = kept.slice(0, split).map(({ word }) => word)
-            behind = after
+          if (after.length >= 2 && after.some(w => w.segment !== after[0]!.segment))
+            pushWithout(kept.slice(0, split).map(({ word }) => word), after)
+        }
+      }
+      if (cor > 0 && kept[0]!.word !== 'brgy') {
+        const corStreet = kept.slice(0, cor).map(({ word }) => word)
+        const corBehind = kept.slice(cor).map(({ word, i }) => ({ word, segment: tokens[i]!.segment, kind: kindOf(word, i) }))
+        pushWithout(corStreet, corBehind)
+        // When both a cross-street and an intermediate barangay/district precede the city
+        // (`EDSA cor Julia Vargas Ave, Ortigas Center, Mandaluyong`), also try `<primary street> <city>`.
+        const lastSegment = corBehind.at(-1)?.segment
+        if (lastSegment !== undefined && lastSegment > corBehind[0]!.segment) {
+          const tail = corBehind.filter(w => w.segment === lastSegment)
+          if (tail.length && tail.length < corBehind.length) {
+            const place = tail.flatMap(({ word }) => word.split(' '))
+            const text = [...corStreet, ...place].join(' ')
+            if (!extra.some(existing => existing.text === text))
+              extra.push({ text, left: corBehind.length - tail.length, street: corStreet, place })
+            const noPostcode = tail.filter(({ kind }) => kind !== 'postcode')
+            if (noPostcode.length && noPostcode.length < tail.length) {
+              const barePlace = noPostcode.flatMap(({ word }) => word.split(' '))
+              const bareText = [...corStreet, ...barePlace].join(' ')
+              if (!extra.some(existing => existing.text === bareText))
+                extra.push({ text: bareText, left: corBehind.length - noPostcode.length, street: corStreet, place: barePlace })
+            }
           }
         }
       }
     }
-    const without = withoutNeighbourhood(street, behind)
-    if (without.length)
-      hypothesis.withoutNeighbourhood = without
+    if (extra.length)
+      hypothesis.withoutNeighbourhood = extra
   }
   return hypothesis
 }

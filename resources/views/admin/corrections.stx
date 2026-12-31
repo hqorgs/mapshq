@@ -107,10 +107,10 @@ onMount(() => {
       <p class="mt-1 text-fg-muted text-sm">Review reports from <code>POST /v1/feedback</code>. Accepted rows export as <code>mapshq-corrections</code> in the next build.</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('pending')">Pending</button>
-      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('accepted')">Accepted</button>
-      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('rejected')">Rejected</button>
-      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control" @click="setFilter('needs_info')">Needs info</button>
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="setFilter('pending')">Pending</button>
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="setFilter('accepted')">Accepted</button>
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="setFilter('rejected')">Rejected</button>
+      <button type="button" class="px-3 py-1.5 text-fg text-xs bg-surface border border-line rounded-control hover:bg-surface-hover hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="setFilter('needs_info')">Needs info</button>
     </div>
   </header>
 
@@ -135,9 +135,9 @@ onMount(() => {
           <span :if="item.flagged_abuse" class="px-2 py-0.5 text-danger text-xs bg-danger-soft border border-danger rounded-control">Flagged abuse</span>
         </div>
         <div class="flex gap-2">
-          <button type="button" class="px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid rounded-control" :disabled="busy()" @click="decide(item.id, 'accepted')">Accept</button>
-          <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'needs_info')">Need info</button>
-          <button type="button" class="px-3 py-1.5 text-danger text-xs bg-field border border-line rounded-control" :disabled="busy()" @click="decide(item.id, 'rejected')">Reject</button>
+          <button type="button" class="px-3 py-1.5 font-medium text-accent-ink text-xs bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" :disabled="busy()" @click="decide(item.id, 'accepted')">Accept</button>
+          <button type="button" class="px-3 py-1.5 text-fg text-xs bg-field enabled:hover:bg-field-hover border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" :disabled="busy()" @click="decide(item.id, 'needs_info')">Need info</button>
+          <button type="button" class="px-3 py-1.5 text-danger text-xs bg-field enabled:hover:bg-danger-soft border border-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" :disabled="busy()" @click="decide(item.id, 'rejected')">Reject</button>
         </div>
       </div>
 

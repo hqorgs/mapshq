@@ -326,7 +326,7 @@ load()
     <div :if="notice()" role="status" class="px-4 py-3 text-fg text-sm bg-surface border border-line rounded-panel">{{ notice() }}</div>
     <div :if="refusal().message" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">
       <p>{{ refusal().message }}</p>
-      <a :if="refusal().enrolUrl" :href="`${refusal().enrolUrl}?required=1&return=/dashboard/settings`" class="inline-block mt-2 text-link underline underline-offset-4 hover:text-link-hover">Set up two-factor authentication</a>
+      <a :if="refusal().enrolUrl" :href="`${refusal().enrolUrl}?required=1&return=/dashboard/settings`" class="inline-block mt-2 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Set up two-factor authentication</a>
     </div>
 
     <p class="text-fg-muted text-sm" data-settings="role">You are {{ roleSentence() }} of {{ context().team.name }}.<span :if="!canManage()"> Its owners and admins change these settings.</span></p>
@@ -340,7 +340,7 @@ load()
           <input id="team-name" type="text" required maxlength="100" :model="nameValue" class="px-3.5 py-2 w-72 text-fg text-sm bg-surface border border-line-strong rounded-control" :aria-invalid="nameError() ? 'true' : 'false'">
           <p :if="nameError()" role="alert" class="mt-1 text-danger text-xs">{{ nameError() }}</p>
         </div>
-        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === context().team.name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Save</button>
+        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === context().team.name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Save</button>
       </form>
       <p :if="!canManage()" class="mt-4 font-medium text-fg text-sm">{{ context().team.name }}</p>
     </section>
@@ -348,7 +348,7 @@ load()
     <section class="p-6 bg-panel border border-line rounded-panel" data-settings="default-project" aria-labelledby="default-project-title">
       <h2 id="default-project-title" class="font-semibold text-base text-fg">Default project</h2>
       <p class="mt-1 text-fg-muted text-sm">The project the dashboard, API keys and usage open on for everyone on the team.</p>
-      <div :if="settings().projects.length === 0" class="mt-4 text-fg-muted text-sm">The team has no projects yet. <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover">Create one on the API keys page</a>.</div>
+      <div :if="settings().projects.length === 0" class="mt-4 text-fg-muted text-sm">The team has no projects yet. <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Create one on the API keys page</a>.</div>
       <div :if="settings().projects.length > 0 && canManage()" class="mt-4">
         <label for="default-project" class="sr-only">Default project</label>
         <select id="default-project" :disabled="busy() !== ''" @change="pickDefaultProject($event)" class="px-3.5 py-2 min-w-72 text-fg text-sm bg-surface border border-line-strong rounded-control">
@@ -364,7 +364,7 @@ load()
         <div>
           <h2 id="usage-warnings-title" class="font-semibold text-base text-fg">Early usage warnings</h2>
           <p class="mt-1 text-fg-muted text-sm">Email the team's owners and billing members when a meter passes its warning threshold of the monthly allowance (80% by default). The email when an allowance is used up is sent either way.</p>
-          <p class="mt-2 text-fg-muted text-xs">Each person can also stop these for themselves in <a href="/dashboard/settings/notifications" class="text-link underline underline-offset-4 hover:text-link-hover">notification settings</a>.</p>
+          <p class="mt-2 text-fg-muted text-xs">Each person can also stop these for themselves in <a href="/dashboard/settings/notifications" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">notification settings</a>.</p>
         </div>
         <Switch :checked="settings().usage_warnings" :disabled="!canManage() || busy() !== ''" label="Send early warnings" @change="setUsageWarnings($event)" />
       </div>
@@ -375,34 +375,34 @@ load()
       <p class="mt-1 text-fg text-sm">
         <span :if="settings().require_two_factor">The team <strong>requires</strong> every member to sign in with a second factor.</span>
         <span :if="!settings().require_two_factor">The team does not require a second factor.</span>
-        <a href="/dashboard/settings/security" class="text-link underline underline-offset-4 hover:text-link-hover">{{ canManage() ? 'Change this on the security page' : 'See the security page' }}</a>.
+        <a href="/dashboard/settings/security" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ canManage() ? 'Change this on the security page' : 'See the security page' }}</a>.
       </p>
     </section>
 
     <section :if="canExport()" class="p-6 bg-panel border border-line rounded-panel" data-settings="export" aria-labelledby="export-title">
       <h2 id="export-title" class="font-semibold text-base text-fg">Export the team's data</h2>
       <p class="mt-1 text-fg-muted text-sm">One JSON file with everything MapsHQ holds for the team: members, projects and key details (never the keys themselves), usage, billing records, webhooks, the audit log, and your overlays, datasets, styles and tilesets. The export is recorded in the audit log.</p>
-      <a href="/api/team/export" download class="inline-block mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" data-settings="export-download">Download JSON</a>
+      <a href="/api/team/export" download class="inline-block mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-settings="export-download">Download JSON</a>
     </section>
 
     <section :if="isOwner()" class="p-6 bg-panel border border-line rounded-panel" data-settings="transfer" aria-labelledby="transfer-title">
       <h2 id="transfer-title" class="font-semibold text-base text-fg">Transfer ownership</h2>
       <p class="mt-1 text-fg-muted text-sm">Make another member the owner. You stay on the team as an admin; only the owner can delete the team or hand it on again.</p>
-      <button type="button" :disabled="!peopleLoaded() || candidates().length === 0" @click="openTransfer" class="mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Transfer ownership</button>
-      <p :if="peopleLoaded() && candidates().length === 0" class="mt-2 text-fg-muted text-xs">There is nobody else on the team yet. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover">Invite someone</a> first.</p>
+      <button type="button" :disabled="!peopleLoaded() || candidates().length === 0" @click="openTransfer" class="mt-4 px-4 py-2 text-fg text-sm enabled:hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Transfer ownership</button>
+      <p :if="peopleLoaded() && candidates().length === 0" class="mt-2 text-fg-muted text-xs">There is nobody else on the team yet. <a href="/dashboard/members" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Invite someone</a> first.</p>
     </section>
 
     <section class="p-6 bg-panel border border-line rounded-panel" data-settings="leave" aria-labelledby="leave-title">
       <h2 id="leave-title" class="font-semibold text-base text-fg">Leave {{ context().team.name }}</h2>
       <p class="mt-1 text-fg-muted text-sm">You lose access to the team's projects, keys, usage and billing at once. To come back, an owner or admin has to invite you again.</p>
-      <button type="button" :disabled="lastOwner()" @click="openLeave" class="mt-4 px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Leave team</button>
+      <button type="button" :disabled="lastOwner()" @click="openLeave" class="mt-4 px-4 py-2 text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Leave team</button>
       <p :if="lastOwner()" class="mt-2 text-fg-muted text-xs" data-settings="last-owner">You are the team's only owner. Transfer ownership to another member before you leave, or delete the team.</p>
     </section>
 
     <section :if="isOwner()" class="p-6 bg-panel border border-danger-line rounded-panel" data-settings="delete" aria-labelledby="delete-title">
       <h2 id="delete-title" class="font-semibold text-base text-danger">Delete team</h2>
       <p class="mt-1 text-fg-muted text-sm">Revokes every API key of every project and ends access for everyone on the team. This cannot be undone.</p>
-      <button type="button" @click="openDelete" class="mt-4 px-4 py-2 font-medium text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control">Delete team</button>
+      <button type="button" @click="openDelete" class="mt-4 px-4 py-2 font-medium text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control hover:border-danger hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger">Delete team</button>
     </section>
   </div>
 </div>
@@ -426,8 +426,8 @@ load()
         <input id="transfer-password" type="password" required autocomplete="current-password" :model="transferPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
       </div>
       <div class="flex gap-3 justify-end">
-        <button type="button" @click="transferOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Cancel</button>
-        <button type="submit" :disabled="busy() !== '' || !chosenCandidate() || transferPassword() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Transfer ownership</button>
+        <button type="button" @click="transferOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Cancel</button>
+        <button type="submit" :disabled="busy() !== '' || !chosenCandidate() || transferPassword() === ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Transfer ownership</button>
       </div>
     </form>
   </DialogPanel>
@@ -440,8 +440,8 @@ load()
     <DialogDescription>You lose access to its projects, API keys, usage and billing at once. The team and its keys carry on without you. To come back, an owner or admin has to invite you again.</DialogDescription>
     <div :if="leaveError()" role="alert" class="mt-4 px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">{{ leaveError() }}</div>
     <div class="flex gap-3 justify-end mt-6">
-      <button type="button" @click="leaveOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Stay</button>
-      <button type="button" :disabled="busy() !== ''" @click="leave" class="px-4 py-2 text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60">Leave team</button>
+      <button type="button" @click="leaveOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Stay</button>
+      <button type="button" :disabled="busy() !== ''" @click="leave" class="px-4 py-2 text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Leave team</button>
     </div>
   </DialogPanel>
 </Dialog>
@@ -457,12 +457,12 @@ load()
       <li>removes the team's webhook endpoints with their delivery logs, and cancels its batch jobs with their files;</li>
       <li>removes every member and pending invitation, so everyone, you included, loses access.</li>
     </ul>
-    <p class="mt-3 text-fg-muted text-sm">Invoices are kept for as long as tax law requires, and the audit log keeps a record of the deletion for {{ auditLogDays }} days. <a href="/api/team/export" download class="text-link underline underline-offset-4 hover:text-link-hover">Export the team's data</a> first if you need it.</p>
-    <p class="mt-3 text-fg-muted text-sm">A team on a paid plan cannot be deleted while the plan is running: <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">cancel it on the billing page</a> first, and delete the team once the plan has ended.</p>
+    <p class="mt-3 text-fg-muted text-sm">Invoices are kept for as long as tax law requires, and the audit log keeps a record of the deletion for {{ auditLogDays }} days. <a href="/api/team/export" download class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Export the team's data</a> first if you need it.</p>
+    <p class="mt-3 text-fg-muted text-sm">A team on a paid plan cannot be deleted while the plan is running: <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">cancel it on the billing page</a> first, and delete the team once the plan has ended.</p>
     <form @submit="destroy" class="flex flex-col gap-4 mt-5">
       <div :if="deleteError()" role="alert" class="px-3 py-2 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-control">
         <p>{{ deleteError() }}</p>
-        <a :if="deleteNeedsBilling()" href="/dashboard/billing" class="inline-block mt-1 text-link underline underline-offset-4 hover:text-link-hover">Go to billing</a>
+        <a :if="deleteNeedsBilling()" href="/dashboard/billing" class="inline-block mt-1 text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Go to billing</a>
       </div>
       <div>
         <label for="delete-name" class="block mb-1.5 font-medium text-fg-muted text-xs">Type <strong class="text-fg">{{ context().team.name }}</strong> to confirm</label>
@@ -473,8 +473,8 @@ load()
         <input id="delete-password" type="password" required autocomplete="current-password" :model="deletePassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
       </div>
       <div class="flex gap-3 justify-end">
-        <button type="button" @click="deleteOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control">Keep the team</button>
-        <button type="submit" :disabled="!deleteReady() || busy() !== ''" class="px-4 py-2 font-medium text-danger text-sm hover:bg-danger-soft border border-danger-line rounded-control disabled:opacity-60" data-settings="delete-confirm">Delete team</button>
+        <button type="button" @click="deleteOpen.set(false)" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Keep the team</button>
+        <button type="submit" :disabled="!deleteReady() || busy() !== ''" class="px-4 py-2 font-medium text-danger text-sm enabled:hover:bg-danger-soft border border-danger-line rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger enabled:hover:border-danger disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px" data-settings="delete-confirm">Delete team</button>
       </div>
     </form>
   </DialogPanel>

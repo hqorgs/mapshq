@@ -474,7 +474,7 @@ function resultParts(r: PlaygroundResult): string {
 }
 
 function resultClass(index: number): string {
-  return index === selected() ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-hover'
+  return index === selected() ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-hover hover:border-line-hover'
 }
 
 // What the map draws (resources/components/PlaygroundMap.stx): built once the ready view shows.
@@ -499,8 +499,8 @@ load().then(() => {
 
 <div :if="view() === 'forbidden'" role="alert" class="px-4 py-3 text-sm text-warning-soft-ink bg-warning-soft border border-line rounded-panel" data-playground="forbidden">
   {{ forbidden().message }}
-  <a :if="forbidden().enrolUrl" :href="forbidden().enrolUrl" class="text-link underline underline-offset-4">Set up a second factor</a>
-  <a :if="forbidden().acceptUrl" :href="forbidden().acceptUrl" class="text-link underline underline-offset-4">Review the terms</a>
+  <a :if="forbidden().enrolUrl" :href="forbidden().enrolUrl" class="text-link underline underline-offset-4 decoration-transparent hover:text-link-hover hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Set up a second factor</a>
+  <a :if="forbidden().acceptUrl" :href="forbidden().acceptUrl" class="text-link underline underline-offset-4 decoration-transparent hover:text-link-hover hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Review the terms</a>
 </div>
 
 <div :if="view() === 'error'" role="alert" class="px-4 py-3 text-danger-soft-ink text-sm bg-danger-soft border border-danger-line rounded-panel">{{ pageError() }}</div>
@@ -519,8 +519,8 @@ load().then(() => {
         <option :for="k in keys()" :key="k.id" :value="k.id">{{ keyLabel(k) }}</option>
       </select>
     </div>
-    <p :if="!keysLoading() && projects().length === 0" class="text-fg-muted text-sm">You have no projects yet. <a href="/dashboard/keys" class="text-link underline underline-offset-4">Create one and a key</a>.</p>
-    <p :if="!keysLoading() && projects().length > 0 && keys().length === 0" class="text-fg-muted text-sm">This project has no active keys. <a href="/dashboard/keys" class="text-link underline underline-offset-4">Create a key</a>.</p>
+    <p :if="!keysLoading() && projects().length === 0" class="text-fg-muted text-sm">You have no projects yet. <a href="/dashboard/keys" class="text-link underline underline-offset-4 decoration-transparent hover:text-link-hover hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Create one and a key</a>.</p>
+    <p :if="!keysLoading() && projects().length > 0 && keys().length === 0" class="text-fg-muted text-sm">This project has no active keys. <a href="/dashboard/keys" class="text-link underline underline-offset-4 decoration-transparent hover:text-link-hover hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Create a key</a>.</p>
     <p class="basis-full text-fg-muted text-xs">Requests run on the server as the key you choose and count toward your usage, marked as playground requests. The key itself never reaches this page.</p>
   </div>
 
@@ -589,7 +589,7 @@ load().then(() => {
         <label for="playground-proximity" class="block mb-1.5 font-medium text-fg-muted text-xs">Proximity (lat,lng)</label>
         <div class="flex gap-2">
           <input id="playground-proximity" type="text" x-model.trim="proximityText" placeholder="38.8977,-77.0365" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
-          <button type="button" @click="startClick('proximity')" :aria-pressed="clickSets() === 'proximity'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Set on map</button>
+          <button type="button" @click="startClick('proximity')" :aria-pressed="clickSets() === 'proximity'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Set on map</button>
         </div>
       </div>
 
@@ -597,7 +597,7 @@ load().then(() => {
         <label for="playground-bbox" class="block mb-1.5 font-medium text-fg-muted text-xs">Bounding box (west,south,east,north)</label>
         <div class="flex gap-2">
           <input id="playground-bbox" type="text" x-model.trim="bboxText" placeholder="-77.12,38.80,-76.91,38.99" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-sm bg-surface border border-line-strong rounded-control">
-          <button type="button" @click="startClick('bbox')" :aria-pressed="clickSets() === 'bbox'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">Draw on map</button>
+          <button type="button" @click="startClick('bbox')" :aria-pressed="clickSets() === 'bbox'" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Draw on map</button>
         </div>
       </div>
 
@@ -629,15 +629,15 @@ load().then(() => {
         <label for="playground-session" class="block mb-1.5 font-medium text-fg-muted text-xs">Session token (optional)</label>
         <div class="flex gap-2">
           <input id="playground-session" type="text" maxlength="64" x-model.trim="sessionToken" placeholder="Billed per request without one" class="flex-1 px-3 py-2 min-w-0 font-mono text-fg text-xs bg-surface border border-line-strong rounded-control">
-          <button type="button" @click="newSessionToken()" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control">New</button>
+          <button type="button" @click="newSessionToken()" class="px-3 py-2 text-fg text-xs hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">New</button>
         </div>
       </div>
 
       <div :if="invalidFields().length > 0" role="alert" class="px-3 py-2 text-warning-soft-ink text-xs bg-warning-soft border border-line rounded-control">Left out until fixed: {{ invalidFields().join('; ') }}</div>
 
       <div class="flex flex-wrap gap-3 items-center">
-        <button type="submit" :disabled="busy() || !keyId()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">{{ mode() === 'suggest' ? 'Run again' : 'Send' }}</button>
-        <button type="button" @click="copyShare()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" data-playground="share">{{ shareCopied() ? 'Link copied' : 'Copy share link' }}</button>
+        <button type="submit" :disabled="busy() || !keyId()" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">{{ mode() === 'suggest' ? 'Run again' : 'Send' }}</button>
+        <button type="button" @click="copyShare()" class="px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-playground="share">{{ shareCopied() ? 'Link copied' : 'Copy share link' }}</button>
       </div>
       <p class="text-fg-muted text-xs">The share link carries these parameters, never your key or session.</p>
     </form>
@@ -654,7 +654,7 @@ load().then(() => {
         <p :if="ranked() && entries().length > 0" class="mb-2 text-xs" :class="rankingCheck().consistent ? 'text-success' : 'text-danger'">{{ rankingCheck().consistent ? 'The score parts give every relevance and this order.' : rankingCheck().problems.join('; ') }}</p>
         <ol class="flex flex-col gap-2">
           <li :for="(r, index) in results()" :key="r.id ?? index">
-            <button type="button" @click="choose(index)" class="px-3 py-2 w-full text-left border rounded-control" :class="resultClass(index)">
+            <button type="button" @click="choose(index)" class="px-3 py-2 w-full text-left border rounded-control active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="resultClass(index)">
               <span class="block font-medium text-fg text-sm">{{ r.text }}</span>
               <span class="block text-fg-muted text-xs">{{ resultMeta(r) }}</span>
               <span :if="resultParts(r)" class="block font-mono text-fg-muted text-xs">{{ resultParts(r) }}</span>

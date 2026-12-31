@@ -212,7 +212,7 @@ load()
           <p :if="nameError()" role="alert" class="mt-1 text-danger text-xs">{{ nameError() }}</p>
           <p :if="nameNotice()" role="status" class="mt-1 text-fg-muted text-xs">{{ nameNotice() }}</p>
         </div>
-        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === profile().name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Save</button>
+        <button type="submit" :disabled="busy() !== '' || nameValue().trim() === profile().name" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Save</button>
       </form>
     </section>
 
@@ -235,7 +235,7 @@ load()
           <p class="mt-1 text-fg-muted text-xs">Asked again because whoever controls your address can reset your password.</p>
         </div>
         <div>
-          <button type="submit" :disabled="busy() !== ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Send confirmation link</button>
+          <button type="submit" :disabled="busy() !== ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Send confirmation link</button>
         </div>
       </form>
     </section>
@@ -260,15 +260,15 @@ load()
           <input id="confirm-password" type="password" required autocomplete="new-password" :model="confirmPassword" class="px-3.5 py-2 w-full text-fg text-sm bg-surface border border-line-strong rounded-control">
         </div>
         <div>
-          <button type="submit" :disabled="busy() !== ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid hover:bg-accent-solid-hover rounded-control disabled:opacity-60">Change password</button>
+          <button type="submit" :disabled="busy() !== ''" class="px-4 py-2 font-medium text-accent-ink text-sm bg-accent-solid enabled:hover:bg-accent-solid-hover rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 enabled:hover:shadow-md enabled:hover:brightness-105 duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Change password</button>
         </div>
       </form>
     </section>
 
     <section class="p-6 bg-panel border border-line rounded-panel" data-profile="data-export" aria-labelledby="profile-data-title">
       <h2 id="profile-data-title" class="font-semibold text-base text-fg">Your personal data</h2>
-      <p class="mt-1 text-fg-muted text-sm">A JSON file with the personal data we hold about you as a person: your profile, sign-in methods and preferences. Your team's projects, keys and usage are in the team export on <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover">team settings</a>.</p>
-      <a href="/me/data-export" download class="inline-block mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control" data-profile="data-export-download">Download JSON</a>
+      <p class="mt-1 text-fg-muted text-sm">A JSON file with the personal data we hold about you as a person: your profile, sign-in methods and preferences. Your team's projects, keys and usage are in the team export on <a href="/dashboard/settings" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">team settings</a>.</p>
+      <a href="/me/data-export" download class="inline-block mt-4 px-4 py-2 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control hover:border-line-hover hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-[0.985] transition-ui duration-150 ease-in-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-profile="data-export-download">Download JSON</a>
     </section>
   </div>
 </div>

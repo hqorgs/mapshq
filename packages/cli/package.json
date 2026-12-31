@@ -18,7 +18,7 @@
     "dist"
   ],
   "scripts": {
-    "build:bin": "bun build --compile ./src/bin.ts --outfile ./dist/mapshq"
+    "build:bin": "bun --config=/dev/null build --compile --no-compile-autoload-bunfig --no-compile-autoload-dotenv ./src/bin.ts --outfile ./dist/mapshq"
   },
   "engines": {
     "node": ">=18"

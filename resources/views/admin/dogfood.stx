@@ -36,7 +36,7 @@ const accounts = await listDogfoodAccounts()
           @foreach(accounts as account)
             <tr>
               <td class="px-4 py-3 font-medium text-fg">
-                <a href="/admin/customers/{{ account.teamId }}" class="underline underline-offset-4 hover:text-link-hover">{{ account.teamName }}</a>
+                <a href="/admin/customers/{{ account.teamId }}" class="underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ account.teamName }}</a>
               </td>
               <td class="px-4 py-3 text-fg-muted">{{ account.projects.map(p => p.name).join(', ') || 'None' }}</td>
               <td class="px-4 py-3 tabular-nums text-fg text-right">{{ account.requests30d.toLocaleString('en-US') }}</td>

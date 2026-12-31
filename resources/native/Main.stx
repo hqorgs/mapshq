@@ -1,7 +1,18 @@
 <script client>
-import type { LaunchSplashFrame, LaunchSplashPhase } from '@stacksjs/stx/native/desktop'
-import { computeLaunchSplashVisuals, playLaunchSplash, takeLaunchSplash } from '@stacksjs/stx/native/desktop'
-import { createStudioApi, createStudioSession, getStudioCraft, openStudioSettings, SIGNED_OUT_MESSAGE, signOutStudio } from '../functions/native/session'
+import { useLaunchSplash } from '@stacksjs/stx/native/desktop'
+import {
+  createStudioApi,
+  createStudioSession,
+  getStudioCraft,
+  loadQuickGeocodePrefs,
+  openStudioSettings,
+  preloadStudioSettingsWindow,
+  preloadStudioUsage,
+  SIGNED_OUT_MESSAGE,
+  signOutStudio,
+  storedStudioSession,
+  studioBaseUrl,
+} from '../functions/native/session'
 import { setNativeAppearance, studioAppearance } from './desktop/appearance'
 
 const look = studioAppearance()
@@ -51,91 +62,90 @@ async function handleSignOut(): Promise<void> {
   showSignIn()
 }
 
-const _initialLaunchSplash = takeLaunchSplash()
-const _splashPhase = state<LaunchSplashPhase>(_initialLaunchSplash ? 'full' : 'done')
-const _splashCollapse = state(_initialLaunchSplash ? 0 : 1)
-const _splashOpacity = state(_initialLaunchSplash ? 1 : 0)
-const _splashExit = state(_initialLaunchSplash ? 0 : 1)
-const _splashGlyphs = [
-  { char: "M", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 0, cx: 17.05 },
-  { char: "a", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 34.1, cx: 44.61 },
-  { char: "p", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 55.1, cx: 66.68 },
-  { char: "s", base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 78.2, cx: 88.21 },
-  { char: "H", base: [52, 211, 153] as const, muted: [25, 97, 73] as const, x: 98.2, cx: 112.46 },
-  { char: "Q", base: [52, 211, 153] as const, muted: [25, 97, 73] as const, x: 126.7, cx: 141.72 },
+const SPLASH_GLYPHS = [
+  { char: 'M', base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 0, cx: 17.05 },
+  { char: 'a', base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 34.1, cx: 44.61 },
+  { char: 'p', base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 55.1, cx: 66.68 },
+  { char: 's', base: [251, 251, 252] as const, muted: [91, 110, 106] as const, x: 78.2, cx: 88.21 },
+  { char: 'H', base: [52, 211, 153] as const, muted: [25, 97, 73] as const, x: 98.2, cx: 112.46 },
+  { char: 'Q', base: [52, 211, 153] as const, muted: [25, 97, 73] as const, x: 126.7, cx: 141.72 },
 ] as const
-const splash = derived(() => computeLaunchSplashVisuals({
-  phase: _splashPhase(),
-  collapse: _splashCollapse(),
-  opacity: _splashOpacity(),
-  exit: _splashExit(),
+
+const launch = useLaunchSplash(() => ({
   scheme: scheme(),
   backgroundHex: theme().backgroundHex || '#121214',
   cursorHex: theme().cursorHex,
   darkStartRgb: [12, 40, 34],
   lightStartRgb: [12, 40, 34],
-  glyphs: _splashGlyphs,
+  glyphs: SPLASH_GLYPHS,
   stageWidth: 249,
 }))
+const splash = derived(() => launch.visuals())
 const dashboardShellStyle = derived(() => splash().dashboardStyle(theme().canvas))
+const splashReady = Promise.withResolvers<void>()
 
-onMount(() => {
-  if (_splashPhase() === 'done')
-    return
-  return playLaunchSplash((frame: LaunchSplashFrame) => {
-    batch(() => {
-      _splashPhase.set(frame.phase)
-      _splashCollapse.set(frame.collapse)
-      _splashOpacity.set(frame.opacity)
-      _splashExit.set(frame.exit)
-    })
-  })
-})
+onMount(() => launch.play({ ready: splashReady.promise }))
 
 onMount(async () => {
   onDestroy(look.follow())
   void setNativeAppearance(look.appearanceMode())
 
   const craft = getStudioCraft()
-  const existing = await session.get()
-  if (!existing?.token) {
-    checking.set(false)
-    showSignIn()
-    return
-  }
-
-  accountEmail.set(existing.email || '')
-  checking.set(false)
-
-  await craft?.desktop?.setMenus([
-    // About, Settings and Quit are in the app menu, which Craft draws itself.
-    {
-      label: 'Account',
-      items: [{ id: 'sign-out', label: 'Sign Out', shortcut: 'cmd+shift+l' }],
-    },
-    {
-      label: 'Navigate',
-      items: sections.map(section => ({ id: `nav-${section.id}`, label: section.label, shortcut: `cmd+${section.key}` })),
-    },
-  ])
-
-  const stopCommand = craft?.desktop?.onCommand((id: string) => {
-    if (id === 'sign-out')
-      void handleSignOut()
-    else if (id.startsWith('nav-'))
-      openSection(id.slice('nav-'.length))
-  })
-
-  // Signed out from the Settings window: this one has nothing left to show either.
-  const stopSignedOut = craft?.desktop?.onMessage((message) => {
-    if ((message as { type?: string } | null)?.type === SIGNED_OUT_MESSAGE)
+  try {
+    const existing = await storedStudioSession(session)
+    if (!existing?.token) {
+      checking.set(false)
       showSignIn()
-  })
+      return
+    }
 
-  onDestroy(() => {
-    stopCommand?.()
-    stopSignedOut?.()
-  })
+    // Start preloading Overview usage, Quick Geocode prefs, and Settings window
+    // during the launch splash before UsagePanel mounts so Overview paints
+    // without a duplicate request or loading flash.
+    const usagePreload = preloadStudioUsage(existing.token, api, studioBaseUrl())
+    accountEmail.set(existing.email || '')
+    checking.set(false)
+
+    const menusTask = craft?.desktop?.setMenus([
+      // About, Settings and Quit are in the app menu, which Craft draws itself.
+      {
+        label: 'Account',
+        items: [{ id: 'sign-out', label: 'Sign Out', shortcut: 'cmd+shift+l' }],
+      },
+      {
+        label: 'Navigate',
+        items: sections.map(section => ({ id: `nav-${section.id}`, label: section.label, shortcut: `cmd+${section.key}` })),
+      },
+    ])
+
+    const stopCommand = craft?.desktop?.onCommand((id: string) => {
+      if (id === 'sign-out')
+        void handleSignOut()
+      else if (id.startsWith('nav-'))
+        openSection(id.slice('nav-'.length))
+    })
+
+    // Signed out from the Settings window: this one has nothing left to show either.
+    const stopSignedOut = craft?.desktop?.onMessage((message) => {
+      if ((message as { type?: string } | null)?.type === SIGNED_OUT_MESSAGE)
+        showSignIn()
+    })
+
+    onDestroy(() => {
+      stopCommand?.()
+      stopSignedOut?.()
+    })
+
+    await Promise.allSettled([
+      menusTask,
+      usagePreload,
+      loadQuickGeocodePrefs(craft),
+      preloadStudioSettingsWindow(craft),
+    ])
+  }
+  finally {
+    splashReady.resolve()
+  }
 })
 </script>
 

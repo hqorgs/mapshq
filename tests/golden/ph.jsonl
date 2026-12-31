@@ -15,6 +15,94 @@
 {"q":"emerald ave pasig","class":"clean","country":"PH","countries":["PH"],"expectText":"Emerald Avenue"}
 {"q":"sampaguita st paranaque","class":"clean","country":"PH","countries":["PH"],"expectText":"Sampaguita Street"}
 {"q":"osmena blvd cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Osmeña Boulevard"}
-{"q":"jp laurel ave davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"JP Laurel Avenue","orText":["J.P. Laurel Avenue"]}
-{"q":"brgy poblacion cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Barangay Poblacion","orText":["Brgy. Poblacion, Cebu City"]}
-{"q":"brgy poblacion davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Barangay Poblacion","orText":["Brgy. Poblacion, Davao City"]}
+{"q":"jp laurel ave davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"JP Laurel Avenue","orText":["J.P. Laurel Avenue","J. P. Laurel Avenue"]}
+{"q":"pedro gil st manila","class":"clean","country":"PH","countries":["PH"],"expectText":"Pedro Gil Street, Manila"}
+{"q":"taft ave manila","class":"clean","country":"PH","countries":["PH"],"expectText":"Taft Avenue, Manila"}
+{"q":"tomas mapua st manila","class":"clean","country":"PH","countries":["PH"],"expectText":"Tomas Mapua Street, Manila"}
+{"q":"san andres st manila","class":"clean","country":"PH","countries":["PH"],"expectText":"San Andres Street, Manila"}
+{"q":"leon guinto st manila","class":"clean","country":"PH","countries":["PH"],"expectText":"Leon Guinto Street, Manila"}
+{"q":"espana blvd manila","class":"clean","country":"PH","countries":["PH"],"expectText":"España Boulevard, Manila"}
+{"q":"recto ave manila","class":"clean","country":"PH","countries":["PH"],"expectText":"Recto Avenue, Manila"}
+{"q":"abad santos ave manila","class":"clean","country":"PH","countries":["PH"],"expectText":"Abad Santos Avenue, Manila"}
+{"q":"quezon ave quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"Quezon Avenue, Quezon City"}
+{"q":"aurora blvd quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"Aurora Boulevard, Quezon City"}
+{"q":"banawe st quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"Banawe Street, Quezon City"}
+{"q":"del monte ave quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"Del Monte Avenue, Quezon City"}
+{"q":"kamias rd quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"Kamias Road, Quezon City"}
+{"q":"west ave quezon city","class":"clean","country":"PH","countries":["PH"],"expectText":"West Avenue, Quezon City"}
+{"q":"chino roces ave makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Chino Roces Avenue, Makati"}
+{"q":"kalayaan ave makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Kalayaan Avenue, Makati"}
+{"q":"antonio arnaiz ave makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Antonio Arnaiz Avenue, Makati"}
+{"q":"dian st makati","class":"clean","country":"PH","countries":["PH"],"expectText":"Dian Street, Makati"}
+{"q":"shaw blvd pasig","class":"clean","country":"PH","countries":["PH"],"expectText":"Shaw Boulevard, Pasig"}
+{"q":"pasig blvd pasig","class":"clean","country":"PH","countries":["PH"],"expectText":"Pasig Boulevard, Pasig"}
+{"q":"ortigas ave pasig","class":"clean","country":"PH","countries":["PH"],"expectText":"Ortigas Avenue, Pasig"}
+{"q":"shaw blvd mandaluyong","class":"clean","country":"PH","countries":["PH"],"expectText":"Shaw Boulevard, Mandaluyong"}
+{"q":"boni ave mandaluyong","class":"clean","country":"PH","countries":["PH"],"expectText":"Boni Avenue, Mandaluyong"}
+{"q":"barangka dr mandaluyong","class":"clean","country":"PH","countries":["PH"],"expectText":"Barangka Drive, Mandaluyong"}
+{"q":"maysilo cir mandaluyong","class":"clean","country":"PH","countries":["PH"],"expectText":"Maysilo Circle, Mandaluyong"}
+{"q":"kalayaan ave taguig","class":"clean","country":"PH","countries":["PH"],"expectText":"Kalayaan Avenue, Taguig"}
+{"q":"gen luna st taguig","class":"clean","country":"PH","countries":["PH"],"expectText":"Gen. Luna Street, Taguig","orText":["General Luna Street, Taguig"]}
+{"q":"5th ave taguig","class":"clean","country":"PH","countries":["PH"],"expectText":"5th Avenue, Taguig"}
+{"q":"taft ave pasay","class":"clean","country":"PH","countries":["PH"],"expectText":"Taft Avenue, Pasay"}
+{"q":"roxas blvd pasay","class":"clean","country":"PH","countries":["PH"],"expectText":"Roxas Boulevard, Pasay"}
+{"q":"park ave pasay","class":"clean","country":"PH","countries":["PH"],"expectText":"Park Avenue, Pasay"}
+{"q":"rizal ave ext caloocan","class":"clean","country":"PH","countries":["PH"],"expectText":"Rizal Avenue Extension, Caloocan"}
+{"q":"10th ave caloocan","class":"clean","country":"PH","countries":["PH"],"expectText":"10th Avenue, Caloocan"}
+{"q":"samson rd caloocan","class":"clean","country":"PH","countries":["PH"],"expectText":"Samson Road, Caloocan"}
+{"q":"wilson st san juan","class":"clean","country":"PH","countries":["PH"],"expectText":"Wilson Street, San Juan"}
+{"q":"annapolis st san juan","class":"clean","country":"PH","countries":["PH"],"expectText":"Annapolis Street, San Juan"}
+{"q":"quirino ave paranaque","class":"clean","country":"PH","countries":["PH"],"expectText":"Quirino Avenue, Parañaque"}
+{"q":"redemptorist rd paranaque","class":"clean","country":"PH","countries":["PH"],"expectText":"Redemptorist Road, Parañaque"}
+{"q":"gorordo ave cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Gorordo Avenue, Cebu City"}
+{"q":"katipunan st cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Katipunan Street, Cebu City"}
+{"q":"tres de abril st cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Tres de Abril Street, Cebu City"}
+{"q":"colon st cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Colon Street, Cebu City"}
+{"q":"sanciangko st cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"Sanciangko Street, Cebu City"}
+{"q":"general maxilom ave cebu city","class":"clean","country":"PH","countries":["PH"],"expectText":"General Maxilom Avenue, Cebu City"}
+{"q":"hernan cortes st mandaue city","class":"clean","country":"PH","countries":["PH"],"expectText":"Hernan Cortes Street, Mandaue City"}
+{"q":"ramon magsaysay ave davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Ramon Magsaysay Avenue, Davao City"}
+{"q":"quezon blvd davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Quezon Boulevard, Davao City"}
+{"q":"quimpo blvd davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Quimpo Boulevard, Davao City"}
+{"q":"san pedro st davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"San Pedro Street, Davao City"}
+{"q":"bonifacio st davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Bonifacio Street, Davao City"}
+{"q":"santa ana ave davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Santa Ana Avenue, Davao City"}
+{"q":"elpidio quirino ave davao city","class":"clean","country":"PH","countries":["PH"],"expectText":"Elpidio Quirino Avenue, Davao City"}
+{"q":"brgy poblacion makati","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:5275895260849536377"}
+{"q":"brgy poblacion mandaluyong","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7713529160237963675"}
+{"q":"brgy san lorenzo makati","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:8408528959109891253"}
+{"q":"brgy bel air makati","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7230771937282555260"}
+{"q":"brgy apas cebu city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:1449860893147316681"}
+{"q":"brgy lahug cebu city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:78128852484230905"}
+{"q":"brgy banilad cebu city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:6087497332824896350"}
+{"q":"brgy guadalupe cebu city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:1243424676263190383"}
+{"q":"brgy talamban cebu city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7797778737889356554"}
+{"q":"brgy buhangin davao city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7746895859348039146"}
+{"q":"brgy lanang davao city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:5525843606913736099"}
+{"q":"brgy tugbok davao city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:8161293855877078550"}
+{"q":"brgy mintal davao city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:8136332224505633161"}
+{"q":"brgy loyola heights quezon city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:1698817492119238067"}
+{"q":"brgy cubao quezon city","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:8762267901957941799"}
+{"q":"brgy fort bonifacio taguig","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:868266755664264185"}
+{"q":"brgy san antonio pasig","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:3675955258824688129"}
+{"q":"brgy kapitolyo pasig","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:4876489200984145215"}
+{"q":"cebu city cebu","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7771841469377028691"}
+{"q":"iloilo city iloilo","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:312510020304649274"}
+{"q":"bacolod negros occidental","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7959698616350649324"}
+{"q":"baguio benguet","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:9203349315769264727"}
+{"q":"cagayan de oro misamis oriental","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:2120099486881871656"}
+{"q":"general santos south cotabato","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7491348885347558531"}
+{"q":"dumaguete negros oriental","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:2350323526368127061"}
+{"q":"tacloban leyte","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:1032353896552167757"}
+{"q":"puerto princesa palawan","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:4790601571839356913"}
+{"q":"naga camarines sur","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:7929218760400463869"}
+{"q":"dagupan pangasinan","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:6774118586970181999"}
+{"q":"tuguegarao cagayan","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:3979569121379811219"}
+{"q":"butuan agusan del norte","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:3822525108207241401"}
+{"q":"iligan lanao del norte","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:4185293175784458832"}
+{"q":"olongapo zambales","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:2493836457719800444"}
+{"q":"lucena quezon","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:1530779527857258850"}
+{"q":"calamba laguna","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:1004072978109945743"}
+{"q":"tagaytay cavite","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:5555196064921338369"}
+{"q":"mandaue city cebu","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:1715793756241805300"}
+{"q":"kalibo aklan","class":"clean","country":"PH","countries":["PH"],"expectId":"mhq:place:2125784924588486356"}

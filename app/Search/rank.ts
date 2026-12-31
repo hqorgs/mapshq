@@ -34,7 +34,7 @@ import { firstNamesAsNamed } from './givenNames'
 import { regionsOf } from './longerTowns'
 import { foldText } from './normalize'
 import { haversineMeters } from './StreetIndex'
-import { profileFor } from './profiles'
+import { profileFor, PROFILES } from './profiles'
 import { joinedAsNamed, spelledAsNamed } from './shortWords'
 import { numberWords } from './Query/numberParts'
 import { FRENCH_DIRECTIONALS, linkWordsOf, NORTH_AMERICAN_DIRECTIONALS, saysWhereTownLies, tellingTownName } from './profiles/languages'
@@ -711,6 +711,39 @@ export function regionsOfCode(word: string, country: string): readonly string[] 
     return code && profile?.regions[code] ? [foldText(profile.regions[code])] : []
   const typed = word.toUpperCase()
   return profile.compoundSuffixes.some(type => type.startsWith(word)) ? [] : [...profile.regionNames[typed] ?? [], ...profile.townRegions[typed] ?? []].map(foldText)
+}
+
+/** Precomputed map from lower-case region or canton code to each country that uses it and its folded region names. */
+const REGION_CODE_COUNTRIES: ReadonlyMap<string, ReadonlyArray<{ country: string, regions: readonly string[] }>> = (() => {
+  const byCode = new Map<string, Array<{ country: string, regions: readonly string[] }>>()
+  for (const profile of PROFILES) {
+    const codes = new Set([
+      ...Object.keys(profile.regions),
+      ...Object.keys(profile.regionNames),
+      ...Object.keys(profile.townRegions),
+    ])
+    for (const raw of codes) {
+      const code = raw.toLowerCase()
+      const regions = regionsOfCode(code, profile.code)
+      if (!regions.length)
+        continue
+      const list = byCode.get(code)
+      if (list) list.push({ country: profile.code, regions })
+      else byCode.set(code, [{ country: profile.code, regions }])
+    }
+  }
+  return byCode
+})()
+
+/** Countries whose region or canton code is `word`, narrowed to `countries` when specified (#460). */
+export function countriesOfRegionCode(word: string, countries?: readonly string[]): ReadonlyArray<{ country: string, regions: readonly string[] }> {
+  const all = REGION_CODE_COUNTRIES.get(word)
+  if (!all?.length)
+    return []
+  if (!countries?.length)
+    return all
+  const allowed = new Set(countries.map(c => c.toUpperCase()))
+  return all.filter(({ country }) => allowed.has(country))
 }
 
 /** What a place is called before its state: a big city also without `City`, as in `new york ny` (#449). */

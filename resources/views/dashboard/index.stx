@@ -301,10 +301,10 @@ loadChecklist()
     <p class="mt-1">
       <span :if="billsOverage(meter)">Use past the allowance is served and billed as overage. </span>
       <span :if="!billsOverage(meter)">{{ meter.state === 'over' ? 'Further' : 'Once it is spent,' }} {{ meterLabel(meter.meter).toLowerCase() }} are refused until {{ dayLabel(report()?.period.end) }} unless you upgrade. </span>
-      <a href="/dashboard/billing" class="underline underline-offset-4">Go to billing</a>
+      <a href="/dashboard/billing" class="underline underline-offset-4 decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Go to billing</a>
     </p>
     {{-- A line of its own: added to the paragraph above, the alert (painted once the usage loads) became the largest paint and broke the #130 LCP bar. --}}
-    <p class="mt-1 text-xs">Questions about your allowance? <a :href="support.href" :target="support.external ? '_blank' : null" :rel="support.external ? 'noopener' : null" class="underline underline-offset-4" data-overview-support>Contact support</a></p>
+    <p class="mt-1 text-xs">Questions about your allowance? <a :href="support.href" :target="support.external ? '_blank' : null" :rel="support.external ? 'noopener' : null" class="underline underline-offset-4 decoration-transparent hover:text-accent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none" data-overview-support>Contact support</a></p>
   </div>
 
   <Section title="This period" description="Measured against your plan's monthly allowance, with where the period is heading at today's rate.">
@@ -312,7 +312,7 @@ loadChecklist()
       <p>{{ planName(report()?.plan) }} plan · {{ dayLabel(report()?.period.start) }} to {{ dayLabel(periodLast()) }}</p>
       <div class="flex gap-3 items-center">
         <p role="status">Updated {{ loadedAt() }}. A request reaches these numbers within about {{ lagSeconds }} seconds.</p>
-        <button type="button" :disabled="busy()" @click="refresh()" class="px-3 py-1.5 text-fg text-sm hover:bg-surface-hover border border-line-strong rounded-control disabled:opacity-60">Refresh</button>
+        <button type="button" :disabled="busy()" @click="refresh()" class="px-3 py-1.5 text-fg text-sm enabled:hover:bg-surface-hover border border-line-strong rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent enabled:hover:border-line-hover disabled:opacity-60 enabled:hover:shadow-sm duration-150 ease-in-out transition-ui motion-reduce:transition-none enabled:active:scale-[0.985] enabled:active:translate-y-0 disabled:pointer-events-none enabled:hover:-translate-y-px">Refresh</button>
       </div>
     </div>
     <div class="grid gap-4 sm:grid-cols-2" data-overview="meters">
@@ -322,7 +322,7 @@ loadChecklist()
         <div :if="meter.limit" class="overflow-hidden mt-3 h-2 bg-surface rounded-full" role="progressbar" :aria-valuenow="percent(meter.used, meter.limit)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${meterLabel(meter.meter)} used`">
           <div class="h-full rounded-full" :class="meter.state === 'over' ? 'bg-danger-solid' : meter.state === 'warn' ? 'bg-warning-solid' : 'bg-accent-solid'" :style="`width: ${percent(meter.used, meter.limit)}%`"></div>
         </div>
-        <p :if="!inPlan(meter)" class="mt-3 text-fg-muted text-xs" data-overview-not-included>Not included in your plan. <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover">Compare plans</a></p>
+        <p :if="!inPlan(meter)" class="mt-3 text-fg-muted text-xs" data-overview-not-included>Not included in your plan. <a href="/dashboard/billing" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Compare plans</a></p>
         <p :if="inPlan(meter)" class="mt-3 text-fg-muted text-xs">Heading for {{ count(meter.projected) }} by {{ dayLabel(periodLast()) }}.</p>
         <p :if="meter.overage > 0" class="mt-1 text-warning text-xs">{{ count(meter.overage) }} past the allowance so far, billed as overage.</p>
         <p :if="meter.projectedOverage" class="mt-1 text-fg-muted text-xs">Projected overage: {{ count(meter.projectedOverage) }}.</p>
@@ -339,16 +339,16 @@ loadChecklist()
     <Section title="Make your first request" description="Nothing has been counted this period yet. Call the API with a key and it shows up here.">
       <div class="p-6 bg-panel border border-line rounded-panel">
         <p :if="publishableKey()" class="text-fg text-sm" data-overview="publishable-key">Use your publishable key <span class="font-medium">{{ publishableKey()?.name }}</span> (<span class="font-mono text-xs">{{ publishableKey()?.hint }}</span>) from one of the sites it lists. The full key was shown once, when it was created.</p>
-        <p :if="checklistLoaded() && keys() !== null && !publishableKey()" class="text-fg text-sm">Create a publishable key on the <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover">API keys</a> page, then call the API from your site:</p>
+        <p :if="checklistLoaded() && keys() !== null && !publishableKey()" class="text-fg text-sm">Create a publishable key on the <a href="/dashboard/keys" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">API keys</a> page, then call the API from your site:</p>
         <pre tabindex="0" role="region" aria-label="Quickstart" class="overflow-x-auto mt-4 p-4 font-mono text-fg text-xs bg-surface rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><code>{{ snippet() }}</code></pre>
-        <p class="mt-3 text-fg-muted text-xs">Every request is described in the <a href="/docs" class="text-link underline underline-offset-4 hover:text-link-hover">API docs</a>.</p>
+        <p class="mt-3 text-fg-muted text-xs">Every request is described in the <a href="/docs" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">API docs</a>.</p>
       </div>
     </Section>
   </div>
 
   <div :if="hasTraffic()" data-overview="activity">
     <Section title="By day" description="Sessions and requests per day this period.">
-      <p :if="keyFilter" class="mb-4 text-fg-muted text-sm" data-overview="key-filter">Showing the key <span class="font-medium text-fg">{{ filteredKeyName() || keyFilter }}</span> only. The allowance above is the team's. <a href="/dashboard" class="text-link underline underline-offset-4 hover:text-link-hover">Show every key</a></p>
+      <p :if="keyFilter" class="mb-4 text-fg-muted text-sm" data-overview="key-filter">Showing the key <span class="font-medium text-fg">{{ filteredKeyName() || keyFilter }}</span> only. The allowance above is the team's. <a href="/dashboard" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">Show every key</a></p>
       <div class="p-4 bg-panel border border-line rounded-panel">
         <LineChart :data="dailyRows()" x="day" :series="[{ key: 'requests', label: 'Requests' }, { key: 'sessions', label: 'Sessions' }]" formatY="number" xLabel="Day" label="Requests and sessions per day this period" :height="220" emptyText="Nothing counted on any day of this period yet" />
       </div>
@@ -431,7 +431,7 @@ loadChecklist()
           </tbody>
         </table>
       </div>
-      <p class="mt-3 text-sm"><a href="/dashboard/usage" class="text-link underline underline-offset-4 hover:text-link-hover">See usage by day, filter by endpoint and export it</a></p>
+      <p class="mt-3 text-sm"><a href="/dashboard/usage" class="text-link underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">See usage by day, filter by endpoint and export it</a></p>
     </Section>
   </div>
 
@@ -444,7 +444,7 @@ loadChecklist()
             <p class="font-medium text-fg text-sm"><span class="sr-only">{{ stepStateLabel(step.state) }}: </span>{{ step.title }}</p>
             <p class="mt-1 text-fg-muted text-sm">{{ step.detail }}</p>
             <p :if="step.state === 'unknown'" class="mt-1 text-fg-muted text-xs">{{ step.id === 'email' ? 'Your account could not be checked just now; reload the page to try again.' : 'Your role cannot list the keys of this team. A member who manages keys can check this step.' }}</p>
-            <a :if="step.href && step.state === 'todo'" :href="step.href" class="inline-block mt-2 text-link text-sm underline underline-offset-4 hover:text-link-hover">{{ step.action }}</a>
+            <a :if="step.href && step.state === 'todo'" :href="step.href" class="inline-block mt-2 text-link text-sm underline underline-offset-4 hover:text-link-hover decoration-transparent hover:decoration-current transition-colors duration-150 ease-in-out motion-reduce:transition-none">{{ step.action }}</a>
           </div>
         </li>
       </ol>

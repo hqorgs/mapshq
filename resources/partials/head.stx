@@ -58,6 +58,12 @@ const headPageStyles = typeof pageStyles !== 'undefined' && Array.isArray(pageSt
 const headInlineHtml = typeof inlineHeadHtml !== 'undefined' && inlineHeadHtml ? inlineHeadHtml : ''
 </script>
 <title>{{ headTitle }}</title>
+{{-- The page's order of cascade layers, stated before any stylesheet. tokens.css
+  states the same order, but a page that imports ts-maps/styles.css gets it
+  from stx as a vendor stylesheet written ahead of tokens.css, and the first
+  mention of a layer fixes its place. Without this, vendor came first and lost
+  to the reset, so the map's own hovers, borders and buttons fell to it. --}}
+<style>@layer tc-base, mhq-base, vendor;</style>
 <meta name="description" content="{{ headDescription }}">
 <meta name="robots" content="{{ robots }}">
 @if(canonicalUrl)
