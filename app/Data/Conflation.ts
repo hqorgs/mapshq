@@ -599,11 +599,11 @@ async function respellMisspelt(country: string, dir: string, { staged, keys, ids
     const joined = joinMisspelt(pairs, houses, country)
     if (!joined.size)
       return 0
-    await Bun.write(joinedFile, [...joined].map(([id, to]) => `${JSON.stringify({ id, to })}\n`).join(''))
-    const moved = `read_json(${quoteSql(joinedFile)}, format = 'newline_delimited', columns = {id: 'VARCHAR', to: 'VARCHAR'})`
+    await Bun.write(joinedFile, [...joined].map(([id, street]) => `${JSON.stringify({ id, street })}\n`).join(''))
+    const moved = `read_json(${quoteSql(joinedFile)}, format = 'newline_delimited', columns = {id: 'VARCHAR', street: 'VARCHAR'})`
     await duckdbExec(`COPY (
-      SELECT i.k, coalesce(m."to", i.id) AS id, coalesce(t.sf, i.sf) AS sf, i.lf FROM ${numbered} i
-      LEFT JOIN ${moved} m ON m.id = i.id LEFT JOIN (SELECT id, min(sf) AS sf FROM ${numbered} GROUP BY id) t ON t.id = m."to"
+      SELECT i.k, coalesce(m.street, i.id) AS id, coalesce(t.sf, i.sf) AS sf, i.lf FROM ${numbered} i
+      LEFT JOIN ${moved} m ON m.id = i.id LEFT JOIN (SELECT id, min(sf) AS sf FROM ${numbered} GROUP BY id) t ON t.id = m.street
       ORDER BY i.k
     ) TO ${quoteSql(respelled)} (FORMAT json);`)
     renameSync(respelled, ids)
