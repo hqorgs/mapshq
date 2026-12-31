@@ -16,9 +16,10 @@ const M = 1 / 111_320
 const GRAFING = '09175122'
 
 /** One line of GeoNames' table, `metres` north of Grafing's market square. */
-const line = (id: number, name: string, metres: number, more: { kind?: string, land?: string, code?: string } = {}): string => {
+const line = (id: number, name: string, metres: number, more: { kind?: string, land?: string, code?: string, at?: readonly [number, number] } = {}): string => {
+  const [lat, lon] = more.at ?? [LAT, LON]
   const kind = more.kind ?? 'PPL'
-  return [id, name, name, '', LAT + metres * M, LON, kind.startsWith('P') ? 'P' : 'S', kind, 'DE', '', more.land ?? '02', '091', '09175', more.code ?? GRAFING, 0, '', 500, 'Europe/Berlin', '2026-01-0'].join('\t') + (id % 9 + 1)
+  return [id, name, name, '', lat + metres * M, lon, kind.startsWith('P') ? 'P' : 'S', kind, 'DE', '', more.land ?? '02', '091', '09175', more.code ?? GRAFING, 0, '', 500, 'Europe/Berlin', '2026-01-0'].join('\t') + (id % 9 + 1)
 }
 
 describe('hamlets without a named street (#486)', () => {
@@ -70,17 +71,19 @@ describe('hamlets without a named street (#486)', () => {
   })
 
   it('gives a Swedish hamlet the postal town that all streets around it have (#487)', async () => {
-    const buildDir = join(root, 'sweden')
+    // The build that has Bavaria's from another day.
+    const buildDir = join(root, 'build')
+    const at = [56.6, 14.88] as const
     const cacheDir = join(root, 'geonames-se')
     mkdirSync(stageDir(buildDir, 'SE'), { recursive: true })
     // Seven streets of Urshult, then seven of Tingsryd; the business of `Norrhult` lies far from its farm.
     const streets = [...Array.from({ length: 7 }, (_, i) => [`Urväg ${'abcdefg'[i]}`, i % 2 ? 'URSHULT' : 'Urshult', i * 200]), ...Array.from({ length: 7 }, (_, i) => [`Tingväg ${'abcdefg'[i]}`, 'Tingsryd', 12_000 + i * 200]), ['Norrhult', 'Urshult', 5000]] as Array<[string, string, number]>
-    await duckdbExec(`COPY (SELECT street, NULL::VARCHAR AS district, 'x' AS source_id, NULL::VARCHAR AS region, locality, lat, lon FROM (VALUES ${streets.map(([s, l, m]) => `('${s}', '${l}', ${LAT + m * M}::DOUBLE, ${LON}::DOUBLE)`)}) t(street, locality, lat, lon)) TO '${join(stageDir(buildDir, 'SE'), 'business-streets.parquet')}' (FORMAT parquet)`)
-    const table = [line(1, 'Björkeryd', -3000, { code: '' }), line(2, 'Mellan', 7000), line(3, 'Norrhult', -4000), line(4, 'Höghult', 16_000, { kind: 'FRM', land: '12' })].join('\n')
+    await duckdbExec(`COPY (SELECT street, NULL::VARCHAR AS district, 'x' AS source_id, NULL::VARCHAR AS region, locality, lat, lon FROM (VALUES ${streets.map(([s, l, m]) => `('${s}', '${l}', ${at[0] + m * M}::DOUBLE, ${at[1]}::DOUBLE)`)}) t(street, locality, lat, lon)) TO '${join(stageDir(buildDir, 'SE'), 'business-streets.parquet')}' (FORMAT parquet)`)
+    const table = [line(1, 'Björkeryd', -3000, { at, code: '' }), line(2, 'Mellan', 7000, { at }), line(3, 'Norrhult', -4000, { at }), line(4, 'Höghult', 16_000, { at, kind: 'FRM', land: '12' })].join('\n')
     const options = { buildDir, country: 'SE', cacheDir, fetch: (async () => new Response(zipBytes([{ name: 'SE.txt', text: table }]))) as unknown as typeof fetch }
     const { report, changed } = await findHamlets(options)
-    expect(report).toMatchObject({ hamlets: 4, added: 2 })
-    await stageHamlets({ buildDir, country: 'SE', version: report.version, changed, blockedSlugs: [] })
+    expect(report).toMatchObject({ version: '2026-01-05', hamlets: 4, added: 2 })
+    expect(await stageHamlets({ buildDir, country: 'SE', version: report.version, changed, blockedSlugs: [] })).toMatchObject({ rowsStaged: 2 })
     const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT street, locality, region, source_slug FROM read_parquet('${stagedFile(buildDir, 'SE', 'hamlets')}') ORDER BY street`))
     expect(rows).toEqual([{ street: 'Björkeryd', locality: expect.stringMatching(/^urshult$/i), region: null, source_slug: 'geonames-se' }, { street: 'Höghult', locality: 'Tingsryd', region: null, source_slug: 'geonames-se' }])
   })

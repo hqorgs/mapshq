@@ -103,6 +103,8 @@ export const HAMLETS_MAPPING: SourceMapping = {
     throw new SourceMappingError('hamlets stages the file findHamlets writes; pass it as input')
   },
   s3: false,
+  // GeoNames renews each country's table on its own day.
+  origin: country => country,
   inputColumns: { record: 'VARCHAR', street: 'VARCHAR', region: 'VARCHAR', locality: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
   sourceSlugs: country => hasHamlets(country) ? [{ pattern: 'geonames', slug: `geonames-${country.toLowerCase()}` }] : [],
   checkSchemaVersion: (metadata) => {

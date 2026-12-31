@@ -30,6 +30,11 @@ Read on 2026-12-27 and not used:
 - **Örebro** marks its file as not open; **Stockholm** and **Athens** state no licence.
 - **Romania, Hungary, Cyprus, Malta**: no city with positions was found.
 
+**Swedish hamlets and farms (#487)** are streets of their own from GeoNames (S30), about 14,300 of 43,550, so that
+`Duvedsbyn 308, Duved` finds Duvedsbyn. GeoNames has no postal town, so a hamlet is taken only when the seven streets
+nearest to it share one, which was right for 93% of the 832 such hamlets that a business address names. Its points are
+often rounded to a minute, up to about a kilometre off (`app/Data/Hamlets.ts`).
+
 ## The European Commission's copies
 
 Eurostat's GISCO service publishes [address files by country](https://gisco-services.ec.europa.eu/pub/Inspire/ANNEX-1/Addresses/), some renewed in March 2026: Sweden, Hungary, Bulgaria, Romania, Cyprus and Malta among them (read 2026-12-26). They are not a source for us as they stand. The files carry no licence, the service's [list of owners](https://gisco-services.ec.europa.eu/addressapi/copyright) names the national agency for each country, and [Eurostat's reuse policy](https://ec.europa.eu/eurostat/help/copyright-notice) excludes data identified as belonging to others from commercial use. What they change is the question to ask an agency: whether the file the Commission already publishes may be used commercially, with credit (#355).

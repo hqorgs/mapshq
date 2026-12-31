@@ -560,6 +560,9 @@ const checks: Check[] = [
   [486, 'haidling 2 grafing', 'de', /^Haidling\b.*Grafing/],
   [486, 'hainham 1 obing', 'de', /^Hainham\b.*Obing/],
   [486, 'pickelöd 1 arnstorf', 'de', /^Pickelöd\b.*Arnstorf/],
+  [487, 'duvedsbyn 308 duved', 'se', /^Duvedsbyn\b.*Duved/],
+  [487, 'norrsjön 1 sörsjön', 'se', /^Norrsjön\b.*Sörsjön/],
+  [487, 'axtorp 1 kinnarp', 'se', /^Axtorp\b.*Kinnarp/],
   [486, 'katzenhirn 10 mindelheim', 'de', /^Katzenhirn\b.*Mindelheim/],
   // A street called after a town is no town (#424).
   [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
