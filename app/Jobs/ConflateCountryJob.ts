@@ -6,6 +6,7 @@ import { buildConfig, buildDir, enterStatus, failBuild, loadBuild, markStep, rep
 import { businessSourceRelease } from '../Data/BusinessHouses'
 import { assertNoBuildCollisions, conflateCountry } from '../Data/Conflation'
 import { blockPostcodes, POSTCODE_COUNTRIES, postcodeAreas, type PostcodeFiles, postcodeFiles } from '../Data/MissingPostcodes'
+import { countryPlaces, geonamesSourceFor, isLivingPlace } from '../Data/GeoNames'
 import { attachSourceReleases } from '../Data/Orchestration'
 import { overturePlacesPath } from '../Data/Pois'
 import { postTownsFile } from '../Data/PostTowns'
@@ -14,6 +15,7 @@ import { POSTCODE_REGISTERS, type RegisterPostcodeFile, registerPostcodeFile } f
 import { sourceTable } from '../Data/SourcePriority'
 import { stagedRangesFile, tigerDir } from '../Data/TigerRanges'
 import { fetchTigerLayer } from '../Data/TigerStaging'
+import { placesNear, writesTownsTwice } from '../Data/TownSpellings'
 import DataSource from '../Models/DataSource'
 import SourceRelease from '../Models/SourceRelease'
 import { INGESTED_STATUSES } from './StageSourceJob'
@@ -60,6 +62,9 @@ export default new Job({
     await markStep(build, country, 'conflating', 'running')
     try {
       const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
+      const isPlace = writesTownsTwice(country) && geonamesSourceFor(country, approved)
+        ? placesNear((await countryPlaces(join(buildConfig().dir, 'sources', 'geonames'), country)).places.filter(isLivingPlace))
+        : undefined
       const settlements = await settlementsOf({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
       const register = await registerPostcodeFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'postcodes'), approved })
       if (register)
@@ -82,6 +87,7 @@ export default new Job({
         country,
         sources,
         postTowns,
+        ...(isPlace ? { isPlace } : {}),
         settlements,
         postcodes,
         onProgress: (percent, message) => reportProgress(build.id as number, percent, `conflating ${message}`),
