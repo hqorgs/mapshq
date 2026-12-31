@@ -1989,6 +1989,28 @@ describe('suggest pipeline (#53)', () => {
     }
   })
 
+  it('finds a Hawaiian street and town with their ʻokina, whichever way they are stored (#485)', async () => {
+    const streets = new MemoryStreetIndex()
+    const base = sampleDocuments().find(d => d.kind === 'street')!
+    const street = (id: string, display: string, town: string) => {
+      const { name, alt } = canonicalStreet(display, profileFor('US')!)
+      return { ...base, id, name, name_alt: alt, locality: [foldText(town)], region: ['hi'], country: 'US', postcode: [], display: { street: display, locality: town, region: 'HI' } }
+    }
+    await streets.createRelease('hawaii')
+    await streets.import('hawaii', [street('1', 'Kapiolani Boulevard', 'Honolulu'), street('2', 'Maka\'ala Street', 'Hanapepe'), street('3', 'Ukee Street', 'Waipahu'), street('4', 'Keaahala Road', 'Kaneohe')])
+    await streets.activate('hawaii')
+    for (const [q, text] of [
+      ['kapiʻolani blvd honolulu', 'Kapiolani Boulevard, Honolulu'],
+      ['kapi\'olani blvd honolulu', 'Kapiolani Boulevard, Honolulu'],
+      ['maka\'ala st hanapepe', 'Maka\'ala Street, Hanapepe'],
+      ['94-800 Ukeʻe St, Waipahu', 'Ukee Street, Waipahu'],
+      ['keaʻahala rd kāneʻohe', 'Keaahala Road, Kaneohe'],
+    ] as const) {
+      const { body } = await suggest({ q, params: params({ countries: ['US'] }) }, { index: streets, store: null, attribution }, CONFIG)
+      expect([q, body.results[0]?.text]).toEqual([q, expect.stringContaining(text)])
+    }
+  })
+
   it('reports per-stage timings for Server-Timing', async () => {
     const { timings } = await run('1600 pennsy')
     expect(Object.keys(timings)).toEqual(['parse', 'tier1', 'tier2', 'rank', 'format'])

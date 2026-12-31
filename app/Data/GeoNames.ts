@@ -59,8 +59,8 @@ export interface CountryPlaces {
   municipalities: Map<number, string>
 }
 
-/** The populated places of `country`, of any size (#356), its table downloaded once into `cacheDir`. */
-export async function countryPlaces(cacheDir: string, country: string, fetchImpl: typeof fetch = fetch): Promise<CountryPlaces> {
+/** The lines of a country's own table, in batches; the table is downloaded once into `cacheDir`. */
+export async function* countryTableLines(cacheDir: string, country: string, fetchImpl: typeof fetch = fetch): AsyncGenerator<string[]> {
   const code = country.toUpperCase()
   const file = join(cacheDir, `${code}.zip`)
   if (!existsSync(file)) {
@@ -73,6 +73,17 @@ export async function countryPlaces(cacheDir: string, country: string, fetchImpl
   const entry = findZipEntry(file, `${code}.txt`)
   if (!entry)
     throw new Error(`${file} holds no ${code}.txt`)
+  let rest = ''
+  for await (const text of zipEntryStream(file, entry).pipeThrough(new TextDecoderStream() as never) as unknown as AsyncIterable<string>) {
+    const lines = (rest + text).split('\n')
+    rest = lines.pop()!
+    yield lines
+  }
+  yield [rest]
+}
+
+/** The populated places of `country`, of any size (#356). */
+export async function countryPlaces(cacheDir: string, country: string, fetchImpl: typeof fetch = fetch): Promise<CountryPlaces> {
   const places: GeoNamesPlace[] = []
   const districts = new Map<number, string>()
   const municipalityNames = new Map<string, string>()
@@ -98,13 +109,8 @@ export async function countryPlaces(cacheDir: string, country: string, fetchImpl
         districts.set(place.id, code)
     }
   }
-  let rest = ''
-  for await (const text of zipEntryStream(file, entry).pipeThrough(new TextDecoderStream() as never) as unknown as AsyncIterable<string>) {
-    const lines = (rest + text).split('\n')
-    rest = lines.pop()!
+  for await (const lines of countryTableLines(cacheDir, country, fetchImpl))
     take(lines)
-  }
-  take([rest])
   const municipalities = new Map<number, string>()
   for (const { id } of places) {
     const name = municipalityNames.get(municipalityCodes.get(id) ?? '')

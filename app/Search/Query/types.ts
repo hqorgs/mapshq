@@ -35,6 +35,8 @@ export interface Token {
   opensName?: boolean
   /** On the first of the words the fold made of one typed piece that may be a house number (`4.1`, `s/n`): that piece, in small letters (`joinNumberParts`). */
   piece?: string
+  /** Written to the word before it with only a mark between two vowels: the `olani` of `Kapiʻolani` (`joinVowelMarks`). */
+  afterMark?: true
   /** A letter written to the number before it with a hyphen: the `A` of `111-A` (#422). */
   hyphened?: true
 }

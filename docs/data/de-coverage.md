@@ -67,7 +67,8 @@ open (CC BY 4.0, S53) and names every road, so Bavaria is served at street level
   municipality are told apart.
 - **Hamlets:** a built-up area without any named road is its own street (#486), since its houses are numbered
   under the hamlet's name: `Haidling 2, 85567 Grafing`. About 5,400 are, not counting the edge of a town that
-  runs into its neighbour.
+  runs into its neighbour. GeoNames (S30) adds the smaller hamlets and farms the model has no outline of, where
+  no street is within 300 m (`app/Data/Hamlets.ts`).
 - **Left out:** car parks, rest areas, bus stations, fairgrounds and climbing routes, which the same
   layers name, and roads in forests that belong to no municipality.
 - **What is missing:** house numbers and postcodes (a street takes its postcode from the area it lies in). A search for a house finds its street.

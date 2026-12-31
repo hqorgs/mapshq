@@ -936,3 +936,24 @@ describe('a flat before the house number in Canada (#342)', () => {
     expect(read('37-12 75th St, Queens', 'US')).toEqual(['37-12', undefined])
   })
 })
+
+describe('a mark between two vowels in the United States (#485)', () => {
+  const read = (q: string, country: string) => buildHypotheses(q, { countries: [country] }).map(h => h.search.text)
+
+  it.each(['ʻ', 'ʼ', '‘', '’', '\'', '`'])('is left out, and the text as typed is the second reading: %s', (mark) => {
+    expect(read(`kapi${mark}olani blvd honolulu`, 'US')).toEqual(['kapiolani blvd honolulu', 'kapi olani blvd honolulu'])
+  })
+
+  it('also in towns, in one word twice, after a macron and while typing', () => {
+    expect(read('Kāneʻohe', 'US')[0]).toBe('kaneohe')
+    expect(read('94-800 Ukeʻe St, Waipahu', 'US')[0]).toBe('ukee st waipahu')
+    expect(read('Aʻaliʻi Pl', 'US')[0]).toBe('aalii pl')
+    expect(buildHypotheses('75 Ali\'i', { countries: ['US'] })[0]!.search).toMatchObject({ text: 'alii', prefix: true })
+  })
+
+  it('but not beside a consonant, nor in another country', () => {
+    expect(read('12 O\'Connor St', 'US')[0]).toBe('o connor st')
+    expect(read('D\'Iberville', 'US')[0]).toBe('d iberville')
+    expect(read('via de\'amicis 4 milano', 'IT')[0]).toBe('via de amicis milano')
+  })
+})

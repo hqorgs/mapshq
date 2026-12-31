@@ -101,6 +101,8 @@ export interface CountryProfile {
   readonly regionPhrases: readonly { readonly words: readonly string[], readonly form: string }[]
   /** Streets have the code of their region and places its name, so that `elm street columbus ohio` needs `oh` (#442). */
   readonly streetsByRegionCode: boolean
+  /** Registers leave out a mark between two vowels: `Kapiʻolani` is Kapiolani, `Rene'e` Renee (#485). */
+  readonly joinsVowelMarks: boolean
   /**
    * Towns people also call by another name than the country's register does:
    * the other name to the register's, both folded. In the Netherlands `den haag`
@@ -251,6 +253,8 @@ export interface ProfileDefinition {
   regionPhrases?: Record<string, readonly string[]>
   /** See `CountryProfile.streetsByRegionCode`. */
   streetsByRegionCode?: true
+  /** See `CountryProfile.joinsVowelMarks`. */
+  joinsVowelMarks?: true
   /** See `CountryProfile.townNames`, here by the register's name; before those of `otherTownNames`. */
   townNames?: Record<string, string[]>
   /** See `CountryProfile.blockStreets`. */
@@ -372,6 +376,7 @@ export function defineProfile(def: ProfileDefinition): CountryProfile {
     regionCodes,
     regionShortForms: new Map(Object.entries(def.regionShortForms ?? {})),
     streetsByRegionCode: def.streetsByRegionCode ?? false,
+    joinsVowelMarks: def.joinsVowelMarks ?? false,
     regionPhrases: Object.entries({ ...(def.streetsByRegionCode ? Object.fromEntries(Object.entries(regions).map(([code, name]) => [foldText(code), [foldText(name)]])) : {}), ...def.regionPhrases })
       .flatMap(([form, phrases]) => phrases.map(phrase => ({ words: phrase.split(' '), form })))
       .sort((a, b) => b.words.length - a.words.length),

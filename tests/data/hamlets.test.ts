@@ -1,0 +1,73 @@
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
+import { findHamlets, HAMLETS_MAPPING, hamletsOf, hasHamlets, stageHamlets } from '../../app/Data/Hamlets'
+import { stageDir, stagedFile } from '../../app/Data/Staging'
+import { zipBytes } from '../fixtures/ip'
+
+// Each case runs several DuckDB processes.
+setDefaultTimeout(60_000)
+
+const [LAT, LON] = [48.04, 11.96]
+/** About a metre north. */
+const M = 1 / 111_320
+const GRAFING = '09175122'
+
+/** One line of GeoNames' table, `metres` north of Grafing's market square. */
+const line = (id: number, name: string, metres: number, more: { kind?: string, land?: string, code?: string } = {}): string => {
+  const kind = more.kind ?? 'PPL'
+  return [id, name, name, '', LAT + metres * M, LON, kind.startsWith('P') ? 'P' : 'S', kind, 'DE', '', more.land ?? '02', '091', '09175', more.code ?? GRAFING, 0, '', 500, 'Europe/Berlin', '2026-01-0'].join('\t') + (id % 9 + 1)
+}
+
+describe('hamlets without a named street (#486)', () => {
+  let root = ''
+  beforeAll(() => { root = mkdtempSync(join(tmpdir(), 'mapshq-hamlets-')) })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+  it('is for Bavaria, whose register has no houses', () => {
+    expect(['DE', 'de', 'AT', 'US'].map(hasHamlets)).toEqual([true, true, false, false])
+    expect(HAMLETS_MAPPING.sourceSlugs('DE')).toEqual([{ pattern: 'geonames', slug: 'geonames-de' }])
+  })
+
+  it('reads villages and farms with their municipality, no quarter, former place or note', () => {
+    const lines = [line(1, 'Haidling', 0), line(2, 'Thalhof', 0, { kind: 'FRM' }), line(3, 'Altstadt', 0, { kind: 'PPLX' }), line(4, 'Wüstung', 0, { kind: 'PPLH' }),
+      line(5, 'Lohhof', 0, { land: '06' }), line(6, 'Hangar 2', 0), line(7, 'Hof (Ruine)', 0), line(8, 'Ohne', 0, { code: '' }), '']
+    expect(hamletsOf('DE', lines).map(({ name, fold, code }) => [name, fold, code])).toEqual([['Haidling', 'haidling', GRAFING], ['Thalhof', 'thalhof', GRAFING]])
+  })
+
+  it('stages those no street is near and nothing knows, in the town of their municipality', async () => {
+    const buildDir = join(root, 'build')
+    const cacheDir = join(root, 'geonames')
+    mkdirSync(stageDir(buildDir, 'DE'), { recursive: true })
+    const streets: Array<[street: string, district: string | null, locality: string, metres: number, region: string]> = [
+      ['Marktplatz', null, 'Grafing bei München', 0, 'BY'], ['Rotter Straße', null, 'Grafing bei München', 400, 'BY'], ['Dorfstraße', 'Neuses am Sand', 'Grafing bei München', 3000, 'BY'],
+      ['Lindenweg', null, 'Aßling', 9000, 'BY'], ['Hainham', 'Hainham', 'Aßling', 12_000, 'BY'], ['Haidling', null, 'Kassel', 6000, 'HE'],
+    ]
+    await duckdbExec(`COPY (SELECT street, district, 'x' AS source_id, region, locality, lat, lon FROM (VALUES ${streets.map(([s, d, l, m, r]) => `('${s}', ${d ? `'${d}'` : 'NULL::VARCHAR'}, '${l}', ${LAT + m * M}::DOUBLE, ${LON}::DOUBLE, '${r}')`)}) t(street, district, locality, lat, lon, region)) TO '${join(stageDir(buildDir, 'DE'), 'de-by-streets.parquet')}' (FORMAT parquet)`)
+    const table = [
+      line(1, 'Grafing', 700), line(2, 'Haidling', 6000), line(3, 'Eisendorf', 200), line(4, 'Neuses', 3500), line(5, 'Hainham', 12_900, { code: '09175111' }),
+      line(6, 'Thalhof', 10_000, { kind: 'FRM', code: '09175111' }), line(7, 'Weit', 60_000, { code: '09999999' }), line(8, 'Oberöd', 8500),
+    ].join('\n')
+    const archive = zipBytes([{ name: 'DE.txt', text: table }])
+    let asked = 0
+    const options = { buildDir, country: 'DE', cacheDir, fetch: (async () => { asked++; return new Response(archive) }) as unknown as typeof fetch }
+    const { report, changed } = await findHamlets(options)
+    // `Oberöd` is Grafing's by its number, though a street of Aßling is nearest.
+    expect(report).toMatchObject({ version: '2026-01-09', hamlets: 8, added: 3 })
+    expect(changed).toBe(true)
+    expect(await stageHamlets({ buildDir, country: 'DE', version: report.version, changed, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
+    const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT street, district, locality, region, number, source_slug FROM read_parquet('${stagedFile(buildDir, 'DE', 'hamlets')}') ORDER BY street`))
+    const row = (street: string, locality: string): Record<string, unknown> => ({ street, district: street, locality, region: 'BY', number: null, source_slug: 'geonames-de' })
+    expect(rows).toEqual([row('Haidling', 'Grafing bei München'), row('Oberöd', 'Grafing bei München'), row('Thalhof', 'Aßling')])
+
+    // The same input keeps what is there, and asks GeoNames for nothing.
+    expect(await findHamlets(options)).toEqual({ report, changed: false })
+    expect(asked).toBe(1)
+  })
+
+  it('refuses a country whose register has its houses', async () => {
+    expect(findHamlets({ buildDir: root, country: 'AT', cacheDir: root })).rejects.toThrow('takes no hamlets')
+  })
+})

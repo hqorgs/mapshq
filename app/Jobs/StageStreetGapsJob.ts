@@ -1,9 +1,12 @@
 import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { assertNotCancelled, buildConfig, buildDir, failBuild, loadBuild, markStep, reportProgress, sourceCacheDir } from '../Data/BuildProgress'
 import { businessSourceRelease, clearedRelease } from '../Data/BusinessHouses'
 import { conflateReportFile } from '../Data/Conflation'
+import { geonamesSourceFor } from '../Data/GeoNames'
+import { findHamlets, hasHamlets, stageHamlets } from '../Data/Hamlets'
 import { HOUSE_REGISTERS } from '../Data/HouseRegisters'
 import { attachSourceReleases } from '../Data/Orchestration'
 import { currentStreetGaps, findStreetGaps, stageStreetGaps } from '../Data/StreetGaps'
@@ -24,7 +27,8 @@ export interface StageStreetGapsPayload {
  * country's address sources are staged and before they are conflated. The
  * United States take them from the Census, Mexico from its directory of
  * businesses and some countries from Overture's places (#389, #390,
- * app/Data/UnlistedStreets.ts); every other country passes at once.
+ * app/Data/UnlistedStreets.ts), Germany the hamlets of Bavaria from GeoNames
+ * (#486, app/Data/Hamlets.ts); every other country passes at once.
  * Kept when the staged addresses and the source are the ones they came from.
  */
 export default new Job({
@@ -37,7 +41,7 @@ export default new Job({
 
   async handle(payload: StageStreetGapsPayload) {
     const country = payload.country.toUpperCase()
-    if (country !== 'US' && !hasUnlistedStreets(country))
+    if (country !== 'US' && !hasUnlistedStreets(country) && !hasHamlets(country))
       return
     const build = loadBuild(payload.indexBuildId)
     const id = build.id as number
@@ -69,6 +73,22 @@ export default new Job({
             rmSync(conflateReportFile(dir, country), { force: true })
           const staged = await stageUnlistedStreets({ buildDir: dir, country, version, changed: !kept, ...cleared })
           log.info(`[job] StageStreetGapsJob ${country}${kept ? ' (current, kept)' : ''}: ${found.streets.toLocaleString()} streets with ${found.gained.toLocaleString()} houses of ${slug} have no address; ${found.unknown.toLocaleString()} of ${found.houses.toLocaleString()} houses are on no street of that name nearby, ${found.writtenOtherwise.toLocaleString()} of them on one written otherwise; ${staged.rowsStaged.toLocaleString()} rows staged`)
+        }
+        await markStep(build, country, 'staging', 'done')
+        return
+      }
+      if (hasHamlets(country)) {
+        const approved = new Set([...cleared.knownSlugs].filter(slug => !cleared.blockedSlugs.includes(slug)))
+        if (geonamesSourceFor(country, approved) !== `geonames-${country.toLowerCase()}`) {
+          log.info(`[job] StageStreetGapsJob ${country}: GeoNames is not cleared for ingest`)
+        }
+        else {
+          await reportProgress(id, 28, `staging ${country}: finding hamlets without a street`)
+          const { report, changed } = await findHamlets({ buildDir: dir, country, cacheDir: join(buildConfig().dir, 'sources', 'geonames') })
+          if (changed)
+            rmSync(conflateReportFile(dir, country), { force: true })
+          const staged = await stageHamlets({ buildDir: dir, country, version: report.version, changed, ...cleared })
+          log.info(`[job] StageStreetGapsJob ${country}${changed ? '' : ' (current, kept)'}: ${report.added.toLocaleString()} of ${report.hamlets.toLocaleString()} hamlets have no street; ${staged.rowsStaged.toLocaleString()} rows staged`)
         }
         await markStep(build, country, 'staging', 'done')
         return

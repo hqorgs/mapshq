@@ -47,6 +47,7 @@ export default defineProfile({
   // County's (`Casita Te`, `Himalaya Cm`), and nothing people type.
   nameEndings: { wy: 'way', ci: 'cir', cm: 'common', hw: 'hwy', hy: 'hwy', te: 'ter', tl: 'trl' },
   streetsByRegionCode: true,
+  joinsVowelMarks: true,
   regions: {
     AL: 'Alabama',
     AK: 'Alaska',

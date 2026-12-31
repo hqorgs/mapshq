@@ -47,6 +47,8 @@ const GROUND_FLOOR = /^r\/c$/i
 const LETTERED_NUMBER = /^\d{1,5}-[a-z]$/i
 /** A house and flat with the word for the flat written to them, as Latvians do: `4-222.kab`. */
 const WORD_AFTER_COMPOUND = /(?<=^\d+[a-z]?-\d+[a-z]?)\.(?=\p{L}{2,}\.?$)/iu
+/** Hawaii's ʻokina and whatever is typed for it, between two vowels: `Kapiʻolani`, `Ali'i`. Not `O'Connor`. */
+const VOWEL_MARK = /(?<=[aeiouāēīōū]\p{M}*)[ʻʼ‘’'`´](?=[aeiouāēīōū])/iu
 const ENDS_IN_SEPARATOR = /[\s,]$/u
 const WHITESPACE = /\s+/u
 /** What ends a part of an address: `Bulevar Mihajla Pupina 4; lok 1`. A pasted address may have a line for each. */
@@ -80,6 +82,18 @@ function foldCompound(chunk: string): string {
   return out
 }
 
+/** Which of a chunk's words follow a mark between two vowels. */
+function wordsAfterMark(chunk: string): Set<number> {
+  const at = new Set<number>()
+  let count = 0
+  for (const part of chunk.split(VOWEL_MARK)) {
+    if (count)
+      at.add(count)
+    count += foldWords(part).length
+  }
+  return at
+}
+
 /** The text with a range such as `2 - 8` as `2-8`. */
 export function joinSpacedRange(text: string): string {
   if (!text.includes(' - ') && !text.includes('\u2013'))
@@ -88,6 +102,11 @@ export function joinSpacedRange(text: string): string {
     const span = Number.parseInt(to, 10) - Number(from)
     return span > 0 && span <= MAX_SPACED_RANGE ? `${from}${letter}-${to}` : typed
   })
+}
+
+/** The text with the words in one that a mark between two vowels parts (`joinVowelMarks`). */
+export function withoutVowelMarks(text: string): string {
+  return text.split(VOWEL_MARK).join('')
 }
 
 export function tokenize(raw: string): TokenizedQuery {
@@ -129,9 +148,10 @@ export function tokenize(raw: string): TokenizedQuery {
       else {
         const piece = words.length === 2 && NUMBER_PIECE.test(chunk) ? chunk.toLowerCase() : undefined
         const hyphened = words.length === 2 && LETTERED_NUMBER.test(chunk)
+        const afterMark = words.length > 1 && VOWEL_MARK.test(chunk) ? wordsAfterMark(chunk) : undefined
         for (let wi = 0; wi < words.length; wi++) {
           const word = words[wi]!
-          tokens.push({ text: word, raw: word, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(wi === 0 && OPENS_NAME.test(chunk) ? { opensName: true } : {}), ...(wi === 0 && piece ? { piece } : {}), ...(wi === 1 && hyphened ? { hyphened } : {}) })
+          tokens.push({ text: word, raw: word, shape: shapeOf(word), segment: segmentIndex, index: tokens.length, partial: false, ...(wi === 0 && OPENS_NAME.test(chunk) ? { opensName: true } : {}), ...(wi === 0 && piece ? { piece } : {}), ...(wi === 1 && hyphened ? { hyphened } : {}), ...(afterMark?.has(wi) ? { afterMark: true } : {}) })
         }
       }
     }
