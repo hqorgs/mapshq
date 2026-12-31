@@ -156,3 +156,14 @@ export function typedSpelling(street: string, spellings: readonly string[]): str
     return street
   return spellings.find(spelling => looserNames(keyOf(spelling)).asks === own.replace('any ', 'only ')) ?? street
 }
+
+const MARK_BETWEEN_VOWELS = /(?<=[aeiouāēīōū])['’‘ʻʼ`](?=[aeiouāēīōū])/gi
+
+/**
+ * A name without the marks between its vowels (#485), undefined where it has none: `Maka'ala Street` as `Makaala
+ * Street`. The Census writes nearly all Hawaiian names so. The mark in `O'Connor` stands before a consonant and stays.
+ */
+export function withoutVowelMarks(name: string): string | undefined {
+  const plain = name.replace(MARK_BETWEEN_VOWELS, '')
+  return plain === name ? undefined : plain
+}
