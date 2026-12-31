@@ -33,8 +33,8 @@ describe('hamlets without a named street (#486)', () => {
 
   it('reads villages and farms with their municipality, no quarter, former place or note', () => {
     const lines = [line(1, 'Haidling', 0), line(2, 'Thalhof', 0, { kind: 'FRM' }), line(3, 'Altstadt', 0, { kind: 'PPLX' }), line(4, 'Wüstung', 0, { kind: 'PPLH' }),
-      line(5, 'Lohhof', 0, { land: '06' }), line(6, 'Hangar 2', 0), line(7, 'Hof (Ruine)', 0), line(8, 'Ohne', 0, { code: '' }), '']
-    expect(hamletsOf('DE', lines).map(({ name, fold, code }) => [name, fold, code])).toEqual([['Haidling', 'haidling', GRAFING], ['Thalhof', 'thalhof', GRAFING]])
+      line(5, 'Lohhof', 0, { land: '06' }), line(6, 'Hangar 2', 0), line(7, 'Hof (Ruine)', 0), line(8, 'Ohne', 0, { code: '' }), line(9, 'Wolfersdorf b. Kastl', 0), '']
+    expect(hamletsOf('DE', lines).map(({ name, fold, code }) => [name, fold, code])).toEqual([['Haidling', 'haidling', GRAFING], ['Thalhof', 'thalhof', GRAFING], ['Wolfersdorf bei Kastl', 'wolfersdorf bei kastl', GRAFING]])
   })
 
   it('stages those no street is near and nothing knows, in the town of their municipality', async () => {
@@ -42,20 +42,20 @@ describe('hamlets without a named street (#486)', () => {
     const cacheDir = join(root, 'geonames')
     mkdirSync(stageDir(buildDir, 'DE'), { recursive: true })
     const streets: Array<[street: string, district: string | null, locality: string, metres: number, region: string]> = [
-      ['Marktplatz', null, 'Grafing bei München', 0, 'BY'], ['Rotter Straße', null, 'Grafing bei München', 400, 'BY'], ['Dorfstraße', 'Neuses am Sand', 'Grafing bei München', 3000, 'BY'],
+      ['Marktplatz', null, 'Grafing bei München', 0, 'BY'], ['Rotter Straße', null, 'Grafing bei München', 400, 'BY'], ['Am Stadion', null, 'Grafing bei München', 300, 'BY'], ['Endfelln', 'Endfelln', 'Grafing bei München', 4000, 'BY'], ['Dorfstraße', 'Neuses am Sand', 'Grafing bei München', 3000, 'BY'],
       ['Lindenweg', null, 'Aßling', 9000, 'BY'], ['Hainham', 'Hainham', 'Aßling', 12_000, 'BY'], ['Haidling', null, 'Kassel', 6000, 'HE'],
     ]
     await duckdbExec(`COPY (SELECT street, district, 'x' AS source_id, region, locality, lat, lon FROM (VALUES ${streets.map(([s, d, l, m, r]) => `('${s}', ${d ? `'${d}'` : 'NULL::VARCHAR'}, '${l}', ${LAT + m * M}::DOUBLE, ${LON}::DOUBLE, '${r}')`)}) t(street, district, locality, lat, lon, region)) TO '${join(stageDir(buildDir, 'DE'), 'de-by-streets.parquet')}' (FORMAT parquet)`)
     const table = [
       line(1, 'Grafing', 700), line(2, 'Haidling', 6000), line(3, 'Eisendorf', 200), line(4, 'Neuses', 3500), line(5, 'Hainham', 12_900, { code: '09175111' }),
-      line(6, 'Thalhof', 10_000, { kind: 'FRM', code: '09175111' }), line(7, 'Weit', 60_000, { code: '09999999' }), line(8, 'Oberöd', 8500),
+      line(6, 'Thalhof', 10_000, { kind: 'FRM', code: '09175111' }), line(7, 'Weit', 60_000, { code: '09999999' }), line(8, 'Oberöd', 8800), line(9, 'Endfellen', 4100),
     ].join('\n')
     const archive = zipBytes([{ name: 'DE.txt', text: table }])
     let asked = 0
     const options = { buildDir, country: 'DE', cacheDir, fetch: (async () => { asked++; return new Response(archive) }) as unknown as typeof fetch }
     const { report, changed } = await findHamlets(options)
-    // `Oberöd` is Grafing's by its number, though a street of Aßling is nearest.
-    expect(report).toMatchObject({ version: '2026-01-09', hamlets: 8, added: 3 })
+    // `Oberöd` is Grafing's by its number, though its only street near is one of Aßling.
+    expect(report).toMatchObject({ version: '2026-01-09', hamlets: 9, added: 3 })
     expect(changed).toBe(true)
     expect(await stageHamlets({ buildDir, country: 'DE', version: report.version, changed, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
     const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT street, district, locality, region, number, source_slug FROM read_parquet('${stagedFile(buildDir, 'DE', 'hamlets')}') ORDER BY street`))

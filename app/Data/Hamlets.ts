@@ -15,10 +15,11 @@
  *   <build>/stage/country=DE/hamlets.parquet       the same as staged rows
  *
  * **Left out:**
- * - a hamlet with any street within `STREET_NEAR_M`: its houses may be on that;
+ * - a village with streets: `STREETS_AROUND` or more within `STREET_NEAR_M`. One
+ *   or two may be the next village's, or a road that passes;
  * - one the register knows within about `NAME_CELL_KM`, as a street or as the
- *   village around one, by the same name or a longer or shorter one (`Neuses`
- *   and `Neuses am Sand`);
+ *   village around one, by the same name, a longer or shorter one (`Neuses` and
+ *   `Neuses am Sand`) or one a letter off (`Endfellen` and `Endfelln`);
  * - the town itself.
  *
  * **Town.** GeoNames gives the municipality's official number. Its name is the
@@ -35,6 +36,7 @@ import { duckdbExec, duckdbRows } from './duckdb'
 import { countryTableLines } from './GeoNames'
 import { freshWriter } from './sink'
 import { SourceMappingError } from './sources'
+import { TOWN_ABBREVIATIONS } from './sources/de-by-streets'
 import { quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
 
 /** Bump when the hamlets change for the same input. */
@@ -47,7 +49,8 @@ export const hasHamlets = (country: string): boolean => country.toUpperCase() in
 /** GeoNames' kinds of place that are hamlets and farms; a town's quarters and what is gone are not. */
 const KINDS: ReadonlySet<string> = new Set(['PPL', 'PPLF', 'PPLL', 'FRM', 'FRMS'])
 
-/** A street this near may be the hamlet's own, under another name. */
+/** This many streets this near are a village's own. */
+export const STREETS_AROUND = 3
 export const STREET_NEAR_M = 300
 /** The same name within about this distance is the same place. */
 export const NAME_CELL_KM = 1.5
@@ -55,12 +58,15 @@ const VERSION_KEY = 'mapshq.hamlets.version'
 
 export interface Hamlet { id: number, name: string, fold: string, code: string, lat: number, lon: number }
 
+/** `Wolfersdorf b. Kastl` is Wolfersdorf bei Kastl, as the state's own list writes it out. */
+const inFull = (name: string): string => TOWN_ABBREVIATIONS.reduce((text, [pattern, full]) => text.replace(new RegExp(pattern, 'g'), full), name)
+
 /** The hamlets and farms of a batch of GeoNames' lines. */
 export function hamletsOf(country: string, lines: readonly string[]): Hamlet[] {
   const part = PARTS[country.toUpperCase()]
   return lines.flatMap((line) => {
     const f = line.split('\t')
-    const name = f[1]?.trim() ?? ''
+    const name = inFull(f[1]?.trim() ?? '')
     // A name in brackets or with a digit is a note, as `Segelfluggelände 2` is.
     return part && f[10] === part.admin1 && f[13] && KINDS.has(f[7]!) && /^\p{Lu}[^\d()/,]+$/u.test(name)
       ? [{ id: Number(f[0]), name, fold: foldText(name), code: f[13], lat: Number(f[4]), lon: Number(f[5]) }]
@@ -100,23 +106,27 @@ export function hamletsSql(input: { streets: string, names: string, hamlets: str
   return `
 CREATE TEMP TABLE names AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {name: 'VARCHAR', fold: 'VARCHAR'});
 CREATE TEMP TABLE h AS SELECT * FROM read_json(${quoteSql(input.hamlets)}, format = 'newline_delimited', columns = {id: 'BIGINT', name: 'VARCHAR', fold: 'VARCHAR', code: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE'});
-CREATE TEMP TABLE r AS SELECT street, district, locality, lat, lon FROM ${input.streets} WHERE region = ${quoteSql(input.region)} AND locality IS NOT NULL;
--- The street nearest to each hamlet, and how far it is.
+CREATE TEMP TABLE r AS
+  SELECT street, district, locality, lat, lon, s.fold AS street_fold, d.fold AS district_fold
+  FROM (SELECT DISTINCT street, district, locality, lat, lon FROM ${input.streets} WHERE region = ${quoteSql(input.region)} AND locality IS NOT NULL) JOIN names s ON s.name = street LEFT JOIN names d ON d.name = district;
+-- The town of the street nearest to each hamlet, how many streets are around it, and whether one is called nearly like it.
 CREATE TEMP TABLE nearest AS
-  SELECT q.id, any_value(q.code) AS code, min(${metres}) AS away, arg_min(s.locality, (${metres}, s.locality)) AS locality
+  SELECT q.id, any_value(q.code) AS code, arg_min(s.locality, (${metres}, s.locality)) AS locality,
+    count(DISTINCT s.street) FILTER (${metres} <= ${STREET_NEAR_M}) AS streets,
+    coalesce(bool_or(length(q.fold) > 4 AND (damerau_levenshtein(q.fold, s.street_fold) < 2 OR damerau_levenshtein(q.fold, s.district_fold) < 2)), false) AS alike
   FROM ${spread(NAME_CELL_KM)} q JOIN (SELECT *, ${cell(NAME_CELL_KM)} FROM r) s ON s.cy = q.cy AND s.cx = q.cx GROUP BY q.id;
 CREATE TEMP TABLE towns AS
   SELECT code, locality FROM (SELECT code, locality, row_number() OVER (PARTITION BY code ORDER BY count(*) DESC, locality) AS place FROM nearest GROUP BY code, locality) WHERE place = 1;
 -- Names around, joined on their first word: the rest may be longer on either side.
 CREATE TEMP TABLE around AS
   SELECT DISTINCT fold, split_part(fold, ' ', 1) AS word, ${cell(NAME_CELL_KM)}
-  FROM (SELECT street AS name, lat, lon FROM r UNION ALL SELECT district, lat, lon FROM r WHERE district IS NOT NULL) JOIN names USING (name);
+  FROM (SELECT street_fold AS fold, lat, lon FROM r UNION ALL SELECT district_fold, lat, lon FROM r WHERE district_fold IS NOT NULL);
 CREATE TEMP TABLE known AS
   SELECT DISTINCT q.id FROM ${spread(NAME_CELL_KM)} q JOIN around s ON s.word = split_part(q.fold, ' ', 1) AND s.cy = q.cy AND s.cx = q.cx
   WHERE q.fold = s.fold OR starts_with(q.fold, s.fold || ' ') OR starts_with(s.fold, q.fold || ' ');
 CREATE TEMP TABLE found AS
   SELECT h.*, towns.locality FROM h JOIN towns USING (code) JOIN names ON names.name = towns.locality LEFT JOIN nearest USING (id) ANTI JOIN known USING (id)
-  WHERE coalesce(nearest.away, 1e9) > ${STREET_NEAR_M} AND h.fold <> names.fold AND NOT starts_with(names.fold, h.fold || ' ');
+  WHERE coalesce(nearest.streets, 0) < ${STREETS_AROUND} AND NOT coalesce(nearest.alike, false) AND h.fold <> names.fold AND NOT starts_with(names.fold, h.fold || ' ');
 COPY (
   SELECT 'geonames-' || id AS record, name AS street, ${quoteSql(input.region)} AS region, locality, lat, lon FROM found ORDER BY locality, name, id
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, KV_METADATA {'${VERSION_KEY}': ${quoteSql(input.version)}});
