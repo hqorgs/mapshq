@@ -994,6 +994,19 @@ describe('suggest pipeline (#53)', () => {
       }
     })
 
+    it('finds a Portuguese street written with its short words (#488)', async () => {
+      const documents = [
+        doc('1', 'street', 'PT', 'Praceta Arquiteto João Santos', 'Oliveira de Azeméis'), doc('2', 'street', 'PT', 'Praceta Henrique Galvão', 'Setúbal'), doc('3', 'street', 'PT', 'Praceta da Aldeia Velha', 'Castro Marim'),
+        doc('4', 'street', 'PT', 'Avenida Quinta Grande', 'Amadora'), doc('5', 'street', 'PT', 'Rua Quinta da Gala', 'Oliveira do Bairro'), doc('6', 'street', 'PT', 'Rua Major Leopoldo da Silva', 'Viseu'),
+        doc('7', 'street', 'PT', 'Rua João Santos', 'Oliveira de Azeméis'), doc('8', 'street', 'PT', 'Rua Grande', 'Amadora'), doc('9', 'street', 'PT', 'Rua da Aldeia Velha', 'Castro Marim'),
+      ]
+      const found: Array<[string, string | undefined]> = []
+      const typed = ['PCT Arquitecto João Santos 39, Oliveira de Azeméis', 'PCT Henrique Galvão 7, Setúbal', 'Pct. da Aldeia Velha 22, Castro Marim', 'Av. Q.ta Grande 22, Amadora', 'R. Q.ta da Gala 31, Oliveira do Bairro', 'R. Maj. Leopoldo da Silva 24, Viseu']
+      for (const q of typed)
+        found.push([q, await first(documents, q, 'PT')])
+      expect(found).toEqual(typed.map((q, i) => [q, `mhq:street:${i + 1}`]))
+    })
+
     it('keeps the street at the postcode typed before those of other readings, however the engine scores it', async () => {
       const cases = [['Rua 1 de Maio', 'Rua 1 de Maio', ['rua primeiro de maio'], 'Rua 1 de Maio, 7150-321'], ['Lugar das Travessas', 'Travessa do Lugar', [], 'Lugar das Travessas, 5050-343']] as const
       for (const [own, elsewhere, other, typed] of cases) {

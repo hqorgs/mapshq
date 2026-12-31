@@ -141,7 +141,7 @@ export const STREET_TYPES: readonly StreetType[] = [
   { canonical: 'pr', forms: { lv: ['prospekts', 'pr'], lt: ['prospektas', 'pr'] } },
   { canonical: 'trva', forms: { es: ['travesia', 'trva', 'trav'], pt: ['travessa', 'tv', 'trav'] } },
   { canonical: 'calz', forms: { es: ['calzada', 'calz', 'czda'], pt: ['calcada', 'calc'] } },
-  { canonical: 'largo', forms: { it: ['largo', 'l go', 'lgo'], pt: ['largo', 'lg', 'lgo'] } },
+  { canonical: 'largo', forms: { it: ['largo', 'l go', 'lgo'], pt: ['largo', 'lg', 'lgo', 'lrg'] } },
   { canonical: 'po', forms: { es: ['paseo', 'po', 'pso'], ca: ['passeig', 'pg'] } },
   { canonical: 'ctra', forms: { es: ['carretera', 'ctra', 'crta'], ca: ['carretera', 'ctra'] } },
 
@@ -266,6 +266,8 @@ export const WORD_FORMS: Partial<Record<Language, Readonly<Record<string, string
   nl: { sint: 'st' },
   es: { rbla: 'rambla', cta: 'cuesta', cda: 'cerrada', prol: 'prolongacion', cto: 'circuito', urb: 'urbanizacion', pje: 'pasaje', psje: 'pasaje' },
   it: { loc: 'localita', fraz: 'frazione' },
+  // `Bº` folds to `bo`.
+  pt: { pct: 'praceta', pcta: 'praceta', prct: 'praceta', urb: 'urbanizacao', bc: 'beco', bo: 'bairro' },
 }
 
 /** Quebec's compass words, which end a street's name: `rue Sherbrooke O`. */
