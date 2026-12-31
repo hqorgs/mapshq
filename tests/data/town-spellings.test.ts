@@ -105,7 +105,8 @@ describe('an American town under two spellings (#484)', () => {
         // Its county, and its postal city beside another town.
         ['Perry County', 'Duquoin', 'Ash Street', '4', 38.04],
         ['Duquoin', 'Tamaroa', 'Birch Street', '6', 38.05],
-        ['Du Quin', null, 'Elm Street', '9', 38.02],
+        // A letter wrong, and a street that the town has too.
+        ['Du Quin', null, 'Main Street', '9', 38.015],
       ]
       const text = (value: string | null): string => value === null ? 'NULL::VARCHAR' : `'${value}'`
       const values = rows.map(([locality, postal, street, number, lat], i) =>
@@ -114,13 +115,12 @@ describe('an American town under two spellings (#484)', () => {
       const postTowns = join(root, 'post.parquet')
       await duckdbExec(`COPY (SELECT '62832' AS postcode, 'IL' AS region, 'Du Quoin' AS town) TO '${postTowns}' (FORMAT parquet)`)
       const { report } = await conflateCountry({ buildDir: root, country: 'US', sources: sourceTable([{ slug: 'reg', provider: 'national' }]), postTowns, isPlace: none })
-      expect(report).toMatchObject({ rowsIn: 8, addresses: 8, streets: 5, respelledTowns: 2 })
+      expect(report).toMatchObject({ rowsIn: 8, addresses: 8, streets: 4, respelledTowns: 2 })
       const found = await Array.fromAsync(duckdbRows<{ locality: string, street: string, numbers: string[], postal: string[] }>(`SELECT any_value(locality ORDER BY locality) AS locality, street, list(number ORDER BY number) AS numbers, list(DISTINCT postal_city ORDER BY postal_city) FILTER (WHERE postal_city IS NOT NULL) AS postal FROM read_parquet('${conflatedFile(root, 'US')}') GROUP BY street_id, street ORDER BY street`))
       expect(found.map(({ street, numbers, locality, postal }) => [street, numbers.join(' '), locality, postal])).toEqual([
         ['Ash Street', '4', 'Perry County', ['Du Quoin']],
         ['Birch Street', '6', 'Du Quoin', ['Tamaroa']],
-        ['Elm Street', '9', 'Du Quoin', ['Du Quin']],
-        ['Main Street', '1 3 5 7', 'Du Quoin', ['Duquoin']],
+        ['Main Street', '1 3 5 7 9', 'Du Quoin', ['Du Quin', 'Duquoin']],
         ['Oak Street', '2', 'Du Quoin', ['Duquoin']],
       ])
     })
