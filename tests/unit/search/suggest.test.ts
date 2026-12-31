@@ -994,6 +994,33 @@ describe('suggest pipeline (#53)', () => {
       }
     })
 
+    it('finds the street in a town whose name begins as the street does (#411)', async () => {
+      const around = ['Sollenau', 'Kottingbrunn', 'Bad Vöslau', 'Winzendorf', 'Puchberg'].flatMap((town, i) => [
+        doc(`2${i}`, 'street', 'AT', 'Wiener Neustädter Straße', town, ['wiener neustadt land'], [`26${10 + i}`]),
+        doc(`3${i}`, 'street', 'AT', 'Wr. Neustädter Straße', `${town} Ost`, ['wiener neustadt land'], [`27${10 + i}`]),
+      ])
+      const index = new MemoryStreetIndex()
+      await index.createRelease('named')
+      await index.import('named', [
+        ...around,
+        doc('1', 'street', 'AT', 'Wiener Straße', 'Wiener Neustadt', [], ['2700']),
+        { ...doc('2', 'place', 'AT', 'Wiener Neustadt', 'Wiener Neustadt', ['lower austria']), importance: 700_000 },
+        doc('41', 'street', 'IT', 'Via Roma', 'Roma', ['lazio']),
+        ...['Milano', 'Torino', 'Bari'].map((town, i) => doc(`5${i}`, 'street', 'IT', 'Via Roma', town, [])),
+        { ...doc('4', 'place', 'IT', 'Roma', 'Roma', ['lazio']), importance: 900_000 },
+      ])
+      await index.activate('named')
+      const towns = await loadBigTowns(index)
+      // The engine has the many streets elsewhere first, and not the one in the town.
+      const search = index.search.bind(index)
+      index.search = async (asked, options) => (await search(asked, options)).map((hits, i) => asked[i]!.town ? hits : hits.filter(hit => !['1', '41'].includes(hit.document.id)))
+      const first = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
+      for (const q of ['wiener straße wiener neustadt', 'wiener straße 127 wiener neustadt', 'wr. str. 127 wiener neustadt', 'Wr. Str. 127, 2700 Wiener Neustadt'])
+        expect([q, await first(q, 'AT')]).toEqual([q, 'mhq:street:1'])
+      expect(await first('via roma roma', 'IT')).toBe('mhq:street:41')
+      expect(await first('wiener neustädter straße sollenau', 'AT')).toBe('mhq:street:20')
+    })
+
     it('finds a Portuguese street written with its short words (#488)', async () => {
       const documents = [
         doc('1', 'street', 'PT', 'Praceta Arquiteto João Santos', 'Oliveira de Azeméis'), doc('2', 'street', 'PT', 'Praceta Henrique Galvão', 'Setúbal'), doc('3', 'street', 'PT', 'Praceta da Aldeia Velha', 'Castro Marim'),
