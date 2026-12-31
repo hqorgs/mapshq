@@ -776,7 +776,7 @@ const mapshq = {
      * first build of a week keeps its prepared copy (app/Data/KeptSources.ts),
      * so later builds can pin it.
      */
-    bavariaStreetsVersion: env.MAPS_DE_BY_STREETS_VERSION ?? '2026-12-20',
+    bavariaStreetsVersion: env.MAPS_DE_BY_STREETS_VERSION ?? '2026-12-27',
     /**
      * Each DuckDB process's memory, spill and threads (`8GB`, `200GB`, `16`).
      * Empty keeps the small-host defaults in app/Data/duckdb.ts; the index

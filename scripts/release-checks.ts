@@ -553,6 +553,10 @@ const checks: Check[] = [
   [484, 'main street ft gibson oklahoma', 'us', /Main Street, Fort Gibson/],
   [484, 'california city boulevard california city', 'us', /^California City Boulevard, California City/],
   [485, 'makaala st hanapepe', 'us', /Maka'ala St/],
+  [486, 'haidling 2 grafing', 'de', /^Haidling\b.*Grafing/],
+  [486, 'hainham 1 obing', 'de', /^Hainham\b.*Obing/],
+  [486, 'lohhof 7 bernhardswald', 'de', /^Lohhof\b.*Bernhardswald/],
+  [486, 'katzenhirn 10 mindelheim', 'de', /^Katzenhirn\b.*Mindelheim/],
   // A street called after a town is no town (#424).
   [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
   [424, 'prager straße dresden', 'de', /^Prager Straße, .*Dresden/],
