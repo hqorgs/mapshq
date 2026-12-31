@@ -525,6 +525,16 @@ const checks: Check[] = [
   [481, 'avenue des alizés la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
   [481, 'avenue des alizés pyla la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
   [481, 'rue de la clématite terves bressuire', 'fr', /^Rue de la Clématite, .*Bressuire/],
+  // Once, whichever name is asked for (#482).
+  [482, 'αβέρωφ 1 κορυδαλλός', 'gr', /Αβέρωφ.*Κορυδαλλός/],
+  [482, 'γ. αβέρωφ κορυδαλλός', 'gr', /Αβέρωφ.*Κορυδαλλός/],
+  [482, 'setze de juliol palma', 'es', /^(?:Calle|Carrer) Setze de Juliol/i],
+  [482, 'calle setze de juliol palma', 'es', /^(?:Calle|Carrer) Setze de Juliol/i],
+  [482, 'avenida tío pepe chiclana de la frontera', 'es', /^Avenida T[ií]o Pepe/i],
+  [482, 'camino acebos somió gijón', 'es', /^Camino (?:de )?(?:los )?Acebos, /i],
+  [482, 'rue du 8 mai 1945 moreuil', 'fr', /^Rue du 8 Mai.*Moreuil/i],
+  [482, 'rue du 8 mai moreuil', 'fr', /^Rue du 8 Mai.*Moreuil/i],
+  [482, 'via dante alighieri carbonara bari', 'it', /^Via Dante Alighieri.*Bari/],
   // A street called after a town is no town (#424).
   [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
   [424, 'prager straße dresden', 'de', /^Prager Straße, .*Dresden/],
