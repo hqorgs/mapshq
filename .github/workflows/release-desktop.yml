@@ -112,7 +112,7 @@ jobs:
           set -euo pipefail
           git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.txt"
           if [[ "$IS_PRERELEASE" == "true" ]]; then
-            ./buddy release:desktop --prepare-only --notes "$RUNNER_TEMP/notes.txt"
+            DESKTOP_RELEASE_CHANNEL=prerelease ./buddy release:desktop --prepare-only --notes "$RUNNER_TEMP/notes.txt"
           else
             ./buddy release:desktop --notes "$RUNNER_TEMP/notes.txt"
           fi
