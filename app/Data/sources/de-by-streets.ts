@@ -22,6 +22,8 @@
  *    named settlement around the point is the district: a village's streets
  *    are found by the village, and three Hauptstraßen of one municipality are
  *    told apart.
+ * 5. A hamlet without a named street is its own street (#486): its houses are
+ *    `Haidling 2, 85567 Grafing`. About 5,400 built-up areas are such hamlets.
  *
  * Left out: names of car parks, rest areas, bus stations and climbing routes,
  * which are no streets, and roads in forests outside any municipality.
@@ -66,6 +68,8 @@ export const ROAD_LAYERS: ReadonlyArray<{ layer: string, kinds?: { column: strin
 
 const MUNICIPALITIES = 'F_75003_KommunalesGebiet'
 const SETTLEMENTS = 'F_52001_Ortslage'
+/** A built-up area this near the town it is called after is that town's edge, not a hamlet of the name: `München` near Passau is one. */
+const TOWN_EDGE_M = 3000
 /** A forest or lake that belongs to no municipality. */
 const UNINCORPORATED = 'Gemeindefreies Gebiet'
 
@@ -98,27 +102,44 @@ const fullNameSql = (column: string): string =>
 /** The statement that turns the state's GeoPackage into the staged input. */
 export function bavariaStreetsSql(gpkg: string, out: string, version: string): string {
   const layer = (name: string): string => `ST_Read(${quoteSql(gpkg)}, layer = ${quoteSql(name)})`
-  const roads = ROAD_LAYERS.map(({ layer: name, kinds }) => `SELECT ONR_objektnummer AS id, trim(NAM_name) AS street, STS_strassenschluessel AS street_key, ST_PointOnSurface(geom) AS p
+  const roads = ROAD_LAYERS.map(({ layer: name, kinds }) => `SELECT ONR_objektnummer AS id, trim(NAM_name) AS street, STS_strassenschluessel AS street_key, ${name.startsWith('L_42')} AS carries_cars, geom, ST_PointOnSurface(geom) AS p
   FROM ${layer(name)} WHERE NAM_name IS NOT NULL${kinds ? ` AND ${kinds.column} IN (${kinds.values.map(quoteSql).join(', ')})` : ''}`)
   return `INSTALL spatial; LOAD spatial;
 CREATE TEMP TABLE towns AS
-  SELECT GKZ_gemeindekennzeichen AS code, ${fullNameSql('BEZ_bezeichnung')} AS name
+  SELECT GKZ_gemeindekennzeichen AS code, ${fullNameSql('BEZ_bezeichnung')} AS name, geom
   FROM ${layer(MUNICIPALITIES)} WHERE ADM_administrativeFunktion IS DISTINCT FROM ${quoteSql(UNINCORPORATED)};
 -- A built-up area that runs on past a town's limits carries the town's name into its neighbours, so a
 -- settlement called like a municipality says nothing about where a street is.
-CREATE TEMP TABLE settlements AS
-  SELECT ${fullNameSql('NAM_name')} AS name, geom FROM ${layer(SETTLEMENTS)}
-  WHERE trim(coalesce(NAM_name, '')) <> '' AND ${fullNameSql('NAM_name')} NOT IN (SELECT name FROM towns);
+CREATE TEMP TABLE areas AS
+  SELECT ONR_objektnummer AS id, ${fullNameSql('NAM_name')} AS name, geom, ST_PointOnSurface(geom) AS p FROM ${layer(SETTLEMENTS)}
+  WHERE trim(coalesce(NAM_name, '')) <> '';
+CREATE TEMP TABLE settlements AS SELECT name, geom FROM areas WHERE name NOT IN (SELECT name FROM towns);
 CREATE TEMP TABLE roads AS
-  SELECT row_number() OVER () AS n, r.id, r.street, r.street_key, towns.name AS municipality, r.p
+  SELECT row_number() OVER () AS n, r.id, r.street, r.street_key, towns.name AS municipality, r.carries_cars, r.geom, r.p
   FROM (${roads.join('\n  UNION ALL ')}) r JOIN towns ON towns.code = left(r.street_key, 8)
   -- A name has two letters: a layer also labels car parks and paths 'A' or '8'.
   WHERE regexp_matches(r.street, '\\pL.*\\pL');
 CREATE TEMP TABLE placed AS
   SELECT roads.n, min(settlements.name) AS settlement FROM roads JOIN settlements ON ST_Contains(settlements.geom, roads.p) GROUP BY roads.n;
+-- Every built-up area with the municipality it lies in, and whether a named road runs through it.
+CREATE TEMP TABLE crossed AS
+  SELECT DISTINCT areas.id FROM areas JOIN roads ON ST_Intersects(areas.geom, roads.geom) WHERE roads.carries_cars;
+CREATE TEMP TABLE parts AS
+  SELECT areas.id, areas.name, areas.p, towns.code, towns.name AS municipality, crossed.id IS NOT NULL AS has_streets
+  FROM areas JOIN towns ON ST_Contains(towns.geom, areas.p) LEFT JOIN crossed ON crossed.id = areas.id;
+CREATE TEMP TABLE hamlets AS
+  SELECT * FROM parts
+  WHERE NOT EXISTS (SELECT 1 FROM parts same WHERE same.code = parts.code AND same.name = parts.name AND same.has_streets)
+    AND NOT EXISTS (SELECT 1 FROM roads WHERE left(roads.street_key, 8) = parts.code AND lower(roads.street) = lower(parts.name))
+    AND name <> 'Stadt ' || municipality
+    AND id NOT IN (SELECT parts.id FROM parts JOIN towns ON towns.name = parts.name
+      WHERE towns.code <> parts.code AND ST_Distance(towns.geom, parts.p) < ${TOWN_EDGE_M});
 COPY (
   SELECT id, street, street_key, municipality, settlement, ST_Y(g) AS lat, ST_X(g) AS lon
-  FROM (SELECT roads.*, placed.settlement, ST_Transform(roads.p, 'EPSG:25832', 'EPSG:4326', true) AS g FROM roads LEFT JOIN placed USING (n))
+  FROM (
+    SELECT roads.id, roads.street, roads.street_key, roads.municipality, placed.settlement, ST_Transform(roads.p, 'EPSG:25832', 'EPSG:4326', true) AS g FROM roads LEFT JOIN placed USING (n)
+    UNION ALL SELECT id, name, code || '000000000', municipality, name, ST_Transform(p, 'EPSG:25832', 'EPSG:4326', true) FROM hamlets
+  )
   ORDER BY street_key, street, id, lat, lon
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd, KV_METADATA {${quoteSql(BAVARIA_STREETS_VERSION_KEY)}: ${quoteSql(version)}});`
 }

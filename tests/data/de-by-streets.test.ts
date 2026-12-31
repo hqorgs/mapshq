@@ -74,6 +74,7 @@ function geopackage(file: string, layers: Record<string, { type: 'line' | 'area'
 const MUNICH: Point = [691_600, 5_334_760]
 const FRISTINGEN: Point = [611_000, 5_377_000]
 const HAUSEN: Point = [614_000, 5_384_000]
+const KNIPFELHOF: Point = [612_500, 5_379_000]
 const road = (id: string, name: string | null, key: string | null, [x, y]: Point, more: Record<string, unknown> = {}): { at: Point[] } & Record<string, unknown> =>
   ({ at: [[x - 40, y], [x, y], [x + 40, y]], ONR_objektnummer: id, NAM_name: name, STS_strassenschluessel: key, ...more })
 const town = (code: string, name: string, at: Point, kind = 'Gemeinde'): { at: Point[] } & Record<string, unknown> => ({ at: square(at, 9000), GKZ_gemeindekennzeichen: code, BEZ_bezeichnung: name, ADM_administrativeFunktion: kind })
@@ -120,14 +121,23 @@ describe('Bavaria\'s streets (#25)', () => {
       F_75003_KommunalesGebiet: { type: 'area', rows: [
         town('09162000', 'München', MUNICH, 'Kreisfreie Stadt'),
         town('09773125', 'Dillingen a.d.Donau', FRISTINGEN, 'Große Kreisstadt'),
+        { ...town('09184148', 'Vaterstetten', MUNICH), at: square([701_700, 5_334_760], 1000) },
         town('09373112', 'Berg b.Neumarkt i.d.OPf.', [670_000, 5_466_000]),
         town('09175451', 'Ebersberger Forst', [710_000, 5_330_000], 'Gemeindefreies Gebiet'),
       ] },
       F_52001_Ortslage: { type: 'area', rows: [
         // Munich's built-up area is Munich: nothing to add.
-        { at: square(MUNICH, 4000), NAM_name: 'München' },
-        { at: square(FRISTINGEN, 500), NAM_name: 'Fristingen' },
-        { at: square(HAUSEN, 500), NAM_name: 'Hausen a.d.Donau' },
+        { at: square(MUNICH, 4000), ONR_objektnummer: 'F0', NAM_name: 'München' },
+        { at: square(FRISTINGEN, 500), ONR_objektnummer: 'F6', NAM_name: 'Fristingen' },
+        { at: square(HAUSEN, 500), ONR_objektnummer: 'F7', NAM_name: 'Hausen a.d.Donau' },
+        // No named road: a hamlet whose houses are numbered under its own name.
+        { at: square(KNIPFELHOF, 100), ONR_objektnummer: 'F1', NAM_name: 'Hof a.d.Donau' },
+        // A second part of a village with streets, and one called like a street of the town.
+        { at: square([611_000, 5_378_500], 100), ONR_objektnummer: 'F2', NAM_name: 'Fristingen' },
+        { at: square([609_000, 5_379_000], 100), ONR_objektnummer: 'F3', NAM_name: 'Mühlweg' },
+        // The edge of Munich inside its neighbour, and a hamlet of the name far from it.
+        { at: square([701_000, 5_334_760], 100), ONR_objektnummer: 'F4', NAM_name: 'München' },
+        { at: square([670_000, 5_466_000], 100), ONR_objektnummer: 'F5', NAM_name: 'München' },
       ] },
     })
     archive = zipBytes([{ name: 'by_basisdlm_plus.qgs', text: '<qgis/>' }, { name: 'by_basisdlm_plus.gpkg', bytes: new Uint8Array(readFileSync(gpkg)) }])
@@ -154,6 +164,8 @@ describe('Bavaria\'s streets (#25)', () => {
       ['C1', 'Mühlweg', 'Dillingen an der Donau', 'Fristingen'],
       ['D1', 'Sterkgäßchen', 'München', null],
       ['E1', 'Max-Joseph-Platz', 'München', null],
+      ['F1', 'Hof an der Donau', 'Dillingen an der Donau', 'Hof an der Donau'],
+      ['F5', 'München', 'Berg bei Neumarkt in der Oberpfalz', 'München'],
     ])
     // Marienplatz is at 48.1373 N, 11.5754 E.
     expect(rows[0]!.lat).toBeCloseTo(48.137, 2)
@@ -203,7 +215,7 @@ describe('Bavaria\'s streets (#25)', () => {
     const buildDir = join(root, 'build')
     mkdirSync(buildDir, { recursive: true })
     const { report } = await stageCountry({ buildDir, mapping: SOURCE_MAPPINGS['de-by-streets']!, country: 'DE', version: WEEK, input, knownSlugs: new Set(['basis-dlm-de-by']) })
-    expect(report.rowsStaged).toBe(7)
+    expect(report.rowsStaged).toBe(9)
     expect(report.schemaVersion).toBe(WEEK)
     const [street] = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT source_slug, region, district, locality, postcode, street, number, placement FROM read_parquet(${quoteSql(stagedFile(buildDir, 'DE', 'de-by-streets'))}) WHERE source_id = 'A2'`))
     expect(street).toEqual({ source_slug: 'basis-dlm-de-by', region: 'BY', district: 'Fristingen', locality: 'Dillingen an der Donau', postcode: null, street: 'Hauptstraße', number: null, placement: 'unknown' })

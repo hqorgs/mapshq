@@ -723,7 +723,7 @@ const envSchema = defineEnv({
   // The week (YYYY-MM-DD) of Bavaria's landscape model for its streets (#25).
   MAPS_DE_BY_STREETS_VERSION: {
     validation: schema.string(),
-    default: '2026-12-20',
+    default: '2026-12-27',
   },
 
   MAPS_REFRESH_BUILDER: {

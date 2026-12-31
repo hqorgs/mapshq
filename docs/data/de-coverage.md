@@ -65,9 +65,12 @@ open (CC BY 4.0, S53) and names every road, so Bavaria is served at street level
   (`Dillingen a.d.Donau` becomes Dillingen an der Donau). The village or town part around the stretch is
   the `district`, so `Dorfstraße` is found by its village and three streets of one name in one
   municipality are told apart.
+- **Hamlets:** a built-up area without any named road is its own street (#486), since its houses are numbered
+  under the hamlet's name: `Haidling 2, 85567 Grafing`. About 5,400 are, not counting the edge of a town that
+  runs into its neighbour.
 - **Left out:** car parks, rest areas, bus stations, fairgrounds and climbing routes, which the same
   layers name, and roads in forests that belong to no municipality.
-- **What is missing:** house numbers and postcodes. A search for a house finds its street.
+- **What is missing:** house numbers and postcodes (a street takes its postcode from the area it lies in). A search for a house finds its street.
 - **Weekly file:** the state serves only the latest week, so the first build of a week keeps its prepared
   copy (`app/Data/KeptSources.ts`, `sources/de-by-streets/<week>/` in the artifacts bucket) and later
   builds read that. Move the pin with `MAPS_DE_BY_STREETS_VERSION`.
