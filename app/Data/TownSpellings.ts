@@ -166,10 +166,11 @@ export async function townSpellings(rows: readonly WrittenTown[], isPlace: (name
   return spellings.sort((a, b) => a.region < b.region ? -1 : a.region > b.region ? 1 : a.written < b.written ? -1 : 1)
 }
 
-/** `rows` (a FROM clause) with the towns of the `spellings` file in their better spelling. The one a row had stays as its postal city, where it has none. */
+/** `rows` (a FROM clause) with the towns of the `spellings` file in their better spelling. The one a row had stays as its postal city, unless that is another town. */
 export function respelledTownsSql(rows: string, spellings: string): string {
   const file = `read_parquet(${quoteSql(spellings)})`
-  return `(SELECT s.* REPLACE (coalesce(l.town, s.locality) AS locality, coalesce(p.town, s.postal_city, CASE WHEN l.town IS NOT NULL THEN s.locality END) AS postal_city) FROM ${rows} s
+  const town = 'coalesce(l.town, s.locality, p.town)'
+  return `(SELECT s.* REPLACE (${town} AS locality, CASE WHEN p.town = ${town} THEN s.postal_city WHEN coalesce(s.postal_city, l.town) = l.town THEN s.locality ELSE coalesce(p.town, s.postal_city) END AS postal_city) FROM ${rows} s
     LEFT JOIN ${file} l ON l.region = coalesce(s.region, '') AND l.written = s.locality
     LEFT JOIN ${file} p ON p.region = coalesce(s.region, '') AND p.written = s.postal_city)`
 }

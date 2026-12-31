@@ -100,6 +100,11 @@ describe('an American town under two spellings (#484)', () => {
         ['Duquoin', null, 'Main Street', '5', 38.013],
         // The town only as the post's.
         [null, 'Duquoin', 'Main Street', '7', 38.014],
+        // The same slip in both.
+        ['Duquoin', 'Duquoin', 'Oak Street', '2', 38.03],
+        // Its county, and its postal city beside another town.
+        ['Perry County', 'Duquoin', 'Ash Street', '4', 38.04],
+        ['Duquoin', 'Tamaroa', 'Birch Street', '6', 38.05],
         ['Du Quin', null, 'Elm Street', '9', 38.02],
       ]
       const text = (value: string | null): string => value === null ? 'NULL::VARCHAR' : `'${value}'`
@@ -109,10 +114,15 @@ describe('an American town under two spellings (#484)', () => {
       const postTowns = join(root, 'post.parquet')
       await duckdbExec(`COPY (SELECT '62832' AS postcode, 'IL' AS region, 'Du Quoin' AS town) TO '${postTowns}' (FORMAT parquet)`)
       const { report } = await conflateCountry({ buildDir: root, country: 'US', sources: sourceTable([{ slug: 'reg', provider: 'national' }]), postTowns, isPlace: none })
-      expect(report).toMatchObject({ rowsIn: 5, addresses: 5, streets: 2, respelledTowns: 1 })
-      const found = await Array.fromAsync(duckdbRows<{ locality: string, street: string, numbers: string[], postal: string[] }>(`SELECT any_value(coalesce(locality, postal_city)) AS locality, street, list(number ORDER BY number) AS numbers, list(DISTINCT postal_city ORDER BY postal_city) FILTER (WHERE postal_city IS NOT NULL) AS postal FROM read_parquet('${conflatedFile(root, 'US')}') GROUP BY street_id, street ORDER BY street`))
-      expect(found.map(({ street, numbers }) => [street, numbers])).toEqual([['Elm Street', ['9']], ['Main Street', ['1', '3', '5', '7']]])
-      expect(found.find(({ street }) => street === 'Main Street')!.postal).toEqual(['Du Quoin', 'Duquoin'])
+      expect(report).toMatchObject({ rowsIn: 8, addresses: 8, streets: 5, respelledTowns: 2 })
+      const found = await Array.fromAsync(duckdbRows<{ locality: string, street: string, numbers: string[], postal: string[] }>(`SELECT any_value(locality ORDER BY locality) AS locality, street, list(number ORDER BY number) AS numbers, list(DISTINCT postal_city ORDER BY postal_city) FILTER (WHERE postal_city IS NOT NULL) AS postal FROM read_parquet('${conflatedFile(root, 'US')}') GROUP BY street_id, street ORDER BY street`))
+      expect(found.map(({ street, numbers, locality, postal }) => [street, numbers.join(' '), locality, postal])).toEqual([
+        ['Ash Street', '4', 'Perry County', ['Du Quoin']],
+        ['Birch Street', '6', 'Du Quoin', ['Tamaroa']],
+        ['Elm Street', '9', 'Du Quoin', ['Du Quin']],
+        ['Main Street', '1 3 5 7', 'Du Quoin', ['Duquoin']],
+        ['Oak Street', '2', 'Du Quoin', ['Duquoin']],
+      ])
     })
   })
 })
