@@ -1,9 +1,11 @@
 name: Release MapsHQ Studio (macOS)
 
 # Builds, signs, notarizes and publishes Studio (#139) on a `studio-v1.2.3`
-# tag: `buddy release:desktop` does the work, and the website serves what it
-# publishes at /api/updates and /download. The tag's message is the release
-# notes the app shows. Its keys are in .env.production, encrypted (DEPLOY.md).
+# (or `studio-v1.2.3-rc.1`) tag: `buddy release:desktop` builds, signs, and
+# notarizes the app (and publishes stable tags to /api/updates and /download),
+# then Pantry creates the GitHub Release with the DMG, update ZIP, SHA-256
+# checksums, and auto-generated changelog notes. Its signing keys live in
+# `.env.production`, encrypted (DEPLOY.md).
 #
 # Run by hand with a version to withdraw, it takes that release out of the
 # feed instead.
@@ -34,7 +36,7 @@ env:
 
 jobs:
   release:
-    name: Release
+    name: Build, sign, and notarize Studio
     if: github.event_name == 'push'
     # Apple silicon only: Pantry, which supplies the build's tools, no longer
     # builds for Intel Macs.
@@ -43,19 +45,29 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Read the version from the tag
+        id: version
         run: |
-          version="${GITHUB_REF_NAME#studio-v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::$GITHUB_REF_NAME is not a studio-v1.2.3 tag."
+          set -euo pipefail
+          raw="${GITHUB_REF_NAME#studio-v}"
+          if ! [[ "$raw" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a studio-v1.2.3 or studio-v1.2.3-rc.1 tag."
             exit 1
           fi
-          echo "STUDIO_VERSION=$version" >> "$GITHUB_ENV"
+          base_version="${BASH_REMATCH[1]}"
+          is_prerelease="false"
+          if [[ -n "${BASH_REMATCH[2]:-}" ]]; then
+            is_prerelease="true"
+          fi
+          echo "STUDIO_VERSION=$base_version" >> "$GITHUB_ENV"
           echo "STUDIO_BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "full=$raw" >> "$GITHUB_OUTPUT"
+          echo "base=$base_version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$is_prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Setup Pantry
         uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
@@ -94,16 +106,79 @@ jobs:
           DESKTOP_UPDATE_PRIVATE_KEY: ${{ steps.keys.outputs.DESKTOP_UPDATE_PRIVATE_KEY }}
           AWS_ACCESS_KEY_ID: ${{ steps.keys.outputs.STUDIO_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.keys.outputs.STUDIO_AWS_SECRET_ACCESS_KEY }}
+          IS_PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
+          set -euo pipefail
           git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.txt"
-          ./buddy release:desktop --notes "$RUNNER_TEMP/notes.txt"
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            ./buddy release:desktop --prepare-only --notes "$RUNNER_TEMP/notes.txt"
+          else
+            ./buddy release:desktop --notes "$RUNNER_TEMP/notes.txt"
+          fi
 
       # What a clean Mac checks before it opens a downloaded app.
-      - name: Ask Gatekeeper
+      - name: Ask Gatekeeper and stage release assets
+        env:
+          BASE_VERSION: ${{ steps.version.outputs.base }}
+          FULL_VERSION: ${{ steps.version.outputs.full }}
         run: |
+          set -euo pipefail
           app="storage/framework/desktop/macos/MapsHQ Studio.app"
+          staged="storage/framework/desktop/macos/release/darwin-arm64"
+          dmg="$staged/MapsHQ-Studio-$BASE_VERSION-arm64.dmg"
+          zip="$staged/MapsHQ-Studio-$BASE_VERSION-arm64.zip"
           spctl --assess --type execute -vv "$app"
           xcrun stapler validate "$app"
+          xcrun stapler validate "$dmg"
+          mkdir -p release
+          cp "$dmg" "release/MapsHQ-Studio-$FULL_VERSION-darwin-arm64.dmg"
+          cp "$zip" "release/MapsHQ-Studio-$FULL_VERSION-darwin-arm64.zip"
+
+      - name: Keep the signed installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-studio-macos
+          path: |
+            release/MapsHQ-Studio-*.dmg
+            release/MapsHQ-Studio-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [release]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Download signed Studio assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-studio-macos
+          path: release
+
+      - name: Publish Release via Pantry
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
+        with:
+          version: '0.11.239'
+          install: 'false'
+          release: 'true'
+          release-tag: ${{ github.ref_name }}
+          release-files: release/*
+          release-checksums: 'true'
+          release-changelog: auto
+          release-attach-changelog: section
+          release-prerelease: auto
+          release-make-latest: auto
+          release-token: ${{ github.token }}
 
   withdraw:
     name: Withdraw ${{ inputs.withdraw }}
@@ -113,7 +188,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v6
 
       - name: Setup Pantry
         uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239

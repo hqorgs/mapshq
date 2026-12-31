@@ -1,5 +1,13 @@
 name: Release
 
+# A v* tag (for example v1.0.0-rc.1 or v1.0.0) builds and verifies the
+# standalone mapshq CLI binaries (macOS ARM64, Linux x64, Windows x64) and the
+# signed, notarized MapsHQ Studio macOS installer, then publishes one GitHub
+# Release via Pantry with SHA-256 checksums and auto-generated changelog notes.
+# Semver prerelease tags (such as v1.0.0-rc.1) are signed and notarized with
+# --prepare-only so they attach to the GitHub prerelease without replacing the
+# live stable /api/updates feed.
+
 on:
   push:
     tags:
@@ -7,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to resume
+        description: Existing release tag to build and publish (e.g. v1.0.0-rc.1)
         required: true
         type: string
 
@@ -18,130 +26,239 @@ concurrency:
   group: release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  MAPS_ARTIFACTS_BUCKET: mapshq-artifacts
+  MAPS_ARTIFACTS_REGION: us-west-2
+  APP_URL: https://mapshq.org
+
 jobs:
-  accept:
-    timeout-minutes: 45
-    name: Accept source CI
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      accepted: ${{ steps.library.outputs.accepted }}
-      tag: ${{ steps.tag.outputs.tag }}
+  cli:
+    name: CLI binary (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-arm64, os: macos-15, binary: mapshq-darwin-arm64 }
+          - { target: linux-x64, os: ubuntu-latest, binary: mapshq-linux-x64 }
+          - { target: windows-x64, os: windows-latest, binary: mapshq-windows-x64.exe }
+
     steps:
-      # Always execute the current verifier. Historical source is retained data.
-      - uses: actions/checkout@v6
+      - name: Checkout tag
+        uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
+
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag must match vX.Y.Z or vX.Y.Z-rc.N, got: $RELEASE_TAG"
+            exit 1
+          fi
+
+      - name: Setup Pantry (macOS and Linux)
+        if: runner.os != 'Windows'
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
+        with:
+          version: '0.11.239'
+
+      - name: Setup Bun (Windows)
+        if: runner.os == 'Windows'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+
+      - name: Compile and smoke-test mapshq CLI
+        env:
+          BINARY: ${{ matrix.binary }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          bun --config=/dev/null build --compile \
+            --no-compile-autoload-bunfig \
+            --no-compile-autoload-dotenv \
+            packages/cli/src/bin.ts \
+            --outfile "release/$BINARY"
+          binary_path="$(pwd)/release/$BINARY"
+          (cd "$RUNNER_TEMP" && "$binary_path" --help | grep -q 'Usage: mapshq')
+
+      - name: Upload CLI binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-cli-${{ matrix.target }}
+          path: release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 7
+
+  studio:
+    name: MapsHQ Studio installer (macOS)
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve release version from tag
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag must match vX.Y.Z or vX.Y.Z-rc.N, got: $RELEASE_TAG"
+            exit 1
+          fi
+          full_version="${RELEASE_TAG#v}"
+          base_version="${BASH_REMATCH[1]}"
+          is_prerelease="false"
+          if [[ -n "${BASH_REMATCH[2]:-}" ]]; then
+            is_prerelease="true"
+          fi
+          {
+            echo "STUDIO_VERSION=$base_version"
+            echo "STUDIO_BUILD_NUMBER=$GITHUB_RUN_NUMBER"
+          } >> "$GITHUB_ENV"
+          {
+            echo "tag=$RELEASE_TAG"
+            echo "full=$full_version"
+            echo "base=$base_version"
+            echo "prerelease=$is_prerelease"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Setup Pantry
         uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: '0.11.239'
-      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Read Studio release keys
+        id: keys
+        env:
+          DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
+        run: bun scripts/studio-release-keys.ts
+
+      - name: Install signing certificate
+        id: pantry
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
+        with:
+          version: '0.11.239'
+          install: 'false'
+          apple-signing: 'true'
+          apple-signing-application-certificate: ${{ steps.keys.outputs.APPLE_CERTIFICATE_BASE64 }}
+          apple-signing-certificate-password: ${{ steps.keys.outputs.APPLE_CERTIFICATE_PASSWORD }}
+
+      - name: Build, sign, and notarize MapsHQ Studio
+        env:
+          DESKTOP_SIGNING_IDENTITY: ${{ steps.pantry.outputs.apple-signing-identity }}
+          APPLE_TEAM_ID: ${{ steps.keys.outputs.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ steps.keys.outputs.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ steps.keys.outputs.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ steps.keys.outputs.APP_STORE_CONNECT_API_KEY }}
+          DESKTOP_UPDATE_PRIVATE_KEY: ${{ steps.keys.outputs.DESKTOP_UPDATE_PRIVATE_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ steps.keys.outputs.STUDIO_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.keys.outputs.STUDIO_AWS_SECRET_ACCESS_KEY }}
+          IS_PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/notes.txt"
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            # Prereleases (such as v1.0.0-rc.1) are signed, notarized, and stapled
+            # without publishing onto the stable /api/updates channel.
+            ./buddy release:desktop --prepare-only --notes "$RUNNER_TEMP/notes.txt"
+          else
+            ./buddy release:desktop --notes "$RUNNER_TEMP/notes.txt"
+          fi
+
+      - name: Verify Gatekeeper signature and staple
+        env:
+          BASE_VERSION: ${{ steps.version.outputs.base }}
+          FULL_VERSION: ${{ steps.version.outputs.full }}
+        run: |
+          set -euo pipefail
+          app="storage/framework/desktop/macos/MapsHQ Studio.app"
+          staged="storage/framework/desktop/macos/release/darwin-arm64"
+          dmg="$staged/MapsHQ-Studio-$BASE_VERSION-arm64.dmg"
+          zip="$staged/MapsHQ-Studio-$BASE_VERSION-arm64.zip"
+          spctl --assess --type execute -vv "$app"
+          xcrun stapler validate "$app"
+          xcrun stapler validate "$dmg"
+          mkdir -p release
+          cp "$dmg" "release/MapsHQ-Studio-$FULL_VERSION-darwin-arm64.dmg"
+          cp "$zip" "release/MapsHQ-Studio-$FULL_VERSION-darwin-arm64.zip"
+
+      - name: Upload Studio installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-studio-macos
+          path: |
+            release/MapsHQ-Studio-*.dmg
+            release/MapsHQ-Studio-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [cli, studio]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout tag history
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
       - name: Select release tag
         id: tag
         env:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        # Validate structured workflow output before using it in later jobs.
         run: |
-          case "$RELEASE_TAG" in
-            *[!a-zA-Z0-9.+-]*|'') exit 1 ;;
-          esac
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: $RELEASE_TAG"
+            exit 1
+          fi
           printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
-        # Keep source acceptance outputs on its own structured step below.
-      - name: Accept exact library source
-        id: library
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: bun buddy release:accept --tag "$RELEASE_TAG" --directory storage/framework/runtime/accepted-library-release
-      - name: Retain accepted candidate and source receipt
-        if: steps.library.outputs.accepted == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: stacks-accepted-library
-          path: storage/framework/runtime/accepted-library-release/
-          if-no-files-found: error
-          retention-days: 30
 
-  publish:
-    name: Publish exact libraries
-    needs: accept
-    if: needs.accept.outputs.accepted == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          fetch-depth: 0
-      - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
-        with:
-          version: '0.11.239'
-      - run: bun install --frozen-lockfile --ignore-scripts
-      - uses: actions/download-artifact@v4
-        with:
-          name: stacks-accepted-library
-          path: storage/framework/runtime/library-release/
-      - name: Publish original archives and read back actual bytes
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          BUN_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_USERCONFIG: ${{ github.workspace }}/.npmrc
-        # Native publication reaccepts provider ownership and compares the local
-        # candidate to the original provider ZIP before invoking the publisher.
-        run: |
-          umask 077
-          printf '//registry.npmjs.org/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > .npmrc
-          chmod 600 .npmrc
-          bun buddy release:publish
-      - name: Retain registry receipt
-        uses: actions/upload-artifact@v4
-        with:
-          name: stacks-library-registry-receipt
-          path: |
-            storage/framework/runtime/library-release/registry-receipt.json
-            storage/framework/runtime/library-release/accepted-source.json
-            storage/framework/runtime/library-release/candidate.json
-          if-no-files-found: error
-
-  release:
-    name: GitHub release
-    needs: [accept, publish]
-    if: always() && needs.accept.result == 'success' && (needs.publish.result == 'success' || needs.accept.outputs.accepted != 'true')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          fetch-depth: 0
-      - name: Setup Pantry
-        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
-        with:
-          version: '0.11.239'
-      - run: bun install --frozen-lockfile --ignore-scripts
-      - name: Fetch durable release receipts
-        if: needs.accept.outputs.accepted == 'true'
+      - name: Download release binaries and installers
         uses: actions/download-artifact@v4
         with:
-          name: stacks-library-registry-receipt
-          path: storage/framework/runtime/library-release-receipts/
-      - name: Create standard GitHub release
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.accept.outputs.tag }}
-          HAS_LIBRARIES: ${{ needs.accept.outputs.accepted }}
-        run: |
-          if [ "$HAS_LIBRARIES" = 'true' ]; then
-            bun buddy release:github "$RELEASE_TAG" --assets storage/framework/runtime/library-release-receipts/candidate.json,storage/framework/runtime/library-release-receipts/accepted-source.json,storage/framework/runtime/library-release-receipts/registry-receipt.json
-          else
-            bun buddy release:github "$RELEASE_TAG"
-          fi
+          pattern: release-*
+          merge-multiple: true
+          path: release
+
+      - name: List staged release assets
+        run: ls -lh release/
+
+      - name: Publish Release via Pantry
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
+        with:
+          version: '0.11.239'
+          install: 'false'
+          release: 'true'
+          release-tag: ${{ steps.tag.outputs.tag }}
+          release-files: release/*
+          release-checksums: 'true'
+          release-changelog: auto
+          release-attach-changelog: section
+          release-prerelease: auto
+          release-make-latest: auto
+          release-token: ${{ secrets.GITHUB_TOKEN }}
