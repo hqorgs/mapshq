@@ -3,7 +3,7 @@ import { Glob } from 'bun'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const PANTRY_ACTION_PIN = 'pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0'
+const PANTRY_ACTION_PIN = 'pantry-pm/pantry/packages/action@e9b3c9baf80a75c2650f0bb5dbf509158d874811'
 const PANTRY_VERSION = '0.11.239'
 
 const RELEASE_YML = readFileSync(resolve('.github/workflows/release.yml'), 'utf8')
