@@ -25,7 +25,7 @@
  */
 
 import { foldText } from '../Search/normalize'
-import { joinShortNames, kindSpellings } from './ShortNames'
+import { isShortened, joinShortNames, kindSpellings } from './ShortNames'
 
 const words = (list: string): ReadonlySet<string> => new Set(list.split(' '))
 
@@ -59,8 +59,11 @@ const PART: Readonly<Record<string, ReadonlySet<string>>> = {
 /** Italy's farms are numbered in words: `Contrada Bucaletto Novantaquattro Uno`. */
 const NUMBER_WORD = /(?:uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|dici|anta|venti|trenta|cento)$/
 
+/** Countries whose streets are there with a shortened word and in full, and those of `SMALL` (`ShortNames.ts`). */
+const SHORTENS: ReadonlySet<string> = new Set(['BG', 'HU', 'MX', 'RO'])
+
 /** Whether the registers of `country` write one street in two ways. */
-export const writesTwoWays = (country: string): boolean => country in SMALL || country === 'RO'
+export const writesTwoWays = (country: string): boolean => country in SMALL || SHORTENS.has(country)
 
 /** Those, and the ones whose streets have a village behind them. */
 const isJoined = (country: string): boolean => writesTwoWays(country) || country in PART
@@ -70,15 +73,15 @@ const CELLS = 500
 
 /**
  * Where a staged row `row` stands, as DuckDB computes it: `postcode area|cell|cell`,
- * null without a postcode, but for Greece's and Romania's; undefined where names are left as they are.
+ * null without a postcode, but for Greece's, Romania's, Bulgaria's and Hungary's; undefined where names are left as they are.
  */
 export function spotSql(country: string, row: string): string | undefined {
   if (!isJoined(country))
     return undefined
   // Portugal gives every side of a block its own last three digits. An avenue
   // of Greece runs through several areas, and half of its houses have no postcode.
-  // Nor have many of Romania's.
-  const area = country === 'GR' || country === 'RO' ? `'${country}'` : country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
+  // Nor have many in the countries whose streets come from businesses.
+  const area = ['GR', 'RO', 'BG', 'HU'].includes(country) ? `'${country}'` : country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
   return `${area} || '|' || floor(${row}.lat * ${CELLS})::INTEGER || '|' || floor(${row}.lon * ${CELLS})::INTEGER`
 }
 
@@ -210,18 +213,22 @@ const AVENUE_SHARE = 0.05
  * How a street with several spellings is shown. An avenue of Greece is shown
  * as one, whichever half of its houses says so, unless hardly any does
  * (`AVENUE_SHARE`): a shop or two on Athens' `Μεγάλου Αλεξάνδρου` call it an
- * avenue. `houses` says how many each spelling has. Portugal's register drops the
+ * avenue. `houses` says how many each spelling has. A name with a
+ * shortened word is shown in full where a register has it so. Portugal's register drops the
  * small words and never adds one, so the name with the most of them is whole. A
  * `de` right behind the kind of street says little: `Rua de Amélia Rey Colaço`.
  * Elsewhere one is shown without the village behind it, and with its kind.
  */
 export function fullestSpelling(street: string, spellings: readonly string[], country: string, houses?: ReadonlyMap<string, number>): string {
+  /** The same with its words in full, where a register has it so. */
+  const inFull = (name: string): string => [...spellings].sort()
+    .reduce((best, other) => foldText(other).length > foldText(best).length && isShortened(foldText(other), foldText(best), country) ? other : best, name)
   if (country !== 'PT' && country !== 'GR') {
     const shown = (names: readonly string[]): string | undefined => [...spellings].sort().find(name => names.includes(foldText(name)))
     const whole = foldText(street)
     const plain = PART[country] ? whole.replace(/ [a-z]{3,}$/, '') : whole
     const without = (plain === whole ? undefined : shown([plain])) ?? street
-    return shown(kindSpellings(foldText(without), country)) ?? without
+    return inFull(shown(kindSpellings(foldText(without), country)) ?? without)
   }
   if (spellings.length < 2)
     return street
@@ -229,11 +236,10 @@ export function fullestSpelling(street: string, spellings: readonly string[], co
   if (country === 'GR') {
     const isAvenue = (name: string): boolean => foldText(name) !== key && withoutSmallWords(foldText(name), country) === key
     const count = (names: readonly string[]): number => names.reduce((sum, name) => sum + (houses?.get(name) ?? 0), 0)
-    if (isAvenue(street) || (houses && count(spellings.filter(isAvenue)) < AVENUE_SHARE * count(spellings)))
-      return street
-    return [...spellings].sort().find(isAvenue) ?? street
+    const shown = isAvenue(street) || (houses && count(spellings.filter(isAvenue)) < AVENUE_SHARE * count(spellings)) ? street : [...spellings].sort().find(isAvenue) ?? street
+    return inFull(shown)
   }
   const count = (name: string): number => foldText(name).split(' ').filter((word, i) => SMALL.PT!.has(word) && !(i === 1 && word === 'de')).length
-  return [street, ...spellings.filter(name => withoutSmallWords(foldText(name), country) === key).sort()]
-    .reduce((best, name) => count(name) > count(best) ? name : best)
+  return inFull([street, ...spellings.filter(name => withoutSmallWords(foldText(name), country) === key).sort()]
+    .reduce((best, name) => count(name) > count(best) ? name : best))
 }

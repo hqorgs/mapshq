@@ -6,7 +6,7 @@ import { zstdDecompressSync } from 'node:zlib'
 import { clusterCountry } from '../../app/Data/Clustering'
 import { conflateCountry } from '../../app/Data/Conflation'
 import { duckdbExec } from '../../app/Data/duckdb'
-import { kindSpellings, personsName, withKind, withoutYear } from '../../app/Data/ShortNames'
+import { isShortened, kindSpellings, personsName, withKind, withoutYear } from '../../app/Data/ShortNames'
 import { fullestSpelling, joinSmallWords } from '../../app/Data/SmallWords'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
@@ -40,6 +40,50 @@ describe('one street with more of its name and with less (#482)', () => {
       { name: 'averof', addresses: 9, spots: here! }, { name: 'g averof', addresses: 5, spots: there! },
       { name: 'parodos marasli', addresses: 3, spots: here! },
     ], 'GR')].sort()).toEqual([['g marasli', 'marasli'], ['georgiou marasli', 'marasli']])
+  })
+
+  it('joins a Greek saint, king or day written in full and shortened, and shows it in full', () => {
+    for (const [one, other, same] of [
+      ['ag triados', 'agias triados', true], ['vas georgiou v', 'vasileos georgiou v', true], ['p p germanou', 'palaion patron germanou', true], ['parodos meg alexandrou', 'parodos megalou alexandrou', true],
+      // Angeli is no saint, a letter counts the side streets, two kings are two, and a last word is never shortened.
+      ['ag arapaki', 'aggeli arapaki', false], ['a parodos plevnas', 'ai parodos plevnas', false], ['vas georgiou a', 'vasileos georgiou v', false], ['ermou', 'ermoupoleos', false], ['ag georg', 'ag georgiou', false],
+    ] as const) {
+      expect([one, isShortened(one, other, 'GR')]).toEqual([one, same])
+      expect([other, isShortened(other, one, 'GR')]).toEqual([other, same])
+    }
+    const [here, there] = [['GR|18950|11850'], ['GR|18990|11850']]
+    expect([...joinSmallWords([
+      { name: 'ag triados', addresses: 27, spots: here! }, { name: 'agias triados', addresses: 37, spots: here! },
+      // A letter that two of them have beside it says nothing, and neither does a name in another part of the town.
+      { name: 'k kotta mylou', addresses: 6, spots: here! }, { name: 'kapetan kotta mylou', addresses: 9, spots: here! }, { name: 'konstantinou kotta mylou', addresses: 9, spots: here! },
+      { name: 'ethn antistaseos', addresses: 6, spots: here! }, { name: 'ethnikis antistaseos', addresses: 9, spots: there! },
+    ], 'GR')]).toEqual([['ag triados', 'agias triados']])
+    expect(fullestSpelling('Βας. Γεωργίου Β', ['Βας. Γεωργίου Β', 'Βασ. Γεωργίου Β', 'Βασιλέως Γεωργίου Β'], 'GR')).toBe('Βασιλέως Γεωργίου Β')
+    expect(fullestSpelling('Μαρασλή', ['Γ. Μαρασλή', 'Μαρασλή'], 'GR')).toBe('Μαρασλή')
+  })
+
+  it('joins a shortened word of a Spanish, Mexican, Portuguese, Romanian, Hungarian or Bulgarian name with the full one', () => {
+    for (const [country, one, other, same] of [
+      ['ES', 'calle s joaquim', 'calle sant joaquim', true], ['ES', 'calle josep m jujol', 'calle josep maria jujol', true], ['MX', 'avenida lic benito juarez', 'avenida licenciado benito juarez', true],
+      ['PT', 'rua mon airosa', 'rua monsenhor airosa', true], ['RO', 'strada i l caragiale', 'strada ion luca caragiale', true], ['HU', 'jokai m utca', 'jokai mor utca', true], ['BG', 'ulitsa sv naum', 'ulitsa sveti naum', true],
+      // Another kind of street, two phases of an estate, a word that begins another, two lettered streets, and a country whose names were not looked at.
+      ['ES', 'calle real alta', 'calleja real alta', false], ['ES', 'grupo parqueflores i fase', 'grupo parqueflores ii fase', false], ['ES', 'calle san amand', 'calle sant amand', false],
+      ['ES', 'calle a', 'calle antonio', false], ['MX', 'calle 5 a', 'calle 5 antonio', false], ['DE', 'an d muhle', 'an der muhle', false],
+    ] as const) {
+      expect([country, one, isShortened(one, other, country)]).toEqual([country, one, same])
+      expect([country, other, isShortened(other, one, country)]).toEqual([country, other, same])
+    }
+    const joined = (country: string, area: string, ...names: string[]): Array<[string, string]> =>
+      [...joinSmallWords(names.map((name, i) => ({ name, addresses: 9 - i, spots: [`${area}|18950|11850`] })), country)]
+    expect(joined('ES', '43300', 'calle sant joaquim', 'calle s joaquim')).toEqual([['calle s joaquim', 'calle sant joaquim']])
+    expect(joined('HU', 'HU', 'jokai m utca', 'jokai mor utca')).toEqual([['jokai mor utca', 'jokai m utca']])
+    expect(joined('BG', 'BG', 'ulitsa prof boyan nichev', 'ulitsa profesor boyan nichev')).toEqual([['ulitsa profesor boyan nichev', 'ulitsa prof boyan nichev']])
+    // Mexico's names are there without their kind too, and `S.` is nobody's where two saints of one name could be meant.
+    expect(joined('MX', '45500', 'calle francisco ugarte', 'francisco ugarte')).toEqual([['francisco ugarte', 'calle francisco ugarte']])
+    expect(joined('MX', '45500', 'calle san jose norte', 'calle santo jose norte', 'calle s jose norte')).toEqual([])
+    expect(fullestSpelling('Calle S. Pere', ['Calle S. Pere', 'Calle Sant Pere'], 'ES')).toBe('Calle Sant Pere')
+    expect(fullestSpelling('Rua Mon Airosa', ['Rua Mon Airosa', 'Rua Monsenhor Airosa'], 'PT')).toBe('Rua Monsenhor Airosa')
+    expect(fullestSpelling('Strada I. L. Caragiale', ['Strada I. L. Caragiale', 'Strada Ion Luca Caragiale'], 'RO')).toBe('Strada Ion Luca Caragiale')
   })
 
   it('knows the names a street may have with its kind, and the one it is shown by', () => {

@@ -4,6 +4,9 @@
  *
  * - Greece has streets named after people with the first name, with its first
  *   letters and without: `Γεωργίου Μαρασλή`, `Γ. Μαρασλή`, `Μαρασλή`.
+ * - Its saints, kings, patriarchs and days are there in full and shortened:
+ *   `Αγίας Τριάδος` and `Αγ. Τριάδος`, `Βασιλέως` and `Βας. Γεωργίου Β`.
+ *   Spain has `Calle S Joaquim` and `Calle Sant Joaquim` so.
  * - The Balearic Islands' streets are there with the kind of street and
  *   without it, `Calle Martí Boneo` and `Martí Boneo`; so are Romania's.
  * - A street called after a day has its year or has not: `Place du 11
@@ -47,15 +50,57 @@ export function personsName(name: string): PersonsName | undefined {
   return whole(one) && isFirst(two, true) ? { family: one, first: two } : undefined
 }
 
+/** A shortened word of a Greek name has no more letters than this. */
+const SHORTENED = 6
+/** Shortened words of the other countries, folded, besides a single letter. Those that also are the start of another word are left out. */
+const SHORT_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
+  ES: new Set(words('alc alcde arq cap cmdte const dr gral hnos ing inf pres prof pte sgto')),
+  MX: new Set(words('arq cap cond const dr gral hnos ing lic prof sgto')),
+  PT: new Set(words('alm arq cap cmdt cor dr eng gen mon pres prof proj soc ten')),
+  RO: new Set(words('acad alex cap col cpt dr gen ing lt mr prof sf sg')),
+  HU: new Set(words('dr gr')),
+  BG: new Set(words('akad arh dr gen inzh kap pol polk prof sv')),
+}
+const ROMAN = /^[ivx]+$/
+
+/** Whether two words of a name in `country` can be one, in full or shortened. */
+const sameWord = (a: string, b: string, country: string): boolean => {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  if (short === long)
+    return true
+  if (!/^[a-z]+$/.test(short) || !long.startsWith(short))
+    return false
+  // `Αγ.` is a saint, and never the `Αγγελή` who is `Αγγ.`
+  if (country === 'GR')
+    return short.length <= SHORTENED && !(short === 'ag' && !long.startsWith('agi'))
+  // `Fase I` and `Fase II` are two, `Calle A` and `Calle B` too.
+  return (short.length === 1 || SHORT_WORDS[country]!.has(short)) && !(ROMAN.test(short) && ROMAN.test(long))
+}
+
+/**
+ * Whether two folded names are one written with shortened words, `Αγ. Τριάδος` and `Αγίας Τριάδος`, `Calle S Joaquim`
+ * and `Calle Sant Joaquim`: as many words, the last the same, and so is the kind of street that opens the others' names.
+ */
+export function isShortened(one: string, other: string, country: string): boolean {
+  if (country !== 'GR' && !(country in SHORT_WORDS))
+    return false
+  const [a, b] = [one.split(' '), other.split(' ')]
+  const kindFirst = country !== 'GR' && country !== 'HU'
+  return a.length > (country === 'GR' ? 1 : 2) && a.length === b.length && a.at(-1) === b.at(-1) && (!kindFirst || (a[0] === b[0] && a.at(-1)!.length > 2))
+    // The letter before a side street counts it: `Α Πάροδος Πλεύνας`.
+    && a.every((word, i) => word === b[i] || (a[i + 1] !== 'parodos' && sameWord(word, b[i]!, country)))
+}
+
 const sameFirst = (a: string, b: string): boolean => a.startsWith(b) || b.startsWith(a)
 
 /** The kinds of street a register leaves out, as they stand in a folded name; the first also stands before another kind, `Calle Senda X`. */
 const KINDS: Readonly<Record<string, readonly string[]>> = {
   ES: words('calle avenida plaza paseo'),
   RO: words('strada bulevardul'),
+  MX: words('calle avenida bulevar'),
 }
-/** What a Spanish or Romanian name starts with when it says what kind of street it is. */
-const ANY_KIND = new Set(words('acceso acera aldea alameda andador apartado arroyo autopista autovia avda avenida avinguda baixada bajada barranco barriada barrio bloque caleya calle calleja callejon calzada cami camino camio campo can carrer carrera carretera carril caserio cl colonia complejo conjunto cortijo costa cuesta diseminado diseminados edificio entrada escalera estrada explanada finca glorieta grupo jardin jardines lugar masia mirador monte muelle nucleo parque partida pasadizo pasaje paseo passatge passeig patio pista placa placeta plaza plazuela poblado poligono praza prolongacion puerto puente rambla residencial rincon ronda rotonda rua ruta sector senda sendero son subida torrent transversal travesia travessera travessia urbanizacion vereda via vial aleea bulevardul calea drumul intrarea piata pasajul soseaua splaiul strada stradela cartier cartierul'))
+/** What a Spanish, Mexican or Romanian name starts with when it says what kind of street it is. */
+const ANY_KIND = new Set(words('acceso acera aldea alameda andador apartado arroyo autopista autovia avda avenida avinguda baixada bajada barranco barriada barrio bloque boulevard bulevar caleya calle calleja callejon calzada cami camino camio campo can carrer carrera carretera carril caserio cerrada circuito cl colonia complejo conjunto cortijo costa cuesta diagonal diseminado diseminados edificio eje entrada escalera estrada explanada finca glorieta grupo jardin jardines lugar masia mirador monte muelle nucleo parque partida pasadizo pasaje paseo passatge passeig patio peatonal periferico pista placa placeta plaza plazuela poblado poligono praza privada prolongacion puerto puente rambla residencial retorno rincon ronda rotonda rua ruta sector senda sendero son subida torrent transversal travesia travessera travessia urbanizacion vereda via vial viaducto aleea bulevardul calea drumul intrarea piata pasajul soseaua splaiul strada stradela cartier cartierul'))
 
 /** The folded names a street called `name` without its kind may have with it. */
 export function withKind(name: string, country: string): string[] {
@@ -133,11 +178,27 @@ export function joinShortNames<T>(streets: ReadonlyArray<PlacedStreet<T>>, count
       groups.push([street, undated])
   }
   const joined = new Map<string, string>()
-  for (const group of groups) {
+  const join = (group: Array<PlacedStreet<T>>): void => {
     const [leader, ...others] = group.sort(larger)
     for (const { name } of others) {
       if (name !== leader!.name)
         joined.set(name, leader!.name)
+    }
+  }
+  groups.forEach(join)
+  if (country === 'GR' || country in SHORT_WORDS) {
+    const left = streets.filter(({ name }) => name.includes(' ') && !joined.has(name))
+    for (const alike of Map.groupBy(left, ({ name }) => `${name.split(' ').length} ${name.split(' ').at(-1)}`).values()) {
+      const written: Array<Array<PlacedStreet<T>>> = []
+      // The fullest first, so `Κ. Κώττα` finds its Καπετάν Κώττα; one that fits two of them stays by itself.
+      for (const street of alike.sort((a, b) => b.name.length - a.name.length || larger(a, b))) {
+        const fits = written.filter(group => group.some(other => isShortened(street.name, other.name, country) && together(street, other)))
+        if (fits.length === 1 && fits[0]!.every(other => isShortened(street.name, other.name, country)))
+          fits[0]!.push(street)
+        else
+          written.push([street])
+      }
+      written.forEach(join)
     }
   }
   return joined
