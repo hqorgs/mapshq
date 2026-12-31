@@ -27,8 +27,8 @@ export interface StageStreetGapsPayload {
  * country's address sources are staged and before they are conflated. The
  * United States take them from the Census, Mexico from its directory of
  * businesses and some countries from Overture's places (#389, #390,
- * app/Data/UnlistedStreets.ts), Germany the hamlets of Bavaria from GeoNames
- * (#486, app/Data/Hamlets.ts); every other country passes at once.
+ * app/Data/UnlistedStreets.ts), Germany and Sweden the hamlets of
+ * Bavaria and Sweden from GeoNames (#486, #487, app/Data/Hamlets.ts); every other country passes at once.
  * Kept when the staged addresses and the source are the ones they came from.
  */
 export default new Job({
