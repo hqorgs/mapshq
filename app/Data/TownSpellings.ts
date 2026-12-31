@@ -77,10 +77,18 @@ const whole = (town: string): string => foldText(town).split(' ').map(word => IN
 /** `Ft. Gibson` says less than `Fort Gibson`; `St.` is how people write it. */
 const isShortened = (town: string): boolean => foldText(town).split(' ').some(word => word in IN_FULL && word !== 'st' && word !== 'ste')
 
-/** The better way to write a town first: with its words in full, `McFarland` and not `Mc Farland`, as most of its addresses have it, else as the post does. */
+/** `Lasalle`, as a register's capitals end up: the post tells whether the town is `La Salle`. */
+const GLUED_ARTICLE = /^(?:De|Du|La|Le)[a-z]/
+
+/**
+ * The better way to write a town first: with its words in full, `McFarland` and not `Mc Farland`, `De Soto` or `DeSoto`
+ * and not `Desoto` where the post has it in two words, then as most of its addresses have it, else as the post does.
+ */
 function byWriting(addresses: (town: string) => number, posts: ReadonlySet<string>): (a: string, b: string) => number {
+  const isGlued = (town: string): boolean => GLUED_ARTICLE.test(town) && posts.has(foldText(`${town.slice(0, 2)} ${town.slice(2)}`))
   return (a, b) => Number(isShortened(a)) - Number(isShortened(b))
     || Number(/^mc /i.test(a)) - Number(/^mc /i.test(b))
+    || Number(isGlued(a)) - Number(isGlued(b))
     || addresses(b) - addresses(a) || Number(posts.has(foldText(b))) - Number(posts.has(foldText(a))) || (a < b ? -1 : 1)
 }
 
@@ -137,10 +145,11 @@ export async function townSpellings(rows: readonly WrittenTown[], isPlace: (name
       const own = post && code.filter(row => whole(row.town) === whole(post)).map(row => best(row.town)).sort(better)[0]
       if (!own)
         continue
-      const [right, total] = [foldText(own), code.filter(row => best(row.town) === own).reduce((sum, row) => sum + row.addresses, 0)]
+      const rights = [foldText(own), foldText(post)]
+      const total = code.filter(row => best(row.town) === own).reduce((sum, row) => sum + row.addresses, 0)
       for (const { town, addresses: n, lat, lng } of code) {
         const name = foldText(town)
-        if (next.has(town) || ofPost.has(whole(town)) || name.length < LEAST_LETTERS || name[0] !== right[0] || /\d/.test(name) || editDistance(name, right, 1) !== 1 || isPlace(town, lat, lng))
+        if (next.has(town) || ofPost.has(whole(town)) || name.length < LEAST_LETTERS || /\d/.test(name) || !rights.some(right => name[0] === right[0] && editDistance(name, right, 1) === 1) || isPlace(town, lat, lng))
           continue
         if (n <= SLIP_SHARE * total)
           next.set(town, own)
@@ -149,7 +158,8 @@ export async function townSpellings(rows: readonly WrittenTown[], isPlace: (name
       }
     }
     for (const written of next.keys()) {
-      if (foldText(written) !== foldText(best(written)))
+      // Ids don't tell `Lasalle` from `LaSalle`, but people see it.
+      if (foldText(written) !== foldText(best(written)) || GLUED_ARTICLE.test(written))
         spellings.push({ region, written, town: best(written) })
     }
   }

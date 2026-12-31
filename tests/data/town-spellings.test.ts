@@ -44,6 +44,19 @@ describe('an American town under two spellings (#484)', () => {
     ])).toEqual(['Saint Petersburg > St Petersburg', 'Duquoin > Du Quoin', 'Mc Arthur > McArthur', 'Ft. Gibson > Fort Gibson', 'Blackhawk > Black Hawk', 'Thompsons Station > Thompson\'s Station'])
   })
 
+  it('with an article is written as its post office writes it, or with a capital behind it', async () => {
+    expect(await joined([
+      town('IL', '61301', 'Lasalle', 4479, 'La Salle'),
+      town('IL', '61301', 'La Salle', 253, 'La Salle'),
+      town('TN', '37766', 'Lafollette', 7829, 'La Follette'),
+      town('TN', '37766', 'LaFollette', 3994, 'La Follette'),
+      town('TN', '37766', 'La Follette', 1, 'La Follette'),
+      // The post writes it in one word.
+      town('KS', '67054', 'Lebanon', 90, 'Lebanon'),
+      town('KS', '67054', 'Le Banon', 1, 'Lebanon'),
+    ])).toEqual(['Lasalle > La Salle', 'Le Banon > Lebanon', 'La Follette > LaFollette', 'Lafollette > LaFollette'])
+  })
+
   it('needs a ZIP code that both are in', async () => {
     expect(await joined([town('TX', '75001', 'La Salle', 107), town('TX', '78001', 'Lasalle', 32)])).toEqual([])
   })
