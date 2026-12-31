@@ -552,6 +552,7 @@ const checks: Check[] = [
   [484, 'main street du quoin illinois', 'us', /Main Street, Du Quoin/],
   [484, 'main street ft gibson oklahoma', 'us', /Main Street, Fort Gibson/],
   [484, 'california city boulevard california city', 'us', /^California City Boulevard, California City/],
+  [485, 'makaala st hanapepe', 'us', /Maka'ala St/],
   // A street called after a town is no town (#424).
   [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
   [424, 'prager straße dresden', 'de', /^Prager Straße, .*Dresden/],

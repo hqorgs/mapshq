@@ -1,13 +1,15 @@
+import type { DocumentRow } from '../../app/Data/Clustering'
 import type { PlacedName } from '../../app/Data/UsStreetNames'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { toDocument } from '../../app/Data/Clustering'
 import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
-import { joinStreetTypes, typedSpelling } from '../../app/Data/UsStreetNames'
+import { joinStreetTypes, typedSpelling, withoutVowelMarks } from '../../app/Data/UsStreetNames'
 
 /** A street of 1 km from west to east at `lat`, with the houses of its sources. */
 const street = (name: string, houses: number, sources: string[], lat = 37, west = -122): PlacedName => ({ name, houses, sources, south: lat, north: lat + 0.001, west, east: west + 0.01 })
@@ -50,6 +52,24 @@ describe('American streets written with and without their type (#480)', () => {
     expect(typedSpelling('Highway 189', ['Highway 189', 'State Highway 189'])).toBe('State Highway 189')
     expect(typedSpelling('Royal Port', ['Royal Port', 'Royal Portal'])).toBe('Royal Port')
     expect(typedSpelling('Royal Port', [])).toBe('Royal Port')
+  })
+})
+
+describe('a mark between two vowels (#485)', () => {
+  it('is left out, however it is typed', () => {
+    expect(['Maka\'ala St', 'Kapi\u02BBolani Boulevard', 'Ali\u2018i Drive', '\'Ihi\'ihi Ave', 'Ka\'oko\'a Pl', 'P\u016B\u02BBolo Drive'].map(withoutVowelMarks))
+      .toEqual(['Makaala St', 'Kapiolani Boulevard', 'Alii Drive', '\'Ihiihi Ave', 'Kaokoa Pl', 'P\u016Bolo Drive'])
+    for (const street of ['O\'Connor Street', 'Queen Emma\'s Dr', 'D\'Iberville Boulevard', 'Moe \'Uhane Ln', 'Kapiolani Boulevard'])
+      expect(withoutVowelMarks(street)).toBeUndefined()
+  })
+
+  it('finds an American street without it, and changes no other country\'s', () => {
+    const row = (country: string, street: string): DocumentRow => ({ id: '1', country, region: country === 'US' ? 'HI' : null, locality: 'Hanapepe', postal_city: null, postcode: null, street, street_alts: null, localities: null, postal_cities: null, postcodes: null, regions: null, lat: 21.9, lon: -159.6, min_lat: 21.9, min_lon: -159.6, max_lat: 21.9, max_lon: -159.6, n_addr: 0, source: 'tiger-us', cluster: 0 } as unknown as DocumentRow)
+    const document = toDocument(row('US', 'Maka\'ala Street'))
+    expect(document.d_street).toBe('Maka\'ala Street')
+    expect(document.name).toBe('maka ala st')
+    expect(document.name_alt).toContain('makaala st')
+    expect(toDocument(row('IT', 'Via De\'Amicis')).name_alt).not.toContain('via deamicis')
   })
 })
 
