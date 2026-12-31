@@ -16,9 +16,10 @@ const M = 1 / 111_320
 const GRAFING = '09175122'
 
 /** One line of GeoNames' table, `metres` north of Grafing's market square. */
-const line = (id: number, name: string, metres: number, more: { kind?: string, land?: string, code?: string } = {}): string => {
+const line = (id: number, name: string, metres: number, more: { kind?: string, land?: string, code?: string, at?: readonly [number, number] } = {}): string => {
+  const [lat, lon] = more.at ?? [LAT, LON]
   const kind = more.kind ?? 'PPL'
-  return [id, name, name, '', LAT + metres * M, LON, kind.startsWith('P') ? 'P' : 'S', kind, 'DE', '', more.land ?? '02', '091', '09175', more.code ?? GRAFING, 0, '', 500, 'Europe/Berlin', '2026-01-0'].join('\t') + (id % 9 + 1)
+  return [id, name, name, '', lat + metres * M, lon, kind.startsWith('P') ? 'P' : 'S', kind, 'DE', '', more.land ?? '02', '091', '09175', more.code ?? GRAFING, 0, '', 500, 'Europe/Berlin', '2026-01-0'].join('\t') + (id % 9 + 1)
 }
 
 describe('hamlets without a named street (#486)', () => {
@@ -26,8 +27,8 @@ describe('hamlets without a named street (#486)', () => {
   beforeAll(() => { root = mkdtempSync(join(tmpdir(), 'mapshq-hamlets-')) })
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-  it('is for Bavaria, whose register has no houses', () => {
-    expect(['DE', 'de', 'AT', 'US'].map(hasHamlets)).toEqual([true, true, false, false])
+  it('is for Bavaria and Sweden, whose sources lack houses', () => {
+    expect(['DE', 'de', 'SE', 'AT', 'US'].map(hasHamlets)).toEqual([true, true, true, false, false])
     expect(HAMLETS_MAPPING.sourceSlugs('DE')).toEqual([{ pattern: 'geonames', slug: 'geonames-de' }])
   })
 
@@ -49,13 +50,15 @@ describe('hamlets without a named street (#486)', () => {
     const table = [
       line(1, 'Grafing', 700), line(2, 'Haidling', 6000), line(3, 'Eisendorf', 200), line(4, 'Neuses', 3500), line(5, 'Hainham', 12_900, { code: '09175111' }),
       line(6, 'Thalhof', 10_000, { kind: 'FRM', code: '09175111' }), line(7, 'Weit', 60_000, { code: '09999999' }), line(8, 'Oberöd', 8800), line(9, 'Endfellen', 4100),
+      // Two places of one name in one town.
+      line(10, 'Hub', 7000), line(11, 'Hub', 11_000),
     ].join('\n')
     const archive = zipBytes([{ name: 'DE.txt', text: table }])
     let asked = 0
     const options = { buildDir, country: 'DE', cacheDir, fetch: (async () => { asked++; return new Response(archive) }) as unknown as typeof fetch }
     const { report, changed } = await findHamlets(options)
     // `Oberöd` is Grafing's by its number, though its only street near is one of Aßling.
-    expect(report).toMatchObject({ version: '2026-01-09', hamlets: 9, added: 3 })
+    expect(report).toMatchObject({ version: '2026-01-09', hamlets: 11, added: 3 })
     expect(changed).toBe(true)
     expect(await stageHamlets({ buildDir, country: 'DE', version: report.version, changed, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
     const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT street, district, locality, region, number, source_slug FROM read_parquet('${stagedFile(buildDir, 'DE', 'hamlets')}') ORDER BY street`))
@@ -65,6 +68,24 @@ describe('hamlets without a named street (#486)', () => {
     // The same input keeps what is there, and asks GeoNames for nothing.
     expect(await findHamlets(options)).toEqual({ report, changed: false })
     expect(asked).toBe(1)
+  })
+
+  it('gives a Swedish hamlet the postal town that all streets around it have (#487)', async () => {
+    // The build that has Bavaria's from another day.
+    const buildDir = join(root, 'build')
+    const at = [56.6, 14.88] as const
+    const cacheDir = join(root, 'geonames-se')
+    mkdirSync(stageDir(buildDir, 'SE'), { recursive: true })
+    // Seven streets of Urshult, then seven of Tingsryd; the business of `Norrhult` lies far from its farm.
+    const streets = [...Array.from({ length: 7 }, (_, i) => [`Urväg ${'abcdefg'[i]}`, i % 2 ? 'URSHULT' : 'Urshult', i * 200]), ...Array.from({ length: 7 }, (_, i) => [`Tingväg ${'abcdefg'[i]}`, 'Tingsryd', 12_000 + i * 200]), ['Norrhult', 'Urshult', 5000]] as Array<[string, string, number]>
+    await duckdbExec(`COPY (SELECT street, NULL::VARCHAR AS district, 'x' AS source_id, NULL::VARCHAR AS region, locality, lat, lon FROM (VALUES ${streets.map(([s, l, m]) => `('${s}', '${l}', ${at[0] + m * M}::DOUBLE, ${at[1]}::DOUBLE)`)}) t(street, locality, lat, lon)) TO '${join(stageDir(buildDir, 'SE'), 'business-streets.parquet')}' (FORMAT parquet)`)
+    const table = [line(1, 'Björkeryd', -3000, { at, code: '' }), line(2, 'Mellan', 7000, { at }), line(3, 'Norrhult', -4000, { at }), line(4, 'Höghult', 16_000, { at, kind: 'FRM', land: '12' })].join('\n')
+    const options = { buildDir, country: 'SE', cacheDir, fetch: (async () => new Response(zipBytes([{ name: 'SE.txt', text: table }]))) as unknown as typeof fetch }
+    const { report, changed } = await findHamlets(options)
+    expect(report).toMatchObject({ version: '2026-01-05', hamlets: 4, added: 2 })
+    expect(await stageHamlets({ buildDir, country: 'SE', version: report.version, changed, blockedSlugs: [] })).toMatchObject({ rowsStaged: 2 })
+    const rows = await Array.fromAsync(duckdbRows<Record<string, unknown>>(`SELECT street, locality, region, source_slug FROM read_parquet('${stagedFile(buildDir, 'SE', 'hamlets')}') ORDER BY street`))
+    expect(rows).toEqual([{ street: 'Björkeryd', locality: expect.stringMatching(/^urshult$/i), region: null, source_slug: 'geonames-se' }, { street: 'Höghult', locality: 'Tingsryd', region: null, source_slug: 'geonames-se' }])
   })
 
   it('refuses a country whose register has its houses', async () => {
