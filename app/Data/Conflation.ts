@@ -59,6 +59,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
 import type { House, MisspeltPair } from './Misspelt'
 import { housesSql, joinMisspelt, misspeltPairsSql } from './Misspelt'
+import { commonStreetsSql, respelledTownsSql, townSpellings, writesTownsTwice, writtenTownsSql, type WrittenTown } from './TownSpellings'
 import { joinStreetTypes } from './UsStreetNames'
 import { joinWordBreaks } from './WordBreaks'
 import { canonicalStreet } from '../Search/CountryProfile'
@@ -95,9 +96,10 @@ import { freshWriter } from './sink'
  * 24: a French street written with and without its village is one, #481;
  * 25: so is one with and without a first name, its kind or its year, #482;
  * 26: and one with a word in full and shortened, #482;
- * 27: and one that a register writes with a letter wrong for some of its houses, #483).
+ * 27: and one that a register writes with a letter wrong for some of its houses, #483;
+ * 28: an American town under two spellings is one, #484).
  */
-export const CONFLATION_VERSION = 27
+export const CONFLATION_VERSION = 28
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -119,12 +121,13 @@ export function stagedGlob(buildDir: string, country: string): string {
 const placeColumn = (country: string, postTowns?: string): PlaceColumn => postTowns && showsPostTown(country) ? 'post_town' : 'locality'
 
 /** What fills in a row's town: `places` found for rows that name none (#242), as the column `lent`, the `postTowns` of postcodes (#314) and the `settlementTowns` of settlements (#357) and the `codeTowns` of a county's postcodes (#316). */
-export interface TownFiles { places?: string, lent?: PlaceColumn, postTowns?: string, settlementTowns?: string, codeTowns?: string }
+export interface TownFiles { places?: string, lent?: PlaceColumn, postTowns?: string, settlementTowns?: string, codeTowns?: string, spellings?: string }
 
 /** The staged rows conflation reads: every file, without the `superseded` sources, with the towns filled in. */
-export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, lent = 'locality', postTowns, settlementTowns, codeTowns }: TownFiles = {}): string {
+export function stagedRowsSql(staged: string, superseded: readonly string[] = [], { places, lent = 'locality', postTowns, settlementTowns, codeTowns, spellings }: TownFiles = {}): string {
   const files = `read_parquet(${quoteSql(staged)})`
-  const rows = superseded.length ? `(SELECT * FROM ${files} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : files
+  const used = superseded.length ? `(SELECT * FROM ${files} WHERE source_slug NOT IN (${superseded.map(quoteSql).join(', ')}))` : files
+  const rows = spellings ? respelledTownsSql(used, spellings) : used
   const placed = postTownRowsSql(rows, postTowns, settlementTowns, codeTowns)
   return places ? placedRowsSql(placed, places, lent) : placed
 }
@@ -349,6 +352,8 @@ export interface ConflateReport {
   placeless?: { missing: number, placed: number }
   /** Settlements, told apart by their postcode and cell, that lie in a municipality of another name (#357). Absent for other countries. */
   settlementTowns?: number
+  /** Names of towns that took another spelling of theirs (#484). Absent for other countries. */
+  respelledTowns?: number
   /** Rows without a postcode and how many were given one (#348). Absent for the other countries, and before conflation version 10. */
   postcodes?: FilledPostcodes
   /** Streets of a town that took another spelling of them, another source's (#331) or the one with or without small words (#418). Absent in reports before conflation version 8. */
@@ -378,6 +383,8 @@ export interface ConflateOptions {
   sources: SourceTable
   /** `postTownsFile` of a country that writes the post town (#314). */
   postTowns?: string
+  /** Whether a place is called so near a point, for a country whose registers write towns in two ways (#484). */
+  isPlace?: (name: string, lat: number, lng: number) => boolean
   /** `settlementsOf` a country whose register names the settlement and not its municipality (#357). */
   settlements?: readonly Settlement[]
   /** `postcodeFiles` of a country whose register leaves postcodes out, or `registerPostcodeFile` of one that publishes them apart (#348). */
@@ -419,6 +426,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   const placesFile = join(dir, 'places.tmp.parquet')
   const settlementsFile = join(dir, 'settlements.tmp.parquet')
   const codeTownsFile = join(dir, 'code-towns.tmp.parquet')
+  const spellingsFile = join(dir, 'town-spellings.tmp.parquet')
   const postcodesFound = join(dir, 'postcodes.tmp.parquet')
   const filledTmp = `${out}.filled.tmp`
 
@@ -438,16 +446,20 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   let respelledStreets = 0
   let missingPlaces: { missing: number, placed: number } | undefined
   let settlementTowns: number | undefined
+  let respelledTowns: number | undefined
   let filledPostcodes: FilledPostcodes | undefined
   try {
     await progress(2, `${country}: naming places`)
     const { postTowns } = options
+    if (postTowns && writesTownsTwice(country))
+      respelledTowns = await writeTownSpellings(stagedRowsSql(staged, copies, { postTowns }), options.isPlace ?? (() => false), spellingsFile)
+    const spellings = respelledTowns ? spellingsFile : undefined
     // A country with municipality polygons (#29) reads the place from them at clustering, which is exact, but not its post town.
-    missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns }), placesFile, placeColumn(country, postTowns))
+    missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns, spellings }), placesFile, placeColumn(country, postTowns))
     settlementTowns = options.settlements && await writeSettlementTowns(country, stagedRowsSql(staged, copies), options.settlements, settlementsFile)
     if (postTowns && namesCounties(country))
       await duckdbExec(codeTownsSql(stagedRowsSql(staged, copies), codeTownsFile))
-    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns, settlementTowns: settlementTowns ? settlementsFile : undefined, codeTowns: existsSync(codeTownsFile) ? codeTownsFile : undefined }
+    const towns: TownFiles = { places: missingPlaces?.placed ? placesFile : undefined, lent: placeColumn(country, postTowns), postTowns, settlementTowns: settlementTowns ? settlementsFile : undefined, codeTowns: existsSync(codeTownsFile) ? codeTownsFile : undefined, spellings }
 
     await progress(5, `${country}: listing street keys`)
     await duckdbExec(`${keyTuplesSql(staged, keys, order[0]!, copies, towns, country)};`)
@@ -536,7 +548,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     renameSync(tmp, out)
   }
   finally {
-    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, settlementsFile, codeTownsFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
+    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, settlementsFile, codeTownsFile, spellingsFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
   }
 
   await progress(85, `${country}: counting`)
@@ -556,6 +568,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     superseded,
     ...(missingPlaces ? { placeless: missingPlaces } : {}),
     ...(settlementTowns === undefined ? {} : { settlementTowns }),
+    ...(respelledTowns === undefined ? {} : { respelledTowns }),
     ...(filledPostcodes ? { postcodes: filledPostcodes } : {}),
     respelled: respelledStreets,
     duplicatesRemoved,
@@ -574,6 +587,27 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   }
   await Bun.write(conflateReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
   return { report, skipped: false }
+}
+
+/** Writes the `(region, written, town)` file of towns to respell (#484). Returns how many there are. */
+async function writeTownSpellings(rows: string, isPlace: (name: string, lat: number, lng: number) => boolean, out: string): Promise<number> {
+  const list = `${out}.ndjson`
+  const asLines = async (values: readonly object[]): Promise<void> => { await Bun.write(list, values.map(value => `${JSON.stringify(value)}\n`).join('')) }
+  try {
+    const spellings = await townSpellings(await Array.fromAsync(duckdbRows<WrittenTown>(writtenTownsSql(rows))), isPlace, async (alike) => {
+      await asLines(alike)
+      const shares = await Array.fromAsync(duckdbRows<{ region: string, a: string, b: string, streets: number, common: number }>(commonStreetsSql(rows, list)))
+      return new Map(shares.map(({ region, a, b, streets, common }) => [`${region}|${a}|${b}`, common / streets]))
+    })
+    if (!spellings.length)
+      return 0
+    await asLines(spellings)
+    await duckdbExec(`COPY (SELECT * FROM read_json(${quoteSql(list)}, format = 'newline_delimited', columns = {region: 'VARCHAR', written: 'VARCHAR', town: 'VARCHAR'})) TO ${quoteSql(out)} (FORMAT parquet)`)
+    return spellings.length
+  }
+  finally {
+    rmSync(list, { force: true })
+  }
 }
 
 /**
