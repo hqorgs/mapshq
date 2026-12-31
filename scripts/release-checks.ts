@@ -542,6 +542,12 @@ const checks: Check[] = [
   [482, 'rue du 8 mai 1945 moreuil', 'fr', /^Rue du 8 Mai.*Moreuil/i],
   [482, 'rue du 8 mai moreuil', 'fr', /^Rue du 8 Mai.*Moreuil/i],
   [482, 'via dante alighieri carbonara bari', 'it', /^Via Dante Alighieri.*Bari/],
+  // A street a register writes with a letter wrong for some of its houses.
+  [483, 'calle vicente aleixandre 2 la carlota', 'es', /^Calle Vicente Ale\w+ 2,.*La Carlota/i],
+  [483, 'calle vicente aleixandre 3 la carlota', 'es', /^Calle Vicente Ale\w+ 3,.*La Carlota/i],
+  [483, 'θεμιστοκλέους 61 ξάνθη', 'gr', /^Θεμιστοκλ.*61,.*Ξάνθη/],
+  [483, 'calle adolfo cisneros 1279 guadalajara', 'mx', /^Calle Adolfo Cis?neros 1279,.*Guadalajara/i],
+  [483, 'university drive juneau', 'us', /^Univer\w+ Drive, Juneau/],
   // A street called after a town is no town (#424).
   [424, 'rue de genève lyon', 'fr', /^Rue de Genève, .*Lyon/],
   [424, 'prager straße dresden', 'de', /^Prager Straße, .*Dresden/],

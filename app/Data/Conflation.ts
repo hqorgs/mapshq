@@ -57,6 +57,8 @@ import { joinSmallWords, spotSql } from './SmallWords'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
+import type { House, MisspeltPair } from './Misspelt'
+import { housesSql, joinMisspelt, misspeltPairsSql } from './Misspelt'
 import { joinStreetTypes } from './UsStreetNames'
 import { joinWordBreaks } from './WordBreaks'
 import { canonicalStreet } from '../Search/CountryProfile'
@@ -92,9 +94,10 @@ import { freshWriter } from './sink'
  * street has a villa's houses also where it has as few of its own, #435;
  * 24: a French street written with and without its village is one, #481;
  * 25: so is one with and without a first name, its kind or its year, #482;
- * 26: and one with a word in full and shortened, #482).
+ * 26: and one with a word in full and shortened, #482;
+ * 27: and one that a register writes with a letter wrong for some of its houses, #483).
  */
-export const CONFLATION_VERSION = 26
+export const CONFLATION_VERSION = 27
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -479,7 +482,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
           id = streetIdOfKey(key)
         }
         const idStr = id.toString()
-        idWriter.write(`${JSON.stringify({ k: row.k, id: idStr, sf: street, lf: foldText(row.locality) })}\n`)
+        idWriter.write(`${JSON.stringify({ k: row.k, id: idStr, sf: street, lf: foldText(row.locality), r: foldText(row.region), n: profile ? canonicalStreet(street, profile).name : street })}\n`)
         if (writeKey)
           keyWriter.write(`${JSON.stringify({ id: idStr, key })}\n`)
       }
@@ -497,6 +500,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     respelledStreets = respelled
     await idWriter.end()
     await keyWriter.end()
+    respelledStreets += await respellMisspelt(country, dir, { staged, keys, ids, keyText, superseded: copies, towns })
 
     await duckdbExec(`COPY (SELECT DISTINCT CAST(id AS BIGINT) AS street_id, key AS street_key FROM read_json(${quoteSql(keyText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'}) ORDER BY street_id) TO ${quoteSql(keysTmp)} (FORMAT parquet, COMPRESSION zstd);`)
     rmSync(keyText, { force: true })
@@ -570,6 +574,47 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   }
   await Bun.write(conflateReportFile(buildDir, country), `${JSON.stringify(report, null, 2)}\n`)
   return { report, skipped: false }
+}
+
+/**
+ * Gives the houses of a street written with a letter wrong the id of the street they stand in (#483), in the
+ * file of `ids` and the one of street keys. Returns how many spellings that were.
+ */
+async function respellMisspelt(country: string, dir: string, { staged, keys, ids, keyText, superseded, towns }: { staged: string, keys: string, ids: string, keyText: string, superseded: readonly string[], towns: TownFiles }): Promise<number> {
+  const pairsFile = join(dir, 'misspelt.tmp.parquet')
+  const joinedFile = join(dir, 'misspelt.tmp.ndjson')
+  const respelled = `${ids}.respelled`
+  try {
+    await duckdbExec(`${misspeltPairsSql(ids, pairsFile)};`)
+    const pairs = await Array.fromAsync(duckdbRows<MisspeltPair>(`SELECT * FROM read_parquet(${quoteSql(pairsFile)}) ORDER BY a, b`))
+    if (!pairs.length)
+      return 0
+    const numbered = `read_json(${quoteSql(ids)}, format = 'newline_delimited', columns = {k: 'BIGINT', id: 'VARCHAR', sf: 'VARCHAR', lf: 'VARCHAR'})`
+    const rows = `(SELECT i.id, s.number, s.lat, s.lon FROM ${stagedRowsSql(staged, superseded, towns)} s
+      JOIN read_parquet(${quoteSql(keys)}) t ON t.region = coalesce(s.region, '') AND t.locality = ${keyLocality('s')} AND t.street = coalesce(s.street, '')
+      JOIN ${numbered} i ON i.k = t.k)`
+    const houses = new Map<string, House[]>()
+    for await (const row of duckdbRows<{ id: string, houses: [string, string, string, string][] }>(housesSql(rows, pairsFile)))
+      houses.set(row.id, row.houses.map(([number, suffix, lat, lon]) => [Number(number), suffix, Number(lat), Number(lon)]))
+    const joined = joinMisspelt(pairs, houses, country)
+    if (!joined.size)
+      return 0
+    await Bun.write(joinedFile, [...joined].map(([id, street]) => `${JSON.stringify({ id, street })}\n`).join(''))
+    const moved = `read_json(${quoteSql(joinedFile)}, format = 'newline_delimited', columns = {id: 'VARCHAR', street: 'VARCHAR'})`
+    await duckdbExec(`COPY (
+      SELECT i.k, coalesce(m.street, i.id) AS id, coalesce(t.sf, i.sf) AS sf, i.lf FROM ${numbered} i
+      LEFT JOIN ${moved} m ON m.id = i.id LEFT JOIN (SELECT id, min(sf) AS sf FROM ${numbered} GROUP BY id) t ON t.id = m.street
+      ORDER BY i.k
+    ) TO ${quoteSql(respelled)} (FORMAT json);`)
+    renameSync(respelled, ids)
+    const text = `read_json(${quoteSql(keyText)}, format = 'newline_delimited', columns = {id: 'VARCHAR', key: 'VARCHAR'})`
+    await duckdbExec(`COPY (SELECT * FROM ${text} t WHERE NOT EXISTS (FROM ${moved} m WHERE m.id = t.id)) TO ${quoteSql(`${keyText}.kept`)} (FORMAT json);`)
+    renameSync(`${keyText}.kept`, keyText)
+    return joined.size
+  }
+  finally {
+    for (const file of [pairsFile, joinedFile, respelled, `${keyText}.kept`]) rmSync(file, { force: true })
+  }
 }
 
 export class BuildIdCollisionError extends Error {
