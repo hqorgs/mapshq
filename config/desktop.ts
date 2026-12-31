@@ -31,13 +31,24 @@ export default {
     category: 'public.app-category.developer-tools',
     icon: 'resources/assets/images/app-icon.png',
     url: apiUrl,
-    nativeScreensDir: 'resources/native',
     nativeScreens: ['Main', 'SignIn', 'Overview', 'Keys', 'Playground', 'Settings', 'QuickGeocode'],
-    initialScreen: 'Main',
     nativeApp: 'resources/native/app.ts',
     assets: { sidebar: 'resources/desktop/sidebar', 'launch-lockup.png': 'resources/desktop/launch-lockup.png' },
     maps: true,
     shareStorage: { auth_token: 'auth.token' },
+    // Prewarm Settings during launch splash and hide on close so Cmd+, opens instantly.
+    prewarmWindows: [
+      {
+        name: 'settings',
+        screen: 'Settings',
+        title: 'MapsHQ Settings',
+        width: 800,
+        height: 560,
+        minWidth: 740,
+        minHeight: 460,
+        titlebarStyle: 'transparent',
+      },
+    ],
     statusItems: [
       {
         id: 'quick-geocode',
@@ -66,16 +77,12 @@ export default {
           updates: {
             feedUrl: String(env.DESKTOP_UPDATE_FEED_URL || 'https://mapshq.org/api/updates'),
             publicKeys: { main: updateKey },
-            channel: 'stable',
             // A rehearsal without the bucket publishes to this machine.
             disk: env.MAPS_ARTIFACTS_BUCKET ? 'artifacts' : 'local',
-            checkEveryHours: 24,
           },
         }
       : {}),
     window: {
-      width: 1180,
-      height: 760,
       minWidth: 860,
       minHeight: 540,
       titlebarStyle: 'transparent',

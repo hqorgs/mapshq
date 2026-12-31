@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { renderHostConfig, resolveMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status, unmountAllNativeScreens } from '@stacksjs/stx/native/testing'
 import desktopConfig from '../../config/desktop'
@@ -42,11 +43,29 @@ function testNativeBridge(keychain: Record<string, string>, storage: Record<stri
 
 describe('MapsHQ Studio native shell (#132)', () => {
   it('declares macos nativeScreens in config/desktop.ts, compiles cleanly, and imports session helpers from @stacksjs/stx/native/session', () => {
+    const resolved = resolveMacosDesktop(desktopConfig.macos!)
     expect(desktopConfig.macos?.appName).toBe('MapsHQ Studio')
-    expect(desktopConfig.macos?.nativeScreensDir).toBe('resources/native')
+    expect(resolved.nativeScreensDir).toBe('resources/native')
+    expect(resolved.initialScreen).toBe('Main')
+    expect(validateMacosDesktop(resolved)).toEqual([])
     expect(desktopConfig.macos?.nativeScreens).toContain('Main')
     expect(desktopConfig.macos?.nativeScreens).toContain('SignIn')
     expect(desktopConfig.macos?.nativeScreens).toContain('Settings')
+
+    const hostConfig = JSON.parse(renderHostConfig(resolved, 'development')) as {
+      width?: number
+      height?: number
+      prewarmWindows?: Array<{ name: string, screen: string, keepAlive: boolean, closeBehavior: string, when: string }>
+    }
+    expect(hostConfig.width).toBe(1180)
+    expect(hostConfig.height).toBe(760)
+    expect(hostConfig.prewarmWindows).toContainEqual(expect.objectContaining({
+      name: 'settings',
+      screen: 'Settings',
+      keepAlive: true,
+      closeBehavior: 'hide',
+      when: 'splash',
+    }))
     expect(bundleIssues).toEqual([])
 
     const wrapper = readFileSync(join(ROOT, 'resources/functions/native/session.ts'), 'utf8')
