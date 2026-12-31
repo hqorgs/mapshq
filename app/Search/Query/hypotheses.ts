@@ -927,6 +927,25 @@ export function joinBlock(query: TokenizedQuery, profile: CountryProfile): Token
   return { ...query, tokens: [block, ...rest].map((token, index) => ({ ...token, index })) }
 }
 
+/**
+ * The query with the words in one that only a mark between two vowels parts
+ * (`Kapiʻolani`, `Ali'i`), under a profile whose registers leave it out
+ * (`CountryProfile.joinsVowelMarks`, #485). Any other is returned as it is.
+ */
+export function joinVowelMarks(query: TokenizedQuery, profile: CountryProfile): TokenizedQuery {
+  if (!profile.joinsVowelMarks || !query.tokens.some(token => token.afterMark))
+    return query
+  const tokens: TokenizedQuery['tokens'] = []
+  for (const token of query.tokens) {
+    const before = tokens.at(-1)
+    if (before && token.afterMark)
+      tokens[tokens.length - 1] = { ...before, text: before.text + token.text, raw: before.raw + token.raw, partial: token.partial }
+    else
+      tokens.push({ ...token, index: tokens.length })
+  }
+  return { ...query, tokens }
+}
+
 /** States with a town of their name that more people mean: New York, Washington and Québec. `Kansas City` does not end in its state. */
 const REGIONS_TOWNS_TOO: ReadonlySet<string> = new Set(['ny', 'wa', 'qc'])
 
@@ -1222,7 +1241,8 @@ function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis
     out.push({ ...h, ...(spokenIn?.includes(h.country) ? { spokenIn } : {}), ...(closing ? { closing } : {}) })
   }
 
-  const { query: joined, unit } = withoutUnit(tidied(query, primary!.profile), primary!.profile)
+  const oneWord = joinVowelMarks(query, primary!.profile)
+  const { query: joined, unit } = withoutUnit(tidied(oneWord, primary!.profile), primary!.profile)
   // Of `suite 100, 34th floor` the suite is the unit.
   const withUnit = (h: Hypothesis, tail: UnitTail['unit']): Hypothesis => tail && !(tail.floor && h.unit?.value) ? { ...h, unit: { designator: tail.designator ?? '', value: tail.value }, unitText: tail.typed, ...(tail.floor ? { floor: true as const } : {}) } : h
   const classified = classify(joined, primary!.profile)
@@ -1239,7 +1259,7 @@ function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis
     add(withUnit(hypothesisFrom(classified, primary!.profile, { postcode: reading.houseNumber.token }, primary!, 'postcode-not-number', context), unit))
 
   if (secondary) {
-    const tail = withoutUnit(query, secondary.profile)
+    const tail = withoutUnit(joinVowelMarks(query, secondary.profile), secondary.profile)
     const typed = classify(tail.query, secondary.profile)
     const corrected = correctStreetType(typed, tail.query, secondary.profile)
     const other = corrected ? classify(corrected, secondary.profile) : typed
@@ -1293,6 +1313,14 @@ function readings(whole: TokenizedQuery, context: HypothesisContext): Hypothesis
         add(gbReading)
       }
     }
+  }
+
+  // `maka'ala st`: a register may have the mark after all.
+  if (oneWord !== query && out.length < MAX_HYPOTHESES) {
+    const apart = withoutUnit(tidied(query, primary!.profile), primary!.profile)
+    const typed = classify(apart.query, primary!.profile)
+    const h = withUnit(hypothesisFrom(typed, primary!.profile, read(typed, primary!.profile), primary!, 'other-spelling', context), apart.unit)
+    add({ ...h, search: { ...h.search, typos: false } })
   }
 
   if (out.length < MAX_HYPOTHESES) {

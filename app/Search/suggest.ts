@@ -54,7 +54,7 @@ import { detectCategoryQuery } from './Query/CategoryDetector'
 import { POSTCODE_PATTERNS } from '../Data/PostcodePatterns'
 import { areaPostcodeReadings, areasWithTown, besidePostcode, findAreas, findPostcode, postcodeAreaPrefix, postcodeCandidate, unitPostcodeReadings } from './postcodes'
 import { parseLocationInput } from './Query/LocationInput'
-import { tokenize } from './Query/tokenize'
+import { tokenize, withoutVowelMarks } from './Query/tokenize'
 import { countriesOfRegionCode, goesBy, hasTellingWord, isCalled, meansTown, MIN_REGION_PREFIX, NAMED_CITY_IMPORTANCE, nameInQuery, rank, regionsOfCode, sharesNameWord, tellingWords } from './rank'
 import { resolveHouseNumber } from './resolveHouseNumber'
 import { otherTypes, otherTypesInTown } from './otherType'
@@ -1060,7 +1060,7 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
   }
   const hypotheses = buildHypotheses(tokenize(q), context)
   // The query's words, with the region that closes it as it is searched: `milano` for `Milano (MI)`.
-  const typedText = asRead(foldText(q), hypotheses[0]?.closing)
+  const typedText = asRead(foldText(profileFor(hypotheses[0]?.country ?? '')?.joinsVowelMarks ? withoutVowelMarks(q) : q), hypotheses[0]?.closing)
   const wantsAddress = !params.types || params.types.includes('address')
   // Searched along with them, and an answer only where the village has a house of that name (#293).
   const houses = wantsAddress ? namedHouses(request.q, hypotheses[0], context) : []
