@@ -58,10 +58,8 @@ describe('one street with a letter wrong for some of its houses (#483)', () => {
         ...street(upTo(6), 500).map(h => ['CALLE PRADERAS DE IRAK', h] as const),
         ...street(upTo(5), 545).map(h => ['CALLE PRADERAS DE IRAN', h] as const),
       ]
-      const values = rows.map(([name, [number, , lat, lon]], i) => `(${STAGING_COLUMN_NAMES.map((column) => {
-        const value: Record<string, string> = { source_slug: `'reg'`, source_id: `'r${i}'`, country: `'ES'`, region: `'Córdoba'`, locality: `'Doña Mencía'`, postcode: `'14860'`, street: `'${name}'`, number: `'${number}'`, lat: `${lat}`, lon: `${lon}`, placement: `'rooftop'` }
-        return value[column] ?? 'NULL'
-      }).join(', ')})`).join(', ')
+      const values = rows.map(([name, [number, , lat, lon]], i) =>
+        `('reg', 'r${i}', 'ES', 'Córdoba', NULL::VARCHAR, 'Doña Mencía', NULL::VARCHAR, '14860', '${name}', '${number}', NULL::VARCHAR, ${lat}::DOUBLE, ${lon}::DOUBLE, 'rooftop', false, NULL::VARCHAR)`).join(', ')
       await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
       const { report } = await conflateCountry({ buildDir: root, country: 'ES', sources: sourceTable([{ slug: 'reg', provider: 'national' }]) })
       expect(report).toMatchObject({ rowsIn: 17, addresses: 17, duplicatesRemoved: 0, streets: 3, respelled: 1 })
