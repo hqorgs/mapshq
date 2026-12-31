@@ -35,10 +35,13 @@ describe('an American town under two spellings (#484)', () => {
       // `St` is no shortcoming: the way most addresses have it.
       town('FL', '33701', 'St Petersburg', 9000),
       town('FL', '33701', 'Saint Petersburg', 1),
+      // As many of each: as the post has it.
+      town('SD', '57718', 'Black Hawk', 3, 'Black Hawk'),
+      town('SD', '57718', 'Blackhawk', 3, 'Black Hawk'),
       // Only a dot: one town as it is.
       town('MT', '59865', 'St. Ignatius', 371),
       town('MT', '59865', 'St Ignatius', 1216),
-    ])).toEqual(['Saint Petersburg > St Petersburg', 'Duquoin > Du Quoin', 'Mc Arthur > McArthur', 'Ft. Gibson > Fort Gibson', 'Thompsons Station > Thompson\'s Station'])
+    ])).toEqual(['Saint Petersburg > St Petersburg', 'Duquoin > Du Quoin', 'Mc Arthur > McArthur', 'Ft. Gibson > Fort Gibson', 'Blackhawk > Black Hawk', 'Thompsons Station > Thompson\'s Station'])
   })
 
   it('needs a ZIP code that both are in', async () => {

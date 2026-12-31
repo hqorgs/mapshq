@@ -77,11 +77,11 @@ const whole = (town: string): string => foldText(town).split(' ').map(word => IN
 /** `Ft. Gibson` says less than `Fort Gibson`; `St.` is how people write it. */
 const isShortened = (town: string): boolean => foldText(town).split(' ').some(word => word in IN_FULL && word !== 'st' && word !== 'ste')
 
-/** The better way to write a town first: with its words in full, `McFarland` and not `Mc Farland`, as most of its addresses have it. */
-function byWriting(addresses: (town: string) => number): (a: string, b: string) => number {
+/** The better way to write a town first: with its words in full, `McFarland` and not `Mc Farland`, as most of its addresses have it, else as the post does. */
+function byWriting(addresses: (town: string) => number, posts: ReadonlySet<string>): (a: string, b: string) => number {
   return (a, b) => Number(isShortened(a)) - Number(isShortened(b))
     || Number(/^mc /i.test(a)) - Number(/^mc /i.test(b))
-    || addresses(b) - addresses(a) || (a < b ? -1 : 1)
+    || addresses(b) - addresses(a) || Number(posts.has(foldText(b))) - Number(posts.has(foldText(a))) || (a < b ? -1 : 1)
 }
 
 /** Whether one of `places` near a point is called so. */
@@ -118,7 +118,8 @@ export async function townSpellings(rows: readonly WrittenTown[], isPlace: (name
     const addresses = new Map<string, number>()
     for (const { town, addresses: n } of all) addresses.set(town, (addresses.get(town) ?? 0) + n)
     const count = (town: string): number => addresses.get(town) ?? 0
-    const better = byWriting(count)
+    const posts = [...new Set(all.flatMap(({ post }) => post ? [post] : []))]
+    const better = byWriting(count, new Set(posts.map(foldText)))
     const next = new Map<string, string>()
     const best = (town: string): string => next.has(town) ? best(next.get(town)!) : town
     const codes = [...Map.groupBy(all, row => row.code).values()]
@@ -130,7 +131,7 @@ export async function townSpellings(rows: readonly WrittenTown[], isPlace: (name
       }
     }
 
-    const ofPost = new Set(all.flatMap(({ post }) => post ? [whole(post)] : []))
+    const ofPost = new Set(posts.map(whole))
     for (const code of codes) {
       const post = code.find(row => row.post)?.post
       const own = post && code.filter(row => whole(row.town) === whole(post)).map(row => best(row.town)).sort(better)[0]
