@@ -575,9 +575,11 @@ function hasTownWords(name: string, street: readonly string[], tail: string, who
   const town = tail.split(' ')
   if (street.join(' ') === tail)
     return true
-  const times = (words: readonly string[], word: string): number => words.filter(own => own === word).length
   const own = name.split(' ')
-  return town.every(word => !street.includes(word) || times(own, word) >= times(street, word) + times(town, word))
+  return town.every((word, i) => {
+    const times = (words: readonly string[]): number => words.filter(other => other === word || (!whole && i === town.length - 1 && other.startsWith(word))).length
+    return !times(street) || times(own) >= times(street) + times(town)
+  })
 }
 
 /** Least letters of a town being typed to look for it: `mil` for Milano. */
@@ -612,8 +614,10 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
       || (search.prefix !== false && tail.length >= MIN_TOWN_PREFIX && !!town?.startsWith(tail))
     const street = words.slice(0, -n)
     const inName = (name: string): boolean => hasTownWords(name, street, tail, search.prefix === false)
-    // Found with a letter wrong, or by words that name no street of their own (`5 avenue`): nothing to go by.
-    const named = (hit: StreetHit): boolean => hit.typos > 0 || sharesNameWord(street, hit.document) || !hasTellingWord(street, hit.document.country)
+    // Found with a letter wrong, or by words that name no street of their own (`5 avenue`): nothing to go by. Unless
+    // others have the name as typed: `vilniaus g vilnius` is Gedimino g. in Vilnius too, a letter wrong.
+    const asTyped = streets.some(hit => sharesNameWord(street, hit.document))
+    const named = (hit: StreetHit): boolean => (hit.typos > 0 && !asTyped) || sharesNameWord(street, hit.document) || !hasTellingWord(street, hit.document.country)
     if (streets.some(hit => named(hit) && (ownTowns(hit.document).some(typed) || [hit.document.name, ...(hit.document.name_alt ?? [])].some(inName))))
       return undefined
     for (const hit of streets) {
@@ -621,6 +625,28 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
       if (town)
         return { town, street: street.join(' ') }
     }
+  }
+  return undefined
+}
+
+/**
+ * The town a query ends in that has a word of its street's name as well, when
+ * the streets found have that word but once: `tiergartenstraße tiergarten`, or
+ * half typed. A small town is not among the largest (`townBeingTyped`), and a
+ * street in it is not among the many called that.
+ */
+function townTypedTwice(reading: Hypothesis, search: StreetHypothesis, hits: readonly StreetHit[]): InTown | undefined {
+  const words = addressWords(reading, search)
+  const streets = hits.filter(hit => hit.document.kind === 'street' && !hit.droppedTokens)
+  const whole = search.prefix === false
+  for (const n of [3, 2, 1]) {
+    const street = words.slice(0, -n)
+    const tail = words.slice(-n).join(' ')
+    if (street.length < 2 || tail.length < MIN_TOWN_PREFIX || /^\d/.test(tail))
+      continue
+    const names = streets.flatMap(({ document }) => [document.name, ...(document.name_alt ?? [])]).filter(name => ` ${name}${whole ? ' ' : ''}`.includes(` ${tail}${whole ? ' ' : ''}`))
+    if (names.length && !names.some(name => hasTownWords(name, street, tail, whole)))
+      return { town: n === 1 && !whole ? street.find(word => word.startsWith(tail)) ?? tail : tail, street: street.join(' ') }
   }
   return undefined
 }
@@ -1300,8 +1326,9 @@ export async function suggest(request: SuggestRequest, deps: SuggestDeps, config
       const typed = missed ? undefined : deps.towns && townBeingTyped(hypotheses[i]!, search, hits, deps.towns)
       const others = streetInTown ? [] : otherTypeTyped(hypotheses[i]!, search, hits)
       const street = typed && others.length ? withoutType(typed.street.split(' '), hypotheses[i]!.country) : undefined
-      const asked: InTown[] = missed ? [missed] : typed ? typed.towns.map(town => ({ street: typed.street, town })) : others
-      const spelled = missed || typed ? asked.flatMap(one => otherSpellings(one.street, hypotheses[i]!.country, false).map(other => ({ street: other, town: one.town }))) : []
+      const twice = missed || typed ? undefined : townTypedTwice(hypotheses[i]!, search, hits)
+      const asked: InTown[] = missed ? [missed] : typed ? typed.towns.map(town => ({ street: typed.street, town })) : twice ? [twice, ...others] : others
+      const spelled = missed || typed || twice ? asked.flatMap(one => otherSpellings(one.street, hypotheses[i]!.country, false).map(other => ({ street: other, town: one.town }))) : []
       begun.set(i, [...(typed && street ? typed.towns.map(town => ({ street, town })) : []), ...spelled])
       return asked.map(one => ({ i, ...one }))
     }))

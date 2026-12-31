@@ -738,7 +738,7 @@ for (const query of QUERIES) {
   const [scope, q] = [query.slice(0, Math.max(0, at)), query.slice(at + 1).trim()]
   const [, countries = '', proximity = '', types = ''] = /^([a-z,]*)(?:@([-\d.,]+))?(?:\/([a-z,]+))?$/.exec(scope) ?? []
   const explained = q.endsWith('?')
-  const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
+  const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: explained ? '10' : '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
   console.log([`${q} [${scope}] ${apiTime}`, ...got.map((text, i) => `    ${text}${explained && where[i] ? ` (${where[i]})` : ''}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
