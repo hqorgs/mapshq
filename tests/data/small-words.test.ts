@@ -38,6 +38,8 @@ describe('one street with and without its small words (#418)', () => {
       expect(withoutSmallWords(name, 'ES')).toBe(name)
     expect(withoutSmallWords('rua d marcos cruz', 'PT')).toBe('rua d marcos cruz')
     expect(withoutSmallWords('camino pobla de montornes de la', 'ES')).toBe('camino pobla montornes la')
+    expect(withoutSmallWords('calle maria ribas i bertran de', 'ES')).toBe('calle maria ribas i bertran')
+    expect(withoutSmallWords('calle de', 'ES')).toBe('calle de')
     expect(withoutSmallWords('rue de la paix', 'FR')).toBe('rue de la paix')
     expect(withoutSmallWords('calle de reforma', 'MX')).toBe('calle de reforma')
   })
@@ -94,6 +96,8 @@ describe('one street with and without its small words (#418)', () => {
       { name: 'rua das flores casa 5', addresses: 2, spots },
       // An estate, a villa elsewhere, and one whose street the town does not have.
       { name: 'rua das flores vila rosa', addresses: 9, spots },
+      // The flats of one villa.
+      { name: 'rua das flores vila judite', addresses: 9, houses: 1, spots },
       { name: 'rua das flores casa do mar', addresses: 1, spots: ['4100|9|1'] },
       { name: 'rua do sol casa 1', addresses: 1, spots },
       // A villa on a street with one house of its own.
@@ -101,7 +105,7 @@ describe('one street with and without its small words (#418)', () => {
       { name: 'travessa poco casa do poco', addresses: 1, spots },
     ]
     expect(Object.fromEntries(joinSmallWords(names, 'PT'))).toEqual({
-      'rua flores casa azul': 'rua das flores', 'rua das flores casa azul': 'rua das flores', 'rua das flores casa 5': 'rua das flores', 'rua das flores casa 5 anexo': 'rua das flores', 'travessa poco casa do poco': 'travessa do poco',
+      'rua flores casa azul': 'rua das flores', 'rua das flores casa azul': 'rua das flores', 'rua das flores casa 5': 'rua das flores', 'rua das flores casa 5 anexo': 'rua das flores', 'rua das flores vila judite': 'rua das flores', 'travessa poco casa do poco': 'travessa do poco',
     })
     expect(joinSmallWords([{ name: 'calle flores', addresses: 40, spots }, { name: 'calle flores casa azul', addresses: 1, spots }], 'ES').size).toBe(0)
   })
