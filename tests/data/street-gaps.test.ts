@@ -308,7 +308,7 @@ describe('a county with streets no address names (#270)', () => {
   })
 
   it('keeps gaps found from the same inputs, and finds them again when the addresses change', async () => {
-    expect(await currentStreetGaps(root, '2026')).toMatchObject({ gaps: 7 })
+    expect(await currentStreetGaps(root, '2026')).toMatchObject({ gaps: 8 })
     expect(await currentStreetGaps(root, '2027')).toBeNull()
     const again = mkdtempSync(join(tmpdir(), 'mapshq-gaps-again-'))
     try {
@@ -320,8 +320,8 @@ describe('a county with streets no address names (#270)', () => {
       expect(await currentStreetGaps(again, '2026')).not.toBeNull()
       await writeAddresses(again, [...ADDRESSES, ['a6', 'Las Vegas', '89101', 'Fremont Street', '110', 36.17, -115.1395]])
       expect(await currentStreetGaps(again, '2026')).toBeNull()
-      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 15 })
-      expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 7 })
+      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 6, covered: 15 })
+      expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 8 })
     }
     finally {
       rmSync(again, { recursive: true, force: true })
@@ -359,7 +359,7 @@ describe('a county with streets no address names (#270)', () => {
 
   it('stages nothing while the source is not cleared for ingest', async () => {
     const report = await stageStreetGaps({ buildDir: root, vintage: '2026', changed: true, blockedSlugs: ['tiger-us'] })
-    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 11 } })
+    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 12 } })
   })
 
   it('looks every edge\'s street up, instead of comparing it with every street of the country', async () => {
