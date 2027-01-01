@@ -142,6 +142,10 @@ to upgrade; paid teams the overage rate and this month's projected cost. A team 
 early warning (`usageWarnings` on the team), never the 100% notice. Each notice also dispatches
 `usage:threshold_reached` for customer webhooks (#86). Unlimited meters get no notice.
 
+A mail that reaches nobody is sent again after 5, 10, 20 minutes and so on, each wait twice the one
+before, and given up after a day. Phones and webhooks are told at once and only once, whether the mail
+arrives or not.
+
 ## Overage billing
 
 Every hour `ReportOverageJob` (#79, `app/Billing/overage.ts`) reports a Pro or Business team's units

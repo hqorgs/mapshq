@@ -35,6 +35,7 @@ export default defineModel({
     used: { required: true, fillable: false, default: 0, validation: { rule: schema.number().min(0) }, factory: () => 0 },
     /** Whether this threshold got its own mail; false when a higher one crossed in the same scan. */
     mailed: { required: true, fillable: false, default: false, validation: { rule: schema.boolean() }, factory: () => true },
+    /** When the mail reached someone. Empty on a mailed row: it reached nobody yet, and is tried again for a day. */
     sentAt: { required: false, fillable: false, validation: { rule: schema.timestamp() }, factory: () => null },
   },
 } as const)
