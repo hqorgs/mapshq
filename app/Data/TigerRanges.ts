@@ -61,7 +61,10 @@
  * of the hidden numbers lie within 200 m of where a short block without a known
  * point puts them, 139 m or less for one its points confirm, 204 m with up to a
  * quarter of them off; 137 to 186 m for a confirmed block of 300 to 800 m,
- * against 367 m for one without a point there.
+ * against 367 m for one without a point there. A street without any known house
+ * takes blocks of up to `UNKNOWN_STREET_BLOCK_M`: 95% of the houses in three counties
+ * lie within 311 m of where those of 400 to 500 m put them, and 1.8 to 2.2 km
+ * from the middle of their street (#493).
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
@@ -94,6 +97,8 @@ export const FITTING_NUMBERS = 2
 /** A block longer than interpolation spans is served up to this length, once `CONFIRMING_POINTS` points lie where it puts them. */
 export const CONFIRMED_BLOCK_M = 800
 export const CONFIRMING_POINTS = 2
+/** The same on a street without a single known house, as in Hawaii, where the other answer is the middle of the street. */
+export const UNKNOWN_STREET_BLOCK_M = 500
 
 /** A street of the range's name with a point this near its middle is its street, whatever their ZIP codes say. */
 export const SAME_STREET_M = 300
@@ -544,16 +549,17 @@ CREATE TEMP TABLE fills AS
   WHERE b.street_id IS NOT NULL
     AND (b.prefix <> '' OR g.street_id IS NULL OR (b.from_hn < coalesce(g.hi, b.from_hn + 1) AND b.to_hn > coalesce(g.lo, -1)));
 COPY (
-  SELECT * EXCLUDE (metres, placeable), CAST(greatest(1, ceil(metres / ${input.maxGapMeters})) AS INTEGER) AS pieces,
+  SELECT * EXCLUDE (metres, placeable, unknown), CAST(greatest(1, ceil(metres / ${input.maxGapMeters})) AS INTEGER) AS pieces,
     placeable AND conflicts <= points * ${CONFLICT_SHARE}
       AND (metres <= ${input.maxGapMeters}
         -- Each piece needs two numbers to run between.
-        OR (metres <= ${CONFIRMED_BLOCK_M} AND points - conflicts >= ${CONFIRMING_POINTS}
+        OR (((metres <= ${CONFIRMED_BLOCK_M} AND points - conflicts >= ${CONFIRMING_POINTS}) OR (metres <= ${UNKNOWN_STREET_BLOCK_M} AND unknown))
           AND (to_hn - from_hn) // (CASE WHEN parity = 'all' THEN 1 ELSE 2 END) + 1 >= 2 * ceil(metres / ${input.maxGapMeters}))) AS served
   FROM (SELECT b.* EXCLUDE (street_match, undirected), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict,
-    ${metresSql(deg('b.start_lat_e6'), deg('b.start_lng_e6'), deg('b.end_lat_e6'), deg('b.end_lng_e6'))} AS metres,
+    ${metresSql(deg('b.start_lat_e6'), deg('b.start_lng_e6'), deg('b.end_lat_e6'), deg('b.end_lng_e6'))} AS metres, known.street_id IS NULL AS unknown,
     f.tlid IS NOT NULL AND twice.tlid IS NULL AND b.from_hn > 0 AND b.to_hn > b.from_hn AND b.to_hn - b.from_hn <= ${MAX_RANGE_SPAN} AS placeable
-  FROM best b LEFT JOIN conf c USING (tlid, side, part) LEFT JOIN fills f USING (tlid, side, part) LEFT JOIN twice USING (tlid, side, part))
+  FROM best b LEFT JOIN conf c USING (tlid, side, part) LEFT JOIN fills f USING (tlid, side, part) LEFT JOIN twice USING (tlid, side, part)
+    LEFT JOIN (SELECT DISTINCT street_id FROM a) known ON known.street_id = b.street_id)
   ORDER BY street_id NULLS LAST, from_hn, tlid, side, part
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
 }
