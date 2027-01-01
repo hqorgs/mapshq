@@ -47,7 +47,7 @@ export default defineModel({
       validation: { rule: schema.string().max(400) },
     },
     authorName: {
-      personal: true,
+      personal: { anonymize: 'Former member' },
       fillable: true,
       validation: { rule: schema.string().min(1).max(80) },
     },

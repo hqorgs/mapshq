@@ -176,7 +176,7 @@ describe('community map themes & voting gallery', () => {
     expect(data.MapTheme).toMatchObject([{ author_name: 'Carol Hillshade' }])
     expect(data.MapThemeVote).toHaveLength(1)
     await eraseSubject(Number(carol.id))
-    expect(await author()).not.toContain('Carol')
+    expect(await author()).toBe('Former member')
     expect(await votes(Number(carol.id))).toHaveLength(0)
     expect(await votes(bob.id)).toHaveLength(1)
     const shown = await (await http.get(`/api/themes/${theme.slug}`)).text()
