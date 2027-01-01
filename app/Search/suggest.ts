@@ -610,8 +610,10 @@ function townMissed(reading: Hypothesis, search: StreetHypothesis, hits: readonl
     if (n >= words.length)
       continue
     const tail = words.slice(-n).join(' ')
+    // `roma` is Rome where a street lists it, and the beginning of Romano di Lombardia only where none does.
+    const isWhole = streets.some(hit => hit.document.locality.includes(tail))
     const typed = (town: string | undefined): boolean => town === tail
-      || (search.prefix !== false && tail.length >= MIN_TOWN_PREFIX && !!town?.startsWith(tail))
+      || (!isWhole && search.prefix !== false && tail.length >= MIN_TOWN_PREFIX && !!town?.startsWith(tail))
     const street = words.slice(0, -n)
     const inName = (name: string): boolean => hasTownWords(name, street, tail, search.prefix === false)
     // Found with a letter wrong, or by words that name no street of their own (`5 avenue`): nothing to go by. Unless

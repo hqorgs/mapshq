@@ -116,7 +116,8 @@ of them.
    (`SELECT route, sum(count), sum(errors) FROM request_windows WHERE window_start >= … GROUP BY route`).
 2. What the errors are: BugHQ (`docs/operations/error-reporting.md`) and the request log in LogHQ
    (`docs/operations/logging.md`).
-3. Started with a deploy or a release swap: [roll back](rollback.md).
+3. Started with a deploy or a release swap: [roll back](rollback.md). The summary of each Deploy run
+   says how readiness and searches answered, second by second, while the versions swapped (#491).
 
 ## After
 
