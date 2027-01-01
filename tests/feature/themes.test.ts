@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'bun:test'
+import { db } from '@stacksjs/database'
+import { eraseSubject, exportSubjectData } from '@stacksjs/orm'
 import { actingAs, http } from '@stacksjs/testing'
 import { refreshDatabase } from '@stacksjs/testing/database'
 
@@ -159,5 +161,25 @@ describe('community map themes & voting gallery', () => {
     expect((await actingAs(bob).delete(`/api/themes/${kyoto.slug}`)).status).toBe(403)
     expect((await actingAs(alice).delete(`/api/themes/${kyoto.slug}`)).status).toBe(200)
     expect((await http.get(`/api/themes/${kyoto.slug}`)).status).toBe(404)
+  })
+
+  it('erases the name on a person\'s themes and their votes with the account, and keeps the votes of others (#492)', async () => {
+    const carol = await User.create({ name: 'Carol Hillshade', email: 'carol@themes.test', password: 'correct horse battery staple' })
+    const { data: theme } = await (await actingAs(carol).post('/api/themes', { name: 'Alpine Noon', palette: { water: '#2277aa' } })).json() as { data: { slug: string } }
+    expect((await actingAs(bob).post(`/api/themes/${theme.slug}/vote`, {})).status).toBe(200)
+    const votes = async (userId: number) => await db.selectFrom('map_theme_votes').select('theme_slug').where('user_id', '=', userId).where('theme_slug', '=', theme.slug).execute()
+    const author = async () => (await db.selectFrom('map_themes').select(['author_name']).where('slug', '=', theme.slug).executeTakeFirst() as { author_name: string } | undefined)?.author_name
+    expect(await author()).toBe('Carol Hillshade')
+    expect(await votes(Number(carol.id))).toHaveLength(1)
+
+    const copy = JSON.stringify(await exportSubjectData(Number(carol.id)))
+    expect(copy).toContain('Alpine Noon')
+    await eraseSubject(Number(carol.id))
+    expect(await author()).not.toContain('Carol')
+    expect(await votes(Number(carol.id))).toHaveLength(0)
+    expect(await votes(bob.id)).toHaveLength(1)
+    const shown = await (await http.get(`/api/themes/${theme.slug}`)).text()
+    expect(shown).toContain('Alpine Noon')
+    expect(shown).not.toContain('Carol')
   })
 })

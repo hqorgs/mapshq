@@ -15,6 +15,7 @@ export default defineModel({
   autoIncrement: true,
   traits: {
     useTimestamps: true,
+    gdpr: { subject: 'user_id', erasure: 'delete', basis: 'contract', purpose: 'Votes for themes in the gallery' },
   },
   belongsTo: ['MapTheme', 'User'],
   indexes: [
