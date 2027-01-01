@@ -223,6 +223,22 @@ describe('house number search', () => {
     expect(even.above?.houseNumber).toBe('8')
   })
 
+  it('finds the block of a number in two parts, by both (#493)', () => {
+    const span = (houseNumber: string, end: number) => ({ houseNumber, latE6: end, lngE6: 0, sourceId: 1, placement: 'range' as const, range: { end, parity: 'even' as const, endLatE6: end, endLngE6: 9 } })
+    const blob = encodeStreet([span('94-500', 598), span('94-432', 498), span('90-2', 40), span('90', 98)])
+    for (const match of [(n: string) => findHouseNumber(decodeStreet(blob), n), (n: string) => scanHouseNumber(blob, n)]) {
+      const found = (n: string) => [match(n).range?.houseNumber, match(n).rangeNumber]
+      expect(found('94-456')).toEqual(['94-432', 456])
+      expect(found('94-600')).toEqual(['90', undefined])
+      expect(found('90-30')).toEqual(['90-2', 30])
+      // A whole number is on the block of whole numbers, and no other.
+      expect(found('94')).toEqual(['90', undefined])
+      expect(found('456')).toEqual([undefined, undefined])
+      expect(found('93-456')).toEqual([undefined, undefined])
+    }
+    expect(decodeStreet(blob).entries.map(e => [e.houseNumber, e.range!.end])).toEqual([['90', 98], ['90-2', 40], ['94-432', 498], ['94-500', 598]])
+  })
+
   it('finds a covering range of the right parity', () => {
     expect(findHouseNumber(decoded, '151').range?.range?.end).toBe(199)
     expect(findHouseNumber(decoded, '150').range).toBeUndefined()

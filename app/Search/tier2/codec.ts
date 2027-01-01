@@ -33,7 +33,11 @@ export interface UnitEntry {
   lngE6: number
 }
 
-/** A TIGER-style address range (#28): numbers `number`..`end` between two points. */
+/**
+ * A TIGER-style address range (#28): numbers `number`..`end` between two points.
+ * Where the entry is one of Hawaii's or Queens' numbers in two parts, the span
+ * runs over the second: `94-432` with end 498 is `94-432` to `94-498` (#493).
+ */
 export interface RangeSpan {
   end: number
   parity: Parity
@@ -500,11 +504,12 @@ export function encodeStreet(addresses: readonly AddressInput[], options: { regi
     if (postcode !== prevPostcode) w.varint(postcode === undefined ? 0 : stringIndex.get(postcode)! + 1)
     if (b.range) {
       const r = b.range
-      if (!Number.isInteger(r.end) || r.end < g.number || r.end - g.number > MAX_RANGE_SPAN)
-        throw new Tier2FormatError(`bad range end ${r.end} for ${g.number}`)
+      const from = rangeStart(g)
+      if (!Number.isInteger(r.end) || r.end < from || r.end - from > MAX_RANGE_SPAN)
+        throw new Tier2FormatError(`bad range end ${r.end} for ${g.number}${g.suffix}`)
       checkCoord(r.endLatE6, 90, 'latitude')
       checkCoord(r.endLngE6, 180, 'longitude')
-      w.varint((r.end - g.number) * 4 + PARITIES.indexOf(r.parity))
+      w.varint((r.end - from) * 4 + PARITIES.indexOf(r.parity))
       w.zigzag(r.endLatE6 - b.latE6)
       w.zigzag(r.endLngE6 - b.lngE6)
     }
@@ -610,7 +615,7 @@ function* walk(blob: Uint8Array, sourceTable?: readonly string[]): Generator<Hou
       const parity = PARITIES[v % 4]
       if (!parity)
         throw new Tier2FormatError('bad range parity')
-      entry.range = { end: number + Math.floor(v / 4), parity, endLatE6: lat + r.zigzag(), endLngE6: lng + r.zigzag() }
+      entry.range = { end: rangeStart(entry) + Math.floor(v / 4), parity, endLatE6: lat + r.zigzag(), endLngE6: lng + r.zigzag() }
     }
     if (flags & F_UNITS) {
       const v = r.varint()
@@ -676,6 +681,8 @@ export interface HouseNumberMatch {
   above?: HouseNumberEntry
   /** A range entry whose span covers the number. */
   range?: HouseNumberEntry
+  /** The number looked for as `range` counts, when that runs over the second part (455 of `94-455`, #493). */
+  rangeNumber?: number
   /** The street number looked for, when it is not the leading number that was typed (`10` of `677/10`, #241). */
   target?: { number: number, suffix: string }
 }
@@ -759,11 +766,42 @@ function withLetterMarks(match: HouseNumberMatch, typed: string): HouseNumberMat
 
 const sameSuffix = (a: string, b: string): boolean => a === b || canonicalSuffix(a) === canonicalSuffix(b)
 
-function covers(e: HouseNumberEntry, n: number): boolean {
+/** The second part of a number in two (432 of `94-432`), from its suffix; undefined where there is none. */
+function secondPart(suffix: string): number | undefined {
+  if (suffix === '')
+    return undefined
+  const part = /^-(\d{1,6})$/.exec(canonicalSuffix(suffix))?.[1]
+  return part === undefined ? undefined : Number(part)
+}
+
+/** The number a range entry starts at: its own, or the second part of one in two (#493). */
+export function rangeStart({ number, suffix }: Pick<HouseNumberEntry, 'number' | 'suffix'>): number {
+  return secondPart(suffix) ?? number
+}
+
+/** The number a range entry has to cover for the one typed, or undefined where they are not written alike: 94 and 455 are none of `94-432` to `94-498`. */
+function askedOfRange(e: Pick<HouseNumberEntry, 'number' | 'suffix'>, number: number, suffix: string): number | undefined {
+  if (secondPart(e.suffix) === undefined)
+    return number
+  return e.number === number ? secondPart(suffix) : undefined
+}
+
+function covers(e: HouseNumberEntry, number: number, suffix: string): boolean {
   const r = e.range
-  if (!r || n < e.number || n > r.end)
+  const n = r && askedOfRange(e, number, suffix)
+  if (!r || n === undefined || n < rangeStart(e) || n > r.end)
     return false
   return r.parity === 'all' || (r.parity === 'odd') === (n % 2 === 1)
+}
+
+/** Keeps a range that covers the number typed. One that is written as it is, in two parts, comes before one of whole numbers. */
+function keepRange(match: HouseNumberMatch, e: HouseNumberEntry, suffix: string): void {
+  const n = secondPart(e.suffix) === undefined ? undefined : secondPart(suffix)
+  if (match.range && (n === undefined || match.rangeNumber !== undefined))
+    return
+  match.range = e
+  if (n !== undefined)
+    match.rangeNumber = n
 }
 
 /** Binary search for the first entry with number >= n. */
@@ -796,7 +834,7 @@ function findTarget(entries: readonly HouseNumberEntry[], { number, suffix, regi
     const e = entries[end]!
     if (sameSuffix(e.suffix, suffix) && (registry === undefined || e.registry === registry)) match.exact.push(e)
     if (e.placement !== 'range') match.sameNumber.push(e)
-    if (number !== 0 && !match.range && covers(e, number)) match.range = e
+    if (number !== 0 && covers(e, number, suffix)) keepRange(match, e, suffix)
   }
   if (number === 0)
     return match
@@ -805,7 +843,7 @@ function findTarget(entries: readonly HouseNumberEntry[], { number, suffix, regi
   // the point is found.
   for (let i = start - 1; i >= 0; i--) {
     const e = entries[i]!
-    if (!match.range && covers(e, number)) match.range = e
+    if (!match.range && covers(e, number, suffix)) keepRange(match, e, suffix)
     if (!match.below && e.number > 0 && e.placement !== 'range' && e.number % 2 === number % 2) match.below = e
     if (match.below && (match.range || e.number + MAX_RANGE_SPAN < number)) break
   }
@@ -1005,7 +1043,8 @@ function scanTarget(blob: Uint8Array, { number: target, suffix: targetSuffix, re
       const parity = PARITIES[v % 4]
       if (!parity)
         throw new Tier2FormatError('bad range parity')
-      range = { end: number + Math.floor(v / 4), parity, endLatE6: lat + r.zigzag(), endLngE6: lng + r.zigzag() }
+      const from = suffixIdx < 0 ? number : rangeStart({ number, suffix: decodeString(suffixIdx, 'suffix') })
+      range = { end: from + Math.floor(v / 4), parity, endLatE6: lat + r.zigzag(), endLngE6: lng + r.zigzag() }
     }
 
     const hasUnits = (flags & F_UNITS) !== 0
@@ -1028,20 +1067,18 @@ function scanTarget(blob: Uint8Array, { number: target, suffix: targetSuffix, re
       const suffixMatches = (suffix === targetSuffix || (suffix === '' ? targetCanon === '' : canonicalSuffix(suffix) === targetCanon))
         && (targetRegistry === undefined || registry === targetRegistry)
       const isRange = placement === 'range'
-      const coversTarget = target !== 0 && !match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1))
-      if (suffixMatches || !isRange || coversTarget) {
-        const entry = buildEntry(number, suffixIdx, lat, lng, placement, sourceId, postcodeIdx, range, unitsPos)
-        if (suffixMatches) match.exact.push(entry)
-        if (!isRange) match.sameNumber.push(entry)
-        if (coversTarget) match.range = entry
-      }
+      const entry = buildEntry(number, suffixIdx, lat, lng, placement, sourceId, postcodeIdx, range, unitsPos)
+      if (suffixMatches) match.exact.push(entry)
+      if (!isRange) match.sameNumber.push(entry)
+      if (target !== 0 && covers(entry, target, targetSuffix)) keepRange(match, entry, targetSuffix)
       continue
     }
 
     if (target === 0)
       continue
 
-    if (!match.range && range !== undefined && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1)))
+    // A range over the second part of a number covers only numbers that begin as it does.
+    if (!match.range && range !== undefined && suffixIdx < 0 && target <= range.end && (range.parity === 'all' || (range.parity === 'odd') === (targetParity === 1)))
       match.range = buildEntry(number, suffixIdx, lat, lng, placement, sourceId, postcodeIdx, range, unitsPos)
 
     if (number > 0 && placement !== 'range' && number % 2 === targetParity) {
