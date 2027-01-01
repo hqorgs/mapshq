@@ -89,7 +89,11 @@ describe('comparing US street names (#270)', () => {
       ['West 100 North', 'N 100 W'], ['County Road 26', 'Private Road 26'], ['Main Street', '26 Main St'],
     ])
       expect([register, census, covers(register!, census!)]).toEqual([register, census, false])
-    expect(keys('Poppywood Cv')).toMatchObject({ alike: 'poppywood', sort: 'side poppywood', type: 'cove' })
+    expect(keys('Poppywood Cv')).toMatchObject({ alike: 'poppywood', sort: 'cove poppywood', type: 'cove' })
+    // A court and a circle are taken for one another, a place and a square are not.
+    expect(keys('Bruce Cir')!.sort).toBe(keys('Bruce Court')!.sort)
+    expect(keys('Concord Pl')!.sort).not.toBe(keys('Concord Square')!.sort)
+    expect(keys('Paris Ct')!.sort).not.toBe(keys('Paris Street')!.sort)
     expect(keys('Poppy Wood Cove')).toMatchObject({ alike: 'poppywood', type: 'cove' })
     for (const name of ['5th St', 'B St', 'Oak St', 'Co Rd 13', 'North St']) expect([name, keys(name).alike]).toEqual([name, null])
   })

@@ -127,7 +127,7 @@ export interface StreetNameKeys {
   asks: string[]
   /** The name's words in one, without compass words and type. Null for a number, a letter or a short name, which many streets share. */
   alike: string | null
-  /** `alike` and whether its type is one of a side street. */
+  /** `alike` behind the kind of street its type makes it. */
   sort: string | null
   /** Its type, empty without one. */
   type: string
@@ -155,6 +155,12 @@ const KINDS: readonly [kind: string, name: RegExp][] = [
 ]
 /** What a short street off another of its name is called. */
 const SIDE_TYPES: ReadonlySet<string> = new Set(['aly', 'cir', 'cove', 'ct', 'pl', 'sq', 'ter'])
+/** Which types the Census and a register take for one another: `Bruce Cir`, Bruce Court; but Concord Place is not Concord Square. */
+function sortOf(type: string): string {
+  if (type === 'cir' || type === 'ct')
+    return 'court'
+  return SIDE_TYPES.has(type) ? type : 'through'
+}
 /** Indiana's `E 475 N`: the road 475 north of the county's middle, on its east side. */
 const COUNTY_GRID = /^(?:[nsew] )?(\d+) ([nsew])$/
 
@@ -217,7 +223,7 @@ export function usStreetKeys(): (street: string) => StreetNameKeys {
       gives: [...looser.gives, ...compass.gives, ...numbers.gives],
       asks: [looser.asks, ...compass.asks, ...numbers.asks],
       alike: alike.length > 3 ? alike : null,
-      sort: alike.length > 3 ? `${SIDE_TYPES.has(type) ? 'side' : 'through'} ${alike}` : null,
+      sort: alike.length > 3 ? `${sortOf(type)} ${alike}` : null,
       type,
     }
   }
