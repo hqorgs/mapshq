@@ -88,15 +88,16 @@ const CELLS = 500
 
 /**
  * Where a staged row `row` stands, as DuckDB computes it: `postcode area|cell|cell`,
- * null without a postcode, but for Greece's, Romania's, Bulgaria's and Hungary's; undefined where names are left as they are.
+ * null without a postcode, but for Greece's, Italy's, Romania's, Bulgaria's and Hungary's; undefined where names are left as they are.
  */
 export function spotSql(country: string, row: string): string | undefined {
   if (!isJoined(country))
     return undefined
   // Portugal gives every side of a block its own last three digits. An avenue
   // of Greece runs through several areas, and half of its houses have no postcode.
-  // Nor have many in the countries whose streets come from businesses.
-  const area = ['GR', 'RO', 'BG', 'HU'].includes(country) ? `'${country}'` : country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
+  // Nor have many in the countries whose streets come from businesses, and no
+  // address of Italy before conflation gives it the register's (#482).
+  const area = ['GR', 'IT', 'RO', 'BG', 'HU'].includes(country) ? `'${country}'` : country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
   return `${area} || '|' || floor(${row}.lat * ${CELLS})::INTEGER || '|' || floor(${row}.lon * ${CELLS})::INTEGER`
 }
 

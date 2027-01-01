@@ -103,7 +103,8 @@ import { freshWriter } from './sink'
  * and an American one that only the Census has with its type, #480;
  * 30: an American town is also one where the post writes it in another way, or its addresses have no ZIP code, #484,
  * and the flats of a Portuguese villa are one house, #435;
- * 31: a Mexican street may go on under a spelling a letter off, #483).
+ * 31: a Mexican street may go on under a spelling a letter off, #483,
+ * and an Italian one with its village behind it is one without a postcode too, #482).
  */
 export const CONFLATION_VERSION = 31
 

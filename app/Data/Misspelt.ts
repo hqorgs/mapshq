@@ -106,8 +106,8 @@ function isOnLine(house: House, larger: readonly House[]): boolean {
 
 /** Where the houses of a part stand on average, in metres east and north of `origin`. */
 function middle(houses: readonly House[], origin: House): [number, number] {
-  const sum = houses.reduce(([x, y], [, , lat, lon]) => [x + lon - origin[3], y + lat - origin[2]] as const, [0, 0] as const)
-  return [111_195 * sum[0] / houses.length * Math.cos(origin[2] * Math.PI / 180), 111_195 * sum[1] / houses.length]
+  const sum = (at: 2 | 3): number => houses.reduce((total, house) => total + house[at] - origin[at], 0)
+  return [111_195 * sum(3) / houses.length * Math.cos(origin[2] * Math.PI / 180), 111_195 * sum(2) / houses.length]
 }
 
 /** Whether one of two parts goes on where the other ends: in its numbers, on the ground and in its direction. */
