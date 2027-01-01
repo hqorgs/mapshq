@@ -257,8 +257,9 @@ describe('staging a side (#28)', () => {
 
   it('takes a side with one number as a range of one, and drops what cannot be a range', () => {
     expect(stageRangeSide(raw({ to_hn: null }), '11001', matchKey)).toMatchObject({ from_hn: 100, to_hn: 100 })
-    expect(stageRangeSide(raw({ from_hn: '12-34', to_hn: '12-98' }), '36081', matchKey)).toBe('non_numeric')
-    expect(stageRangeSide(raw({ from_hn: '100A' }), '11001', matchKey)).toBe('non_numeric')
+    // The street of numbers that are no whole ones, without a range (#493).
+    expect(stageRangeSide(raw({ from_hn: '12-34', to_hn: '12-98' }), '36081', matchKey)).toMatchObject({ from_hn: 0, to_hn: 0, zip: '20500' })
+    expect(stageRangeSide(raw({ from_hn: '100A' }), '11001', matchKey)).toMatchObject({ from_hn: 0, to_hn: 0 })
     expect(stageRangeSide(raw({ street: null }), '11001', matchKey)).toBe('no_street')
     expect(stageRangeSide(raw({ street: '  ' }), '11001', matchKey)).toBe('no_street')
     expect(stageRangeSide(raw({ end_lat: null }), '11001', matchKey)).toBe('no_geometry')
@@ -395,7 +396,7 @@ describe('staging and joining a county (#28)', () => {
 
   it('stages every numbered side and counts what it drops', () => {
     // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8 to 23, both of edge 7.
-    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 27, staged: 25, dropped: { no_street: 1, non_numeric: 1, too_large: 0, no_geometry: 0 } })
+    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 27, staged: 26, uncounted: 1, dropped: { no_street: 1, too_large: 0, no_geometry: 0 } })
     expect(JSON.parse(readFileSync(tigerReportFile(root), 'utf8')).join).toEqual(report.join)
   })
 
