@@ -19,7 +19,8 @@
  * Some communes of France have the village behind the names of their streets,
  * and the same streets again without it: 105 of La Teste-de-Buch's end in
  * `Pyla`, beside `Avenue des Alizés` there is `Avenue des Alizés Pyla` (#481).
- * So have Bari its Carbonara and Gijón its Somió.
+ * So have Bari its Carbonara and Gijón its Somió. Where fewer streets have it, a
+ * place near them that is called so tells the village (#489).
  *
  * What else a register leaves out of a name is in `ShortNames.ts`.
  */
@@ -48,14 +49,22 @@ const HOUSE_ALONE = words('casa vivenda moradia chalet anexo cci cxp sn')
 /** A name with more addresses is an estate with numbers of its own. */
 const HOUSE_ADDRESSES = 3
 
-/** How many streets of a French, Italian or Spanish commune end in a word, each beside the street without it, for that word to be a village's name. */
+/** How many streets of a French, Italian or Spanish commune end in the same words, each beside the street without them, for those to be a village's name. */
 const VILLAGE_STREETS = 5
+/** The most words a village's name has: `Torre a Mare`. */
+const VILLAGE_WORDS = 3
+/** A place this near to a street is the village behind its name. */
+const VILLAGE_NEAR_M = 5000
+/** What no village's name starts with: `Carrer Major de Dalt` is the upper one. */
+const JOINS = words('a al d da dal dalla de dei del della delle des di do du e en et i y sur sous san saint sainte santa sant')
 /** Words behind a name that make another street of it. */
 const PART: Readonly<Record<string, ReadonlySet<string>>> = {
   FR: words('nord sud est ouest haut haute hauts hautes bas basse basses prolonge prolongee prolongees superieur superieure inferieur inferieure ancien ancienne neuf neuve nouveau nouvelle droite gauche bis ter'),
   IT: words('nord sud est ovest alta alto alte alti bassa basso basse bassi superiore inferiore sopra sotto vecchia vecchio nuova nuovo primo secondo terzo quarto prima seconda terza prolungamento centro destra sinistra interna interno esterna esterno grande piccola piccolo laterale traversa borgo bis ter'),
   ES: words('norte sur este oeste alto alta altos altas bajo baja bajos bajas arriba abajo nuevo nueva viejo vieja antiguo antigua primero primera segundo segunda tercero tercera cuarta interior exterior central centro transversal travesia trval paralela trasera prolongacion derecha izquierda grande pequeno pequena bis fase bloque sector parcela'),
 }
+/** Greece's side streets are called after the one they leave. */
+const GREEK_PART = words('parodos parodoi tyflo tyflos tyfli adiexodo adiexodos plateia pezodromos')
 /** Italy's farms are numbered in words: `Contrada Bucaletto Novantaquattro Uno`. */
 const NUMBER_WORD = /(?:uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|dici|anta|venti|trenta|cento)$/
 
@@ -65,8 +74,14 @@ const SHORTENS: ReadonlySet<string> = new Set(['BG', 'HU', 'MX', 'RO'])
 /** Whether the registers of `country` write one street in two ways. */
 export const writesTwoWays = (country: string): boolean => country in SMALL || SHORTENS.has(country)
 
+/** Words behind a street that make another of it, in a country whose streets have villages behind them. */
+const partsOf = (country: string): ReadonlySet<string> | undefined => country === 'GR' ? GREEK_PART : PART[country]
+
+/** Whether streets of `country` have a village behind them, which its places tell (#489). */
+export const writesVillages = (country: string): boolean => partsOf(country) !== undefined
+
 /** Those, and the ones whose streets have a village behind them. */
-const isJoined = (country: string): boolean => writesTwoWays(country) || country in PART
+const isJoined = (country: string): boolean => writesTwoWays(country) || writesVillages(country)
 
 /** Cells to a degree: 220 m from south to north, and some 170 m from west to east. */
 const CELLS = 500
@@ -144,21 +159,51 @@ export interface RegisteredName {
 
 interface Known { addresses: number, spots: Set<string> }
 
-/** The street each name of a commune goes by that has a village behind it (`VILLAGE_STREETS`). */
-function withoutVillages(known: ReadonlyMap<string, Known>, parts: ReadonlySet<string>): Map<string, string> {
-  const pairs = [...known].flatMap(([name, { spots }]) => {
-    const all = name.split(' ')
-    const village = all.pop()!
-    const plain = all.join(' ')
-    const street = all.length > 1 && /^[a-z]{3,}$/.test(village) && !parts.has(village) && !NUMBER_WORD.test(village) ? known.get(plain) : undefined
-    return street && standBeside(spots, street.spots) ? [{ village, name, plain }] : []
+/** Whether words behind a street go on with it: `de Dalt`, `Santa Maria`. */
+const startsJoined = (village: string): boolean => village.includes(' ') && JOINS.has(village.split(' ')[0]!)
+
+/** Whether a place within `metres` of a point is called so. */
+export type IsPlace = (name: string, lat: number, lng: number, metres?: number) => boolean
+
+/**
+ * A folded name's plain street and the village that may be behind it, the shortest village first.
+ * A plain name keeps the kind of street and a word more, and in Greece, which writes no kind, one word.
+ */
+function villagesBehind(name: string, parts: ReadonlySet<string>): Array<{ plain: string, village: string }> {
+  const all = name.split(' ')
+  const kept = parts === GREEK_PART ? 1 : 2
+  return Array.from({ length: Math.min(VILLAGE_WORDS, all.length - kept) }, (_, i) => all.length - 1 - i).flatMap((at) => {
+    const own = all.slice(at)
+    const isName = own.length === 1
+      ? /^[a-z]{3,}$/.test(own[0]!) && !parts.has(own[0]!) && !NUMBER_WORD.test(own[0]!)
+      : own.every(word => /^[a-z]+$/.test(word)) && own.some(word => word.length >= 3 && !parts.has(word) && !JOINS.has(word))
+    return isName ? [{ plain: all.slice(0, at).join(' '), village: own.join(' ') }] : []
   })
-  return new Map([...Map.groupBy(pairs, pair => pair.village).values()]
-    .flatMap(group => group.length >= VILLAGE_STREETS ? group.map(({ name, plain }): [string, string] => [name, plain]) : []))
+}
+
+/** The street each name of a commune goes by that has a village behind it: one that many streets have, or a place near it (`isPlace`). */
+function withoutVillages(known: ReadonlyMap<string, Known>, country: string, isPlace: IsPlace): Map<string, string> {
+  const pairs = [...known].flatMap(([name, { spots }]) => villagesBehind(name, partsOf(country)!).flatMap(({ plain, village }) => {
+    const street = known.get(plain)
+    return street && standBeside(spots, street.spots) ? [{ village, name, plain, spots }] : []
+  }))
+  const isNear = (village: string, spots: ReadonlySet<string>): boolean => [...spots].slice(0, 1).some((spot) => {
+    const [, y, x] = spot.split('|')
+    return isPlace(village, (Number(y) + 0.5) / CELLS, (Number(x) + 0.5) / CELLS, VILLAGE_NEAR_M)
+  })
+  const villages = new Set([...Map.groupBy(pairs, pair => pair.village)]
+    .filter(([village, group]) => (group.length >= VILLAGE_STREETS && country in PART && !startsJoined(village)) || group.some(({ spots }) => isNear(village, spots)))
+    .map(([village]) => village))
+  const joined = new Map<string, string>()
+  for (const { village, name, plain } of pairs) {
+    if (villages.has(village) && !joined.has(name))
+      joined.set(name, plain)
+  }
+  return joined
 }
 
 /** The name each of a town's `names` goes by, for those that go by another's. */
-export function joinSmallWords(names: readonly RegisteredName[], country: string): Map<string, string> {
+export function joinSmallWords(names: readonly RegisteredName[], country: string, isPlace: IsPlace = () => false): Map<string, string> {
   const joined = new Map<string, string>()
   if (!isJoined(country))
     return joined
@@ -176,7 +221,7 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
     const last = (name: string): string => all.has(name) ? last(all.get(name)!) : name
     return new Map([...all.keys()].map(name => [name, last(name)]))
   }
-  const villages = PART[country] ? withoutVillages(known, PART[country]) : new Map<string, string>()
+  const villages = writesVillages(country) ? withoutVillages(known, country, isPlace) : new Map<string, string>()
   if (!SMALL[country])
     return whole(villages)
   /** The names that go by themselves, the largest first, by their key. */
@@ -223,20 +268,18 @@ export function fullestSpelling(street: string, spellings: readonly string[], co
   /** The same with its words in full, where a register has it so. */
   const inFull = (name: string): string => [...spellings].sort()
     .reduce((best, other) => foldText(other).length > foldText(best).length && isShortened(foldText(other), foldText(best), country) ? other : best, name)
-  if (country !== 'PT' && country !== 'GR') {
-    const shown = (names: readonly string[]): string | undefined => [...spellings].sort().find(name => names.includes(foldText(name)))
-    const whole = foldText(street)
-    const plain = PART[country] ? whole.replace(/ [a-z]{3,}$/, '') : whole
-    const without = (plain === whole ? undefined : shown([plain])) ?? street
-    return inFull(shown(kindSpellings(foldText(without), country)) ?? without)
-  }
+  const shownAs = (names: readonly string[]): string | undefined => [...spellings].sort().find(name => names.includes(foldText(name)))
+  const parts = partsOf(country)
+  const without = (parts && villagesBehind(foldText(street), parts).flatMap(({ plain }) => shownAs([plain]) ?? []).at(-1)) ?? street
+  if (country !== 'PT' && country !== 'GR')
+    return inFull(shownAs(kindSpellings(foldText(without), country)) ?? without)
   if (spellings.length < 2)
     return street
-  const key = withoutSmallWords(foldText(street), country)
+  const key = withoutSmallWords(foldText(without), country)
   if (country === 'GR') {
     const isAvenue = (name: string): boolean => foldText(name) !== key && withoutSmallWords(foldText(name), country) === key
     const count = (names: readonly string[]): number => names.reduce((sum, name) => sum + (houses?.get(name) ?? 0), 0)
-    const shown = isAvenue(street) || (houses && count(spellings.filter(isAvenue)) < AVENUE_SHARE * count(spellings)) ? street : [...spellings].sort().find(isAvenue) ?? street
+    const shown = isAvenue(without) || (houses && count(spellings.filter(isAvenue)) < AVENUE_SHARE * count(spellings)) ? without : [...spellings].sort().find(isAvenue) ?? without
     return inFull(shown)
   }
   const count = (name: string): number => foldText(name).split(' ').filter((word, i) => SMALL.PT!.has(word) && !(i === 1 && word === 'de')).length

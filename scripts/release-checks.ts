@@ -525,6 +525,10 @@ const checks: Check[] = [
   [481, 'avenue des alizés la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
   [481, 'avenue des alizés pyla la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
   [481, 'rue de la clématite terves bressuire', 'fr', /^Rue de la Clématite, .*Bressuire/],
+  // A village of two words, or one that few streets have (#489).
+  [489, 'rue des pluviers lège-cap-ferret', 'fr', /^Rue des Pluviers, .*Lège-Cap-Ferret/],
+  [489, 'rue des pluviers cap ferret lège-cap-ferret', 'fr', /^Rue des Pluviers, .*Lège-Cap-Ferret/],
+  [489, 'πολυτεχνείου θεσσαλονίκη', 'gr', /^Πολυτεχνείου, .*Θεσσαλονίκη/],
   // Once, whichever name is asked for (#482).
   [482, 'αβέρωφ 1 κορυδαλλός', 'gr', /Αβέρωφ.*Κορυδαλλός/],
   [482, 'γ. αβέρωφ κορυδαλλός', 'gr', /Αβέρωφ.*Κορυδαλλός/],

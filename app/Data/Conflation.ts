@@ -53,7 +53,7 @@ import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type Postcod
 import { codeTownsSql, keyTownSql, namesCounties, postTownRowsSql, showsPostTown, townOfFilledCodeSql } from './PostTowns'
 import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
 import { type Settlement, writeSettlementTowns } from './Settlements'
-import { joinSmallWords, spotSql } from './SmallWords'
+import { type IsPlace, joinSmallWords, spotSql } from './SmallWords'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
@@ -97,9 +97,10 @@ import { freshWriter } from './sink'
  * 25: so is one with and without a first name, its kind or its year, #482;
  * 26: and one with a word in full and shortened, #482;
  * 27: and one that a register writes with a letter wrong for some of its houses, #483;
- * 28: an American town under two spellings is one, #484).
+ * 28: an American town under two spellings is one, #484;
+ * 29: and a street with a village of several words behind it, or one that few streets have, #489).
  */
-export const CONFLATION_VERSION = 28
+export const CONFLATION_VERSION = 29
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -384,7 +385,7 @@ export interface ConflateOptions {
   /** `postTownsFile` of a country that writes the post town (#314). */
   postTowns?: string
   /** Whether a place is called so near a point, for a country whose registers write towns in two ways (#484). */
-  isPlace?: (name: string, lat: number, lng: number) => boolean
+  isPlace?: IsPlace
   /** `settlementsOf` a country whose register names the settlement and not its municipality (#357). */
   settlements?: readonly Settlement[]
   /** `postcodeFiles` of a country whose register leaves postcodes out, or `registerPostcodeFile` of one that publishes them apart (#348). */
@@ -475,7 +476,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
       const named = joinSpellings(town, order, profile)
       const unbroken = joinWordBreaks(named.map((name, i) => ({ street: town[i]!.street, name, addresses: Number(town[i]!.addresses ?? 0), sources: town[i]!.sources })), order, profile)
       const spelled = named.map(name => unbroken.get(name) ?? name)
-      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), spots: town[i]!.spots ?? [] })), country)
+      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), spots: town[i]!.spots ?? [] })), country, options.isPlace)
       const typed = joinStreetTypes(town.flatMap(({ sources, box }, i) => box ? [{ name: spelled[i]!, sources, ...box }] : []))
       const streets = spelled.map(name => whole.get(name) ?? typed.get(name) ?? name)
       for (const [i, row] of town.entries()) {
@@ -590,7 +591,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
 }
 
 /** Writes the `(region, written, town)` file of towns to respell (#484). Returns how many there are. */
-async function writeTownSpellings(rows: string, isPlace: (name: string, lat: number, lng: number) => boolean, out: string): Promise<number> {
+async function writeTownSpellings(rows: string, isPlace: IsPlace, out: string): Promise<number> {
   const list = `${out}.ndjson`
   const asLines = async (values: readonly object[]): Promise<void> => { await Bun.write(list, values.map(value => `${JSON.stringify(value)}\n`).join('')) }
   try {
