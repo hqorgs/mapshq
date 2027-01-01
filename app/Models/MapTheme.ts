@@ -17,6 +17,8 @@ export default defineModel({
   traits: {
     useUuid: true,
     useTimestamps: true,
+    // The theme stays for those who use it, without its author's name.
+    gdpr: { erasure: 'anonymize', basis: 'contract', purpose: 'Themes shared in the gallery' },
   },
   belongsTo: ['User'],
   hasMany: ['MapThemeVote'],
@@ -45,6 +47,7 @@ export default defineModel({
       validation: { rule: schema.string().max(400) },
     },
     authorName: {
+      personal: { anonymize: 'Former member' },
       fillable: true,
       validation: { rule: schema.string().min(1).max(80) },
     },
