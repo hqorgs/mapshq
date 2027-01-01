@@ -122,6 +122,46 @@ describe('usage notices (#81)', () => {
     expect(sent.map(n => [n.period, n.threshold])).toEqual([[new Date().toISOString().slice(0, 7), 80]])
   })
 
+  it('mails again after longer and longer waits when nobody was reached, and gives up after a day', async () => {
+    const t = await team()
+    await used(t.teamId, 'requests', 100)
+    const start = new Date(`${new Date().toISOString().slice(0, 7)}-10T12:00:00Z`).getTime()
+    const attempts: number[] = []
+    let minute = 0
+    let arrives = false
+    const mail = (async () => {
+      attempts.push(minute)
+      return [arrives ? { channel: 'email', success: true } : { channel: 'email', success: false, error: new Error('user unknown') }]
+    }) as never
+    const scan = async (at: number) => {
+      minute = at
+      return (await sendUsageNotices({ now: new Date(start + at * 60_000), mail })).filter(n => n.teamId === t.teamId)
+    }
+    for (let at = 0; at <= 2 * 24 * 60; at += 5)
+      expect(await scan(at)).toEqual([])
+    // Two members each time.
+    expect([...new Set(attempts)]).toEqual([0, 5, 10, 20, 40, 80, 160, 320, 640, 1280])
+    expect(attempts).toHaveLength(20)
+    // The webhooks heard of it once, though no mail arrived.
+    expect(events.filter(e => e.teamId === t.teamId)).toEqual([{ teamId: t.teamId, threshold: 100 }])
+
+    // A mail server that is back reaches them at the next try, once.
+    const later = await team()
+    await used(later.teamId, 'requests', 100)
+    attempts.length = 0
+    const scanLater = async (at: number) => {
+      minute = at
+      return (await sendUsageNotices({ now: new Date(start + at * 60_000), mail })).filter(n => n.teamId === later.teamId)
+    }
+    expect(await scanLater(0)).toEqual([])
+    arrives = true
+    expect(await scanLater(1)).toEqual([])
+    expect(await scanLater(5)).toMatchObject([{ teamId: later.teamId, threshold: 100, recipients: 2 }])
+    expect(await scanLater(10)).toEqual([])
+    expect([...new Set(attempts)]).toEqual([0, 5])
+    expect((await notices(later.teamId)).map(n => [n.threshold, Boolean(n.sent_at)])).toEqual([[80, false], [100, true]])
+  })
+
   it('never turns off the 100% notice, only the early warning', async () => {
     const t = await team()
     await db.updateTable('teams').set({ usage_warnings: false } as never).where('id', '=', t.teamId).execute()
