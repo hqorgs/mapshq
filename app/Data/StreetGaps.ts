@@ -29,7 +29,14 @@
  * 4. the same name but for a street type only one of them has, or for the
  *    county's or state's word before a road's number, in the same or a touching
  *    cell of about `NAME_CELL_KM`: `Royal Port` is Royal Port Drive, Utah's
- *    `S 100 East St` is South 100 East, `Co Rd 13` is Road 13 (#480).
+ *    `S 100 East St` is South 100 East, `Co Rd 13` is Road 13 (#480);
+ * 5. in the same or a touching cell of that size, the same name with a compass
+ *    word that only one of them has (`Peyton Hwy`, North Peyton Highway), and
+ *    a numbered road written in another order or with its kind shortened
+ *    (`E 475 N` is East County Road 475 North, `Fr 2256` Farm Road 2256, #490);
+ * 6. with a house of the register's street in the same or a touching cell of
+ *    about `NEAR_CELL_KM`, the same name with another type, a space more or
+ *    less, or one letter that differs: `Harvard St`, Harvard Avenue (#490).
  *
  * Names are compared by match key (`usStreetMatcher`), so `5th Ave` is `5 Avenue`.
  * When in doubt an edge is left out: a street missing from a list is better
@@ -66,10 +73,10 @@ import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { supersededSources } from './SourcePriority'
 import { meanSql, quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
 import { stagedRangesFile, tigerDir } from './TigerRanges'
-import { DIRECTIONS as COMPASS, looserNames, TYPE_ROW, typeForms, usStreetMatcher } from './UsStreetNames'
+import { DIRECTIONS as COMPASS, looserNames, MORE_TYPES, TYPE_ROW, typeForms, usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the gaps change for the same input. */
-export const STREET_GAPS_VERSION = 4
+export const STREET_GAPS_VERSION = 5
 
 /** The same name within about this distance is the same street. */
 export const NAME_CELL_KM = 1.5
@@ -114,8 +121,12 @@ export interface StreetNameKeys {
   numbered: boolean
   /** The looser names an address's street answers to. */
   gives: string[]
-  /** The looser name an edge is found by among them. */
-  asks: string
+  /** The looser names an edge is found by among them. */
+  asks: string[]
+  /** The name's words in one, without compass words and type. Null for a number, a letter or a short name, which many streets share. */
+  alike: string | null
+  /** Its type, empty without one. */
+  type: string
   /** The name of a street that may have lost its type, null where nothing is missing. */
   lacking: string | null
   /** What a register calls it that leaves the type out. */
@@ -124,6 +135,46 @@ export interface StreetNameKeys {
 
 /** Utah's `South 100 East` is a whole name, which the Census writes `S 100 East St`. */
 const GRID_STREET = /^(?:[nsew]{1,2} )?\d+ [nsew]{1,2}$/
+
+const KINDS: readonly [kind: string, name: RegExp][] = [
+  ['private', /^(?:private|pvt|pr)(?: (?:rd|dr))? (\d+[a-z]?)$|^(\d+[a-z]?) (?:private|pvt) (?:rd|dr)$/],
+  // Lee County, Alabama, calls its roads by its own name.
+  ['county', /^(?:county|co|cr|lee)(?: (?:rd|hwy|ln))? (\d+[a-z]?)$|^(?:lee|cr) (\d+[a-z]?) rd$/],
+  // Oklahoma's section lines, `N2980 Rd` by its other name.
+  ['section', /^(?:(?:county|co) st|cs) (\d+[a-z]?)$/],
+  ['farm', /^(?:farm rd|fr) (\d+[a-z]?)$/],
+  ['township', /^(?:township|twp) rd (\d+[a-z]?)$/],
+  // A country's and a state's may have one number in one town.
+  ['us', /^us hwy (\d+[a-z]?)$/],
+  ['state', /^state hwy (\d+[a-z]?)$/],
+  ['main', /^(?:hwy|rte) (\d+[a-z]?)$/],
+]
+/** Indiana's `E 475 N`: the road 475 north of the county's middle, on its east side. */
+const COUNTY_GRID = /^(?:[nsew] )?(\d+) ([nsew])$/
+
+/**
+ * A numbered road by its kind and number, whatever the order of the words. The compass word in front says which part of the
+ * road it is, and the one behind which road: a county has 100 North and 100 East, and they cross.
+ */
+function numberedRoad(key: string): { gives: string[], asks: string[] } {
+  const grid = COUNTY_GRID.exec(key)
+  if (grid)
+    return { gives: [], asks: [`county ${grid[1]} ${grid[2]}`, `county ${grid[1]}`] }
+  const words = key.split(' ')
+  if (words.length > 2 && COMPASS.has(words[0]!))
+    words.shift()
+  const behind = words.length > 2 && COMPASS.has(words.at(-1)!) ? words.pop()! : ''
+  for (const [kind, name] of KINDS) {
+    const found = name.exec(words.join(' '))
+    if (!found)
+      continue
+    const road = `${kind} ${found[1] ?? found[2]}`
+    return behind
+      ? { gives: [`${road} ${behind}`, `any ${road}`], asks: [`${road} ${behind}`, road] }
+      : { gives: [road, `any ${road}`], asks: [`any ${road}`] }
+  }
+  return { gives: [], asks: [] }
+}
 
 /** Gives a US street name the keys it is compared by. */
 export function usStreetKeys(): (street: string) => StreetNameKeys {
@@ -143,7 +194,24 @@ export function usStreetKeys(): (street: string) => StreetNameKeys {
     // One road has several numbers' names (`Highway 60`, `US 60`): nearby, the number alone tells.
     const road = ROAD_NUMBER.exec(key)?.[1]
     const { bare: lacking, typeless } = typeForms(key)
-    return { lacking: lacking === undefined || road || GRID_STREET.test(lacking) ? null : lacking, typeless, key, ...road ? { near: `road ${road}`, bare: `road ${road}`, numbered: true } : { near, bare, numbered: false }, ...looserNames(key) }
+    const looser = looserNames(key)
+    const numbers = numberedRoad(key)
+    // One of two that differ by a compass word has none: North and South Main Street are two halves of a town.
+    const compass = road || GRID_STREET.test(key)
+      ? { gives: [], asks: [] }
+      : near === key ? { gives: [`whole ${near}`, `either ${near}`], asks: [`either ${near}`] } : { gives: [`either ${near}`], asks: [`whole ${near}`] }
+    const nameOnly = near === bare && MORE_TYPES.has(words.at(-1)!) ? words.slice(0, -1).join(' ') : bare
+    const alike = road || /\d/.test(nameOnly) ? '' : nameOnly.replaceAll(' ', '')
+    return {
+      lacking: lacking === undefined || road || GRID_STREET.test(lacking) ? null : lacking,
+      typeless,
+      key,
+      ...road ? { near: `road ${road}`, bare: `road ${road}`, numbered: true } : { near, bare, numbered: false },
+      gives: [...looser.gives, ...compass.gives, ...numbers.gives],
+      asks: [looser.asks, ...compass.asks, ...numbers.asks],
+      alike: alike.length > 3 ? alike : null,
+      type: near.slice(nameOnly.length).trim(),
+    }
   }
 }
 
@@ -173,16 +241,18 @@ export function streetGapsSql(input: { addresses: string, ranges: string, names:
   const town = `coalesce(a.locality, a.postal_city, nullif(left(trim(a.postcode), 5), ''))`
   // An edge looks into its own cell and the eight around it. The edges are streamed past the
   // addresses' cells, so nothing nine times their number is ever held.
-  const nearby = (name: string, x: string, y: string, table: string, key: string): string =>
-    `SELECT q.tlid FROM (SELECT tlid, name, x, unnest([y - 1, y, y + 1]) AS y FROM (SELECT tlid, ${name} AS name, unnest([${x} - 1, ${x}, ${x} + 1]) AS x, ${y} AS y FROM e)) q
+  const around = (columns: string, x: string, y: string, from = 'e'): string =>
+    `SELECT * EXCLUDE y, unnest([y - 1, y, y + 1]) AS y FROM (SELECT ${columns}, unnest([${x} - 1, ${x}, ${x} + 1]) AS x, ${y} AS y FROM ${from})`
+  const nearby = (name: string, x: string, y: string, table: string, key: string, from = 'e'): string =>
+    `SELECT q.tlid FROM (${around(`tlid, ${name} AS name`, x, y, from)}) q
     SEMI JOIN ${table} b ON b.${key} = q.name AND b.x = q.x AND b.y = q.y`
   return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
-CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN', gives: 'VARCHAR[]', asks: 'VARCHAR', lacking: 'VARCHAR', typeless: 'VARCHAR[]'});
+CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN', gives: 'VARCHAR[]', asks: 'VARCHAR[]', alike: 'VARCHAR', type: 'VARCHAR', lacking: 'VARCHAR', typeless: 'VARCHAR[]'});
 -- Every name of every edge, at the edge's middle.
 CREATE TEMP TABLE e AS
   SELECT *, ${coarseE.x} AS cx, ${coarseE.y} AS cy, ${fineE.x} AS fx, ${fineE.y} AS fy
   FROM (
-    SELECT r.tlid, r.street, k.key, k.near, k.bare, k.numbered, any_value(k.asks) AS asks, any_value(r.state) AS state, min(r.zip) AS zip,
+    SELECT r.tlid, r.street, k.key, k.near, k.bare, k.numbered, any_value(k.asks) AS asks, any_value(k.alike) AS alike, any_value(k.type) AS type, any_value(r.state) AS state, min(r.zip) AS zip,
       avg(r.start_lat_e6 + r.end_lat_e6) / 2e6 AS lat, avg(r.start_lng_e6 + r.end_lng_e6) / 2e6 AS lon
     FROM read_parquet(${quoteSql(input.ranges)}) r JOIN k ON k.street = r.street
     GROUP BY r.tlid, r.street, k.key, k.near, k.bare, k.numbered
@@ -193,6 +263,7 @@ CREATE TEMP TABLE by_zip AS
   FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_cell AS SELECT DISTINCT k.key, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_near AS SELECT DISTINCT k.near, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
+CREATE TEMP TABLE by_alike AS SELECT DISTINCT k.alike, k.type, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL AND k.alike IS NOT NULL;
 CREATE TEMP TABLE by_looser AS SELECT DISTINCT unnest(k.gives) AS name, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 -- The cells of a town's streets that may lack a type the Census has for that name.
 CREATE TEMP TABLE lone AS
@@ -244,9 +315,15 @@ CREATE TEMP TABLE covered AS
     UNION ALL ${nearby('key', 'cx', 'cy', 'by_cell', 'key')}
     UNION ALL ${nearby('near', 'fx', 'fy', 'by_near', 'near')}
     UNION ALL ${nearby('bare', 'fx', 'fy', 'by_near', 'near')}
-    UNION ALL ${nearby('asks', 'cx', 'cy', 'by_looser', 'name')}
+    UNION ALL ${nearby('ask', 'cx', 'cy', 'by_looser', 'name', '(SELECT tlid, cx, cy, unnest(asks) AS ask FROM e)')}
+    UNION ALL ${nearby('alike', 'fx', 'fy', 'by_alike', 'alike')}
     UNION ALL ${nearby('key', 'cx', 'cy', 'by_type', 'type_key')}
   );
+-- One letter apart: of the few streets with a house beside the edge, so that no name is compared with every other.
+INSERT INTO covered
+  SELECT DISTINCT q.tlid FROM (${around('tlid, alike, type', 'fx', 'fy', "(SELECT * FROM e WHERE length(alike) > 5 AND tlid NOT IN (SELECT tlid FROM covered))")}) q
+  JOIN by_alike b ON b.x = q.x AND b.y = q.y AND b.type = q.type
+  WHERE length(b.alike) > 5 AND abs(length(b.alike) - length(q.alike)) < 2 AND damerau_levenshtein(b.alike, q.alike) = 1;
 CREATE TEMP TABLE gap AS
   SELECT tlid, any_value(state) AS state, min(zip) AS zip, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon,
     list(street ORDER BY numbered, length(street) DESC, street) AS names
