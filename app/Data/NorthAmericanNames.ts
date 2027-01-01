@@ -51,7 +51,9 @@ const CARROLLTON_LOCALITY = '(^| )carrollton($|[, ]+(tx|texas|\\d{5})\\b)'
 const BLOCK_STREET = '^(?:(?:north|south|east|west|[nsew]) +)?block +\\S'
 /** `Block Road` is a road called Block, there too. */
 const BLOCK_ROAD = `^(?:(?:north|south|east|west|[nsew]) +)?block +(${NUMBERED})\\.?$`
-const CARROLLTON = `region = 'TX' AND regexp_matches(trim(locality), '${CARROLLTON_LOCALITY}', 'i')`
+/** A row there may say it has no town, and then its place tells. */
+const IN_CARROLLTON = `(locality IS NULL OR regexp_matches(trim(locality), '^(?:not stated|unknown|)$', 'i')) AND lat BETWEEN 32.92 AND 33.04 AND lon BETWEEN -96.96 AND -96.84`
+const CARROLLTON = `region = 'TX' AND (coalesce(regexp_matches(trim(locality), '${CARROLLTON_LOCALITY}', 'i'), false) OR (${IN_CARROLLTON}))`
 const isBlock = (expr: string): string => `${CARROLLTON} AND regexp_matches(${expr}, '${BLOCK_STREET}', 'i') AND NOT regexp_matches(${expr}, '${BLOCK_ROAD}', 'i')`
 const BLOCK = isBlock('street')
 /** Missouri's saint. */

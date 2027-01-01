@@ -121,8 +121,12 @@ describe('what American registers write into the wrong column (#307)', () => {
       ['East Block 35E NB', 'TX', 'Carrollton'],
       ['North Block Road', 'TX', 'Carrollton'],
       ['Block Island Road', 'CT', 'Branford'],
+      // Without a town, where Carrollton is and elsewhere.
+      ['BLOCK WEBB CHAPEL Road', 'TX', 'Not stated', '-96.8714, 32.9473'],
+      ['BLOCK WEBB CHAPEL Road', 'TX', null, '-96.8714, 32.9473'],
+      ['Block Creek Road', 'TX', 'Not stated', '-98.7, 30.0'],
     ]
-      .map(([street, region, town], i) => `(${i}, '1200', ${lit(street!)}, NULL::VARCHAR, ${lit(town!)}, NULL::VARCHAR, ${lit(region!)}, -98.0, 40.0, false, NULL::VARCHAR)`).join(', ')
+      .map(([street, region, town, at], i) => `(${i}, '1200', ${lit(street!)}, NULL::VARCHAR, ${town ? lit(town) : 'NULL'}::VARCHAR, NULL::VARCHAR, ${lit(region!)}, ${at ?? '-98.0, 40.0'}, false, NULL::VARCHAR)`).join(', ')
     const sql = classifiedSql(`SELECT * FROM (VALUES ${rows}) t(seq, number, street, street_alt, locality, postal_city, region, lon, lat, retired, unit)`, 'US', SOURCE_MAPPINGS['us-nad']!.namelessStreets!.US)
     const out = await Array.fromAsync(duckdbRows<Record<string, string | null>>(`SELECT street, drop_reason FROM (${sql}) ORDER BY seq`))
     expect(out.map(row => [row.street, row.drop_reason])).toEqual([
@@ -137,6 +141,9 @@ describe('what American registers write into the wrong column (#307)', () => {
       ['Unnamed Road', 'nameless_street'],
       ['North Block Road', null],
       ['Block Island Road', null],
+      ['Unnamed Road', 'nameless_street'],
+      ['Unnamed Road', 'nameless_street'],
+      ['Block Creek Road', null],
     ])
   })
 
