@@ -5,6 +5,8 @@
  * `Calle Praderas de Irak` and `de Irán`. The houses tell: a street written
  * wrong has the other's buildings again, or the numbers it lacks between its
  * own, while two streets side by side have the same numbers across from each other.
+ * Mexico's register also changes the spelling on the way: `Calle Valle de Tlacolula` has
+ * the numbers up to 170, and `Calle Valle de Tlacocula` goes on in the same line from 171.
  */
 
 import { quoteSql } from './Staging'
@@ -30,6 +32,18 @@ const LINE_M = 600
  * a letter wrong, and streets named as a set (`Berkenwede`, `Beukenwede`) number on from each other.
  */
 const FILLS_GAPS: ReadonlySet<string> = new Set(['BG', 'CA', 'ES', 'FI', 'GR', 'HU', 'IE', 'MX', 'PT', 'RO', 'SE', 'US'])
+
+/** Countries where a street may go on under another spelling. */
+const GOES_ON: ReadonlySet<string> = new Set(['MX'])
+/** The houses on either side of such a seam are this close, ... */
+const SEAM_M = 200
+/** ... their numbers too, ... */
+const SEAM_NUMBERS = 60
+/** ... and both parts run this much in one line (cosine). */
+const IN_LINE = 0.9
+/** What the ends of a part are told from: as many houses, without the share of its numbers that are far off the others. */
+const END_HOUSES = 4
+const STRAY_SHARE = 0.05
 
 /** Words a letter apart that are both right. */
 const OTHER_WORDS: ReadonlySet<string> = new Set(['julio junio', 'este oeste', 'dessous dessus', 'primera primero', 'segunda segundo', 'tercera tercero'])
@@ -90,6 +104,35 @@ function isOnLine(house: House, larger: readonly House[]): boolean {
   return length <= LINE_M && Math.hypot(x + along * dx, y + along * dy) <= ASIDE_M
 }
 
+/** Where the houses of a part stand on average, in metres east and north of `origin`. */
+function middle(houses: readonly House[], origin: House): [number, number] {
+  const sum = (at: 2 | 3): number => houses.reduce((total, house) => total + house[at] - origin[at], 0)
+  return [111_195 * sum(3) / houses.length * Math.cos(origin[2] * Math.PI / 180), 111_195 * sum(2) / houses.length]
+}
+
+/** Whether one of two parts goes on where the other ends: in its numbers, on the ground and in its direction. */
+export function goesOn(a: readonly House[], b: readonly House[]): boolean {
+  const [low, high] = [a, b].map((part) => {
+    const sorted = [...part].sort((one, other) => one[0] - other[0])
+    const stray = Math.ceil(sorted.length * STRAY_SHARE)
+    return sorted.length >= 2 * (END_HOUSES + stray) ? sorted.slice(stray, -stray) : []
+  }).sort((one, other) => (one[0]?.[0] ?? 0) - (other[0]?.[0] ?? 0)) as [House[], House[]]
+  if (!low.length || !high.length || Math.abs(high[0]![0] - low.at(-1)![0]) > SEAM_NUMBERS)
+    return false
+  const [end, start] = [low.slice(-END_HOUSES), high.slice(0, END_HOUSES)]
+  if (!end.some(house => start.some(other => metres(house, other) <= SEAM_M)))
+    return false
+  const origin = end[0]!
+  const points = [low.slice(0, END_HOUSES), end, start, high.slice(-END_HOUSES)].map(houses => middle(houses, origin))
+  const [first, seam, last] = [0, 1, 2].map((i) => {
+    const [x, y] = [points[i + 1]![0] - points[i]![0], points[i + 1]![1] - points[i]![1]]
+    const length = Math.hypot(x, y) || 1
+    return [x / length, y / length] as const
+  }) as [readonly [number, number], readonly [number, number], readonly [number, number]]
+  const along = (one: readonly [number, number], other: readonly [number, number]): boolean => one[0] * other[0] + one[1] * other[1] >= IN_LINE
+  return along(first, seam) && along(seam, last)
+}
+
 /** How many houses of `lesser` say that it is `larger` under another spelling; 0 when it is a street of its own. */
 export function housesInCommon(lesser: readonly House[], larger: readonly House[], country: string): number {
   const at = Map.groupBy(larger, ([number]) => number)
@@ -114,7 +157,9 @@ export function housesInCommon(lesser: readonly House[], larger: readonly House[
     return 0
   if (same * 2 > lesser.length && elsewhere * 5 <= lesser.length)
     return same
-  return FILLS_GAPS.has(country) && elsewhere === 0 && (same + between) * 2 > lesser.length ? same + between : 0
+  if (FILLS_GAPS.has(country) && elsewhere === 0 && (same + between) * 2 > lesser.length)
+    return same + between
+  return GOES_ON.has(country) && elsewhere * 5 <= lesser.length && goesOn(lesser, larger) ? 1 : 0
 }
 
 export interface MisspeltPair { a: string, b: string, one: string, other: string }

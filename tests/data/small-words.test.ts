@@ -7,7 +7,7 @@ import type { DocumentRow } from '../../app/Data/Clustering'
 import { clusterCountry, toDocument } from '../../app/Data/Clustering'
 import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { fullestSpelling, joinSmallWords, withoutHouseName, withoutSmallWords, writesVillages } from '../../app/Data/SmallWords'
+import { fullestSpelling, joinSmallWords, spotSql, withoutHouseName, withoutSmallWords, writesVillages } from '../../app/Data/SmallWords'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 import { placesNear } from '../../app/Data/TownSpellings'
@@ -212,6 +212,12 @@ describe('one street with and without its small words (#418)', () => {
     expect(joined('ES', name('calle major'), name('calle major de dalt'))).toEqual({})
     expect(joined('ES', name('diseminados'), name('diseminados fuente del pino'), name('diseminados somio'))).toEqual({})
     expect(joined('FR', name('rue des pluviers', 9, ['33950|23000|-500']), name('rue des pluviers cap ferret'))).toEqual({})
+    // Five side streets called alike are no village either (Milazzo, Monte di Procida).
+    const five = ['capri', 'dei gigli', 'roma', 'croci', 'filomarino']
+    for (const lane of ['vico i', 'iii traversa', 'casa parrocchiale'])
+      expect(joined('IT', ...five.flatMap(street => [name(`via ${street}`), name(`via ${street} ${lane}`)]))).toEqual({})
+    // No address of Italy has a postcode yet when streets get their keys (#482).
+    expect(spotSql('IT', 's')).toStartWith(`'IT' || '|'`)
     // The places of a country whose streets have no village behind them are not asked.
     expect(joined('PT', name('rua da fonte'), name('rua da fonte triandria'))).toEqual({})
     expect(writesVillages('GR') && writesVillages('FR') && !writesVillages('PT') && !writesVillages('US')).toBe(true)

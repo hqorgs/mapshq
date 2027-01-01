@@ -63,6 +63,8 @@ const PART: Readonly<Record<string, ReadonlySet<string>>> = {
   IT: words('nord sud est ovest alta alto alte alti bassa basso basse bassi superiore inferiore sopra sotto vecchia vecchio nuova nuovo primo secondo terzo quarto prima seconda terza prolungamento centro destra sinistra interna interno esterna esterno grande piccola piccolo laterale traversa borgo bis ter'),
   ES: words('norte sur este oeste alto alta altos altas bajo baja bajos bajas arriba abajo nuevo nueva viejo vieja antiguo antigua primero primera segundo segunda tercero tercera cuarta interior exterior central centro transversal travesia trval paralela trasera prolongacion derecha izquierda grande pequeno pequena bis fase bloque sector parcela'),
 }
+/** What a side street of its own, or a building, has among the words behind a street: `Via Capri Vico I`, `Via Croci III Traversa`. */
+const ASIDE = words('vico vicolo vicoletto traversa trav casa chiesa travesia transversal pasaje callejon impasse passage ruelle allee')
 /** Greece's side streets are called after the one they leave. */
 const GREEK_PART = words('parodos parodoi tyflo tyflos tyfli adiexodo adiexodos plateia pezodromos')
 /** Italy's farms are numbered in words: `Contrada Bucaletto Novantaquattro Uno`. */
@@ -88,15 +90,16 @@ const CELLS = 500
 
 /**
  * Where a staged row `row` stands, as DuckDB computes it: `postcode area|cell|cell`,
- * null without a postcode, but for Greece's, Romania's, Bulgaria's and Hungary's; undefined where names are left as they are.
+ * null without a postcode, but for Greece's, Italy's, Romania's, Bulgaria's and Hungary's; undefined where names are left as they are.
  */
 export function spotSql(country: string, row: string): string | undefined {
   if (!isJoined(country))
     return undefined
   // Portugal gives every side of a block its own last three digits. An avenue
   // of Greece runs through several areas, and half of its houses have no postcode.
-  // Nor have many in the countries whose streets come from businesses.
-  const area = ['GR', 'RO', 'BG', 'HU'].includes(country) ? `'${country}'` : country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
+  // Nor have many in the countries whose streets come from businesses, and no
+  // address of Italy before conflation gives it the register's (#482).
+  const area = ['GR', 'IT', 'RO', 'BG', 'HU'].includes(country) ? `'${country}'` : country === 'PT' ? `regexp_replace(trim(${row}.postcode), '^(\\d{4})-?\\d{3}$', '\\1')` : `trim(${row}.postcode)`
   return `${area} || '|' || floor(${row}.lat * ${CELLS})::INTEGER || '|' || floor(${row}.lon * ${CELLS})::INTEGER`
 }
 
@@ -180,8 +183,8 @@ function villagesBehind(name: string, parts: ReadonlySet<string>): Array<{ plain
   return Array.from({ length: Math.min(VILLAGE_WORDS, all.length - kept) }, (_, i) => all.length - 1 - i).flatMap((at) => {
     const own = all.slice(at)
     const isName = own.length === 1
-      ? /^[a-z]{3,}$/.test(own[0]!) && !parts.has(own[0]!) && !NUMBER_WORD.test(own[0]!)
-      : own.every(word => /^[a-z]+$/.test(word)) && own.some(word => word.length >= 3 && !parts.has(word) && !JOINS.has(word))
+      ? /^[a-z]{3,}$/.test(own[0]!) && !parts.has(own[0]!) && !ASIDE.has(own[0]!) && !NUMBER_WORD.test(own[0]!)
+      : own.every(word => /^[a-z]+$/.test(word) && !ASIDE.has(word)) && own.some(word => word.length >= 3 && !parts.has(word) && !JOINS.has(word))
     return isName ? [{ plain: all.slice(0, at).join(' '), village: own.join(' ') }] : []
   })
 }

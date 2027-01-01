@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { conflateCountry, conflatedFile, streetKeysFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
 import type { House } from '../../app/Data/Misspelt'
-import { housesInCommon, joinMisspelt } from '../../app/Data/Misspelt'
+import { goesOn, housesInCommon, joinMisspelt } from '../../app/Data/Misspelt'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
 
@@ -31,6 +31,22 @@ describe('one street with a letter wrong for some of its houses (#483)', () => {
     // On the other side of the town, and with a number the other has elsewhere.
     expect(housesInCommon(street([4], 5000), street([1, 2, 3, 5, 6]), 'ES')).toBe(0)
     expect(housesInCommon(street([4, 6], 0, 200), street([3, 4, 5, 6]), 'ES')).toBe(0)
+  })
+
+  it('knows a Mexican street that goes on under another spelling', () => {
+    const [low, high] = [street(upTo(20, 2)), street(upTo(20, 2).map(n => n + 42))]
+    expect(housesInCommon(low, high, 'MX')).toBe(1)
+    expect(housesInCommon(high, low, 'MX')).toBe(1)
+    expect(housesInCommon(low, high, 'ES')).toBe(0)
+    // One number far off the others, as a form was misread.
+    expect(goesOn([...low, [19_451_945, '', 40, -3]], high)).toBe(true)
+    // The next block over, on to another number, and back the way it came.
+    expect(goesOn(low, street(upTo(20, 2).map(n => n + 42), 250))).toBe(false)
+    expect(goesOn(low, street(upTo(20, 2).map(n => n + 142), 0, -1000))).toBe(false)
+    expect(goesOn(low, high.map(([n], i) => [n, '', low[19 - i]![2], -2.9995]))).toBe(false)
+    // Round the corner.
+    expect(goesOn(low, high.map(([n], i) => [n, '', low[19]![2], -3 + i / 4000]))).toBe(false)
+    expect(goesOn(low, high.slice(0, 3))).toBe(false)
   })
 
   it('joins the one with fewer houses to the one that has most in common with it', () => {
