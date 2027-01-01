@@ -88,12 +88,39 @@ export function looserNames(key: string): { gives: string[], asks: string } {
   return { gives: [`any ${key}`, `only ${key}`], asks: `any ${key}` }
 }
 
+/** What the record id of a row begins with that tells a register's street its type (`StreetGaps.ts`). */
+export const TYPE_ROW = 'type-'
+
+/** Street types the search takes for a part of the name, so that it finds `Fox Run` by both words. */
+const MORE_TYPES: ReadonlySet<string> = new Set(['bend', 'cove', 'crossing', 'loop', 'pass', 'path', 'pike', 'row', 'run', 'trace', 'walk', 'way'])
+
+/**
+ * What a street name says of its type, by match key. `bare` is the name of one that may have lost its type, undefined
+ * for a road by its number; `typeless` what a register calls the street that leaves the type out. `Fox Run` is both: it
+ * may be Fox Run Road, and is `Fox` to such a register. `16th Ave` is `16th`.
+ */
+export function typeForms(key: string): { bare?: string, typeless: string[] } {
+  const { asks } = looserNames(key)
+  const [whole, ...words] = asks.split(' ')
+  if (whole === 'local' || MAIN_ROAD.test(key))
+    return { typeless: [] }
+  const plain = (name: readonly string[]): string => name.map(word => word.replace(/^(\d+)(?:st|nd|rd|th)$/, '$1')).join(' ')
+  if (whole === 'only')
+    return { typeless: [plain(words)] }
+  const behind = words.length > 2 && DIRECTIONS.has(words.at(-1)!) ? [words.at(-1)!] : []
+  const name = words.slice(0, words.length - behind.length)
+  const isTyped = name.length > 1 && MORE_TYPES.has(name.at(-1)!) && !(name.length === 2 && DIRECTIONS.has(name[0]!))
+  return { bare: plain(words), typeless: isTyped ? [plain([...name.slice(0, -1), ...behind])] : [] }
+}
+
 export interface PlacedName {
   /** Folded, as it would key the street. */
   name: string
   /** Its addresses with a number. */
   houses: number
   sources: readonly string[]
+  /** Whether the Census knows the street of a register without its type by this name only (`StreetGaps.ts`). */
+  census?: boolean
   /** Where its rows stand: the outermost degrees. */
   south: number
   north: number
@@ -108,13 +135,16 @@ const FEW = 0.1
 
 const within = (one: PlacedName, other: PlacedName): boolean =>
   one.south >= other.south - BEYOND && one.north <= other.north + BEYOND && one.west >= other.west - BEYOND && one.east <= other.east + BEYOND
+const touches = (one: PlacedName, other: PlacedName): boolean =>
+  one.south <= other.north + BEYOND && one.north >= other.south - BEYOND && one.west <= other.east + BEYOND && one.east >= other.west - BEYOND
 
 /**
  * Whether two names of one street in a town can be: from sources of their own, or the lesser only a few houses of the
- * same source. One that has many houses under both has two streets, as Boston has Union Park and Union Park Street.
+ * same source, or the Census says so. One that has many houses under both has two streets, as Boston has Union Park and
+ * Union Park Street.
  */
 const mayBeOne = (lesser: PlacedName, other: PlacedName): boolean =>
-  within(lesser, other) && (lesser.houses <= other.houses * FEW || (lesser.houses <= other.houses * 2 && !lesser.sources.some(source => other.sources.includes(source))))
+  within(lesser, other) && (other.census || lesser.houses <= other.houses * FEW || (lesser.houses <= other.houses * 2 && !lesser.sources.some(source => other.sources.includes(source))))
 
 /**
  * The name each of a town's `names` goes by, for those that go by another's (#480): `Royal Port` by Royal Port Drive,
@@ -126,24 +156,54 @@ export function joinStreetTypes(names: readonly PlacedName[], keyOf = usStreetMa
   for (const entry of names) {
     const same = known.get(entry.name)
     known.set(entry.name, same
-      ? { name: entry.name, houses: same.houses + entry.houses, sources: [...new Set([...same.sources, ...entry.sources])], south: Math.min(same.south, entry.south), north: Math.max(same.north, entry.north), west: Math.min(same.west, entry.west), east: Math.max(same.east, entry.east) }
+      ? { name: entry.name, houses: same.houses + entry.houses, sources: [...new Set([...same.sources, ...entry.sources])], census: same.census || entry.census, south: Math.min(same.south, entry.south), north: Math.max(same.north, entry.north), west: Math.min(same.west, entry.west), east: Math.max(same.east, entry.east) }
       : entry)
   }
+  const all = [...known.values()].filter(({ name }) => name)
+    .sort((a, b) => b.houses - a.houses || (a.name < b.name ? -1 : 1))
+    .map((entry) => {
+      const key = keyOf(entry.name)
+      return { entry, key, asks: looserNames(key).asks, ...typeForms(key) }
+    })
   const joined = new Map<string, string>()
-  const all = [...known.values()].filter(({ name }) => name).map(entry => ({ entry, key: keyOf(entry.name) })).map(one => ({ ...one, asks: looserNames(one.key).asks }))
-  for (const group of Map.groupBy(all, ({ asks }) => asks.replace(/^(?:any|only) /, '')).values()) {
-    if (new Set(group.map(({ key }) => key)).size < 2)
+  /** Joins `one` to the largest of `others`, where those are one street. */
+  const join = (one: typeof all[number], others: typeof all): void => {
+    const found = others.filter(other => other.key !== one.key && within(one.entry, other.entry))
+    if (new Set(found.map(({ key }) => key)).size === 1 && mayBeOne(one.entry, found[0]!.entry))
+      joined.set(one.entry.name, found[0]!.entry.name)
+  }
+
+  const typed = new Map<string, typeof all>()
+  for (const one of all) {
+    for (const name of one.typeless)
+      typed.set(name, [...typed.get(name) ?? [], one])
+  }
+  for (const one of all) {
+    if (one.bare !== undefined)
+      join(one, typed.get(one.bare) ?? [])
+  }
+
+  const roads = Map.groupBy(all.filter(({ key, asks }) => asks.startsWith('local ') || MAIN_ROAD.test(key)), ({ asks }) => asks.replace(/^(?:any|only) /, ''))
+  for (const [road, group] of roads) {
+    // Of a county's roads neither name says more.
+    if (road.startsWith('local ')) {
+      for (const [i, one] of group.entries()) join(one, group.slice(0, i).filter(({ entry }) => !joined.has(entry.name)))
       continue
-    group.sort((a, b) => b.entry.houses - a.entry.houses || (a.entry.name < b.entry.name ? -1 : 1))
-    for (const [i, { entry, key, asks }] of group.entries()) {
-      // The one with a type is the street's whole name; of a county's roads neither says more.
-      const others = (asks.startsWith('any ') ? group.filter(other => other.asks.startsWith('only ')) : asks.startsWith('local ') ? group.slice(0, i) : [])
-        .filter(other => other.key !== key && !joined.has(other.entry.name) && within(entry, other.entry))
-      if (new Set(others.map(other => other.key)).size === 1 && mayBeOne(entry, others[0]!.entry))
-        joined.set(entry.name, others[0]!.entry.name)
+    }
+    const owned = group.filter(({ asks }) => asks.startsWith('only '))
+    // A town has one road of a number where only the state, or only the country, has one.
+    const isOne = new Set(owned.map(({ key }) => key)).size === 1 && !roads.has(road.replace(/^hwy /, 'local rd '))
+    for (const one of group.filter(({ asks }) => asks.startsWith('any '))) {
+      const met = isOne ? owned.find(({ entry }) => touches(one.entry, entry)) : undefined
+      if (met)
+        joined.set(one.entry.name, met.entry.name)
+      else
+        join(one, owned)
     }
   }
-  return joined
+  // `Fox` is Fox Run, and that Fox Run Road.
+  const last = (name: string): string => joined.has(name) ? last(joined.get(name)!) : name
+  return new Map([...joined.keys()].map(name => [name, last(name)]))
 }
 
 /** How a street written with and without its type is shown: with it. */
@@ -151,7 +211,11 @@ export function typedSpelling(street: string, spellings: readonly string[]): str
   if (spellings.length < 2)
     return street
   const keyOf = usStreetMatcher()
-  const own = looserNames(keyOf(street)).asks
+  const key = keyOf(street)
+  const { bare } = typeForms(key)
+  if (bare !== undefined)
+    return spellings.find(spelling => typeForms(keyOf(spelling)).typeless.includes(bare)) ?? street
+  const own = looserNames(key).asks
   if (!own.startsWith('any '))
     return street
   return spellings.find(spelling => looserNames(keyOf(spelling)).asks === own.replace('any ', 'only ')) ?? street

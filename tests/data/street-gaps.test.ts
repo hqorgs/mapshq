@@ -101,6 +101,15 @@ const EDGES: Edge[] = [
   [11, 'S 100 East St', '1', '99', '89101', '-115.1000 36.1000, -115.1000 36.1006'],
   [12, 'Royal Port', '1', '99', '89101', '-115.1000 36.1000, -115.1000 36.1006'],
   [13, 'Co Rd 13', '1', '99', '89101', '-115.1000 36.1000, -115.1000 36.1006'],
+  // The register has them without a type: one is a street, a cove and a numbered one each, of two nobody knows which.
+  [14, 'Brommer St', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
+  [15, 'Whistlers Cv', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
+  [16, '16th Ave', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
+  [17, 'Sable Dr', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
+  [18, 'Sable Ct', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
+  // It has this one as it is.
+  [19, 'Broadway', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
+  [20, 'Broadway Ct', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
 ]
 
 /** (id, locality, postcode, street, number, lat, lon) */
@@ -115,6 +124,12 @@ const ADDRESSES: Address[] = [
   ['a6', 'Las Vegas', null, 'South 100 East', '3', 36.1090, -115.1000],
   ['a7', 'Las Vegas', null, 'Royal Port Drive', '3', 36.1090, -115.1000],
   ['a8', 'Las Vegas', null, 'Road 13', '3', 36.1090, -115.1000],
+  ['b1', 'Las Vegas', null, 'Brommer', '3', 36.0802, -115.0800],
+  ['b2', 'Las Vegas', null, 'Brommer', '5', 36.0804, -115.0801],
+  ['b3', 'Las Vegas', null, 'Whistlers', '3', 36.0802, -115.0800],
+  ['b4', 'Las Vegas', null, '16th', '3', 36.0802, -115.0800],
+  ['b5', 'Las Vegas', null, 'Sable', '3', 36.0802, -115.0800],
+  ['b6', 'Las Vegas', null, 'Broadway', '3', 36.0802, -115.0800],
 ]
 
 const lit = (v: string | null): string => (v === null ? 'NULL' : `'${v.replaceAll('\'', '\'\'')}'`)
@@ -170,8 +185,22 @@ describe('a county with streets no address names (#270)', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
   it('finds the edges of streets no address names, and leaves out the ones an address covers', () => {
-    expect([...gaps.keys()].sort()).toEqual(['1', '10', '2', '3', '7', '8', '9'])
-    expect(report).toMatchObject({ vintage: '2026', edges: 13, covered: 6, gaps: 7, placed: 4 })
+    expect([...gaps.keys()].filter(id => !id.startsWith('type-')).sort()).toEqual(['1', '10', '2', '3', '7', '8', '9'])
+    expect(report).toMatchObject({ vintage: '2026', edges: 20, covered: 13, gaps: 7, placed: 4 })
+  })
+
+  it('gives a register\'s street the one type the Census has for it, in the register\'s town (#480)', () => {
+    expect(report.typed).toBe(3)
+    const types = [...gaps.values()].filter(({ tlid }) => tlid.startsWith('type-'))
+    // At the outermost houses: two of Brommer's.
+    expect(types.map(({ street }) => street).sort()).toEqual(['16th Ave', 'Brommer St', 'Brommer St', 'Whistlers Cv'])
+    expect(types.every(({ place, state }) => place === 'Las Vegas' && state === 'NV')).toBe(true)
+    const shown = (name: RegExp): Array<[string, number]> => docs.filter(doc => name.test(doc.d_street)).map(doc => [doc.d_street, doc.n_addr])
+    expect(shown(/^Brommer/)).toEqual([['Brommer St', 2]])
+    expect(shown(/^Whistlers/)).toEqual([['Whistlers Cv', 1]])
+    expect(shown(/^16th/)).toEqual([['16th Ave', 1]])
+    // Two types, and a name the Census has too.
+    expect(shown(/^(?:Sable|Broadway)/).sort()).toEqual([['Broadway', 1], ['Sable', 1]])
   })
 
   it('names a street by what people call it, with its road number beside it', () => {
@@ -186,7 +215,7 @@ describe('a county with streets no address names (#270)', () => {
 
   it('stages them as rows without a number, and none for what is no name', () => {
     expect(staged.dropped.nameless_street).toBe(2)
-    expect(staged).toMatchObject({ mapping: 'tiger-streets', version: '2026', schemaVersion: '2026', rowsStaged: 5, sources: { 'tiger-us': 5 } })
+    expect(staged).toMatchObject({ mapping: 'tiger-streets', version: '2026', schemaVersion: '2026', rowsStaged: 9, sources: { 'tiger-us': 9 } })
   })
 
   it('makes one document per street, without addresses, in its city', () => {
@@ -194,8 +223,8 @@ describe('a county with streets no address names (#270)', () => {
     const fremont = docs.filter(doc => doc.d_street === 'Fremont St')
     expect(fremont).toHaveLength(1)
     expect(fremont[0]).toMatchObject({ n_addr: 0, d_locality: 'Las Vegas', postcodes: ['89101'], source: 'tiger-us' })
-    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street, Hardee Avenue, South 100 East, Royal Port Drive and Road 13, beside the four gaps.
-    expect(docs).toHaveLength(12)
+    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street, Hardee Avenue, South 100 East, Royal Port Drive, Road 13 and the five without a type, beside the four gaps.
+    expect(docs).toHaveLength(17)
     expect(docs.filter(doc => doc.n_addr === 0).map(doc => doc.d_street).sort()).toEqual(['Boulder Rd', 'Elm St', 'Fremont St', 'W Hardee Ave'])
   })
 
@@ -210,8 +239,8 @@ describe('a county with streets no address names (#270)', () => {
     expect(streetOf.get('7')).toBe(id('Elm St'))
     expect(streetOf.get('4')).toBe(docs.find(doc => doc.postcodes.includes('89102') && doc.n_addr > 0 && /^5/.test(doc.d_street))!.id)
     // The Census' own were left out for the register's, which take their numbers (#480).
-    expect(['6', '11', '12', '13'].map(edge => streetOf.get(edge))).toEqual(['CR 210', 'South 100 East', 'Royal Port Drive', 'Road 13'].map(id))
-    expect(ranges.join!.states).toEqual({ NV: { joinable: 13, joined: 10, joinRate: 0.7692 } })
+    expect(['6', '11', '12', '13', '14', '15', '16', '19'].map(edge => streetOf.get(edge))).toEqual(['CR 210', 'South 100 East', 'Royal Port Drive', 'Road 13', 'Brommer St', 'Whistlers Cv', '16th Ave', 'Broadway'].map(id))
+    expect(ranges.join!.states).toEqual({ NV: { joinable: 20, joined: 17, joinRate: 0.85 } })
     expect(ranges.join!.streetOnlySha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
@@ -264,8 +293,8 @@ describe('a county with streets no address names (#270)', () => {
       expect(await currentStreetGaps(again, '2026')).not.toBeNull()
       await writeAddresses(again, [...ADDRESSES, ['a6', 'Las Vegas', '89101', 'Fremont Street', '110', 36.17, -115.1395]])
       expect(await currentStreetGaps(again, '2026')).toBeNull()
-      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 8 })
-      expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 3 })
+      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 15 })
+      expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 7 })
     }
     finally {
       rmSync(again, { recursive: true, force: true })
@@ -274,7 +303,7 @@ describe('a county with streets no address names (#270)', () => {
 
   it('stages nothing while the source is not cleared for ingest', async () => {
     const report = await stageStreetGaps({ buildDir: root, vintage: '2026', changed: true, blockedSlugs: ['tiger-us'] })
-    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 7 } })
+    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 11 } })
   })
 
   it('looks every edge\'s street up, instead of comparing it with every street of the country', async () => {

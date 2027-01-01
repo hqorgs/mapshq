@@ -679,6 +679,11 @@ const checks: Check[] = [
   [480, '2655 brommer st santa cruz', 'us', /^2655 Brommer (St|Street)\b.*(Santa Cruz|Live Oak)/],
   [480, '3110 gross rd capitola', 'us', /^3110 Gross (Rd|Road)\b/],
   [480, '1010 fair ave santa cruz', 'us', /^1010 Fair (Ave|Avenue)\b.*Santa Cruz/],
+  // Their registers have no `Cove`, `Way`, `Loop` or `Avenue`.
+  [480, '32 whistlers cv louisburg nc', 'us', /^32 Whistlers (Cv|Cove)\b.*Louisburg/],
+  [480, '30 curry meadow way durham nc', 'us', /^30 Curry Meadow Way\b.*Durham/],
+  [480, '53 legacy loop elizabeth co', 'us', /^53 Legacy (Loop|Lp)\b.*Elizabeth/],
+  [480, '12 16th ave belvidere il', 'us', /^12 16th (Ave|Avenue)\b.*Belvidere/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [

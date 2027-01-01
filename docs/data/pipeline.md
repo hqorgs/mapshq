@@ -334,6 +334,10 @@ house numbers. After a build's US sources are staged, and before they are confla
   the same name (a compass word or the street type missing, or a road known by its number alone)
   within about 200 m. When in doubt it is left out, since the same street twice in a list is worse
   than one missing.
+- **Types.** Some registers leave the type out of a street's name: `Brommer` for Brommer Street. Where
+  the Census knows one street of that name near it, with one type, rows at the register's own outermost
+  houses carry the whole name (record id `type-…`), and conflation joins the two (#480). Where the Census
+  has the bare name too, or two types of it, or a register of the town has another type, the name stays.
 - **Rows.** One per edge, at its middle, without a number, from the source `tiger-us`. A street gets
   the name people use (`Boulder Rd`) and is also found by its road number (`State Hwy 582`). Its city
   is the municipality or census-designated place the edge lies in, and otherwise its ZIP code stands
@@ -342,7 +346,7 @@ house numbers. After a build's US sources are staged, and before they are confla
   `n_addr: 0`. The edge's ranges join its document, so a house number on it is found as
   `interpolated`.
 - **Report.** `tiger/country=US/street-gaps.json`: edges, how many an address covers, how many are
-  left, how many of those lie in a place, and the SHA-256 of every file it was made from. The step
+  left, how many streets got their type, how many of those lie in a place, and the SHA-256 of every file it was made from. The step
   runs again when one of them changes.
 
 Tried on 2026-12-24 with four counties of TIGER/Line 2025 against the streets of release
