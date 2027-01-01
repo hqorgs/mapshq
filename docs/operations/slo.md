@@ -111,7 +111,8 @@ outage of the whole host, scheduler included, reaches people through StatusHQ, n
 
 ## Monthly review
 
-On the first working day of the month, after `ComputeSlaJob` has run (01:00 UTC on the 1st):
+On the first working day of the month, after `ComputeSlaJob` has run (01:00 UTC on the 1st). Each is kept in
+`docs/operations/reviews/`: [December 2026](reviews/2026-12.md).
 
 1. `monthlySlo` for the month: availability, bad windows, suggest p50 and p95.
 2. The SLA periods it recorded (`sla_periods`) and their credits. Each credit is applied to the
