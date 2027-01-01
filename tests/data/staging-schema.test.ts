@@ -780,6 +780,7 @@ describe('staging schema (#21)', () => {
       // An industrial estate, a road's number, and words that only begin so.
       ['PLAZA PL IND SANTA ISABEL', 'Cáceres', 'PLAZA PL IND SANTA ISABEL', null],
       ['CALLE CLAVEL', 'Peligros', 'CALLE CLAVEL', null],
+      ['CALLE RUA', 'Ibdes', 'CALLE RUA', null],
       ['CARRETERA CL-626', 'León', 'CARRETERA CL-626', null],
       ['AVENIDA AVILA', 'Peligros', 'AVENIDA AVILA', null],
       ['PUERTO MANACOR', 'Palma', 'MANACOR', 'CARRER MANACOR', 39.57, 2.66],

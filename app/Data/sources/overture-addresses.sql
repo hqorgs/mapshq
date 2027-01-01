@@ -208,8 +208,8 @@ WITH source AS (
     WHEN es.kind <> '' AND es.name IN ('LA', 'EL', 'LAS', 'LOS') THEN es.name || ' ' || es.kind
     WHEN es_name = '' OR es.kind IN (split_part(es_name, ' ', 1), split_part(es_name, ' ', 1) || 'S') THEN coalesce(nullif(es_name, ''), es.kind)
     -- The kind once more, in the other language of the place (`CALLE CARRER B`, `PASEO PASSEIG`) or shortened (`CARRETERA CRTA DEL RINCON`).
-    -- `PLAZA PL IND SANTA ISABEL` is an industrial estate's: not read.
-    WHEN regexp_matches(es.kind || ' ' || es_name, '^(CALLE (CARRER|RUA|RÚA)|PASEO (PASSEIG|PASSEO)|AVENIDA AVINGUDA|PLAZA (PLAÇA|PRAZA)|CAMINO (CAMIÑO|CAMI|CAMÍ)|CARRETERA ESTRADA)( |$)') THEN es_name
+    -- `PLAZA PL IND SANTA ISABEL` is an industrial estate's: not read. `CALLE RUA` alone is the name of a street in many towns of Castile.
+    WHEN regexp_matches(es.kind || ' ' || es_name, '^(CALLE (CARRER|RUA|RÚA)|PASEO (PASSEIG|PASSEO)|AVENIDA AVINGUDA|PLAZA (PLAÇA|PRAZA)|CAMINO (CAMIÑO|CAMI|CAMÍ)|CARRETERA ESTRADA)( |$)') AND es_name NOT IN ('RUA', 'RÚA') THEN es_name
     WHEN regexp_matches(strip_accents(es.kind || ' ' || es_name), '^(CARRETERA (CRTA|CTRA|CARRETERA)|URBANIZACION (URB|URBANIZACION)|PLAZA (PLZ|PZA|PLAZA)|AVENIDA (AVDA|AVD|AV|AVENIDA)|CAMINO (CNO|CAMINO)|CALLE (CL|CALLE)|TRAVESIA (TRAV|TRVA|TRAVESIA)|EXTRARRADIO EXTRARRADIO|LUGAR LUGAR|DISEMINADOS? DISEMINADOS?)[.,]?[ -]+\w\w')
     THEN es.kind || ' ' || regexp_replace(es_name, '^[^ .,-]+[.,]?[ -]+', '')
     -- A street that is only a number or a letter needs a word before it.
