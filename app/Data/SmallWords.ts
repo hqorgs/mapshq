@@ -46,8 +46,8 @@ const KIND_IN_SPANISH: Readonly<Record<string, string>> = {
 const HOUSE = words('casa casas casinha quinta guinta ouinta quintinha casal casalinho vila villa villas vivenda moradia moradias solar chalet herdade familia anexo fraccao cci cxp cx caixa sn')
 /** Those that say so by themselves; `Rua Nova Vila` may be the street's name. */
 const HOUSE_ALONE = words('casa vivenda moradia chalet anexo cci cxp sn')
-/** A name with more addresses is an estate with numbers of its own. */
-const HOUSE_ADDRESSES = 3
+/** A name with more house numbers is an estate with numbers of its own; the flats of a villa are one house. */
+const HOUSE_NUMBERS = 3
 
 /** How many streets of a French, Italian or Spanish commune end in the same words, each beside the street without them, for those to be a village's name. */
 const VILLAGE_STREETS = 5
@@ -153,11 +153,13 @@ export interface RegisteredName {
   /** Folded, as it would key the street. */
   name: string
   addresses: number
+  /** How many house numbers they have, where that is known: those without one count as one. */
+  houses?: number
   /** Where they stand (`spotSql`). */
   spots: readonly string[]
 }
 
-interface Known { addresses: number, spots: Set<string> }
+interface Known { addresses: number, houses: number, spots: Set<string> }
 
 /** Whether words behind a street go on with it: `de Dalt`, `Santa Maria`. */
 const startsJoined = (village: string): boolean => village.includes(' ') && JOINS.has(village.split(' ')[0]!)
@@ -208,9 +210,10 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
   if (!isJoined(country))
     return joined
   const known = new Map<string, Known>()
-  for (const { name, addresses, spots } of names) {
-    const entry = known.get(name) ?? { addresses: 0, spots: new Set() }
+  for (const { name, addresses, houses = addresses, spots } of names) {
+    const entry = known.get(name) ?? { addresses: 0, houses: 0, spots: new Set() }
     entry.addresses += addresses
+    entry.houses += houses
     for (const spot of spots) entry.spots.add(spot)
     known.set(name, entry)
   }
@@ -239,16 +242,16 @@ export function joinSmallWords(names: readonly RegisteredName[], country: string
   }
   if (country !== 'PT')
     return whole(new Map([...joined, ...villages]))
-  const houses = new Map<string, string>()
-  for (const [name, { addresses, spots }] of [...streets.values()].flat()) {
-    const street = (addresses <= HOUSE_ADDRESSES ? withoutHouseName(name) : [])
+  const villas = new Map<string, string>()
+  for (const [name, { houses, spots }] of [...streets.values()].flat()) {
+    const street = (houses <= HOUSE_NUMBERS ? withoutHouseName(name) : [])
       .flatMap(plain => streets.get(withoutSmallWords(plain, country)) ?? [])
-      .find(([, other]) => other.addresses >= addresses && standBeside(spots, other.spots))
+      .find(([, other]) => other.houses >= houses && standBeside(spots, other.spots))
     if (street)
-      houses.set(name, street[0])
+      villas.set(name, street[0])
   }
   // `Rua X Casa 5 Anexo` goes by Rua X, and not by a house on it.
-  return whole(new Map([...joined, ...houses]))
+  return whole(new Map([...joined, ...villas]))
 }
 
 /** The share of a Greek street's houses that must call it an avenue for it to be shown as one. */

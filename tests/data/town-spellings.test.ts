@@ -131,7 +131,7 @@ describe('an American town under two spellings (#484)', () => {
     it('has each street once, and keeps the other spelling to find it by', async () => {
       const stage = join(root, 'stage', 'country=US')
       mkdirSync(stage, { recursive: true })
-      const rows: Array<[town: string | null, postal: string | null, street: string, number: string, lat: number]> = [
+      const rows: Array<[town: string | null, postal: string | null, street: string, number: string, lat: number, zip?: string]> = [
         ['Du Quoin', null, 'Main Street', '1', 38.011],
         ['Du Quoin', null, 'Main Street', '3', 38.012],
         ['Duquoin', null, 'Main Street', '5', 38.013],
@@ -146,21 +146,26 @@ describe('an American town under two spellings (#484)', () => {
         ['Du Quin', null, 'Main Street', '9', 38.015],
         // Only its ZIP code.
         [null, null, 'Main Street', '11', 38.016],
+        // And where the post writes the town in another way than its addresses.
+        ['St Charles', null, 'River Road', '1', 41.911, '60174'],
+        ['St Charles', null, 'River Road', '3', 41.912, '60174'],
+        [null, null, 'River Road', '5', 41.913, '60174'],
       ]
       const text = (value: string | null): string => value === null ? 'NULL::VARCHAR' : `'${value}'`
-      const values = rows.map(([locality, postal, street, number, lat], i) =>
-        `('reg', 'r${i}', 'US', 'IL', NULL::VARCHAR, ${text(locality)}, ${text(postal)}, '62832', '${street}', '${number}', NULL::VARCHAR, ${lat}::DOUBLE, -89.23::DOUBLE, 'rooftop', false, NULL::VARCHAR)`).join(', ')
+      const values = rows.map(([locality, postal, street, number, lat, zip = '62832'], i) =>
+        `('reg', 'r${i}', 'US', 'IL', NULL::VARCHAR, ${text(locality)}, ${text(postal)}, '${zip}', '${street}', '${number}', NULL::VARCHAR, ${lat}::DOUBLE, -89.23::DOUBLE, 'rooftop', false, NULL::VARCHAR)`).join(', ')
       await duckdbExec(`COPY (SELECT * FROM (VALUES ${values}) t(${STAGING_COLUMN_NAMES.join(', ')})) TO '${join(stage, 'reg.parquet')}' (FORMAT parquet)`)
       const postTowns = join(root, 'post.parquet')
-      await duckdbExec(`COPY (SELECT '62832' AS postcode, 'IL' AS region, 'DuQuoin' AS town) TO '${postTowns}' (FORMAT parquet)`)
+      await duckdbExec(`COPY (SELECT * FROM (VALUES ('62832', 'IL', 'Du Quoin'), ('60174', 'IL', 'Saint Charles')) t(postcode, region, town)) TO '${postTowns}' (FORMAT parquet)`)
       const { report } = await conflateCountry({ buildDir: root, country: 'US', sources: sourceTable([{ slug: 'reg', provider: 'national' }]), postTowns, isPlace: none })
-      expect(report).toMatchObject({ rowsIn: 9, addresses: 9, streets: 4, respelledTowns: 3 })
+      expect(report).toMatchObject({ rowsIn: 12, addresses: 12, streets: 5, respelledTowns: 3 })
       const found = await Array.fromAsync(duckdbRows<{ locality: string, street: string, numbers: string[], postal: string[] }>(`SELECT any_value(locality ORDER BY locality) AS locality, street, list(number ORDER BY number) AS numbers, list(DISTINCT postal_city ORDER BY postal_city) FILTER (WHERE postal_city IS NOT NULL) AS postal FROM read_parquet('${conflatedFile(root, 'US')}') GROUP BY street_id, street ORDER BY street`))
       expect(found.map(({ street, numbers, locality, postal }) => [street, numbers.join(' '), locality, postal])).toEqual([
         ['Ash Street', '4', 'Perry County', ['Du Quoin']],
         ['Birch Street', '6', 'Du Quoin', ['Tamaroa']],
         ['Main Street', '1 11 3 5 7 9', 'Du Quoin', ['Du Quin', 'Duquoin']],
         ['Oak Street', '2', 'Du Quoin', ['Duquoin']],
+        ['River Road', '1 3 5', 'St Charles', null],
       ])
     })
   })

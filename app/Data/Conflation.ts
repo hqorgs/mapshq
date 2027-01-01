@@ -101,7 +101,8 @@ import { freshWriter } from './sink'
  * 28: an American town under two spellings is one, #484;
  * 29: and a street with a village of several words behind it, or one that few streets have, #489,
  * and an American one that only the Census has with its type, #480;
- * 30: an American town is also one where the post writes it in another way, or its addresses have no ZIP code, #484).
+ * 30: an American town is also one where the post writes it in another way, or its addresses have no ZIP code, #484,
+ * and the flats of a Portuguese villa are one house, #435).
  */
 export const CONFLATION_VERSION = 30
 
@@ -165,7 +166,7 @@ export function keyTuplesSql(staged: string, out: string, main: string, supersed
     SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
       bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last,
       min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other,
-      count(*) AS addresses${spot ? `, list(DISTINCT ${spot}) FILTER (WHERE ${spot} IS NOT NULL) AS spots` : ''}${country === 'US' ? `, min(s.lat) AS south, max(s.lat) AS north, min(s.lon) AS west, max(s.lon) AS east, count(s.number) AS houses, bool_or(s.source_slug = ${quoteSql(TIGER_SOURCE_SLUG)} AND starts_with(s.source_id, ${quoteSql(TYPE_ROW)})) AS census` : ''}
+      count(*) AS addresses${spot ? `, list(DISTINCT ${spot}) FILTER (WHERE ${spot} IS NOT NULL) AS spots` : ''}${country === 'PT' ? `, count(DISTINCT coalesce(s.number, '')) AS numbers` : ''}${country === 'US' ? `, min(s.lat) AS south, max(s.lat) AS north, min(s.lon) AS west, max(s.lon) AS east, count(s.number) AS houses, bool_or(s.source_slug = ${quoteSql(TIGER_SOURCE_SLUG)} AND starts_with(s.source_id, ${quoteSql(TYPE_ROW)})) AS census` : ''}
     FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
   )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
@@ -478,14 +479,14 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     const registry = options.registry
     const idWriter = freshWriter(ids)
     const keyWriter = freshWriter(keyText)
-    let town: Array<Spelling & { k: number, region: string, locality: string, addresses?: number, spots?: string[] | null, box?: Box }> = []
+    let town: Array<Spelling & { k: number, region: string, locality: string, addresses?: number, numbers?: number, spots?: string[] | null, box?: Box }> = []
     let townKey = ''
     let respelled = 0
     const writeTown = (): void => {
       const named = joinSpellings(town, order, profile)
       const unbroken = joinWordBreaks(named.map((name, i) => ({ street: town[i]!.street, name, addresses: Number(town[i]!.addresses ?? 0), sources: town[i]!.sources })), order, profile)
       const spelled = named.map(name => unbroken.get(name) ?? name)
-      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), spots: town[i]!.spots ?? [] })), country, options.isPlace)
+      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), houses: town[i]!.numbers, spots: town[i]!.spots ?? [] })), country, options.isPlace)
       const typed = joinStreetTypes(town.flatMap(({ sources, box }, i) => box ? [{ name: spelled[i]!, sources, ...box }] : []))
       const streets = spelled.map(name => whole.get(name) ?? typed.get(name) ?? name)
       for (const [i, row] of town.entries()) {
@@ -510,13 +511,13 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
       }
       town = []
     }
-    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null, other: string | null, addresses?: number, spots?: string[] | null } & Partial<Box>>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
+    for await (const row of duckdbRows<{ k: number, region: string, locality: string, street: string, main: boolean, first: string | null, last: string | null, other: string | null, addresses?: number, numbers?: number, spots?: string[] | null } & Partial<Box>>(`SELECT * FROM read_parquet(${quoteSql(keys)}) ORDER BY k`)) {
       const at = `${foldText(row.region)}|${foldText(row.locality)}`
       if (at !== townKey) {
         writeTown()
         townKey = at
       }
-      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, addresses: row.addresses, spots: row.spots, ...(row.south === undefined ? {} : { box: { south: row.south, north: row.north!, west: row.west!, east: row.east!, houses: Number(row.houses), census: row.census! } }), sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
+      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, addresses: row.addresses, numbers: row.numbers === undefined ? undefined : Number(row.numbers), spots: row.spots, ...(row.south === undefined ? {} : { box: { south: row.south, north: row.north!, west: row.west!, east: row.east!, houses: Number(row.houses), census: row.census! } }), sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
     }
     writeTown()
     respelledStreets = respelled
