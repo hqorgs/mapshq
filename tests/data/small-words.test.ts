@@ -38,6 +38,8 @@ describe('one street with and without its small words (#418)', () => {
       expect(withoutSmallWords(name, 'ES')).toBe(name)
     expect(withoutSmallWords('rua d marcos cruz', 'PT')).toBe('rua d marcos cruz')
     expect(withoutSmallWords('camino pobla de montornes de la', 'ES')).toBe('camino pobla montornes la')
+    expect(withoutSmallWords('calle maria ribas i bertran de', 'ES')).toBe('calle maria ribas i bertran')
+    expect(withoutSmallWords('calle de', 'ES')).toBe('calle de')
     expect(withoutSmallWords('rue de la paix', 'FR')).toBe('rue de la paix')
     expect(withoutSmallWords('calle de reforma', 'MX')).toBe('calle de reforma')
   })

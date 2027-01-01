@@ -127,6 +127,9 @@ export function withoutSmallWords(name: string, country: string): string {
   if (country === 'ES' && all.length > 1)
     all[0] = KIND_IN_SPANISH[all[0]!] ?? all[0]!
   return all.filter((word, i) => {
+    // `Calle Marià Ribas i Bertran de`: the register's last word is where its next one was cut off.
+    if (country === 'ES' && i === all.length - 1 && i > 1 && word === 'de')
+      return false
     if (i === 0 || i === all.length - 1)
       return true
     // `Calle L'Esquirol`: Catalan's article before a vowel, and no letter of its own.

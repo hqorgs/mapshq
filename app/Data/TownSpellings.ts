@@ -83,15 +83,15 @@ const whole = (town: string): string => foldText(town).split(' ').map(word => IN
 /** `Ft. Gibson` says less than `Fort Gibson`; `St.` is how people write it. */
 const isShortened = (town: string): boolean => foldText(town).split(' ').some(word => word in IN_FULL && word !== 'st' && word !== 'ste')
 
-/** `Lasalle`, as a register's capitals end up: the post tells whether the town is `La Salle`. */
-const GLUED_ARTICLE = /^(?:De|Du|La|Le)[a-z]/
+/** `Lasalle` and `Ofallon`, as a register's capitals end up: the post tells whether the town is `La Salle`. */
+const GLUED_ARTICLE = /^(De|Du|La|Le|O)([a-z].*)/
 
 /**
  * The better way to write a town first: with its words in full, `McFarland` and not `Mc Farland`, `De Soto` or `DeSoto`
  * and not `Desoto` where the post has it in two words, then as most of its addresses have it, else as the post does.
  */
 function byWriting(addresses: (town: string) => number, posts: ReadonlySet<string>): (a: string, b: string) => number {
-  const isGlued = (town: string): boolean => GLUED_ARTICLE.test(town) && posts.has(foldText(`${town.slice(0, 2)} ${town.slice(2)}`))
+  const isGlued = (town: string): boolean => posts.has(foldText(town.replace(GLUED_ARTICLE, '$1 $2'))) && GLUED_ARTICLE.test(town)
   return (a, b) => Number(isShortened(a)) - Number(isShortened(b))
     || Number(/^mc /i.test(a)) - Number(/^mc /i.test(b))
     || Number(isGlued(a)) - Number(isGlued(b))

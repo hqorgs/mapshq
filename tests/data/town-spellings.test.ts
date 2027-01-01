@@ -61,9 +61,10 @@ describe('an American town under two spellings (#484)', () => {
     expect(await joined([
       town('MO', '63301', 'St Charles', 22293, 'Saint Charles'),
       town('MO', '63020', 'Desoto', 9536, 'De Soto'),
+      town('MO', '63366', 'Ofallon', 3701, 'O Fallon'),
       // The register's own way, as the post has it.
       town('MO', '63376', 'Saint Peters', 5, 'Saint Peters'),
-    ])).toEqual(['Desoto > De Soto', 'Saint Charles > St Charles'])
+    ])).toEqual(['Desoto > De Soto', 'Ofallon > O Fallon', 'Saint Charles > St Charles'])
   })
 
   it('needs no ZIP code where both are in one stretch of ground', async () => {
