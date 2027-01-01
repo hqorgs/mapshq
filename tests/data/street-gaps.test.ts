@@ -135,8 +135,8 @@ const EDGES: Edge[] = [
   // It has this one as it is.
   [19, 'Broadway', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
   [20, 'Broadway Ct', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
-  // Not covered, with numbers that begin with the district (#493).
-  [21, 'Ukee St', '94-432', '94-498', '89101', '-115.0700 36.0700, -115.0700 36.0706'],
+  // Not covered, with numbers that begin with the district, on a block of 400 m (#493).
+  [21, 'Ukee St', '94-432', '94-498', '89101', '-115.0700 36.0700, -115.0700 36.0736'],
 ]
 
 /** (id, locality, postcode, street, number, lat, lon) */
@@ -301,6 +301,13 @@ describe('a county with streets no address names (#270)', () => {
       const hit = resolveHouseNumber({ match: scanHouseNumber(hn, '250', store.sources), houseNumber: '250', street: { lat, lng }, streetBbox: [-115.14, 36.17, -115.138, 36.17], maxInterpolationGapMeters: 200 })
       expect(hit).toMatchObject({ confidence: 'interpolated', accuracy: 'range', sources: ['tiger-us'] })
       expect(hit.location!.lng).toBeCloseTo(-115.13849, 4)
+
+      // Nobody lists a house of Ukee Street, so its long block counts too, in the pieces interpolation spans.
+      const ukee = docs.find(doc => doc.d_street === 'Ukee St')!
+      const block = (store.db.query('SELECT hn FROM street WHERE id = ?').get(BigInt(ukee.id)) as { hn: Uint8Array }).hn
+      const inTwo = resolveHouseNumber({ match: scanHouseNumber(block, '94-466', store.sources), houseNumber: '94-466', street: { lat: 0, lng: 0 }, maxInterpolationGapMeters: 300 })
+      expect(inTwo).toMatchObject({ confidence: 'interpolated', accuracy: 'range', houseNumber: '94-466' })
+      expect(inTwo.location!.lat).toBeCloseTo(36.07185, 4)
     }
     finally {
       store.close()
