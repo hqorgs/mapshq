@@ -70,9 +70,10 @@ import { readBackSql } from './WrongLetters'
  * United States and Canada, small words behind Spanish names in every spelling, numbers before Hungarian streets, #477,
  * France's `métrique` in every town and Carrollton's blocks with a side, #430; 36: strip Philippine trailing
  * `cor.`/`corner` cross-street clauses so numbered corner businesses stay on their primary street, #406; 37: a block of
- * Carrollton whose row names no town, #430).
+ * Carrollton whose row names no town, #430; 38: a kind once that Spain, Portugal and France give twice in another way,
+ * and the Istrian streets that are one word in both languages, #430).
  */
-export const STAGING_VERSION = 37
+export const STAGING_VERSION = 38
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 

@@ -700,6 +700,15 @@ describe('staging schema (#21)', () => {
       .toEqual([['Route Du Stade', '1'], ['allée les ombrees', '2'], ['Boulevard de Buffon', '3'], ['Village', '4'], ['Route Départementale 5', '5'], ['Impasse Impériale', '6']])
     expect(await read('PT', [['Estrada Estr Mato Serrão', '1'], ['Avenida Av José Estevão', '2'], ['Avenida Avelino Ferreira', '3'], ['Rua R', '4'], ['Rua da Rua', '5']]))
       .toEqual([['Estrada Mato Serrão', '1'], ['Avenida José Estevão', '2'], ['Avenida Avelino Ferreira', '3'], ['Rua R', '4'], ['Rua da Rua', '5']])
+    // In short and then in full, in short both times, and behind two spaces.
+    expect(await read('FR', [['Imp Impasse du Mas Azor', '1'], ['Impasse  Impasse Marc Pergola', '2'], ['Rte Route d’Albi', '3'], ['Zone Zone d\'Activités de Bel-Air', '4'], ['Impasse Parc Bihan', '5'], ['Allée  Résidence Récamier', '6']]))
+      .toEqual([['Impasse du Mas Azor', '1'], ['Impasse Marc Pergola', '2'], ['Route d’Albi', '3'], ['Zone d\'Activités de Bel-Air', '4'], ['Impasse Parc Bihan', '5'], ['Allée  Résidence Récamier', '6']])
+    expect(await read('PT', [['R RUA MANUEL SALGUEIRAL', '1'], ['R R DOUTOR JAIME GOULART', '2'], ['AV AV JOSE ESTEVAO', '3'], ['BAIRRO BAIRRO NOVO', '4'], ['R BAIRRO NOVO', '5'], ['R R', '6'], ['R DA RUA', '7'], ['R R. COSTA', '8']]))
+      .toEqual([['RUA MANUEL SALGUEIRAL', '1'], ['RUA DOUTOR JAIME GOULART', '2'], ['AVENIDA JOSE ESTEVAO', '3'], ['BAIRRO NOVO', '4'], ['RUA BAIRRO NOVO', '5'], ['RUA R', '6'], ['RUA DA RUA', '7'], ['RUA R. COSTA', '8']])
+    expect(await read('IT', [['LOCALITA\' LOC. SARTIANO', '1'], ['LOCALITA\' LOCALITA\' AMENDOLA', '2'], ['VICO VICO', '3'], ['GALLERIA GALLERIA DEI PORTICI', '4'], ['LOCALITA\' LOCANDA', '5']]))
+      .toEqual([['LOCALITÀ SARTIANO', '1'], ['LOCALITÀ AMENDOLA', '2'], ['VICO', '3'], ['GALLERIA DEI PORTICI', '4'], ['LOCALITÀ LOCANDA', '5']])
+    expect(await read('HR', [['Montiron - Montiron', '1'], ['Galići - Galici', '2'], ['Obala Alda Rismonda - Riva Aldo Rismondo', '3'], ['Ulica 5 - Ulica 5', '4']]))
+      .toEqual([['Montiron', '1'], ['Galići', '2'], ['Obala Alda Rismonda - Riva Aldo Rismondo', '3'], ['Ulica 5 - Ulica 5', '4']])
     expect(await read('FI', [['Vuorlahdentie rak 2', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])).toEqual([['Vuorlahdentie', '14'], ['Vuorlahdentie', '16'], ['Rakennustie', '2']])
     // The letters of the house number again (#435), and streets that are called by a letter.
     expect(await read('PT', [
@@ -760,6 +769,20 @@ describe('staging schema (#21)', () => {
       ['CALLE UNAMUNO, MIGUEL DE', 'Zaragoza', 'CALLE MIGUEL DE UNAMUNO', null],
       ['DISEMINADOS DISEMINADO P019', 'Casinos', 'DISEMINADO P019', null],
       ['DISEMINADOS DISEMINADOS', 'Yecla', 'DISEMINADOS', null],
+      // The kind again in short, behind a dash, or in the other language (#430).
+      ['CARRETERA CRTA DEL RINCON', 'Las Palmas de Gran Canaria', 'CARRETERA DEL RINCON', null],
+      ['URBANIZACION URB. LLANOS CARRETAS', 'Ávila', 'URBANIZACION LLANOS CARRETAS', null],
+      ['PLAZA PLAZA-GRADO DEL PICO', 'Ayllón', 'PLAZA GRADO DEL PICO', null],
+      ['CALLE CARRER B', 'Cambrils', 'CARRER B', null],
+      ['PASEO PASSEIG', 'Campins', 'PASSEIG', null],
+      ['PLAZA PLAÇA DE LA VILA', 'Campins', 'PLAÇA DE LA VILA', null],
+      ['CALLE RUA MAYOR', 'Salamanca', 'RUA MAYOR', null],
+      // An industrial estate, a road's number, and words that only begin so.
+      ['PLAZA PL IND SANTA ISABEL', 'Cáceres', 'PLAZA PL IND SANTA ISABEL', null],
+      ['CALLE CLAVEL', 'Peligros', 'CALLE CLAVEL', null],
+      ['CALLE RUA', 'Ibdes', 'CALLE RUA', null],
+      ['CARRETERA CL-626', 'León', 'CARRETERA CL-626', null],
+      ['AVENIDA AVILA', 'Peligros', 'AVENIDA AVILA', null],
       ['PUERTO MANACOR', 'Palma', 'MANACOR', 'CARRER MANACOR', 39.57, 2.66],
       ['PUERTO DE LA MAR', 'Calvià', 'LA MAR', 'CARRER DE LA MAR', 39.51, 2.51],
       ['PUERTO 5', 'Palma', 'CARRER 5', null, 39.57, 2.66],
