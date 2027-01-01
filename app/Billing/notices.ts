@@ -151,7 +151,7 @@ async function mailNotice(notice: NoticeFacts, content: Parameters<typeof usageT
     return null
   await db.updateTable('usage_notices').set({ sent_at: now.toISOString(), updated_at: now.toISOString() } as never)
     .where('team_id', '=', notice.teamId)
-    .where('meter', '=', notice.meter)
+    .where('meter', '=', notice.meter as never)
     .where('period', '=', notice.period)
     .where('threshold', '=', notice.threshold)
     .execute()
