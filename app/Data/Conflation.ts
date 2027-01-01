@@ -153,7 +153,7 @@ const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${pos
  * tuple, `first` and `last` which others do: a list of them would be state
  * that DuckDB cannot spill. `other` is the street's other name there. For a
  * `country` whose registers write streets in two ways also where its addresses
- * stand (#418), and for the United States the outermost of them how many houses there are, and whether
+ * stand (#418), and for the United States the outermost of them, how many houses there are, and whether
  * the Census names the street's type (#480).
  */
 export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}, country = ''): string {
