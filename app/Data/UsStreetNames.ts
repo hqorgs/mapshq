@@ -92,7 +92,7 @@ export function looserNames(key: string): { gives: string[], asks: string } {
 export const TYPE_ROW = 'type-'
 
 /** Street types the search takes for a part of the name, so that it finds `Fox Run` by both words. */
-const MORE_TYPES: ReadonlySet<string> = new Set(['bend', 'cove', 'crossing', 'loop', 'pass', 'path', 'pike', 'row', 'run', 'trace', 'walk', 'way'])
+export const MORE_TYPES: ReadonlySet<string> = new Set(['bend', 'cove', 'crossing', 'loop', 'pass', 'path', 'pike', 'row', 'run', 'trace', 'walk', 'way'])
 
 /**
  * What a street name says of its type, by match key. `bare` is the name of one that may have lost its type, undefined

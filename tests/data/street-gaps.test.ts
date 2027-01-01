@@ -66,11 +66,36 @@ describe('comparing US street names (#270)', () => {
 
   it('knows a name with and without its street type, and a road without whose it is (#480)', () => {
     const keys = usStreetKeys()
-    const covers = (register: string, census: string): boolean => keys(register).gives.includes(keys(census).asks)
+    const covers = (register: string, census: string): boolean => keys(census).asks.some(name => keys(register).gives.includes(name))
     for (const [one, other] of [['Royal Port Drive', 'Royal Port'], ['South 100 East', 'S 100 East St'], ['Union Park Street', 'Union Park'], ['Main Street South', 'Main S'], ['Road 13', 'Co Rd 13'], ['Lane 34', 'Co Ln 34'], ['Road 22.7', 'Co Rd 22.7'], ['Road G', 'Co Rd G'], ['Highway 189', 'State Hwy 189'], ['Route 9', 'US Hwy 9'], ['Highway FF', 'State Hwy Ff']])
       expect([one, other, covers(one!, other!), covers(other!, one!)]).toEqual([one, other, true, true])
     for (const [one, other] of [['Royal Port Drive', 'Royal Port Ct'], ['North St', 'North Ave'], ['N Hardee St', 'Hardee'], ['US Hwy 9', 'State Hwy 9'], ['Road 13', 'Lane 13'], ['Road 13', 'Township Rd 13'], ['Road 13 N', 'Co Rd 13 S'], ['100 East', '100 South'], ['Main St', 'Main St Ext']])
       expect([one, other, covers(one!, other!), covers(other!, one!)]).toEqual([one, other, false, false])
+  })
+
+  it('knows a name with and without its compass word, and a numbered road in any order of its words (#490)', () => {
+    const keys = usStreetKeys()
+    const covers = (register: string, census: string): boolean => keys(census).asks.some(name => keys(register).gives.includes(name))
+    for (const [register, census] of [
+      ['North Peyton Highway', 'Peyton Hwy'], ['Peyton Highway', 'N Peyton Hwy'], ['Humphries Drive Southwest', 'Humphries Dr'],
+      ['East County Road 475 North', 'E 475 N'], ['County Road 1600 East', 'N Co Rd 1600 E'], ['County Road 705', 'N 705 E'],
+      ['6055 Private Road', 'Pvt Rd 6055'], ['Private Drive 1422', 'Pvt Rd 1422'], ['County Road 179', 'Lee Road 179'], ['County Street 2984', 'Cs 2984'],
+      ['Farm Road 2256', 'Fr 2256'], ['County Road 26', 'County 26'], ['West State Highway 29', 'State Hwy 29'], ['South County Lane 282', 'S Co Ln 282'],
+    ])
+      expect([register, census, covers(register!, census!)]).toEqual([register, census, true])
+    for (const [register, census] of [
+      // Two halves of a town, and two roads of a county that cross.
+      ['North Main Street', 'S Main St'], ['East County Road 100 North', 'N 100 E'], ['County Road 100 North', 'Co Rd 100 E'],
+      ['West 100 North', 'N 100 W'], ['County Road 26', 'Private Road 26'], ['Main Street', '26 Main St'],
+    ])
+      expect([register, census, covers(register!, census!)]).toEqual([register, census, false])
+    expect(keys('Poppywood Cv')).toMatchObject({ alike: 'poppywood', sort: 'cove poppywood', type: 'cove' })
+    // A court and a circle are taken for one another, a place and a square are not.
+    expect(keys('Bruce Cir')!.sort).toBe(keys('Bruce Court')!.sort)
+    expect(keys('Concord Pl')!.sort).not.toBe(keys('Concord Square')!.sort)
+    expect(keys('Paris Ct')!.sort).not.toBe(keys('Paris Street')!.sort)
+    expect(keys('Poppy Wood Cove')).toMatchObject({ alike: 'poppywood', type: 'cove' })
+    for (const name of ['5th St', 'B St', 'Oak St', 'Co Rd 13', 'North St']) expect([name, keys(name).alike]).toEqual([name, null])
   })
 })
 
@@ -95,7 +120,7 @@ const EDGES: Edge[] = [
   // Not covered either, and no names of a street (#302).
   [9, 'Unnamed Driveway', '1', '99', '89105', '-115.6100 36.5000, -115.6100 36.5010'],
   [10, 'Proposed Timberlake A', '1', '99', '89105', '-115.6200 36.5000, -115.6200 36.5010'],
-  // Not covered: nearly the same name, but a kilometre off.
+  // Not covered: the other half of the avenue, a kilometre off.
   [8, 'W Hardee Ave', '1', '99', '89101', '-115.1500 36.1600, -115.1500 36.1606'],
   // Covered a kilometre off: the register leaves the street type out, the Census does, or the register leaves out whose road it is (#480).
   [11, 'S 100 East St', '1', '99', '89101', '-115.1000 36.1000, -115.1000 36.1006'],
@@ -120,7 +145,7 @@ const ADDRESSES: Address[] = [
   ['a2', null, null, 'Hardee', '12', 36.1203, -115.2203],
   ['a3', null, null, 'CR 210', '12', 36.2050, -115.3030],
   ['a4', 'Henderson', '89015', 'Elm Street', '3', 36.0500, -115.0000],
-  ['a5', 'Las Vegas', '89102', 'Hardee Avenue', '3', 36.1700, -115.1500],
+  ['a5', 'Las Vegas', '89102', 'E Hardee Avenue', '3', 36.1700, -115.1500],
   ['a6', 'Las Vegas', null, 'South 100 East', '3', 36.1090, -115.1000],
   ['a7', 'Las Vegas', null, 'Royal Port Drive', '3', 36.1090, -115.1000],
   ['a8', 'Las Vegas', null, 'Road 13', '3', 36.1090, -115.1000],
@@ -223,7 +248,7 @@ describe('a county with streets no address names (#270)', () => {
     const fremont = docs.filter(doc => doc.d_street === 'Fremont St')
     expect(fremont).toHaveLength(1)
     expect(fremont[0]).toMatchObject({ n_addr: 0, d_locality: 'Las Vegas', postcodes: ['89101'], source: 'tiger-us' })
-    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street, Hardee Avenue, South 100 East, Royal Port Drive, Road 13 and the five without a type, beside the four gaps.
+    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street, E Hardee Avenue, South 100 East, Royal Port Drive, Road 13 and the five without a type, beside the four gaps.
     expect(docs).toHaveLength(17)
     expect(docs.filter(doc => doc.n_addr === 0).map(doc => doc.d_street).sort()).toEqual(['Boulder Rd', 'Elm St', 'Fremont St', 'W Hardee Ave'])
   })
@@ -301,6 +326,35 @@ describe('a county with streets no address names (#270)', () => {
     }
   })
 
+  it('leaves out a street the register calls a little differently, with a house beside it (#490)', async () => {
+    const other = mkdtempSync(join(tmpdir(), 'mapshq-gaps-alike-'))
+    try {
+      const names: [string, number][] = [
+        // Beside the register's house: another type, a space, a letter.
+        ['Harvard St', 36.1], ['Poppywood Cv', 36.1], ['Cavanaugh Rd', 36.1],
+        // A kilometre off: a compass word, and a road's words in another order.
+        ['Peyton Hwy', 36.11], ['E 475 N', 36.11],
+        // And these are others: a kilometre off by another type and another letter, a numbered street that crosses, a letter and a type.
+        ['Harvest St', 36.11], ['Merrillwood Dr', 36.11], ['5th St', 36.1], ['Turnerr Ct', 36.1],
+        // And a court off the street.
+        ['Paris Ct', 36.1],
+      ]
+      const edges = names.map(([name, lat], i) => `(${i + 1}::BIGINT, ${lit(name)}, NULL::VARCHAR, NULL::VARCHAR, '1', '99', NULL::VARCHAR, 'O', NULL::VARCHAR, '89101', 'N', 'N', ST_GeomFromText('LINESTRING(-115.1000 ${lat}, -115.1000 ${lat + 0.0006})'))`).join(', ')
+      const county = await writeShapeZip(join(other, 'downloads'), 'tl_2026_32003_addrfeat', `SELECT * FROM (VALUES ${edges}) t(TLID, FULLNAME, LFROMHN, LTOHN, RFROMHN, RTOHN, PARITYL, PARITYR, ZIPL, ZIPR, OFFSETL, OFFSETR, geom)`)
+      await writeAddresses(other, ['Harvard Avenue', 'Poppy Wood Cove', 'Cavanagh Road', 'North Peyton Highway', 'East County Road 475 North', 'Harvest Avenue', 'Merrellwood Drive', '5 Avenue', 'Turner Street', 'Paris Street']
+        .map((street, i): Address => [`c${i}`, 'Las Vegas', null, street, '3', 36.1002, -115.1002]))
+      await stageTigerRanges({ buildDir: other, vintage: '2026', files: [{ county: '32003', path: county }] })
+      const found = await findStreetGaps({ buildDir: other, vintage: '2026', places })
+      const left: string[] = []
+      for await (const row of duckdbRows<Gap>(`SELECT street FROM read_parquet('${streetGapsFile(other)}') ORDER BY street`)) left.push(row.street)
+      expect(left).toEqual(['5th St', 'Harvest St', 'Merrillwood Dr', 'Paris Ct', 'Turnerr Ct'])
+      expect(found).toMatchObject({ edges: 10, covered: 5, gaps: 5, typed: 0 })
+    }
+    finally {
+      rmSync(other, { recursive: true, force: true })
+    }
+  })
+
   it('stages nothing while the source is not cleared for ingest', async () => {
     const report = await stageStreetGaps({ buildDir: root, vintage: '2026', changed: true, blockedSlugs: ['tiger-us'] })
     expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 11 } })
@@ -318,6 +372,10 @@ describe('a county with streets no address names (#270)', () => {
     const text = readFileSync(plan, 'utf8')
     expect(text).toContain('HASH_JOIN')
     expect(text).not.toMatch(/NL_JOIN|NESTED_LOOP|CROSS_PRODUCT/)
+    const letter = statements.findIndex(s => s.includes('INSERT INTO covered'))
+    expect(letter).toBe(covered + 1)
+    await duckdbExec(`${statements.slice(0, letter).join(';\n')}; PRAGMA enable_profiling = 'json'; SET profiling_output = '${plan}'; ${statements[letter]};`)
+    expect(readFileSync(plan, 'utf8')).not.toMatch(/NL_JOIN|NESTED_LOOP|CROSS_PRODUCT/)
   })
 
   it('needs staged ranges and staged addresses first', async () => {

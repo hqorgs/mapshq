@@ -684,6 +684,10 @@ const checks: Check[] = [
   [480, '30 curry meadow way durham nc', 'us', /^30 Curry Meadow Way\b.*Durham/],
   [480, '53 legacy loop elizabeth co', 'us', /^53 Legacy (Loop|Lp)\b.*Elizabeth/],
   [480, '12 16th ave belvidere il', 'us', /^12 16th (Ave|Avenue)\b.*Belvidere/],
+  // The Census has Harvard Street, Poppywood Cove and Cavanaugh Road beside these (#490).
+  [490, 'harvard st dolton il', 'us', /^Harvard Ave(nue)?\b.*Dolton/],
+  [490, 'poppywood cv austin tx', 'us', /^Poppy Wood (Cv|Cove)\b.*Austin/],
+  [490, 'cavanaugh rd wellesley ma', 'us', /^Cavanagh (Rd|Road)\b.*Wellesley/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [
