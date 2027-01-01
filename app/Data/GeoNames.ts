@@ -7,6 +7,7 @@ import process from 'node:process'
 import { downloadGeoNames, parseGeoNamesCities } from 'ts-maps/gazetteer'
 import { parsePlaceDistricts } from './Divisions'
 import { downloadFile, tryAgain } from './Downloads'
+import { withoutCensusQuarters } from './SwissQuarters'
 import { findZipEntry, zipEntryStream } from './ZipEntry'
 
 export type GeoNamesTables = Awaited<ReturnType<typeof downloadGeoNames>>
@@ -46,8 +47,6 @@ export function isLivingPlace(place: Pick<GeoNamesPlace, 'name' | 'feature' | 'c
   return /^PPL/.test(place.feature)
     && !GONE.has(place.feature)
     && !/\(historical\)/i.test(place.name)
-    // `Maur / Chaibler`: a census quarter of Switzerland's statistics office.
-    && !(place.feature === 'PPLX' && place.name.includes(' / '))
     && place.population >= (MIN_PEOPLE[place.country] ?? 0)
 }
 
@@ -117,7 +116,7 @@ export async function countryPlaces(cacheDir: string, country: string, fetchImpl
     if (name)
       municipalities.set(id, name)
   }
-  return { places, districts, municipalities }
+  return { places: withoutCensusQuarters(places), districts, municipalities }
 }
 
 /** The approved GeoNames `DataSource` slug a country's records count under; undefined when none may be ingested. */

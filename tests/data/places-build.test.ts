@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { refreshDatabase } from '@stacksjs/testing/database'
 import { isLivingPlace } from '../../app/Data/GeoNames'
+import { withoutCensusQuarters } from '../../app/Data/SwissQuarters'
 import { placeId, withVillages } from '../../app/Data/Places'
 import { buildPlaces } from '../../app/Jobs/BuildPlacesJob'
 import DataSource from '../../app/Models/DataSource'
@@ -98,10 +99,22 @@ describe('the place build with its divisions (#29)', () => {
     expect(isLivingPlace(village)).toBe(true)
     expect(isLivingPlace({ ...village, feature: 'PPLQ' })).toBe(false)
     expect(isLivingPlace({ ...village, name: 'Green Meadow  (historical)' })).toBe(false)
-    expect(isLivingPlace({ ...village, name: 'Maur / Chaibler', feature: 'PPLX', country: 'CH', population: 122 })).toBe(false)
     expect(isLivingPlace({ ...village, name: 'Zuhatzu / Zuazo de Vitoria', country: 'ES' })).toBe(true)
     expect(isLivingPlace({ ...village, name: 'El Potrero', country: 'MX', population: 5 })).toBe(false)
     expect(isLivingPlace({ ...village, name: 'Panaltita', country: 'MX', population: 142 })).toBe(true)
+  })
+
+  it('reads the census quarters of the canton of Zürich as people name them (#460)', () => {
+    const at = (name: string, lat: number, population = 800, country = 'CH') => ({ id: 1, name, ascii: name, alternates: [name], lat, lng: 8.5, feature: 'PPLX', country, admin1: 'ZH', population, timezone: '' })
+    const names = (...places: ReturnType<typeof at>[]) => withoutCensusQuarters(places).map(place => place.name)
+    expect(names(at('Buchs', 47.4), at('Buchs / Buchs (Dorf)', 47.46), at('Buchs / Buchs (Nord)', 47.47))).toEqual(['Buchs', 'Buchs'])
+    expect(names(at('Horgen', 47.26), at('Horgen / Horgen (Dorfkern)', 47.261))).toEqual(['Horgen'])
+    expect(names(at('Neftenbach / Dorf Neftenbach', 47.5))).toEqual(['Neftenbach'])
+    expect(names(at('Oetwil / Oetwil an der Limmat', 47.4))).toEqual(['Oetwil an der Limmat'])
+    expect(names(at('Zürich (Kreis 11) / Oerlikon', 47.4), at('Zürich (Kreis 3) / Uto-Staffel', 47.35, 19))).toEqual(['Oerlikon'])
+    expect(names(at('Maur / Chaibler', 47.3), at('Dübendorf / Im Zwinggarten', 47.4))).toEqual([])
+    expect(names(at('Zuhatzu / Zuazo de Vitoria', 42.8, 90, 'ES'))).toEqual(['Zuhatzu / Zuazo de Vitoria'])
+    expect(withoutCensusQuarters([at('Buchs / Buchs (Dorf)', 47.46)])[0]).toMatchObject({ ascii: 'Buchs', alternates: [] })
   })
 
   it('keeps two villages of one name when they lie apart, and the known one of two that do not', () => {

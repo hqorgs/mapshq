@@ -63,6 +63,21 @@ describe('place names per language (#29, #149)', () => {
     for (const doc of documents) expect(streetDocumentProblems(doc)).toEqual([])
   })
 
+  it('shows a town under its country\'s own name for it, not under that of another of its languages (#460)', () => {
+    const shown = (town: GeoNamesPlace, display: Record<string, string>) => {
+      const { documents: [doc] } = placeDocuments([town], new Map(), [town.country], () => 'geonames-global', new Map([[town.id, { display, names: Object.values(display) }]]))
+      return doc!
+    }
+    const sion = shown(place(1, 'Sitten', 'CH'), { de: 'Sitten', fr: 'Sion', en: 'Sion' })
+    expect(sion).toMatchObject({ name: 'sion', d_street: 'Sion', d_locality: 'Sion' })
+    expect(sion.name_alt).toContain('sitten')
+    expect(sion.d_names?.de?.locality).toBe('Sitten')
+    expect(streetDocumentProblems(sion)).toEqual([])
+    // English keeps its name, as Munich does, and a town no list names keeps the table's.
+    expect(shown(place(2, 'Geneva', 'CH'), { fr: 'Genève', de: 'Genf', en: 'Geneva' }).d_street).toBe('Geneva')
+    expect(shown(place(3, 'Thun', 'CH'), { de: 'Thun', fr: 'Thoune' }).d_street).toBe('Thun')
+  })
+
   it('downloads the table once, and fails on a refused download', async () => {
     const cache = join(root, 'cache')
     const calls: string[] = []

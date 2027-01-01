@@ -14,6 +14,7 @@ import { divisionDocuments, downloadAdmin2, parseCountries, parseDivisions, pars
 import type { DivisionKind } from '../Data/Divisions'
 import { placeDocuments, placeId, placeLanguages, placesOf, sortById, toPlaceDocument, withVillages } from '../Data/Places'
 import { divisionsNamed, placesOfTowns, townCells, townsOfCells } from '../Data/StreetTowns'
+import { withoutCensusQuarters } from '../Data/SwissQuarters'
 import { homeCountry, PARTS } from '../Data/Territories'
 import { INGESTED_STATUSES } from './StageSourceJob'
 import { coverageLevel } from '../Coverage/level'
@@ -87,7 +88,7 @@ export async function buildPlaces(payload: BuildPlacesPayload): Promise<PlacesRe
     if (TOLD_BY_THIRD.has(country))
       for (const [id, name] of municipalities) municipal.set(id, districtShown(name) ?? '')
   }
-  const settled = withVillages(wanted, villages)
+  const settled = withoutCensusQuarters(withVillages(wanted, villages))
   const divisions = {
     countries: parseCountries(tables.countries ?? '').filter(d => inScope.has(d.country)),
     regions: parseDivisions(tables.admin1 ?? '', 'region').filter(d => inScope.has(d.country) && !PARTS[d.country]),

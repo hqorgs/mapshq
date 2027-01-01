@@ -19,6 +19,7 @@
  */
 
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
+import type { CountryProfile } from '../Search/CountryProfile'
 import type { County } from './CountyNames'
 import type { AdminLevel } from './Importance'
 import type { PlaceNames } from './PlaceNames'
@@ -80,16 +81,34 @@ export function placeAlternates(place: Pick<GeoNamesPlace, 'name' | 'ascii' | 'a
   return [...new Set([...known, ...foldedAlternates(place)])].slice(0, MAX_ALTERNATES)
 }
 
+/**
+ * The place under its country's own name for it, where GeoNames has it under
+ * that of another of the country's languages: Sion is `Sitten` there, as the
+ * tenth of its people who speak German call it (#460). An English name stays.
+ */
+function underItsOwnName(place: GeoNamesPlace, names: PlaceNames | undefined, profile: CountryProfile | undefined): GeoNamesPlace {
+  const given = foldText(place.name)
+  const own = profile?.townNames.get(given)
+  if (!own || !names)
+    return place
+  const languages = Object.entries(names.display).filter(([, name]) => foldText(name) === given).map(([language]) => language)
+  if (!languages.length || languages.includes('en'))
+    return place
+  const shown = Object.values(names.display).find(name => foldText(name) === own)
+  return shown ? { ...place, name: shown, alternates: [place.name, ...place.alternates] } : place
+}
+
 /** One place as a Tier 1 document. `region` is the display name of its first-level division, `county` its second where that one is written. */
 export function toPlaceDocument(
-  place: GeoNamesPlace,
+  listed: GeoNamesPlace,
   region: string | undefined,
   source: string,
   names?: PlaceNames,
   county?: County,
 ): StreetImportDocument {
   // The canonical form the query side searches for (`saint etienne` as `st etienne`), with the rest as alternates.
-  const profile = profileFor(place.country)
+  const profile = profileFor(listed.country)
+  const place = underItsOwnName(listed, names, profile)
   const forms = placeNameForms(place.name, profile)
   const name = forms[0] ?? foldText(place.name)
   const lat = Math.round(place.lat * 1e6) / 1e6
