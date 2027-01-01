@@ -708,7 +708,7 @@ const DEGRADED = '(degraded: part of the data could not be read)'
 let apiTime = ''
 /** What the engine was asked for the last answer, where `debug` asked for it (app/Search/debug.ts), and what the host is short of. */
 let engine: string[] = []
-/** Where the last answers are, and what they are called for good. */
+/** Where the last answers are, what they are called for good, and why they rank as they do. */
 let where: string[] = []
 let host = ''
 interface Round { ms: number, searches: Array<{ q: string, fields: string, prefix: string, filter?: string, found: number, ms: number, kept?: true }> }
@@ -722,13 +722,16 @@ const ask = async (path: string, query: Record<string, string>): Promise<string[
   await Bun.sleep(PAUSE)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const degraded = response.headers.get('x-mapshq-degraded') ? ` ${DEGRADED}` : ''
-  const body = await response.json() as { results?: Array<{ id: string, text: string, center?: { lat: number, lng: number } }>, debug_searches?: Round[], debug_host?: unknown }
+  const body = await response.json() as { results?: Array<{ id: string, text: string, center?: { lat: number, lng: number } }>, debug?: Array<{ id: string, tier: number, blend: number, agreement: number, importanceRaw: number, text: { score: number } }>, debug_searches?: Round[], debug_host?: unknown }
   host = body.debug_host ? JSON.stringify(body.debug_host) : ''
   engine = body.debug_searches?.flatMap(({ ms, searches }, i) => [
     `round ${i + 1}: ${ms.toFixed(1)} ms`,
     ...searches.map(s => `  ${s.kept ? 'kept' : `${s.ms} ms`}, ${s.found} found: "${s.q}" in ${s.fields.replace('name,name_alt,locality,postcodes,region', 'all')}${s.prefix.includes('true') ? ', half typed' : ''}${s.filter ? `, ${s.filter.slice(0, 90)}` : ''}`),
   ]) ?? []
-  where = body.results?.map(({ id, center }) => `${center?.lat}, ${center?.lng} ${id}`) ?? []
+  where = body.results?.map(({ id, center }) => {
+    const why = body.debug?.find(entry => entry.id === id)
+    return `${center?.lat}, ${center?.lng} ${id}${why ? `, text ${why.text.score.toFixed(3)} tier ${why.tier} blend ${why.blend.toFixed(3)} agreement ${why.agreement} importance ${why.importanceRaw}` : ''}`
+  }) ?? []
   const texts = body.results?.map(r => r.text + degraded) ?? []
   return texts.length || !degraded ? texts : [degraded.trim()]
 }
