@@ -18,6 +18,11 @@
  * A side whose numbers are not whole numbers (Queens' `12-34`), or that has
  * no street name or no line, is counted and dropped.
  *
+ * **No whole numbers.** Hawaii's house numbers begin with the district (`94-432
+ * Ukee St`), as do those of Queens. No number between two of them can be worked
+ * out here, but the street is there: such a side is staged as an edge that
+ * numbers 0 to 0, for `StreetGaps.ts`, and is no range (#493).
+ *
  * **Join.** A range belongs to the street document whose addresses (#34's
  * Tier 2 input, so split and merged streets keep their final ids) share its
  * match key and ZIP code. Where several do (one name in two localities of a
@@ -72,7 +77,7 @@ import { DIRECTIONS, looserNames, usStreetMatcher } from './UsStreetNames'
 export { usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 12
+export const TIGER_RANGES_VERSION = 13
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -92,7 +97,7 @@ export const SAME_STREET_M = 300
 /** A street that is there under a looser name (`looserNames`) runs on this far, as `StreetGaps.ts` takes it to when it leaves the Census' one out. */
 export const LOOSER_NAME_M = 1500
 
-export const TIGER_DROP_REASONS = ['no_street', 'non_numeric', 'too_large', 'no_geometry'] as const
+export const TIGER_DROP_REASONS = ['no_street', 'too_large', 'no_geometry'] as const
 export type TigerDropReason = typeof TIGER_DROP_REASONS[number]
 
 export type RangeParity = 'odd' | 'even' | 'all'
@@ -135,6 +140,7 @@ export interface StagedRange {
   street: string
   street_match: string
   zip: string | null
+  /** 0 to 0 on an edge whose numbers are no whole ones. */
   from_hn: number
   to_hn: number
   parity: RangeParity
@@ -211,16 +217,15 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
     return 'no_street'
   const fromText = raw.from_hn?.trim() || raw.to_hn?.trim() || ''
   const toText = raw.to_hn?.trim() || fromText
-  if (!WHOLE.test(fromText) || !WHOLE.test(toText))
-    return 'non_numeric'
+  const counted = WHOLE.test(fromText) && WHOLE.test(toText)
   // The Census has a few slips of ten digits (1711486399), which no address
   // store entry can hold as a number.
-  if (Number(fromText) > MAX_NUMERIC_HOUSE_NUMBER || Number(toText) > MAX_NUMERIC_HOUSE_NUMBER)
+  if (counted && (Number(fromText) > MAX_NUMERIC_HOUSE_NUMBER || Number(toText) > MAX_NUMERIC_HOUSE_NUMBER))
     return 'too_large'
   if ([raw.start_lat, raw.start_lng, raw.end_lat, raw.end_lng].some(v => typeof v !== 'number' || !Number.isFinite(v)))
     return 'no_geometry'
-  const from = Number(fromText)
-  const to = Number(toText)
+  const from = counted ? Number(fromText) : 0
+  const to = counted ? Number(toText) : 0
   const e6 = (v: number | null): number => Math.round(v! * 1e6)
   // The lower number first, with the end of the line it belongs to.
   const reversed = from > to
@@ -284,6 +289,8 @@ export interface TigerReport {
   /** Numbered sides read, one per name of an edge. */
   sides: number
   staged: number
+  /** Of those staged, the sides whose numbers are no whole ones. */
+  uncounted: number
   dropped: Record<TigerDropReason, number>
   /** Set by the join; absent until it runs. */
   join?: TigerJoinReport
@@ -337,6 +344,7 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
   const dropped = Object.fromEntries(TIGER_DROP_REASONS.map(reason => [reason, 0])) as Record<TigerDropReason, number>
   let sides = 0
   let staged = 0
+  let uncounted = 0
   try {
     for (const [index, file] of options.files.entries()) {
       for await (const raw of duckdbRows<RawRangeSide>(rangeSidesSql(file))) {
@@ -347,6 +355,8 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
           continue
         }
         staged++
+        if (range.to_hn === 0)
+          uncounted++
         writer.write(`${JSON.stringify(range)}\n`)
       }
       await options.onProgress?.((index + 1) / options.files.length, `staged county ${file.county}`)
@@ -360,7 +370,7 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
   renameSync(tmp, out)
   rmSync(ndjson, { force: true })
   rmSync(rangesFile(options.buildDir), { force: true })
-  const report: TigerReport = { tigerRangesVersion: TIGER_RANGES_VERSION, vintage: options.vintage, states: [...options.states ?? []].sort(), counties: options.files.length, sides, staged, dropped }
+  const report: TigerReport = { tigerRangesVersion: TIGER_RANGES_VERSION, vintage: options.vintage, states: [...options.states ?? []].sort(), counties: options.files.length, sides, staged, uncounted, dropped }
   await Bun.write(tigerReportFile(options.buildDir), `${JSON.stringify(report, null, 2)}\n`)
   return report
 }
@@ -413,12 +423,14 @@ CREATE TEMP TABLE by_zip AS
       -- Equalities only: with any other condition DuckDB compares every range with every street.
       LEFT JOIN edges ON edges.tlid = r.tlid
       LEFT JOIN s ON s.street_match = r.street_match AND s.zip = r.zip
+      WHERE r.to_hn > 0
     )
   ) WHERE rn = 1;
 CREATE TEMP TABLE lost AS
   SELECT r.tlid, r.side, r.street, r.street_match, u.name, u.bare, u.compass, u.asks, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
   FROM read_parquet(${quoteSql(input.staged)}) r JOIN u ON u.street_match = r.street_match
-  ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side;
+  ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side
+  WHERE r.to_hn > 0;
 -- The points of the streets those could be, one for each 50 metres or so.
 CREATE TEMP TABLE near AS
   SELECT q.street_id, q.street_match, u.name, u.compass, ${meanSql('q.lat')} AS lat, ${meanSql('q.lon')} AS lon, CAST(floor(${meanSql('q.lat')} / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(${meanSql('q.lon')} / ${CELL_LNG}) AS INTEGER) AS cx

@@ -7,7 +7,8 @@
  * Michigan, Mississippi, New Hampshire and Hawaii publish hardly any under
  * terms we may use, so nothing in Las Vegas or Detroit could be found. TIGER/Line
  * lists every street edge that has house numbers, with its name and its
- * ZIP codes.
+ * ZIP codes. Hawaii's numbers begin with the district (`94-432 Ukee St`), which
+ * makes no range, but a street all the same (#493).
  *
  * The step runs after the address sources are staged and before conflation:
  *
@@ -78,7 +79,7 @@ import { stagedRangesFile, tigerDir } from './TigerRanges'
 import { DIRECTIONS as COMPASS, looserNames, MORE_TYPES, TYPE_ROW, typeForms, usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the gaps change for the same input. */
-export const STREET_GAPS_VERSION = 5
+export const STREET_GAPS_VERSION = 6
 
 /** The same name within about this distance is the same street. */
 export const NAME_CELL_KM = 1.5

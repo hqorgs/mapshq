@@ -135,6 +135,8 @@ const EDGES: Edge[] = [
   // It has this one as it is.
   [19, 'Broadway', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
   [20, 'Broadway Ct', '1', '99', '89101', '-115.0800 36.0800, -115.0800 36.0806'],
+  // Not covered, with numbers that begin with the district (#493).
+  [21, 'Ukee St', '94-432', '94-498', '89101', '-115.0700 36.0700, -115.0700 36.0706'],
 ]
 
 /** (id, locality, postcode, street, number, lat, lon) */
@@ -210,8 +212,8 @@ describe('a county with streets no address names (#270)', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
   it('finds the edges of streets no address names, and leaves out the ones an address covers', () => {
-    expect([...gaps.keys()].filter(id => !id.startsWith('type-')).sort()).toEqual(['1', '10', '2', '3', '7', '8', '9'])
-    expect(report).toMatchObject({ vintage: '2026', edges: 20, covered: 13, gaps: 7, placed: 4 })
+    expect([...gaps.keys()].filter(id => !id.startsWith('type-')).sort()).toEqual(['1', '10', '2', '21', '3', '7', '8', '9'])
+    expect(report).toMatchObject({ vintage: '2026', edges: 21, covered: 13, gaps: 8, placed: 5 })
   })
 
   it('gives a register\'s street the one type the Census has for it, in the register\'s town (#480)', () => {
@@ -240,7 +242,7 @@ describe('a county with streets no address names (#270)', () => {
 
   it('stages them as rows without a number, and none for what is no name', () => {
     expect(staged.dropped.nameless_street).toBe(2)
-    expect(staged).toMatchObject({ mapping: 'tiger-streets', version: '2026', schemaVersion: '2026', rowsStaged: 9, sources: { 'tiger-us': 9 } })
+    expect(staged).toMatchObject({ mapping: 'tiger-streets', version: '2026', schemaVersion: '2026', rowsStaged: 10, sources: { 'tiger-us': 10 } })
   })
 
   it('makes one document per street, without addresses, in its city', () => {
@@ -248,9 +250,9 @@ describe('a county with streets no address names (#270)', () => {
     const fremont = docs.filter(doc => doc.d_street === 'Fremont St')
     expect(fremont).toHaveLength(1)
     expect(fremont[0]).toMatchObject({ n_addr: 0, d_locality: 'Las Vegas', postcodes: ['89101'], source: 'tiger-us' })
-    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street, E Hardee Avenue, South 100 East, Royal Port Drive, Road 13 and the five without a type, beside the four gaps.
-    expect(docs).toHaveLength(17)
-    expect(docs.filter(doc => doc.n_addr === 0).map(doc => doc.d_street).sort()).toEqual(['Boulder Rd', 'Elm St', 'Fremont St', 'W Hardee Ave'])
+    // The addresses' own streets are there once: 5 Avenue, Hardee, CR 210, Elm Street, E Hardee Avenue, South 100 East, Royal Port Drive, Road 13 and the five without a type, beside the five gaps.
+    expect(docs).toHaveLength(18)
+    expect(docs.filter(doc => doc.n_addr === 0).map(doc => doc.d_street).sort()).toEqual(['Boulder Rd', 'Elm St', 'Fremont St', 'Ukee St', 'W Hardee Ave'])
   })
 
   it('joins the ranges of a gap to its document, and a numbered street\'s to the register\'s spelling', async () => {
@@ -306,7 +308,7 @@ describe('a county with streets no address names (#270)', () => {
   })
 
   it('keeps gaps found from the same inputs, and finds them again when the addresses change', async () => {
-    expect(await currentStreetGaps(root, '2026')).toMatchObject({ gaps: 7 })
+    expect(await currentStreetGaps(root, '2026')).toMatchObject({ gaps: 8 })
     expect(await currentStreetGaps(root, '2027')).toBeNull()
     const again = mkdtempSync(join(tmpdir(), 'mapshq-gaps-again-'))
     try {
@@ -318,8 +320,8 @@ describe('a county with streets no address names (#270)', () => {
       expect(await currentStreetGaps(again, '2026')).not.toBeNull()
       await writeAddresses(again, [...ADDRESSES, ['a6', 'Las Vegas', '89101', 'Fremont Street', '110', 36.17, -115.1395]])
       expect(await currentStreetGaps(again, '2026')).toBeNull()
-      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 5, covered: 15 })
-      expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 7 })
+      expect(await findStreetGaps({ buildDir: again, vintage: '2026', places })).toMatchObject({ gaps: 6, covered: 15 })
+      expect(await stageStreetGaps({ buildDir: again, vintage: '2026', changed: true, blockedSlugs: [] })).toMatchObject({ rowsStaged: 8 })
     }
     finally {
       rmSync(again, { recursive: true, force: true })
@@ -357,7 +359,7 @@ describe('a county with streets no address names (#270)', () => {
 
   it('stages nothing while the source is not cleared for ingest', async () => {
     const report = await stageStreetGaps({ buildDir: root, vintage: '2026', changed: true, blockedSlugs: ['tiger-us'] })
-    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 11 } })
+    expect(report).toMatchObject({ rowsStaged: 0, dropped: { blocked: 12 } })
   })
 
   it('looks every edge\'s street up, instead of comparing it with every street of the country', async () => {

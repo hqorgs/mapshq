@@ -37,7 +37,7 @@ import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { quoteSql, sha256File } from './Staging'
 
 /** Bump when the table changes for the same input. */
-export const LOCALITY_TABLE_VERSION = 1
+export const LOCALITY_TABLE_VERSION = 2
 
 /** A municipality is a street's when it holds at least this share of the street's address points. */
 export const MIN_MUNICIPALITY_SHARE = 0.2
@@ -75,10 +75,20 @@ const GOVERNMENT_SUFFIX = /\s+(?:metropolitan government|metro government|consol
  * metropolitan government (balance)", Lexington is "Lexington-Fayette", and
  * Hartsville is "Hartsville/Trousdale County". For those the city is the part
  * before the first `-`, `/` or `,`. A consolidated name that leaves only a
- * county (Greeley County, KS) names no municipality: null.
+ * county (Greeley County, KS) names no municipality: null. A town with a second
+ * name in brackets goes by that one (`San Buenaventura (Ventura)`), an area the
+ * Census drew itself by the first (`Village of Oak Creek (Big Park)`), and nobody
+ * but the Census divides Honolulu.
  */
 export function municipalName(place: PlaceNaming): string | null {
   let name = place.name.trim().replace(/\s*\(balance\)$/i, '')
+  const called = /^(.+?)\s*\((.+)\)$/.exec(name)
+  if (called)
+    name = (place.lsad === '57' ? called[1] : called[2])!
+  if (/^(?:urban|east) honolulu$/i.test(name))
+    return 'Honolulu'
+  if (/^Islamorada, /.test(name))
+    return 'Islamorada'
   const consolidated = place.classfp === 'C8'
     || ['CG', 'MG', 'UC', 'UG'].includes(place.lsad ?? '')
     || /\/.+ County$/i.test(name)

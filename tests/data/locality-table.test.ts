@@ -46,6 +46,17 @@ describe('municipality names (#29)', () => {
     expect(name('Hartsville/Trousdale County', '00', 'C1')).toBe('Hartsville')
   })
 
+  it('takes the name people use, where the Census has two or one of its own (#493)', () => {
+    expect(name('San Buenaventura (Ventura)')).toBe('Ventura')
+    expect(name('El Paso de Robles (Paso Robles)')).toBe('Paso Robles')
+    expect(name('Bath (Berkeley Springs)', '43')).toBe('Berkeley Springs')
+    expect(name('Village of Oak Creek (Big Park)', '57', 'U2')).toBe('Village of Oak Creek')
+    expect(name('Urban Honolulu', '57', 'U2')).toBe('Honolulu')
+    expect(name('East Honolulu', '57', 'U1')).toBe('Honolulu')
+    expect(name('East Hampton')).toBe('East Hampton')
+    expect(name('Islamorada, Village of Islands', '47')).toBe('Islamorada')
+  })
+
   it('names nothing when a consolidated name leaves only a county', () => {
     expect(name('Greeley County unified government (balance)', '00', 'C8')).toBeNull()
   })
