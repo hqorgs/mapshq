@@ -330,10 +330,12 @@ house numbers. After a build's US sources are staged, and before they are confla
 `StageStreetGapsJob` stages the edges whose street no address names.
 
 - **Covered.** An edge is left out when address points give its street, under any of the names the
-  Census lists it by: the same name in the same ZIP code; the same name within about 1.5 km; or nearly
-  the same name (a compass word or the street type missing, or a road known by its number alone)
-  within about 200 m. When in doubt it is left out, since the same street twice in a list is worse
-  than one missing.
+  Census lists it by: the same name in the same ZIP code; the same name within about 1.5 km, also where
+  only one of them has a street type or a compass word, or writes a numbered road in another order
+  (`E 475 N`, East County Road 475 North); or, with a house within about 200 m, the same name with
+  another type, a space or one letter (`Harvard St`, Harvard Avenue, #490; a court or terrace is no
+  other type of a street), or a road known by its number alone. When in doubt it is left out, since the same street twice in a list is worse than one
+  missing.
 - **Types.** Some registers leave the type out of a street's name: `Brommer` for Brommer Street. Where
   the Census knows one street of that name near it, with one type, rows at the register's own outermost
   houses carry the whole name (record id `type-…`), and conflation joins the two (#480). Where the Census
