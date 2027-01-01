@@ -44,6 +44,13 @@ describe('ranking (#51)', () => {
     expect(main('main st ma', 'Mattapan', ['mattapan', 'boston'])).toBe(1)
   })
 
+  it('counts a town less that is not in the region typed after it (#326)', () => {
+    const main = (q: string, code: string, region: string) => agreementOf(q.split(' '), { name: 'main st', locality: ['boston'], region: [region], display: { locality: 'Boston', region: code }, country: 'US', kind: 'street' })
+    expect([main('main st boston ma', 'MA', 'massachusetts'), main('main st boston ma', 'IN', 'indiana')]).toEqual([1, 0.75])
+    expect([main('main st boston in', 'IN', 'indiana'), main('main st boston in', 'MA', 'massachusetts')]).toEqual([1, 0.75])
+    expect([main('main st boston', 'IN', 'indiana'), main('main st boston m', 'IN', 'indiana')]).toEqual([1, 1])
+  })
+
   it('counts London for a street filed under one of its boroughs (#268)', () => {
     const london = (id: string, name: string, town: string, importance: number): RankCandidate =>
       ({ hit: hit(id, 0.9, { name, country: 'GB', locality: [town.toLowerCase()], region: ['london'], display: { locality: town }, importance }) })
