@@ -113,6 +113,21 @@ describe('an American town under two spellings (#484)', () => {
     expect(asked).toEqual([{ region: 'IL', a: 'Patton', b: 'Paxton' }, { region: 'WA', a: 'Oakdesdale', b: 'Oakesdale' }])
   })
 
+  it('is the town of its ZIP code where two stand in one name', async () => {
+    expect(await joined([
+      town('TX', '78063', 'Lakehills/Pipe Creek', 6410, 'Pipe Creek'),
+      town('TX', '78063', 'Pipe Creek', 20, 'Pipe Creek'),
+      town('TX', '78003', 'Pipe Creek/Lakehills', 2, 'Bandera'),
+      town('TX', '78063', 'Pipe Creek/Lakehills', 87, 'Pipe Creek'),
+      town('TX', '76943', 'Ozona, Tx', 4, 'Ozona'),
+      // The post has neither: the first that is a place.
+      town('AL', '36040', 'Mosses/Gordonville', 697, 'Hayneville'),
+      town('MD', '21742', 'Fiddlersburg/Security', 8, 'Hagerstown'),
+      // No town's name behind the comma, nor before it.
+      town('IA', '51555', 'Eagle Ridge Acres, Phase II', 31, 'Missouri Valley'),
+    ], name => name === 'Mosses' || name === 'Gordonville' || name === 'Eagle Ridge Acres')).toEqual(['Mosses/Gordonville > Mosses', 'Lakehills/Pipe Creek > Pipe Creek', 'Ozona, Tx > Ozona', 'Pipe Creek/Lakehills > Pipe Creek'])
+  })
+
   it('leaves towns apart that are called alike', async () => {
     expect(await joined([
       town('WA', '98011', 'Bothell East', 3836, 'Bothell'),

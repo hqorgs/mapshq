@@ -20,7 +20,7 @@ import { overturePath } from './streets'
 /** The countries asked: the launch countries with enough places in Overture. */
 export const RECALL_COUNTRIES = [
   'US', 'CA', 'MX', 'GB', 'IE', 'FR', 'DE', 'AT', 'CH', 'IT', 'ES', 'PT', 'NL', 'BE', 'LU', 'DK', 'SE', 'NO', 'FI', 'IS',
-  'PL', 'CZ', 'SK', 'HU', 'RO', 'BG', 'GR', 'HR', 'SI', 'RS', 'EE', 'LV', 'LT',
+  'PL', 'CZ', 'SK', 'HU', 'RO', 'BG', 'GR', 'HR', 'SI', 'RS', 'EE', 'LV', 'LT', 'CY', 'MT', 'PH',
 ] as const
 
 /**
