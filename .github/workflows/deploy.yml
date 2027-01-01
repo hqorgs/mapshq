@@ -148,6 +148,18 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: ./buddy generate:images --social
 
+      # Asks the live API once a second while the versions swap: the checks every
+      # five minutes miss a gap of seconds (#491). It reports, and fails nothing.
+      - name: Watch the live API from here on
+        id: watch
+        if: steps.check.outputs.configured == 'true' && (github.event.inputs.environment || 'production') == 'production'
+        run: |
+          nohup bun scripts/watch-deploy.ts > "$RUNNER_TEMP/watch.md" 2> "$RUNNER_TEMP/watch.err" &
+          echo "pid=$!" >> "$GITHUB_OUTPUT"
+        env:
+          # The internal key: on no plan, so these searches use up nobody's allowance.
+          MAPSHQ_KEY: ${{ secrets.LOADTEST_API_KEY }}
+
       - name: Deploy
         id: deploy
         if: steps.check.outputs.configured == 'true'
@@ -192,3 +204,16 @@ jobs:
         run: bun scripts/wait-ready.ts "$TARGET_SHA"
         env:
           TARGET_SHA: ${{ needs.current.outputs.sha || github.sha }}
+
+      - name: Say how the API answered meanwhile
+        if: always() && steps.watch.outputs.pid != ''
+        continue-on-error: true
+        run: |
+          # The old version still finishes its last requests after the new one is ready.
+          sleep 30
+          kill -TERM "$PID" || true
+          for _ in $(seq 1 20); do kill -0 "$PID" 2> /dev/null || break; sleep 1; done
+          cat "$RUNNER_TEMP/watch.err"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/watch.md"
+        env:
+          PID: ${{ steps.watch.outputs.pid }}
