@@ -69,9 +69,10 @@ import { readBackSql } from './WrongLetters'
  * two towns of one postcode have in one place is one, #478; 35: more of the registers' own words around a street of the
  * United States and Canada, small words behind Spanish names in every spelling, numbers before Hungarian streets, #477,
  * France's `métrique` in every town and Carrollton's blocks with a side, #430; 36: strip Philippine trailing
- * `cor.`/`corner` cross-street clauses so numbered corner businesses stay on their primary street, #406).
+ * `cor.`/`corner` cross-street clauses so numbered corner businesses stay on their primary street, #406; 37: a block of
+ * Carrollton whose row names no town, #430).
  */
-export const STAGING_VERSION = 36
+export const STAGING_VERSION = 37
 
 export const quoteSql = (s: string): string => `'${s.replaceAll('\'', '\'\'')}'`
 
