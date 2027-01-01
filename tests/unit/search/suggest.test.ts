@@ -283,6 +283,25 @@ describe('suggest pipeline (#53)', () => {
     expect(asked.filter(Boolean)).toEqual([])
   })
 
+  it('via verdi roma: the street in Rome, though one in Romano di Lombardia is found first', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
+    const via = (id: string, localities: string[], importance: number) => ({ ...base, id, name: 'via verdi', name_alt: [], country: 'IT', locality: localities.map(foldText), region: [], postcodes: [], importance, display: { street: 'Via Verdi', locality: localities[0]! } })
+    const italy = new MemoryStreetIndex()
+    await italy.createRelease('italy')
+    await italy.import('italy', [
+      via('9000', ['Romano di Lombardia', 'Bergamo'], 700_000),
+      ...Array.from({ length: 10 }, (_, i) => via(String(9100 + i), [`Comune${i}`, 'Roma'], 600_000 + i)),
+      via('9001', ['Roma'], 500_000),
+    ])
+    await italy.activate('italy')
+    // The engine gives the most important ones, and that in Rome is none of them.
+    const search = italy.search.bind(italy)
+    italy.search = async (hypotheses, options) => (await search(hypotheses, options)).map((hits, i) => hypotheses[i]!.town ? hits : hits.filter(hit => hit.document.id !== '9001'))
+    const find = async (q: string) => (await suggest({ q, params: params({ countries: ['IT'] }) }, { index: italy, store: null, attribution }, CONFIG)).body.results.map(r => r.id)
+    expect((await find('via verdi roma'))[0]).toBe('mhq:street:9001')
+    expect((await find('via verdi romano'))[0]).toBe('mhq:street:9000')
+  })
+
   it('horní praha: the street of Prague, where the quarter Horní Počernice is full of others (#479)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'GB')!
     const ulice = (id: string, name: string, localities: string[], importance: number) => ({ ...base, id, name: foldText(name), name_alt: [], country: 'CZ', locality: localities.map(foldText), region: [], postcodes: [], importance, display: { street: name, locality: localities[0]! } })

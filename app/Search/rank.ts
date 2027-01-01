@@ -443,16 +443,18 @@ function nameAgreement(words: readonly string[], names: readonly string[], doc: 
  * Whether the query names a street's town without what says where it lies:
  * `frankfurt` for `frankfurt am main` (#330). Not when the word after it says
  * something else, as `frankfurt oder` does: that has to be a number or a word
- * of the town, the street or the region (`frankfurt hessen`).
+ * of the town, the street or the region (`frankfurt hessen`). A register may
+ * say it in brackets or after a comma: Halle (Westf.), and Halle (Saale), Stadt.
  */
-function namedWithoutSite(words: readonly string[], town: string, names: readonly string[], doc: { region?: string[], display?: { region?: string }, country?: string }): boolean {
+function namedWithoutSite(words: readonly string[], town: string, names: readonly string[], doc: { region?: string[], display?: { region?: string, locality?: string }, country?: string }): boolean {
   const profile = doc.country ? profileFor(doc.country) : undefined
   const parts = town.split(' ')
-  const at = parts.findIndex((part, i) => i > 0 && i < parts.length - 1 && saysWhereTownLies(part, profile?.languages ?? []))
-  if (at < 1)
+  const apart = doc.display?.locality?.match(/^([^(,]+)[(,]/)?.[1]
+  const at = apart ? foldText(apart).split(' ').length : parts.findIndex((part, i) => i > 0 && i < parts.length - 1 && saysWhereTownLies(part, profile?.languages ?? []))
+  if (at < 1 || at >= parts.length)
     return false
   const regions = regionsOf(doc)
-  const known = [parts[at]!, ...regions, ...names].flatMap(name => name.split(' '))
+  const known = [...(apart ? parts.slice(at) : [parts[at]!]), ...regions, ...names].flatMap(name => name.split(' '))
   return words.some((_, i) => {
     if (!parts.slice(0, at).every((part, j) => words[i + j] === part))
       return false
@@ -487,8 +489,15 @@ function isTypedOnce(words: readonly string[], name: string): boolean {
   return words.length > parts.length && words.filter((_, at) => parts.every((part, i) => words[at + i] === part)).length === 1
 }
 
+/**
+ * What a town loses that the last word only begins: `polna lublin` is in Lublin
+ * before Lubliniec. Little enough that a much more important one stays first,
+ * since the word may be half typed: `main st spring` is in Springfield.
+ */
+const TOWN_BEGUN = 0.02
+
 /** What a street agrees with the query at least when the query names both it and its own town (`agreementOf`). */
-const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
+const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5 - TOWN_BEGUN
 
 /**
  * How far a document agrees with what was typed, 0..1: half for its name
@@ -503,7 +512,8 @@ const STREET_AND_TOWN_NAMED = PART_LEFT_OUT + 0.5
  * street's name: the `st` of "10 downing st" is not Stockton (#266).
  * A street called just what its town is, is named by one of them: `horní praha`
  * is Horní in Prague before the street Praha there (`isTypedOnce`).
- * A town misspelled at the end of the query counts for less (`MISSPELLED_TOWN`).
+ * A town misspelled at the end of the query counts for less (`MISSPELLED_TOWN`),
+ * and one that is only begun a little (`TOWN_BEGUN`).
  * What only says where the town lies may be left out (`namedWithoutSite`):
  * `berliner str frankfurt` is in Frankfurt am Main as much as in Frankfurt (Oder).
  * A region that is one city counts as the town of every street in it: Oxford
@@ -554,6 +564,10 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   const isNameAgain = (town: string): boolean => doc.kind !== 'place' && names.includes(town) && isTypedOnce(words, town) && !names.some(n => n !== town && nameInQuery(words, n))
   const named = (town: string): boolean => !isNameAgain(town) && (phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
     || (!!doc.country && phraseInQuery(spelledAsNamed(words, town, doc.country) ?? [], town, nameEndsQuery ? words.length : 0)))
+  const isBegun = (town: string): boolean => {
+    const count = town.split(' ').length
+    return named(town) && !phraseInQuery(words, town, count) && !(doc.country && phraseInQuery(spelledAsNamed(words, town, doc.country) ?? [], town, count))
+  }
   const localities = doc.locality ?? []
   // After a town typed in full, `ma` is Massachusetts and begins no Mattapan: `main street boston ma` (#326).
   const last = words.at(-1) ?? ''
@@ -569,7 +583,7 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   if (isElsewhere)
     score += 0.25
   else if ((own && ((named(own) && !begunByRegion(own)) || (doc.kind !== 'place' && namedWithoutSite(words, own, names, doc)))) || cityOfRegion(doc).some(named))
-    score += 0.5
+    score += own && isBegun(own) && !cityOfRegion(doc).some(named) ? 0.5 - TOWN_BEGUN : 0.5
   else if (localities.some(l => l !== own && named(l)))
     score += 0.25
   else if (own && doc.kind !== 'place' && !nameEndsQuery && endsInMisspelt(words, own))
@@ -1141,7 +1155,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
     const agrees = hasQuery ? Math.max(agreementOf(wordsFor(c.hypothesis), doc), begun ? WHOLE_NAME : 0) : 0
     // A street that is all the query says matches it fully, whatever the engine makes of it:
     // `rue de clichy paris` is not Rue de Paris in Clichy.
-    if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
+    if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 - TOWN_BEGUN && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
     const tier = bucket * 2 + (withStreets(c.hit) ? 1 : 0)
     const number = hasNumber && !isPlace ? numberScore(c, agrees, wordsFor(c.hypothesis), begun) : 0
     const agreement = lessWhatDiffers(agrees, words, doc)
@@ -1197,7 +1211,7 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
       const beforeRegion = isPlace && isTop(doc)
       const begun = !isPlace && hasQuery && beginsName(addressed, doc)
       const agrees = hasQuery ? Math.max(agreementOf(wordsFor(entry.hypothesis), doc), begun ? WHOLE_NAME : 0) : 0
-      if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
+      if (isPlace ? isAllOfPlace(doc) : begun || (agrees >= 1 - TOWN_BEGUN && isAllTyped(addressed, doc, hasNumber))) bucket = maxBucket
       const tier = bucket * 2 + (withStreets(entry.hit) ? 1 : 0)
       const number = hasNumber && !isPlace ? numberScore(entry, agrees, wordsFor(entry.hypothesis), begun) : 0
       const agreement = lessWhatDiffers(agrees, words, doc)

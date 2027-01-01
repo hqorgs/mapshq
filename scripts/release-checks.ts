@@ -664,6 +664,9 @@ const checks: Check[] = [
   [465, 'briggate leeds', '', /^Briggate, Leeds LS1/],
   [466, 'el camino real san diego', '', /El Camino Real\b.*San Diego, CA/i],
   [466, 'paseo del norte albuquerque', '', /Paseo del Norte\b.*Albuquerque, NM/i],
+  // A town typed in full before one that begins like it, and without what its register adds to it.
+  [411, 'polna lublin', 'pl', /^Polna, 20-\d{3} Lublin/],
+  [411, 'bergstraße halle', 'de', /^Bergstraße, Halle \(/],
   // A Swiss city with its canton code, or a German city with its state code (#460).
   [460, 'zürich zh', '', /^(Zürich|Zurich), Z/],
   [460, 'genève ge', '', /^(Genève|Geneva), Gen/],

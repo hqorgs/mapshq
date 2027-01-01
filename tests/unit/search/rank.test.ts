@@ -2,6 +2,7 @@ import type { RankCandidate } from '../../../app/Search/rank'
 import type { Resolution } from '../../../app/Search/resolveHouseNumber'
 import type { StreetDocument, StreetHit } from '../../../app/Search/StreetIndex'
 import { describe, expect, it } from 'bun:test'
+import { foldText } from '../../../app/Search/normalize'
 import { agreementOf, firstNameLeftOut, isNamedCity, linkWordsLeftOut, nameInQuery, nameMatch, phraseInQuery, rank, typeLeftOut } from '../../../app/Search/rank'
 
 const doc = (id: string, extra: Partial<StreetDocument> = {}): StreetDocument =>
@@ -39,9 +40,32 @@ describe('ranking (#51)', () => {
     expect(main('main st boston ma', 'Mattapan', ['mattapan', 'boston'], 'w main st')).toBe(0.75)
     expect(main('main st boston ma', 'Boston', ['boston'])).toBe(1)
     // Still the part of town where it is meant, and a town where none is typed before it.
-    expect(main('main st boston mat', 'Mattapan', ['mattapan', 'boston'])).toBe(1)
+    expect(main('main st boston mat', 'Mattapan', ['mattapan', 'boston'])).toBe(0.98)
     expect(main('main st mattapan ma', 'Mattapan', ['mattapan', 'boston'])).toBe(1)
-    expect(main('main st ma', 'Mattapan', ['mattapan', 'boston'])).toBe(1)
+    expect(main('main st ma', 'Mattapan', ['mattapan', 'boston'])).toBe(0.98)
+  })
+
+  it('puts a town typed in full before one that only begins with the word, unless that is much more important', () => {
+    const street = (country: string, name: string, locality: string, importance: number): RankCandidate =>
+      ({ hit: hit(locality, 1, { name, country, locality: [foldText(locality)], region: [], display: { locality }, importance }) })
+    const order = (q: string, ...candidates: RankCandidate[]): string[] => rank(candidates, { hasNumber: false, hasProximity: false, queryText: q, limit: 5 }).map(r => r.hit.document.display!.locality!)
+    // As production has them: the lesser town's street is the more important one.
+    const polna = [street('PL', 'polna', 'Lubliniec', 426_399), street('PL', 'polna', 'Lublin', 409_199)]
+    expect(order('polna lublin', ...polna)).toEqual(['Lublin', 'Lubliniec'])
+    expect(order('polna lubli', ...polna)).toEqual(['Lubliniec', 'Lublin'])
+    expect(order('polna lublini', ...polna)[0]).toBe('Lubliniec')
+    expect(order('main st spring', street('US', 'main st', 'Spring', 150_000), street('US', 'main st', 'Springfield', 600_000))).toEqual(['Springfield', 'Spring'])
+  })
+
+  it('reads a town without what its register adds in brackets or after a comma', () => {
+    const berg = (locality: string, importance: number): RankCandidate =>
+      ({ hit: hit(locality, 1, { name: 'berg str', name_alt: ['bergstrasse'], country: 'DE', locality: [foldText(locality)], region: [], display: { locality }, importance }) })
+    const towns = [berg('Hallenberg', 426_097), berg('Halle (Westf.)', 439_477), berg('Halle (Saale), Stadt', 405_005), berg('Steinbach-Hallenberg, Kurort', 398_747)]
+    const order = (q: string): string[] => rank(towns, { hasNumber: false, hasProximity: false, queryText: q, limit: 5 }).map(r => r.hit.document.display!.locality!)
+    expect(order('bergstrasse halle')).toEqual(['Halle (Westf.)', 'Halle (Saale), Stadt', 'Hallenberg', 'Steinbach-Hallenberg, Kurort'])
+    expect(order('bergstrasse halle saale')[0]).toBe('Halle (Saale), Stadt')
+    expect(order('bergstrasse halle westf')[0]).toBe('Halle (Westf.)')
+    expect(order('bergstrasse hallenb')[0]).toBe('Hallenberg')
   })
 
   it('counts a town less that is not in the region typed after it (#326)', () => {
