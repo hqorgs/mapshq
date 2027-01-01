@@ -89,7 +89,7 @@ describe('comparing US street names (#270)', () => {
       ['West 100 North', 'N 100 W'], ['County Road 26', 'Private Road 26'], ['Main Street', '26 Main St'],
     ])
       expect([register, census, covers(register!, census!)]).toEqual([register, census, false])
-    expect(keys('Poppywood Cv')).toMatchObject({ alike: 'poppywood', type: 'cove' })
+    expect(keys('Poppywood Cv')).toMatchObject({ alike: 'poppywood', sort: 'side poppywood', type: 'cove' })
     expect(keys('Poppy Wood Cove')).toMatchObject({ alike: 'poppywood', type: 'cove' })
     for (const name of ['5th St', 'B St', 'Oak St', 'Co Rd 13', 'North St']) expect([name, keys(name).alike]).toEqual([name, null])
   })
@@ -332,17 +332,19 @@ describe('a county with streets no address names (#270)', () => {
         ['Peyton Hwy', 36.11], ['E 475 N', 36.11],
         // And these are others: a kilometre off by another type and another letter, a numbered street that crosses, a letter and a type.
         ['Harvest St', 36.11], ['Merrillwood Dr', 36.11], ['5th St', 36.1], ['Turnerr Ct', 36.1],
+        // And a court off the street.
+        ['Paris Ct', 36.1],
       ]
       const edges = names.map(([name, lat], i) => `(${i + 1}::BIGINT, ${lit(name)}, NULL::VARCHAR, NULL::VARCHAR, '1', '99', NULL::VARCHAR, 'O', NULL::VARCHAR, '89101', 'N', 'N', ST_GeomFromText('LINESTRING(-115.1000 ${lat}, -115.1000 ${lat + 0.0006})'))`).join(', ')
       const county = await writeShapeZip(join(other, 'downloads'), 'tl_2026_32003_addrfeat', `SELECT * FROM (VALUES ${edges}) t(TLID, FULLNAME, LFROMHN, LTOHN, RFROMHN, RTOHN, PARITYL, PARITYR, ZIPL, ZIPR, OFFSETL, OFFSETR, geom)`)
-      await writeAddresses(other, ['Harvard Avenue', 'Poppy Wood Cove', 'Cavanagh Road', 'North Peyton Highway', 'East County Road 475 North', 'Harvest Avenue', 'Merrellwood Drive', '5 Avenue', 'Turner Street']
+      await writeAddresses(other, ['Harvard Avenue', 'Poppy Wood Cove', 'Cavanagh Road', 'North Peyton Highway', 'East County Road 475 North', 'Harvest Avenue', 'Merrellwood Drive', '5 Avenue', 'Turner Street', 'Paris Street']
         .map((street, i): Address => [`c${i}`, 'Las Vegas', null, street, '3', 36.1002, -115.1002]))
       await stageTigerRanges({ buildDir: other, vintage: '2026', files: [{ county: '32003', path: county }] })
       const found = await findStreetGaps({ buildDir: other, vintage: '2026', places })
       const left: string[] = []
       for await (const row of duckdbRows<Gap>(`SELECT street FROM read_parquet('${streetGapsFile(other)}') ORDER BY street`)) left.push(row.street)
-      expect(left).toEqual(['5th St', 'Harvest St', 'Merrillwood Dr', 'Turnerr Ct'])
-      expect(found).toMatchObject({ edges: 9, covered: 5, gaps: 4, typed: 0 })
+      expect(left).toEqual(['5th St', 'Harvest St', 'Merrillwood Dr', 'Paris Ct', 'Turnerr Ct'])
+      expect(found).toMatchObject({ edges: 10, covered: 5, gaps: 5, typed: 0 })
     }
     finally {
       rmSync(other, { recursive: true, force: true })

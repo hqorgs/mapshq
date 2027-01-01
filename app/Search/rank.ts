@@ -555,9 +555,14 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   const named = (town: string): boolean => !isNameAgain(town) && (phraseInQuery(words, town, nameEndsQuery ? words.length : 0)
     || (!!doc.country && phraseInQuery(spelledAsNamed(words, town, doc.country) ?? [], town, nameEndsQuery ? words.length : 0)))
   const localities = doc.locality ?? []
+  // After a town typed in full, `ma` is Massachusetts and begins no Mattapan: `main street boston ma` (#326).
+  const last = words.at(-1) ?? ''
+  const isRegion = !!doc.country && [last, ...regionsOfCode(last, doc.country)].some(region => doc.region?.includes(region))
+  const begunByRegion = (town: string): boolean => isRegion && !phraseInQuery(words, town, town.split(' ').length)
+    && localities.some(other => other !== town && phraseInQuery(words, other, other.split(' ').length))
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]
-  if ((own && (named(own) || (doc.kind !== 'place' && namedWithoutSite(words, own, names, doc)))) || cityOfRegion(doc).some(named))
+  if ((own && ((named(own) && !begunByRegion(own)) || (doc.kind !== 'place' && namedWithoutSite(words, own, names, doc)))) || cityOfRegion(doc).some(named))
     score += 0.5
   else if (localities.some(l => l !== own && named(l)))
     score += 0.25

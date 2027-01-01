@@ -34,6 +34,16 @@ describe('ranking (#51)', () => {
     expect([street('via milani', 'via milani', 'Milano', ['milano']), street('via roma ro', 'via roma', 'Rho', ['rho'])]).toEqual([0.95, 0.5])
   })
 
+  it('reads a region\'s code after the town typed as the region, not as the beginning of a part of town (#326)', () => {
+    const main = (q: string, own: string, locality: string[], name = 'main st') => agreementOf(q.split(' '), { name, locality, region: ['massachusetts'], display: { locality: own, region: 'MA' }, country: 'US', kind: 'street' })
+    expect(main('main st boston ma', 'Mattapan', ['mattapan', 'boston'], 'w main st')).toBe(0.75)
+    expect(main('main st boston ma', 'Boston', ['boston'])).toBe(1)
+    // Still the part of town where it is meant, and a town where none is typed before it.
+    expect(main('main st boston mat', 'Mattapan', ['mattapan', 'boston'])).toBe(1)
+    expect(main('main st mattapan ma', 'Mattapan', ['mattapan', 'boston'])).toBe(1)
+    expect(main('main st ma', 'Mattapan', ['mattapan', 'boston'])).toBe(1)
+  })
+
   it('counts London for a street filed under one of its boroughs (#268)', () => {
     const london = (id: string, name: string, town: string, importance: number): RankCandidate =>
       ({ hit: hit(id, 0.9, { name, country: 'GB', locality: [town.toLowerCase()], region: ['london'], display: { locality: town }, importance }) })

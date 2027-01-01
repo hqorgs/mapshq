@@ -37,6 +37,8 @@
  * 6. with a house of the register's street in the same or a touching cell of
  *    about `NEAR_CELL_KM`, the same name with another type, a space more or
  *    less, or one letter that differs: `Harvard St`, Harvard Avenue (#490).
+ *    A court, a terrace or a place is no other type of a street or an avenue:
+ *    Boston's Paris Court is off Paris Street.
  *
  * Names are compared by match key (`usStreetMatcher`), so `5th Ave` is `5 Avenue`.
  * When in doubt an edge is left out: a street missing from a list is better
@@ -125,6 +127,8 @@ export interface StreetNameKeys {
   asks: string[]
   /** The name's words in one, without compass words and type. Null for a number, a letter or a short name, which many streets share. */
   alike: string | null
+  /** `alike` and whether its type is one of a side street. */
+  sort: string | null
   /** Its type, empty without one. */
   type: string
   /** The name of a street that may have lost its type, null where nothing is missing. */
@@ -149,6 +153,8 @@ const KINDS: readonly [kind: string, name: RegExp][] = [
   ['state', /^state hwy (\d+[a-z]?)$/],
   ['main', /^(?:hwy|rte) (\d+[a-z]?)$/],
 ]
+/** What a short street off another of its name is called. */
+const SIDE_TYPES: ReadonlySet<string> = new Set(['aly', 'cir', 'cove', 'ct', 'pl', 'sq', 'ter'])
 /** Indiana's `E 475 N`: the road 475 north of the county's middle, on its east side. */
 const COUNTY_GRID = /^(?:[nsew] )?(\d+) ([nsew])$/
 
@@ -202,6 +208,7 @@ export function usStreetKeys(): (street: string) => StreetNameKeys {
       : near === key ? { gives: [`whole ${near}`, `either ${near}`], asks: [`either ${near}`] } : { gives: [`either ${near}`], asks: [`whole ${near}`] }
     const nameOnly = near === bare && MORE_TYPES.has(words.at(-1)!) ? words.slice(0, -1).join(' ') : bare
     const alike = road || /\d/.test(nameOnly) ? '' : nameOnly.replaceAll(' ', '')
+    const type = near.slice(nameOnly.length).trim()
     return {
       lacking: lacking === undefined || road || GRID_STREET.test(lacking) ? null : lacking,
       typeless,
@@ -210,7 +217,8 @@ export function usStreetKeys(): (street: string) => StreetNameKeys {
       gives: [...looser.gives, ...compass.gives, ...numbers.gives],
       asks: [looser.asks, ...compass.asks, ...numbers.asks],
       alike: alike.length > 3 ? alike : null,
-      type: near.slice(nameOnly.length).trim(),
+      sort: alike.length > 3 ? `${SIDE_TYPES.has(type) ? 'side' : 'through'} ${alike}` : null,
+      type,
     }
   }
 }
@@ -247,12 +255,12 @@ export function streetGapsSql(input: { addresses: string, ranges: string, names:
     `SELECT q.tlid FROM (${around(`tlid, ${name} AS name`, x, y, from)}) q
     SEMI JOIN ${table} b ON b.${key} = q.name AND b.x = q.x AND b.y = q.y`
   return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
-CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN', gives: 'VARCHAR[]', asks: 'VARCHAR[]', alike: 'VARCHAR', type: 'VARCHAR', lacking: 'VARCHAR', typeless: 'VARCHAR[]'});
+CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN', gives: 'VARCHAR[]', asks: 'VARCHAR[]', alike: 'VARCHAR', sort: 'VARCHAR', type: 'VARCHAR', lacking: 'VARCHAR', typeless: 'VARCHAR[]'});
 -- Every name of every edge, at the edge's middle.
 CREATE TEMP TABLE e AS
   SELECT *, ${coarseE.x} AS cx, ${coarseE.y} AS cy, ${fineE.x} AS fx, ${fineE.y} AS fy
   FROM (
-    SELECT r.tlid, r.street, k.key, k.near, k.bare, k.numbered, any_value(k.asks) AS asks, any_value(k.alike) AS alike, any_value(k.type) AS type, any_value(r.state) AS state, min(r.zip) AS zip,
+    SELECT r.tlid, r.street, k.key, k.near, k.bare, k.numbered, any_value(k.asks) AS asks, any_value(k.alike) AS alike, any_value(k.sort) AS sort, any_value(k.type) AS type, any_value(r.state) AS state, min(r.zip) AS zip,
       avg(r.start_lat_e6 + r.end_lat_e6) / 2e6 AS lat, avg(r.start_lng_e6 + r.end_lng_e6) / 2e6 AS lon
     FROM read_parquet(${quoteSql(input.ranges)}) r JOIN k ON k.street = r.street
     GROUP BY r.tlid, r.street, k.key, k.near, k.bare, k.numbered
@@ -263,7 +271,7 @@ CREATE TEMP TABLE by_zip AS
   FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_cell AS SELECT DISTINCT k.key, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_near AS SELECT DISTINCT k.near, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
-CREATE TEMP TABLE by_alike AS SELECT DISTINCT k.alike, k.type, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL AND k.alike IS NOT NULL;
+CREATE TEMP TABLE by_alike AS SELECT DISTINCT k.alike, k.sort, k.type, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL AND k.alike IS NOT NULL;
 CREATE TEMP TABLE by_looser AS SELECT DISTINCT unnest(k.gives) AS name, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 -- The cells of a town's streets that may lack a type the Census has for that name.
 CREATE TEMP TABLE lone AS
@@ -316,7 +324,7 @@ CREATE TEMP TABLE covered AS
     UNION ALL ${nearby('near', 'fx', 'fy', 'by_near', 'near')}
     UNION ALL ${nearby('bare', 'fx', 'fy', 'by_near', 'near')}
     UNION ALL ${nearby('ask', 'cx', 'cy', 'by_looser', 'name', '(SELECT tlid, cx, cy, unnest(asks) AS ask FROM e)')}
-    UNION ALL ${nearby('alike', 'fx', 'fy', 'by_alike', 'alike')}
+    UNION ALL ${nearby('sort', 'fx', 'fy', 'by_alike', 'sort')}
     UNION ALL ${nearby('key', 'cx', 'cy', 'by_type', 'type_key')}
   );
 -- One letter apart: of the few streets with a house beside the edge, so that no name is compared with every other.
