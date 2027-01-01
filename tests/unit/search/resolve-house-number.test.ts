@@ -150,6 +150,14 @@ describe('house-number resolution (#50)', () => {
     expect(resolve(m({ below: e(10, 'rooftop', 0), above: e(20, 'rooftop', 1000) }), '14', 120).confidence).toBe('interpolated')
   })
 
+  it('places a number in two parts on its block, not at a house that begins alike (#493)', () => {
+    const houses = ['12-34', '12-40', '10-20', '14-20'].map((houseNumber, i) => ({ houseNumber, latE6: 40_750_000, lngE6: -73_900_000 + i, sourceId: 0, placement: 'rooftop' as const }))
+    const block = { houseNumber: '12-2', latE6: 40_750_000, lngE6: -73_800_000, sourceId: 0, placement: 'range' as const, range: { end: 98, parity: 'even' as const, endLatE6: 40_751_000, endLngE6: -73_800_000 } }
+    const resolve = (addresses: typeof houses, houseNumber: string) => resolveHouseNumber({ match: findHouseNumber(decodeStreet(encodeStreet([...addresses, block])), houseNumber), houseNumber, street: { lat: 0, lng: 0 }, maxInterpolationGapMeters: 300 })
+    expect(resolve(houses, '12-50')).toMatchObject({ confidence: 'interpolated', accuracy: 'range', houseNumber: '12-50', location: { lat: 40.7505 } })
+    expect(resolve(houses, '12-34')).toMatchObject({ confidence: 'rooftop' })
+  })
+
   it('places a number along a covering range', () => {
     const range = e(100, 'range', 0, { range: { end: 200, parity: 'even', endLatE6: 1000, endLngE6: 0 } })
     const r = resolve(m({ range }), '150')

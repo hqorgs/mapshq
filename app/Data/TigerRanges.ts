@@ -52,7 +52,8 @@
  *
  * **Served.** The address store (#35) takes the ranges marked `served`: joined,
  * not refuted by their points, and covering numbers the street's own points do
- * not already bracket. A block no longer than interpolation (#146) spans is
+ * not already bracket, or numbers in two parts, which are placed by their block
+ * only. A block no longer than interpolation (#146) spans is
  * taken as it is; one of up to `CONFIRMED_BLOCK_M` once `CONFIRMING_POINTS`
  * address points lie where it puts them, in `pieces` that interpolation spans.
  * Measured with half the points of four counties hidden (IA, NC, WI, AZ), 95%
@@ -537,7 +538,7 @@ CREATE TEMP TABLE fills AS
   JOIN (VALUES (0), (1)) parity(odd) ON b.parity = 'all' OR (b.parity = 'odd') = (parity.odd = 1)
   LEFT JOIN gaps g ON g.street_id = b.street_id AND g.prefix = b.prefix AND g.odd = parity.odd
   WHERE b.street_id IS NOT NULL
-    AND (g.street_id IS NULL OR (b.from_hn < coalesce(g.hi, b.from_hn + 1) AND b.to_hn > coalesce(g.lo, -1)));
+    AND (b.prefix <> '' OR g.street_id IS NULL OR (b.from_hn < coalesce(g.hi, b.from_hn + 1) AND b.to_hn > coalesce(g.lo, -1)));
 COPY (
   SELECT * EXCLUDE (metres, placeable), CAST(greatest(1, ceil(metres / ${input.maxGapMeters})) AS INTEGER) AS pieces,
     placeable AND conflicts <= points * ${CONFLICT_SHARE}

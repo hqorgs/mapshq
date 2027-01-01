@@ -252,7 +252,9 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
   //    number stands in. Same building or plot as far as the data knows, so
   //    never better than `interpolated`.
   //    So does the house at the street number when its registry number is another (#241).
-  if (suffix || match.target) {
+  //    Not where a block has numbers in two parts (#493): 12-34 says nothing about 12-98.
+  const onItsBlock = match.rangeNumber !== undefined
+  if (!onItsBlock && (suffix || match.target)) {
     const plain = best(match.sameNumber.filter(e => e.suffix === suffix)) ?? best(match.sameNumber.filter(e => e.suffix === ''))
     if (plain) {
       return {
@@ -269,7 +271,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
   }
 
   // 4. The number with another suffix, or in a run.
-  const other = match.target ? undefined : writtenOtherwise(match, number, suffix) ?? (suffix || input.hyphenedFlats ? undefined : runWith(match.below, number))
+  const other = match.target || onItsBlock ? undefined : writtenOtherwise(match, number, suffix) ?? (suffix || input.hyphenedFlats ? undefined : runWith(match.below, number))
   if (other) {
     return {
       confidence: 'interpolated',
