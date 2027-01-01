@@ -48,8 +48,9 @@ describe('the customer emails (#105)', () => {
         expect(part).not.toMatch(SECRET)
         expect(part).not.toMatch(/[\u2013\u2014]/)
       }
+      // Only the copyright line follows the calendar: the sample dates in the mails may be in this year too.
       const year = String(new Date().getFullYear())
-      const stable = (part: string): string => part.split(year).join('<year>').split(origin).join('<app>').replace(/(<meta name="stx-build" content=")[^"]*"/, '$1<build>"')
+      const stable = (part: string): string => part.split(`&copy; ${year} `).join('&copy; <year> ').split(origin).join('<app>').replace(/(<meta name="stx-build" content=")[^"]*"/, '$1<build>"')
       expect({ subject: payload.subject, text: stable(text), html: stable(html) }).toMatchSnapshot()
     })
   }
