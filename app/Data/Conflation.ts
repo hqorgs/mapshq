@@ -59,7 +59,7 @@ import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
 import type { House, MisspeltPair } from './Misspelt'
 import { housesSql, joinMisspelt, misspeltPairsSql } from './Misspelt'
-import { commonStreetsSql, respelledTownsSql, townSpellings, writesTownsTwice, writtenTownsSql, type WrittenTown } from './TownSpellings'
+import { commonStreetsSql, respelledPostTownsSql, respelledTownsSql, townSpellings, writesTownsTwice, writtenTownsSql, type WrittenTown } from './TownSpellings'
 import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { joinStreetTypes, TYPE_ROW } from './UsStreetNames'
 import { joinWordBreaks } from './WordBreaks'
@@ -100,9 +100,10 @@ import { freshWriter } from './sink'
  * 27: and one that a register writes with a letter wrong for some of its houses, #483;
  * 28: an American town under two spellings is one, #484;
  * 29: and a street with a village of several words behind it, or one that few streets have, #489,
- * and an American one that only the Census has with its type, #480).
+ * and an American one that only the Census has with its type, #480;
+ * 30: an American town is also one where the post writes it in another way, or its addresses have no ZIP code, #484).
  */
-export const CONFLATION_VERSION = 29
+export const CONFLATION_VERSION = 30
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -431,6 +432,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   const settlementsFile = join(dir, 'settlements.tmp.parquet')
   const codeTownsFile = join(dir, 'code-towns.tmp.parquet')
   const spellingsFile = join(dir, 'town-spellings.tmp.parquet')
+  const postTownsSpelled = join(dir, 'post-towns.tmp.parquet')
   const postcodesFound = join(dir, 'postcodes.tmp.parquet')
   const filledTmp = `${out}.filled.tmp`
 
@@ -454,10 +456,14 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
   let filledPostcodes: FilledPostcodes | undefined
   try {
     await progress(2, `${country}: naming places`)
-    const { postTowns } = options
+    let { postTowns } = options
     if (postTowns && writesTownsTwice(country))
       respelledTowns = await writeTownSpellings(stagedRowsSql(staged, copies, { postTowns }), options.isPlace ?? (() => false), spellingsFile)
     const spellings = respelledTowns ? spellingsFile : undefined
+    if (postTowns && spellings) {
+      await duckdbExec(respelledPostTownsSql(postTowns, spellings, postTownsSpelled))
+      postTowns = postTownsSpelled
+    }
     // A country with municipality polygons (#29) reads the place from them at clustering, which is exact, but not its post town.
     missingPlaces = municipalitySourceOf(country) && !postTowns ? undefined : await findMissingPlaces(stagedRowsSql(staged, copies, { postTowns, spellings }), placesFile, placeColumn(country, postTowns))
     settlementTowns = options.settlements && await writeSettlementTowns(country, stagedRowsSql(staged, copies), options.settlements, settlementsFile)
@@ -552,7 +558,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
     renameSync(tmp, out)
   }
   finally {
-    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, settlementsFile, codeTownsFile, spellingsFile, postcodesFound, filledTmp]) rmSync(f, { force: true })
+    for (const f of [keys, ids, tmp, keysTmp, keyText, placesFile, settlementsFile, codeTownsFile, spellingsFile, postTownsSpelled, postcodesFound, filledTmp]) rmSync(f, { force: true })
   }
 
   await progress(85, `${country}: counting`)
