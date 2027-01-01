@@ -11,12 +11,16 @@
 import type { StreetDocument, StreetIndex } from './StreetIndex'
 import { editDistance } from './MemoryStreetIndex'
 import { PROFILE_COUNTRIES } from './profiles'
+import { haversineMeters } from './StreetIndex'
 
 /** How many towns are kept of each country: down to about 100,000 people in a large one. */
 export const BIG_TOWNS_PER_COUNTRY = 50
 
 /** How much more a town weighs than one with a third of its people (`placeImportance`). */
 const THREE_TIMES_THE_PEOPLE = 40_000
+
+/** How far from the middle of a large town its streets may be: San Pedro is 35 km from the middle of Los Angeles. */
+const TOWN_REACH_M = 50_000
 
 /** Least letters of a region's name that may have one wrong. */
 const MIN_MISSPELT_REGION = 4
@@ -53,6 +57,24 @@ export class BigTowns {
     const theirs = weighs(other)
     const least = this.towns.findLast(({ document }) => document.country === other)?.document.importance
     return theirs !== undefined ? own >= theirs + THREE_TIMES_THE_PEOPLE : least !== undefined && own >= least
+  }
+
+  /**
+   * Whether a street lies in a far larger town of this name (folded) than
+   * another street does: in another country (`isFarLarger`), or in the same
+   * one, where Main Street in Boston, Massachusetts, is not that of the hamlet
+   * Boston in Indiana (#326).
+   */
+  isInFarLarger(name: string, street: Pick<StreetDocument, 'country' | 'location'>, other: Pick<StreetDocument, 'country' | 'location'>): boolean {
+    if (street.country !== other.country)
+      return this.isFarLarger(name, street.country, other.country)
+    const called = this.towns.filter(({ document, names }) => document.country === street.country && names.includes(name))
+    const townOf = ({ location }: Pick<StreetDocument, 'location'>): StreetDocument | undefined => called.find(({ document }) => haversineMeters(document.location, location) <= TOWN_REACH_M)?.document
+    const own = townOf(street)
+    if (!own)
+      return false
+    const theirs = townOf(other)
+    return !theirs || (theirs !== own && own.importance >= theirs.importance + THREE_TIMES_THE_PEOPLE)
   }
 
   /** Whether `text` (folded) begins the name of a region of the country, or is one with a letter wrong: `bragan`, `jonkkoping`. */

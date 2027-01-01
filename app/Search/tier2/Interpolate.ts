@@ -13,6 +13,10 @@
  *    a country's measured profile allows it (#416) and both have the same postcode.
  * 4. `null` (caller falls back to the street centroid).
  *
+ * A range that runs over the second part of a number (`94-432` to `94-498` in
+ * Hawaii and Queens, #493) comes first: what lies between 93 and 95 says
+ * nothing about `94-455`.
+ *
  * Guardrails:
  * - Never mixes parities.
  * - Never interpolates across gaps wider than `maxGapMeters`, or `maxNeighbourGapMeters` between two houses.
@@ -25,7 +29,7 @@
 import type { LatLng } from '../StreetIndex'
 import type { HouseNumberEntry } from './codec'
 import { haversineMeters } from '../StreetIndex'
-import { COORD_SCALE, fromDegrees, Tier2FormatError, toDegrees } from './codec'
+import { COORD_SCALE, fromDegrees, rangeStart, Tier2FormatError, toDegrees } from './codec'
 
 /** Polyline blob format version stored in Tier 2's `geometry` table. */
 export const GEOMETRY_BLOB_VERSION = 1
@@ -39,6 +43,8 @@ export interface InterpolationInput {
   below?: HouseNumberEntry
   above?: HouseNumberEntry
   range?: HouseNumberEntry
+  /** The number as `range` counts, when it runs over the second part of one in two (`HouseNumberMatch.rangeNumber`). */
+  rangeNumber?: number
   /** Simplified street centreline vertices in order, from Tier 2 `geometry` table. */
   geometry?: readonly LatLng[] | null
   /** Street bounding box `[west, south, east, north]`; interpolated points never leave it. */
@@ -301,7 +307,7 @@ function including(bbox: Bbox, ...points: LatLng[]): Bbox {
  * following street centreline geometry when available.
  */
 export function interpolateHouseNumber(input: InterpolationInput): InterpolationResult | null {
-  const { number, below, above, range, geometry, streetBbox, maxGapMeters } = input
+  const { number, below, above, range, rangeNumber, geometry, streetBbox, maxGapMeters } = input
   if (!Number.isInteger(number) || number <= 0)
     return null
   const wideNeighbourGap = Math.max(maxGapMeters, input.maxNeighbourGapMeters ?? maxGapMeters)
@@ -309,6 +315,64 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
   const sideOffset = sideSign * (input.sideOffsetMeters ?? 8)
   const hasGeom = Boolean(geometry && geometry.length >= 2)
   let sharedCum: number[] | undefined
+
+  // A covering TIGER / address range within `maxGapMeters` (ranges keep the base limit, #416).
+  const alongRange = (): InterpolationResult | null => {
+    const counted = rangeNumber ?? number
+    const from = range ? rangeStart(range) : 0
+    if (range?.range && range.range.end > from && counted >= from && counted <= range.range.end) {
+      // The range's own ends bound the answer too: it is there for numbers beyond the street's known points.
+      const parityOk = range.range.parity === 'all' || (range.range.parity === 'odd') === (counted % 2 === 1)
+      if (parityOk) {
+        const a = entryPoint(range)
+        const b = { lat: toDegrees(range.range.endLatE6), lng: toDegrees(range.range.endLngE6) }
+        let gap = haversineMeters(a, b)
+        let paAlong = 0
+        let pbAlong = 0
+        let alongGeom = false
+        if (hasGeom) {
+          sharedCum ??= cumulativeLengths(geometry!)
+          const pa = projectAlongWithCum(a, geometry!, sharedCum)
+          const pb = projectAlongWithCum(b, geometry!, sharedCum)
+          // A centreline that stops short of the block would fold it onto its last point: follow the block's own line then.
+          alongGeom = haversineMeters(a, { lat: pa.projLat, lng: pa.projLng }) <= MAX_RANGE_OFFSET_METERS
+            && haversineMeters(b, { lat: pb.projLat, lng: pb.projLng }) <= MAX_RANGE_OFFSET_METERS
+          if (alongGeom) {
+            paAlong = pa.distanceAlongMeters
+            pbAlong = pb.distanceAlongMeters
+            gap = Math.abs(pbAlong - paAlong)
+          }
+        }
+        if (gap <= maxGapMeters) {
+          const t = (counted - from) / (range.range.end - from)
+          const placed = alongGeom
+            ? {
+                location: pointAtDistanceWithCum(
+                  geometry!,
+                  sharedCum!,
+                  paAlong + (pbAlong - paAlong) * t,
+                  pbAlong < paAlong ? -sideOffset : sideOffset,
+                ),
+                usedGeometry: true,
+              }
+            : placeLinear(a, b, t, sideOffset)
+          const location = streetBbox ? clampToBbox(placed.location, including(streetBbox, a, b)) : placed.location
+          return {
+            location,
+            confidence: 'interpolated',
+            accuracy: 'range',
+            method: 'range',
+            usedGeometry: placed.usedGeometry,
+            sources: sourcesOf(range),
+          }
+        }
+      }
+    }
+    return null
+  }
+  const inTwoParts = rangeNumber === undefined ? null : alongRange()
+  if (inTwoParts)
+    return inTwoParts
 
   // 1. Same-parity neighbours on both sides, within `maxGapMeters` and same locality.
   //    If farther than `maxGapMeters` but within `wideNeighbourGap`, keep as step 3
@@ -364,55 +428,10 @@ export function interpolateHouseNumber(input: InterpolationInput): Interpolation
       wideNeighbours = { a, b, paAlong, pbAlong }
   }
 
-  // 2. Covering TIGER / address range within `maxGapMeters` (ranges keep the base limit, #416).
-  if (range?.range && range.range.end > range.number && number >= range.number && number <= range.range.end) {
-    // The range's own ends bound the answer too: it is there for numbers beyond the street's known points.
-    const parityOk = range.range.parity === 'all' || (range.range.parity === 'odd') === (number % 2 === 1)
-    if (parityOk) {
-      const a = entryPoint(range)
-      const b = { lat: toDegrees(range.range.endLatE6), lng: toDegrees(range.range.endLngE6) }
-      let gap = haversineMeters(a, b)
-      let paAlong = 0
-      let pbAlong = 0
-      let alongGeom = false
-      if (hasGeom) {
-        sharedCum ??= cumulativeLengths(geometry!)
-        const pa = projectAlongWithCum(a, geometry!, sharedCum)
-        const pb = projectAlongWithCum(b, geometry!, sharedCum)
-        // A centreline that stops short of the block would fold it onto its last point: follow the block's own line then.
-        alongGeom = haversineMeters(a, { lat: pa.projLat, lng: pa.projLng }) <= MAX_RANGE_OFFSET_METERS
-          && haversineMeters(b, { lat: pb.projLat, lng: pb.projLng }) <= MAX_RANGE_OFFSET_METERS
-        if (alongGeom) {
-          paAlong = pa.distanceAlongMeters
-          pbAlong = pb.distanceAlongMeters
-          gap = Math.abs(pbAlong - paAlong)
-        }
-      }
-      if (gap <= maxGapMeters) {
-        const t = (number - range.number) / (range.range.end - range.number)
-        const placed = alongGeom
-          ? {
-              location: pointAtDistanceWithCum(
-                geometry!,
-                sharedCum!,
-                paAlong + (pbAlong - paAlong) * t,
-                pbAlong < paAlong ? -sideOffset : sideOffset,
-              ),
-              usedGeometry: true,
-            }
-          : placeLinear(a, b, t, sideOffset)
-        const location = streetBbox ? clampToBbox(placed.location, including(streetBbox, a, b)) : placed.location
-        return {
-          location,
-          confidence: 'interpolated',
-          accuracy: 'range',
-          method: 'range',
-          usedGeometry: placed.usedGeometry,
-          sources: sourcesOf(range),
-        }
-      }
-    }
-  }
+  // 2. Covering range.
+  const ranged = rangeNumber === undefined ? alongRange() : null
+  if (ranged)
+    return ranged
 
   // 3. Same-parity neighbours farther than `maxGapMeters`, up to `wideNeighbourGap` (#416).
   if (wideNeighbours)

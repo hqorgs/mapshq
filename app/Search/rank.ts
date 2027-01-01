@@ -93,8 +93,8 @@ export interface RankContext {
   queryText?: string
   /** The town typed beside a postcode the index does not have (`80331 münchen`, #288): a place called so comes first. */
   town?: string
-  /** Whether the town of a name (folded) in the first country is far larger than in the second (`BigTowns.isFarLarger`). Left out where a location decides. */
-  isFarLarger?: (town: string, country: string, other: string) => boolean
+  /** Whether the first street lies in a far larger town of a name (folded) than the second (`BigTowns.isInFarLarger`). Left out where a location decides. */
+  isInFarLarger?: (town: string, street: StreetHit['document'], other: StreetHit['document']) => boolean
   /** By hypothesis, the text of a reading in another spelling (`king s rd` for `kings road`, #253): its hits are compared with that. */
   otherTexts?: ReadonlyArray<string | undefined>
   limit: number
@@ -557,12 +557,18 @@ export function agreementOf(words: readonly string[], doc: Pick<StreetHit['docum
   const localities = doc.locality ?? []
   // After a town typed in full, `ma` is Massachusetts and begins no Mattapan: `main street boston ma` (#326).
   const last = words.at(-1) ?? ''
-  const isRegion = !!doc.country && [last, ...regionsOfCode(last, doc.country)].some(region => doc.region?.includes(region))
+  const coded = doc.country ? regionsOfCode(last, doc.country) : []
+  const isRegion = !!doc.country && [last, ...coded].some(region => doc.region?.includes(region))
   const begunByRegion = (town: string): boolean => isRegion && !phraseInQuery(words, town, town.split(' ').length)
     && localities.some(other => other !== town && phraseInQuery(words, other, other.split(' ').length))
   // Its own locality is the one it displays; the list's first entry when it has none.
   const own = doc.display?.locality ? foldText(doc.display.locality) : localities[0]
-  if ((own && ((named(own) && !begunByRegion(own)) || (doc.kind !== 'place' && namedWithoutSite(words, own, names, doc)))) || cityOfRegion(doc).some(named))
+  // Boston in Indiana is not the town of `mian street boston ma`, which only an answer without a word typed can name (#326).
+  const isElsewhere = coded.length > 0 && !!doc.region?.length && !isRegion && doc.kind !== 'place'
+    && localities.some(town => ` ${words.slice(0, -1).join(' ')}`.endsWith(` ${town}`))
+  if (isElsewhere)
+    score += 0.25
+  else if ((own && ((named(own) && !begunByRegion(own)) || (doc.kind !== 'place' && namedWithoutSite(words, own, names, doc)))) || cityOfRegion(doc).some(named))
     score += 0.5
   else if (localities.some(l => l !== own && named(l)))
     score += 0.25
@@ -1000,13 +1006,14 @@ function afterOwnName(ranked: RankedCandidate[], words: readonly string[]): Rank
 }
 
 /**
- * Streets of a town that another country has far larger, after those of the
- * larger one (#462): `oxford street london` is in England before Ontario, whose
- * register names the borough and not London. Only for a street with its name
+ * Streets of a town that is far larger somewhere else, after those of the
+ * larger one: `oxford street london` is in England before Ontario, whose
+ * register names the borough and not London (#462), and `main st boston` in
+ * Massachusetts before the hamlet in Indiana (#326). Only for a street with its name
  * typed in full that has every other word typed too, and the house number at
  * least as well.
  */
-function afterFarLargerTown(ranked: RankedCandidate[], words: readonly string[], isAll: (doc: StreetHit['document']) => boolean, isFarLarger: NonNullable<RankContext['isFarLarger']>): RankedCandidate[] {
+function afterFarLargerTown(ranked: RankedCandidate[], words: readonly string[], isAll: (doc: StreetHit['document']) => boolean, isInFarLarger: NonNullable<RankContext['isInFarLarger']>): RankedCandidate[] {
   const ending = ` ${words.join(' ')}`
   // Still being typed as well: `oxford street lond`.
   const last = words.at(-1)!
@@ -1022,8 +1029,8 @@ function afterFarLargerTown(ranked: RankedCandidate[], words: readonly string[],
     if (!town || !isTyped(doc))
       continue
     const at = order.indexOf(entry)
-    const before = order.findIndex((other, i) => i < at && other.hit.document.country !== doc.country && townOf(other.hit.document) === town
-      && number(entry) >= number(other) && isFarLarger(town, doc.country, other.hit.document.country))
+    const before = order.findIndex((other, i) => i < at && townOf(other.hit.document) === town
+      && number(entry) >= number(other) && isInFarLarger(town, doc, other.hit.document))
     if (before < 0)
       continue
     entry.relevance = order[before]!.relevance
@@ -1176,8 +1183,8 @@ export function rank(candidates: readonly RankCandidate[], ctx: RankContext): Ra
   out.sort((a, b) => b.relevance - a.relevance || asIs(b) - asIs(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   if (hasQuery)
     out = afterOwnName(out, words)
-  if (hasQuery && ctx.isFarLarger && !hasProximity)
-    out = afterFarLargerTown(out, words, doc => isAllTyped(addressed, doc, hasNumber), ctx.isFarLarger)
+  if (hasQuery && ctx.isInFarLarger && !hasProximity)
+    out = afterFarLargerTown(out, words, doc => isAllTyped(addressed, doc, hasNumber), ctx.isInFarLarger)
   const sliced = ctx.shown ? withoutTwins(hasNumber ? out : withNamedTown(out, queryText, meant?.fits), limit) : out.length > limit ? out.slice(0, limit) : out
   if (debug) {
     for (let i = 0; i < sliced.length; i++) {

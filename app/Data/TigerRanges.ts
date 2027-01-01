@@ -15,13 +15,14 @@
  *   shared fold, with street types and directionals in one form, so
  *   `N Main St` meets `North Main Street`).
  *
- * A side whose numbers are not whole numbers (Queens' `12-34`), or that has
- * no street name or no line, is counted and dropped.
+ * A side that has no street name or no line is counted and dropped.
  *
- * **No whole numbers.** Hawaii's house numbers begin with the district (`94-432
- * Ukee St`), as do those of Queens. No number between two of them can be worked
- * out here, but the street is there: such a side is staged as an edge that
- * numbers 0 to 0, for `StreetGaps.ts`, and is no range (#493).
+ * **Numbers in two parts.** Hawaii's house numbers begin with the district (`94-432
+ * Ukee St`), and those of Queens with the block. Where both ends of a side begin
+ * alike, the range runs over the second part, and `prefix` (`94-`) keeps the
+ * first; it is compared only with houses that begin with the same. Any other
+ * side without whole numbers (`100A`) is staged as an edge that numbers 0 to
+ * 0, for `StreetGaps.ts`, since its street is there, and is no range (#493).
  *
  * **Join.** A range belongs to the street document whose addresses (#34's
  * Tier 2 input, so split and merged streets keep their final ids) share its
@@ -77,7 +78,7 @@ import { DIRECTIONS, looserNames, usStreetMatcher } from './UsStreetNames'
 export { usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 13
+export const TIGER_RANGES_VERSION = 14
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -140,7 +141,9 @@ export interface StagedRange {
   street: string
   street_match: string
   zip: string | null
-  /** 0 to 0 on an edge whose numbers are no whole ones. */
+  /** What both numbers begin with (`94-` of `94-432` to `94-498`), or nothing. */
+  prefix: string
+  /** 0 to 0 on an edge whose numbers cannot be counted. */
   from_hn: number
   to_hn: number
   parity: RangeParity
@@ -161,6 +164,7 @@ const STAGED_COLUMNS = {
   street: 'VARCHAR',
   street_match: 'VARCHAR',
   zip: 'VARCHAR',
+  prefix: 'VARCHAR',
   from_hn: 'BIGINT',
   to_hn: 'BIGINT',
   parity: 'VARCHAR',
@@ -192,6 +196,8 @@ WHERE nullif(trim(from_hn), '') IS NOT NULL OR nullif(trim(to_hn), '') IS NOT NU
 }
 
 const WHOLE = /^\d+$/
+/** `94-432`: a district or block, and the number in it. */
+const IN_TWO = /^([1-9]\d{0,2}-)(\d{1,6})$/
 
 /** The parity of a side: TIGER's code when it has one, else what the two numbers share. */
 export function rangeParity(code: string | null, low: number, high: number): RangeParity {
@@ -217,15 +223,18 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
     return 'no_street'
   const fromText = raw.from_hn?.trim() || raw.to_hn?.trim() || ''
   const toText = raw.to_hn?.trim() || fromText
-  const counted = WHOLE.test(fromText) && WHOLE.test(toText)
+  const fromTwo = IN_TWO.exec(fromText)
+  const toTwo = IN_TWO.exec(toText)
+  const prefix = fromTwo && toTwo && fromTwo[1] === toTwo[1] && Number(toTwo[2]) > 0 ? fromTwo[1]! : ''
+  const whole = WHOLE.test(fromText) && WHOLE.test(toText)
   // The Census has a few slips of ten digits (1711486399), which no address
   // store entry can hold as a number.
-  if (counted && (Number(fromText) > MAX_NUMERIC_HOUSE_NUMBER || Number(toText) > MAX_NUMERIC_HOUSE_NUMBER))
+  if (whole && (Number(fromText) > MAX_NUMERIC_HOUSE_NUMBER || Number(toText) > MAX_NUMERIC_HOUSE_NUMBER))
     return 'too_large'
   if ([raw.start_lat, raw.start_lng, raw.end_lat, raw.end_lng].some(v => typeof v !== 'number' || !Number.isFinite(v)))
     return 'no_geometry'
-  const from = counted ? Number(fromText) : 0
-  const to = counted ? Number(toText) : 0
+  const from = prefix ? Number(fromTwo![2]) : whole ? Number(fromText) : 0
+  const to = prefix ? Number(toTwo![2]) : whole ? Number(toText) : 0
   const e6 = (v: number | null): number => Math.round(v! * 1e6)
   // The lower number first, with the end of the line it belongs to.
   const reversed = from > to
@@ -238,6 +247,7 @@ export function stageRangeSide(raw: RawRangeSide, county: string, matchKey: (str
     street,
     street_match: matchKey(street),
     zip: /^\d{5}$/.test(zip) ? zip : null,
+    prefix,
     from_hn: reversed ? to : from,
     to_hn: reversed ? from : to,
     parity: rangeParity(raw.parity, Math.min(from, to), Math.max(from, to)),
@@ -289,7 +299,7 @@ export interface TigerReport {
   /** Numbered sides read, one per name of an edge. */
   sides: number
   staged: number
-  /** Of those staged, the sides whose numbers are no whole ones. */
+  /** Of those staged, the sides whose numbers cannot be counted. */
   uncounted: number
   dropped: Record<TigerDropReason, number>
   /** Set by the join; absent until it runs. */
@@ -393,15 +403,18 @@ export function joinRangesSql(input: { staged: string, addresses: string, street
   const deg = (column: string): string => `(${column} / 1e6)`
   const midLat = `((${deg('r.start_lat_e6')} + ${deg('r.end_lat_e6')}) / 2)`
   const midLng = `((${deg('r.start_lng_e6')} + ${deg('r.end_lng_e6')}) / 2)`
-  const n = 'CAST(a.number AS BIGINT)'
-  const t = `CASE WHEN b.to_hn > b.from_hn THEN (${n} - b.from_hn)::DOUBLE / (b.to_hn - b.from_hn) ELSE 0.5 END`
+  const t = `CASE WHEN b.to_hn > b.from_hn THEN (a.n - b.from_hn)::DOUBLE / (b.to_hn - b.from_hn) ELSE 0.5 END`
   const expectedLat = `(${deg('b.start_lat_e6')} + ${t} * (${deg('b.end_lat_e6')} - ${deg('b.start_lat_e6')}))`
   const expectedLng = `(${deg('b.start_lng_e6')} + ${t} * (${deg('b.end_lng_e6')} - ${deg('b.start_lng_e6')}))`
   return `
 CREATE TEMP TABLE m AS SELECT * FROM read_json(${quoteSql(input.matches)}, format = 'newline_delimited', columns = {street: 'VARCHAR', street_match: 'VARCHAR'});
 CREATE TEMP TABLE u AS SELECT * FROM read_json(${quoteSql(input.undirected)}, format = 'newline_delimited', columns = {street_match: 'VARCHAR', name: 'VARCHAR', bare: 'VARCHAR', compass: 'VARCHAR', gives: 'VARCHAR[]', asks: 'VARCHAR'});
 CREATE TEMP TABLE a AS
-  SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip, c.house_number AS number, c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
+  SELECT c.street_id, m.street_match, left(regexp_replace(coalesce(c.postcode, ''), '[^0-9]', '', 'g'), 5) AS zip,
+    -- 94- and 432 of 94-432; neither where the number cannot be counted.
+    CASE WHEN regexp_full_match(c.house_number, '[0-9]{1,15}') THEN '' WHEN regexp_full_match(c.house_number, '[1-9][0-9]{0,2}-[0-9]{1,6}') THEN regexp_extract(c.house_number, '^[0-9]+-') END AS prefix,
+    CASE WHEN regexp_full_match(c.house_number, '[0-9]{1,15}|[1-9][0-9]{0,2}-[0-9]{1,6}') THEN CAST(regexp_extract(c.house_number, '[0-9]+$') AS BIGINT) END AS n,
+    c.lat_e6 / 1e6 AS lat, c.lng_e6 / 1e6 AS lon
   FROM read_parquet(${quoteSql(input.addresses)}) c JOIN m ON m.street = c.street;
 CREATE TEMP TABLE o AS
   ${input.streetOnly
@@ -427,7 +440,7 @@ CREATE TEMP TABLE by_zip AS
     )
   ) WHERE rn = 1;
 CREATE TEMP TABLE lost AS
-  SELECT r.tlid, r.side, r.street, r.street_match, u.name, u.bare, u.compass, u.asks, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
+  SELECT r.tlid, r.side, r.street, r.street_match, u.name, u.bare, u.compass, u.asks, r.prefix, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
   FROM read_parquet(${quoteSql(input.staged)}) r JOIN u ON u.street_match = r.street_match
   ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side
   WHERE r.to_hn > 0;
@@ -459,10 +472,10 @@ CREATE TEMP TABLE fitted AS
         SELECT * EXCLUDE (cell), CAST(floor(lat / ${CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
         FROM (SELECT *, unnest(range(9)) AS cell FROM lost ANTI JOIN found USING (tlid, side))
       ) c JOIN (
-        SELECT a.street_id, u.bare, u.compass, ${n} AS n, a.lat, a.lon, CAST(floor(a.lat / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(a.lon / ${CELL_LNG}) AS INTEGER) AS cx
+        SELECT a.street_id, u.bare, u.compass, a.prefix, a.n, a.lat, a.lon, CAST(floor(a.lat / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(a.lon / ${CELL_LNG}) AS INTEGER) AS cx
         FROM a JOIN u ON u.street_match = a.street_match SEMI JOIN (SELECT DISTINCT bare FROM lost) l ON l.bare = u.bare
-        WHERE regexp_full_match(coalesce(a.number, ''), '[0-9]{1,15}')
-      ) p ON p.bare = c.bare AND p.cy = c.cy AND p.cx = c.cx
+        WHERE a.n IS NOT NULL
+      ) p ON p.bare = c.bare AND p.prefix = c.prefix AND p.cy = c.cy AND p.cx = c.cx
       WHERE p.n BETWEEN c.from_hn AND c.to_hn AND (c.parity = 'all' OR (c.parity = 'odd') = (p.n % 2 = 1))
         AND ${compassFits('p.compass', 'c.compass')}
         AND ${metresSql('c.lat', 'c.lon', 'p.lat', 'p.lon')} <= ${SAME_STREET_M}
@@ -494,36 +507,35 @@ CREATE TEMP TABLE best AS
   FROM by_zip b LEFT JOIN (SELECT tlid, side, street, street_match, street_id, undirected FROM found UNION ALL SELECT * FROM fitted UNION ALL SELECT * FROM by_looser) f ON f.tlid = b.tlid AND f.side = b.side;
 CREATE TEMP TABLE twice AS
   SELECT DISTINCT b.tlid, b.side FROM best b JOIN best o ON o.street_id = b.street_id
-  WHERE b.undirected AND o.street_match <> b.street_match
+  WHERE b.undirected AND o.street_match <> b.street_match AND o.prefix = b.prefix
     AND b.from_hn <= o.to_hn AND b.to_hn >= o.from_hn AND (b.parity = 'all' OR o.parity = 'all' OR b.parity = o.parity);
 CREATE TEMP TABLE conf AS
   SELECT b.tlid, b.side, count(*) AS points,
     count(*) FILTER (WHERE ${metresSql(expectedLat, expectedLng, 'a.lat', 'a.lon')} > ${CONFLICT_RADIUS_M}) AS conflicts
-  FROM best b JOIN a ON a.street_id = b.street_id
-  WHERE regexp_full_match(coalesce(a.number, ''), '[0-9]+')
-    AND ${n} BETWEEN b.from_hn AND b.to_hn
-    AND (b.parity = 'all' OR (b.parity = 'odd') = (${n} % 2 = 1))
+  FROM best b JOIN a ON a.street_id = b.street_id AND a.prefix = b.prefix
+  WHERE a.n BETWEEN b.from_hn AND b.to_hn
+    AND (b.parity = 'all' OR (b.parity = 'odd') = (a.n % 2 = 1))
   GROUP BY b.tlid, b.side;
 -- What each side of a street lacks: the numbers before its first point, after
 -- its last, and between two points interpolation may not bridge. A chord of
 -- half the limit counts as unbridgeable, since the street may bend.
 CREATE TEMP TABLE p AS
-  SELECT street_id, ${n} % 2 AS odd, ${n} AS n, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon
-  FROM a WHERE regexp_full_match(coalesce(a.number, ''), '[0-9]{1,15}') AND ${n} > 0
+  SELECT street_id, prefix, n % 2 AS odd, n, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon
+  FROM a WHERE n > 0
   GROUP BY ALL;
 CREATE TEMP TABLE gaps AS
-  SELECT street_id, odd, lo, n AS hi FROM (
-    SELECT street_id, odd, n, lag(n) OVER w AS lo,
+  SELECT street_id, prefix, odd, lo, n AS hi FROM (
+    SELECT street_id, prefix, odd, n, lag(n) OVER w AS lo,
       ${metresSql('lat', 'lon', 'lag(lat) OVER w', 'lag(lon) OVER w')} AS apart
-    FROM p WINDOW w AS (PARTITION BY street_id, odd ORDER BY n)
+    FROM p WINDOW w AS (PARTITION BY street_id, prefix, odd ORDER BY n)
   ) WHERE lo IS NULL OR apart > ${input.maxGapMeters / 2}
   UNION ALL
-  SELECT street_id, odd, max(n), NULL FROM p GROUP BY street_id, odd;
+  SELECT street_id, prefix, odd, max(n), NULL FROM p GROUP BY street_id, prefix, odd;
 CREATE TEMP TABLE fills AS
   SELECT DISTINCT b.tlid, b.side
   FROM best b
   JOIN (VALUES (0), (1)) parity(odd) ON b.parity = 'all' OR (b.parity = 'odd') = (parity.odd = 1)
-  LEFT JOIN gaps g ON g.street_id = b.street_id AND g.odd = parity.odd
+  LEFT JOIN gaps g ON g.street_id = b.street_id AND g.prefix = b.prefix AND g.odd = parity.odd
   WHERE b.street_id IS NOT NULL
     AND (g.street_id IS NULL OR (b.from_hn < coalesce(g.hi, b.from_hn + 1) AND b.to_hn > coalesce(g.lo, -1)));
 COPY (

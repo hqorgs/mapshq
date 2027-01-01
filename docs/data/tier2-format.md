@@ -169,6 +169,8 @@ unit     := string:varint dLat:zigzag dLng:zigzag
 - **Range.** A TIGER address range (#28) for numbers a street has no points for: `rangeSpan` is
   `(end - number) * 4 + parity` with parity 0 all, 1 odd, 2 even; the range runs from the entry's
   point to the end point, given as a delta from the entry's point. A span is at most 10,000.
+  Where the entry's number is in two parts (`94-432`, as in Hawaii and Queens), the span counts
+  from the second part: `94-432` with a span of 66 runs to `94-498` (#493).
 - **Units.** Secondary addresses at one number hang off a base entry. `unitHeader` is
   `count * 2 + isAddress`: `isAddress` is 0 when the base number has no unit-less address and the
   entry only carries its units. Each unit's point is a delta from the base entry's point. Units
@@ -218,7 +220,8 @@ exact entries (suffix compared without case or surrounding spaces), the nearest 
 below and above, and a covering range. `scanHouseNumber(blob, ...)` returns the same without
 decoding past the target. Placement is kept explicit so confidence (#50) can map it without a
 rebuild: an exact rooftop or entrance point is `rooftop`; a parcel centroid, a covering range or a
-same-parity bracket is `interpolated`; otherwise the result falls back to the street.
+same-parity bracket is `interpolated`; otherwise the result falls back to the street. A range in two
+parts covers only numbers that begin as it does, and comes before the houses on either side of it.
 
 On a street with two-part numbers, `10` finds the street number, `677/10` must agree on both, and
 `677` finds the registry number when no house has it as its street number. When the two typed

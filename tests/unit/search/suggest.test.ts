@@ -1800,6 +1800,32 @@ describe('suggest pipeline (#53)', () => {
     expect(towns.isFarLarger('london', 'GB', 'FR')).toBe(false)
   })
 
+  it('puts the streets of a large town before those of a hamlet called the same in its own country (#326)', async () => {
+    const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'US')!
+    const [massachusetts, indiana, oregon, maine, missouri, kansas] = [[42.358, -71.06], [39.741, -84.852], [45.52, -122.67], [43.66, -70.26], [39.1, -94.58], [39.11, -94.63]].map(([lat, lng]) => ({ lat: lat!, lng: lng! }))
+    const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string, location: { lat: number, lng: number } | undefined, importance: number) => {
+      const { name, alt } = kind === 'street' ? canonicalStreet(shown, profileFor('US')!) : { name: foldText(shown), alt: [] }
+      return { ...base, id, kind, name, name_alt: alt, locality: [foldText(town)], region: [region], location: location!, postcodes: [], importance, addresses: 0, display: { locality: town, ...(kind === 'street' ? { street: shown } : {}) } }
+    }
+    const index = new MemoryStreetIndex()
+    await index.createRelease('hamlets')
+    await index.import('hamlets', [
+      doc('9951', 'place', 'Boston', 'Boston', 'massachusetts', massachusetts, 820_000), doc('9952', 'place', 'Portland', 'Portland', 'oregon', oregon, 810_000),
+      doc('9953', 'place', 'Kansas City', 'Kansas City', 'missouri', missouri, 800_000),
+      doc('9961', 'street', 'West Main Street', 'Boston', 'indiana', indiana, 478_438), doc('9962', 'street', 'Main Street', 'Boston', 'massachusetts', massachusetts, 401_929),
+      doc('9963', 'street', 'Congress Street', 'Portland', 'maine', maine, 600_000),
+      doc('9964', 'street', 'Main Street', 'Kansas City', 'kansas', kansas, 500_000), doc('9965', 'street', 'Main Street', 'Kansas City', 'missouri', missouri, 400_000),
+      doc('9966', 'street', 'Elm Street', 'Boston', 'indiana', indiana, 300_000),
+    ])
+    await index.activate('hamlets')
+    const towns = (await loadBigTowns(index, ['US']))!
+    const first = async (q: string, extra: Partial<GeoParams> = {}) => (await suggest({ q, params: params({ countries: ['US'], ...extra }) }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
+    for (const [q, id] of [['main st boston', '9962'], ['main street bosto', '9962'], ['main street boston in', '9961'], ['mian street boston ma', '9962'], ['elm street boston', '9966'], ['congress street portland', '9963'], ['main street kansas city', '9964']] as const)
+      expect([q, await first(q)]).toEqual([q, `mhq:street:${id}`])
+    // Somebody in the hamlet means their own street.
+    expect(await first('main st boston', { proximity: indiana! })).toBe('mhq:street:9961')
+  })
+
   it('finds Spanish-named streets in American cities without a country, including round-two typo recovery (#466)', async () => {
     const base = sampleDocuments().find(d => d.kind === 'street' && d.country === 'US')!
     const doc = (id: string, kind: 'street' | 'place', shown: string, town: string, region: string, country: string, importance: number) => {

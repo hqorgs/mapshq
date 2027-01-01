@@ -257,8 +257,13 @@ describe('staging a side (#28)', () => {
 
   it('takes a side with one number as a range of one, and drops what cannot be a range', () => {
     expect(stageRangeSide(raw({ to_hn: null }), '11001', matchKey)).toMatchObject({ from_hn: 100, to_hn: 100 })
-    // The street of numbers that are no whole ones, without a range (#493).
-    expect(stageRangeSide(raw({ from_hn: '12-34', to_hn: '12-98' }), '36081', matchKey)).toMatchObject({ from_hn: 0, to_hn: 0, zip: '20500' })
+    expect(stageRangeSide(raw({}), '11001', matchKey)).toMatchObject({ prefix: '' })
+    // Numbers in two parts run over the second (#493), whichever end comes first.
+    expect(stageRangeSide(raw({ from_hn: '94-498', to_hn: '94-432' }), '15003', matchKey)).toMatchObject({ prefix: '94-', from_hn: 432, to_hn: 498, start_lng_e6: -77010000 })
+    expect(stageRangeSide(raw({ from_hn: '89-01', to_hn: '89-99', parity: 'O' }), '36081', matchKey)).toMatchObject({ prefix: '89-', from_hn: 1, to_hn: 99, parity: 'odd' })
+    // The street of numbers that cannot be counted, without a range.
+    expect(stageRangeSide(raw({ from_hn: '12-34', to_hn: '13-98' }), '36081', matchKey)).toMatchObject({ prefix: '', from_hn: 0, to_hn: 0, zip: '20500' })
+    expect(stageRangeSide(raw({ from_hn: '12-34', to_hn: '98' }), '36081', matchKey)).toMatchObject({ from_hn: 0, to_hn: 0 })
     expect(stageRangeSide(raw({ from_hn: '100A' }), '11001', matchKey)).toMatchObject({ from_hn: 0, to_hn: 0 })
     expect(stageRangeSide(raw({ street: null }), '11001', matchKey)).toBe('no_street')
     expect(stageRangeSide(raw({ street: '  ' }), '11001', matchKey)).toBe('no_street')
@@ -286,8 +291,9 @@ const EDGES: Edge[] = [
   [1, 'Pennsylvania Ave', '1601', '1699', '1600', '1698', 'O', 'E', '20500', '20500', '-77.0300 38.8970, -77.0400 38.8970'],
   // Elm Street, numbered against the line's direction; no address points name it.
   [2, 'Elm St', null, null, '198', '100', null, 'E', null, '20001', '-77.0100 38.9000, -77.0100 38.9100'],
-  // A Queens-style hyphenated range, and a numbered edge with no name.
+  // A range of numbers in two parts, as in Queens, one that cannot be counted, and a numbered edge with no name.
   [3, 'Queens Blvd', '12-34', '12-98', null, null, 'E', null, '20002', null, '-77.0000 38.9000, -77.0010 38.9010'],
+  [24, 'Queens Blvd', '12-A', '12-Z', null, null, 'E', null, '20002', null, '-77.0010 38.9010, -77.0020 38.9020'],
   [4, null, '1', '99', null, null, 'O', null, '20002', null, '-77.0000 38.9100, -77.0010 38.9110'],
   // Main Street: one name in two localities of the same ZIP code.
   [5, 'Main St', '1', '99', null, null, 'O', null, '20002', null, '-76.9800 38.9000, -76.9810 38.9000'],
@@ -346,6 +352,9 @@ const POINTS: Point[] = [
   // Main Street near edge 5, and its namesake across the ZIP code.
   [201, 'Main Street', '20002', '51', 38.9001, -76.9805],
   [202, 'Main Street', '20002', '9', 38.9300, -76.9500],
+  // A house of edge 3, and one whose whole number only looks like one of it.
+  [203, 'Queens Boulevard', '20002', '12-34', 38.9001, -77.0000],
+  [203, 'Queens Boulevard', '20002', '70', 38.9100, -77.0000],
   [301, 'Oak Street', '20003', '100', 38.9001, -76.9000],
   [301, 'Oak Street', '20003', '140', 38.9001, -76.9009],
   [401, 'Birch Road', '', '20', 38.9001, -76.9505],
@@ -395,13 +404,13 @@ describe('staging and joining a county (#28)', () => {
   const range = (tlid: string, side: string): Joined | undefined => rows.find(r => String(r.tlid) === tlid && r.side === side)
 
   it('stages every numbered side and counts what it drops', () => {
-    // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8 to 23, both of edge 7.
-    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 27, staged: 26, uncounted: 1, dropped: { no_street: 1, too_large: 0, no_geometry: 0 } })
+    // 2 names × 2 sides of edge 1, one side each of edges 2 to 6 and 8 to 24, both of edge 7.
+    expect(report).toMatchObject({ vintage: '2026', counties: 1, sides: 28, staged: 27, uncounted: 1, dropped: { no_street: 1, too_large: 0, no_geometry: 0 } })
     expect(JSON.parse(readFileSync(tigerReportFile(root), 'utf8')).join).toEqual(report.join)
   })
 
   it('keeps each edge side once, under the name that joins', () => {
-    expect(rows.map(r => `${r.tlid}${r.side}`)).toEqual(['1L', '1R', '10R', '11R', '12R', '13R', '14R', '15R', '16R', '17R', '18R', '19R', '2R', '20R', '21R', '22R', '23R', '5L', '6R', '7L', '7R', '8R', '9R'])
+    expect(rows.map(r => `${r.tlid}${r.side}`)).toEqual(['1L', '1R', '10R', '11R', '12R', '13R', '14R', '15R', '16R', '17R', '18R', '19R', '2R', '20R', '21R', '22R', '23R', '3L', '5L', '6R', '7L', '7R', '8R', '9R'])
     expect(range('1', 'R')).toMatchObject({ street: 'Pennsylvania Ave NW', street_id: '101' })
     expect(range('1', 'L')!.street_id).toBe('101')
   })
@@ -500,7 +509,7 @@ describe('staging and joining a county (#28)', () => {
 
   it('places a number from a served range in the address store, without counting it as an address', async () => {
     const { manifest, path } = await buildAddressStore(groupStagedRows(duckdbRows(stagedRowsSql(tier2InputFile(root, 'US'), rangesFile(root)))), { outDir: join(root, 'tier2'), shard: 'us', verify: true })
-    expect(manifest).toMatchObject({ streets: 17, addresses: POINTS.length, ranges: 13 })
+    expect(manifest).toMatchObject({ streets: 18, addresses: POINTS.length, ranges: 14 })
     const store = openStoreFile(path)
     try {
       const { hn } = store.db.query('SELECT hn FROM street WHERE id = 301').get() as { hn: Uint8Array }
@@ -514,6 +523,17 @@ describe('staging and joining a county (#28)', () => {
       expect(resolve('200')).toMatchObject({ confidence: 'interpolated', accuracy: 'range' })
       expect(resolve('120')).toMatchObject({ accuracy: 'interpolated', sources: ['overture-us'] })
       expect(resolve('350')).toMatchObject({ confidence: 'street' })
+
+      // A number in two parts lies on the block whose numbers begin as it does (#493).
+      const queens = (store.db.query('SELECT hn FROM street WHERE id = 203').get() as { hn: Uint8Array }).hn
+      const inTwo = (houseNumber: string) => resolveHouseNumber({ match: scanHouseNumber(queens, houseNumber, store.sources), houseNumber, street: { lat: 38.9001, lng: -77 }, maxInterpolationGapMeters: 300 })
+      const half = inTwo('12-66')
+      expect(half).toMatchObject({ confidence: 'interpolated', accuracy: 'range', houseNumber: '12-66', sources: ['tiger-us'] })
+      expect(half.location!.lat).toBeCloseTo(38.9005, 4)
+      expect(half.location!.lng).toBeCloseTo(-77.0005, 4)
+      expect(inTwo('12-34')).toMatchObject({ confidence: 'rooftop' })
+      for (const other of ['66', '12-67', '13-66', '12-100'])
+        expect(inTwo(other).accuracy).not.toBe('range')
     }
     finally {
       store.close()
@@ -552,7 +572,7 @@ describe('staging and joining a county (#28)', () => {
   })
 
   it('reports the join rate and the conflicts', () => {
-    expect(report.join).toMatchObject({ ranges: 23, joinable: 23, joined: 19, joinRate: 0.8261, withPoints: 12, conflicted: 2, conflictRate: 0.1667, served: 12 })
+    expect(report.join).toMatchObject({ ranges: 24, joinable: 24, joined: 20, joinRate: 0.8333, withPoints: 13, conflicted: 2, conflictRate: 0.1538, served: 13 })
     expect(report.join!.addressesSha256).toMatch(/^[0-9a-f]{64}$/)
   })
 

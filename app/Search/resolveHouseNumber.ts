@@ -290,6 +290,7 @@ export function resolveHouseNumber(input: ResolveInput): Resolution {
     below: match.below,
     above: match.above,
     range: match.range,
+    ...(match.rangeNumber !== undefined ? { rangeNumber: match.rangeNumber } : {}),
     geometry: input.geometry,
     streetBbox: input.streetBbox,
     maxGapMeters: input.maxInterpolationGapMeters,

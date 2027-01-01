@@ -733,7 +733,7 @@ export function stagedRowsSql(input: string, ranges?: string, businesses?: strin
   const rangeRows = ranges
     ? `
 UNION ALL BY NAME
-SELECT street_id, CAST(a AS VARCHAR) AS house_number, zip AS postcode, ${along('lat', 'a')} AS lat_e6, ${along('lng', 'a')} AS lng_e6, 'range' AS placement, ${quote(TIGER_SOURCE_SLUG)} AS source,
+SELECT street_id, prefix || CAST(a AS VARCHAR) AS house_number, zip AS postcode, ${along('lat', 'a')} AS lat_e6, ${along('lng', 'a')} AS lng_e6, 'range' AS placement, ${quote(TIGER_SOURCE_SLUG)} AS source,
   CAST(z AS INTEGER) AS range_end, parity AS range_parity, ${along('lat', 'z')} AS range_end_lat_e6, ${along('lng', 'z')} AS range_end_lng_e6
 FROM (
   SELECT *, from_hn + step * (numbers * piece // pieces) AS a,
