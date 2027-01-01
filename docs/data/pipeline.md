@@ -408,7 +408,7 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   second, with the first in `prefix`. One that cannot be counted (`100A`) is kept as an edge that
   numbers 0 to 0: it gives no range, but its street is there (#493).
 - **Join** (`tiger/country=US/ranges.parquet`). Needs the build's clustered US addresses, whose
-  street ids are final. Each edge side is kept once, whatever its names, and joined to the street
+  street ids are final. Each range of an edge side is kept once, whatever its names, and joined to the street
   with the same match key and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. A range that finds none
   takes the street of its name with a point within 300 m (`SAME_STREET_M`, `by_place`), since many
   address points carry no ZIP code or the one across the road. An

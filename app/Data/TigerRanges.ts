@@ -2,7 +2,7 @@
  * US Census TIGER/Line address ranges (#28), staged for interpolation.
  *
  *   <build>/tiger/country=US/ranges-staged.parquet  every usable range side, with its match key
- *   <build>/tiger/country=US/ranges.parquet         one row per edge side, joined to a street id
+ *   <build>/tiger/country=US/ranges.parquet         one row per range of an edge side, joined to a street id
  *   <build>/tiger/country=US/report.json            counts, the join rate and conflicts
  *
  * **Staging.** DuckDB's spatial extension reads each county's ADDRFEAT
@@ -41,8 +41,9 @@
  * for which the Census' own was left out: `Royal Port` takes the ranges of Royal Port Dr.
  * Two different compass words never meet: `N Main St` is not `S Main St`. A register
  * that calls both halves of a street `4th Street` has every number twice: a
- * number both `E 4th St` and `W 4th St` claim is not served. An edge listed under several names keeps
- * the name that joins, so each edge side appears once.
+ * number both `E 4th St` and `W 4th St` claim is not served. A side can have several
+ * ranges (3200 to 3298 and 8800 to 9358), told apart by `part` (#494). One listed
+ * under several names keeps the name that joins, so each range of a side appears once.
  *
  * **Conflicts.** A range conflicts with the address points it covers (same
  * street, a number inside the span, the side's parity) when a point lies
@@ -79,7 +80,7 @@ import { DIRECTIONS, looserNames, usStreetMatcher } from './UsStreetNames'
 export { usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the staged or joined output changes for the same input. */
-export const TIGER_RANGES_VERSION = 14
+export const TIGER_RANGES_VERSION = 15
 
 /** A covered address point farther than this from where the range puts its number is a conflict. */
 export const CONFLICT_RADIUS_M = 150
@@ -314,7 +315,7 @@ export interface TigerJoinReport {
   streetOnlySha256: string | null
   /** The widest gap interpolation bridges, which decides what is served. */
   maxGapMeters: number
-  /** Edge sides, each once whatever its names. */
+  /** Ranges of edge sides, each once whatever its names. */
   ranges: number
   /** Ranges with a five-digit ZIP code, the ones a street can be found for. */
   joinable: number
@@ -377,7 +378,10 @@ export async function stageTigerRanges(options: StageTigerOptions): Promise<Tige
     await writer.end()
   }
   rmSync(tmp, { force: true })
-  await duckdbExec(`COPY (SELECT * FROM read_json(${quoteSql(ndjson)}, format = 'newline_delimited', columns = ${columnsSpec(STAGED_COLUMNS)}) ORDER BY zip, street_match, tlid, side) TO ${quoteSql(tmp)} (FORMAT parquet, COMPRESSION zstd);`)
+  await duckdbExec(`COPY (
+  SELECT *, CAST(dense_rank() OVER (PARTITION BY tlid, side ORDER BY prefix, from_hn, to_hn, parity) AS INTEGER) AS part
+  FROM read_json(${quoteSql(ndjson)}, format = 'newline_delimited', columns = ${columnsSpec(STAGED_COLUMNS)}) ORDER BY zip, street_match, tlid, side, part
+) TO ${quoteSql(tmp)} (FORMAT parquet, COMPRESSION zstd);`)
   renameSync(tmp, out)
   rmSync(ndjson, { force: true })
   rmSync(rangesFile(options.buildDir), { force: true })
@@ -429,7 +433,7 @@ CREATE TEMP TABLE s AS
   WHERE length(zip) = 5 GROUP BY street_id, street_match, zip;
 CREATE TEMP TABLE by_zip AS
   SELECT * EXCLUDE (d, rn) FROM (
-    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY street_id IS NULL, d, street) AS rn
+    SELECT *, row_number() OVER (PARTITION BY tlid, side, part ORDER BY street_id IS NULL, d, street, street_id, zip, start_lat_e6, start_lng_e6) AS rn
     FROM (
       SELECT r.*, coalesce(edges.street_id, s.street_id) AS street_id,
         CASE WHEN edges.street_id IS NOT NULL THEN 0 WHEN s.street_id IS NULL THEN NULL ELSE ${metresSql(midLat, midLng, 's.lat', 's.lon')} END AS d
@@ -441,9 +445,9 @@ CREATE TEMP TABLE by_zip AS
     )
   ) WHERE rn = 1;
 CREATE TEMP TABLE lost AS
-  SELECT r.tlid, r.side, r.street, r.street_match, u.name, u.bare, u.compass, u.asks, r.prefix, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
+  SELECT r.tlid, r.side, r.part, r.street, r.street_match, u.name, u.bare, u.compass, u.asks, r.prefix, r.from_hn, r.to_hn, r.parity, ${midLat} AS lat, ${midLng} AS lon
   FROM read_parquet(${quoteSql(input.staged)}) r JOIN u ON u.street_match = r.street_match
-  ANTI JOIN (SELECT tlid, side FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side
+  ANTI JOIN (SELECT tlid, side, part FROM by_zip WHERE street_id IS NOT NULL) j ON j.tlid = r.tlid AND j.side = r.side AND j.part = r.part
   WHERE r.to_hn > 0;
 -- The points of the streets those could be, one for each 50 metres or so.
 CREATE TEMP TABLE near AS
@@ -453,10 +457,10 @@ CREATE TEMP TABLE near AS
   SEMI JOIN (SELECT DISTINCT name FROM lost) l ON l.name = u.name
   GROUP BY q.street_id, q.street_match, u.name, u.compass, floor(q.lat * 2000), floor(q.lon * 2000);
 CREATE TEMP TABLE found AS
-  SELECT tlid, side, street, street_match, street_id, one_sided AS undirected FROM (
-    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY one_sided, NOT same, d, street_id, street) AS rn
+  SELECT tlid, side, part, street, street_match, street_id, one_sided AS undirected FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side, part ORDER BY one_sided, NOT same, d, street_id, street) AS rn
     FROM (
-      SELECT c.tlid, c.side, c.street, c.street_match, near.street_id, near.street_match = c.street_match AS same, near.compass <> c.compass AS one_sided, ${metresSql('c.lat', 'c.lon', 'near.lat', 'near.lon')} AS d
+      SELECT c.tlid, c.side, c.part, c.street, c.street_match, near.street_id, near.street_match = c.street_match AS same, near.compass <> c.compass AS one_sided, ${metresSql('c.lat', 'c.lon', 'near.lat', 'near.lon')} AS d
       FROM (
         SELECT * EXCLUDE (cell), CAST(floor(lat / ${CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
         FROM (SELECT *, unnest(range(9)) AS cell FROM lost)
@@ -465,13 +469,13 @@ CREATE TEMP TABLE found AS
     ) WHERE d <= ${SAME_STREET_M}
   ) WHERE rn = 1;
 CREATE TEMP TABLE fitted AS
-  SELECT tlid, side, street, street_match, street_id, true AS undirected FROM (
-    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY numbers DESC, street_id, street) AS rn
+  SELECT tlid, side, part, street, street_match, street_id, true AS undirected FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side, part ORDER BY numbers DESC, street_id, street) AS rn
     FROM (
-      SELECT c.tlid, c.side, c.street, c.street_match, p.street_id, count(DISTINCT p.n) AS numbers
+      SELECT c.tlid, c.side, c.part, c.street, c.street_match, p.street_id, count(DISTINCT p.n) AS numbers
       FROM (
         SELECT * EXCLUDE (cell), CAST(floor(lat / ${CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
-        FROM (SELECT *, unnest(range(9)) AS cell FROM lost ANTI JOIN found USING (tlid, side))
+        FROM (SELECT *, unnest(range(9)) AS cell FROM lost ANTI JOIN found USING (tlid, side, part))
       ) c JOIN (
         SELECT a.street_id, u.bare, u.compass, a.prefix, a.n, a.lat, a.lon, CAST(floor(a.lat / ${CELL_LAT}) AS INTEGER) AS cy, CAST(floor(a.lon / ${CELL_LNG}) AS INTEGER) AS cx
         FROM a JOIN u ON u.street_match = a.street_match SEMI JOIN (SELECT DISTINCT bare FROM lost) l ON l.bare = u.bare
@@ -492,31 +496,31 @@ CREATE TEMP TABLE looser AS
   ) SEMI JOIN (SELECT DISTINCT asks AS name FROM lost) l USING (name)
   GROUP BY street_id, name, floor(lat * 500), floor(lon * 500);
 CREATE TEMP TABLE by_looser AS
-  SELECT tlid, side, street, street_match, street_id, true AS undirected FROM (
-    SELECT *, row_number() OVER (PARTITION BY tlid, side ORDER BY d, street_id, street) AS rn
+  SELECT tlid, side, part, street, street_match, street_id, true AS undirected FROM (
+    SELECT *, row_number() OVER (PARTITION BY tlid, side, part ORDER BY d, street_id, street) AS rn
     FROM (
-      SELECT c.tlid, c.side, c.street, c.street_match, p.street_id, ${metresSql('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d
+      SELECT c.tlid, c.side, c.part, c.street, c.street_match, p.street_id, ${metresSql('c.lat', 'c.lon', 'p.lat', 'p.lon')} AS d
       FROM (
         SELECT * EXCLUDE (cell), CAST(floor(lat / ${3 * CELL_LAT}) AS INTEGER) + cell // 3 - 1 AS cy, CAST(floor(lon / ${3 * CELL_LNG}) AS INTEGER) + cell % 3 - 1 AS cx
-        FROM (SELECT *, unnest(range(9)) AS cell FROM lost ANTI JOIN found USING (tlid, side) ANTI JOIN fitted USING (tlid, side))
+        FROM (SELECT *, unnest(range(9)) AS cell FROM lost ANTI JOIN found USING (tlid, side, part) ANTI JOIN fitted USING (tlid, side, part))
       ) c JOIN looser p ON p.name = c.asks AND p.cy = c.cy AND p.cx = c.cx
     ) WHERE d <= ${LOOSER_NAME_M}
   ) WHERE rn = 1;
 CREATE TEMP TABLE best AS
   SELECT b.* REPLACE (coalesce(b.street_id, f.street_id) AS street_id, coalesce(f.street, b.street) AS street, coalesce(f.street_match, b.street_match) AS street_match),
     f.street_id IS NOT NULL AS by_place, coalesce(f.undirected, false) AS undirected
-  FROM by_zip b LEFT JOIN (SELECT tlid, side, street, street_match, street_id, undirected FROM found UNION ALL SELECT * FROM fitted UNION ALL SELECT * FROM by_looser) f ON f.tlid = b.tlid AND f.side = b.side;
+  FROM by_zip b LEFT JOIN (SELECT tlid, side, part, street, street_match, street_id, undirected FROM found UNION ALL SELECT * FROM fitted UNION ALL SELECT * FROM by_looser) f ON f.tlid = b.tlid AND f.side = b.side AND f.part = b.part;
 CREATE TEMP TABLE twice AS
-  SELECT DISTINCT b.tlid, b.side FROM best b JOIN best o ON o.street_id = b.street_id
+  SELECT DISTINCT b.tlid, b.side, b.part FROM best b JOIN best o ON o.street_id = b.street_id
   WHERE b.undirected AND o.street_match <> b.street_match AND o.prefix = b.prefix
     AND b.from_hn <= o.to_hn AND b.to_hn >= o.from_hn AND (b.parity = 'all' OR o.parity = 'all' OR b.parity = o.parity);
 CREATE TEMP TABLE conf AS
-  SELECT b.tlid, b.side, count(*) AS points,
+  SELECT b.tlid, b.side, b.part, count(*) AS points,
     count(*) FILTER (WHERE ${metresSql(expectedLat, expectedLng, 'a.lat', 'a.lon')} > ${CONFLICT_RADIUS_M}) AS conflicts
   FROM best b JOIN a ON a.street_id = b.street_id AND a.prefix = b.prefix
   WHERE a.n BETWEEN b.from_hn AND b.to_hn
     AND (b.parity = 'all' OR (b.parity = 'odd') = (a.n % 2 = 1))
-  GROUP BY b.tlid, b.side;
+  GROUP BY b.tlid, b.side, b.part;
 -- What each side of a street lacks: the numbers before its first point, after
 -- its last, and between two points interpolation may not bridge. A chord of
 -- half the limit counts as unbridgeable, since the street may bend.
@@ -533,7 +537,7 @@ CREATE TEMP TABLE gaps AS
   UNION ALL
   SELECT street_id, prefix, odd, max(n), NULL FROM p GROUP BY street_id, prefix, odd;
 CREATE TEMP TABLE fills AS
-  SELECT DISTINCT b.tlid, b.side
+  SELECT DISTINCT b.tlid, b.side, b.part
   FROM best b
   JOIN (VALUES (0), (1)) parity(odd) ON b.parity = 'all' OR (b.parity = 'odd') = (parity.odd = 1)
   LEFT JOIN gaps g ON g.street_id = b.street_id AND g.prefix = b.prefix AND g.odd = parity.odd
@@ -549,8 +553,8 @@ COPY (
   FROM (SELECT b.* EXCLUDE (street_match, undirected), coalesce(c.points, 0) AS points, coalesce(c.conflicts, 0) AS conflicts, coalesce(c.conflicts, 0) > 0 AS conflict,
     ${metresSql(deg('b.start_lat_e6'), deg('b.start_lng_e6'), deg('b.end_lat_e6'), deg('b.end_lng_e6'))} AS metres,
     f.tlid IS NOT NULL AND twice.tlid IS NULL AND b.from_hn > 0 AND b.to_hn > b.from_hn AND b.to_hn - b.from_hn <= ${MAX_RANGE_SPAN} AS placeable
-  FROM best b LEFT JOIN conf c USING (tlid, side) LEFT JOIN fills f USING (tlid, side) LEFT JOIN twice USING (tlid, side))
-  ORDER BY street_id NULLS LAST, from_hn, tlid, side
+  FROM best b LEFT JOIN conf c USING (tlid, side, part) LEFT JOIN fills f USING (tlid, side, part) LEFT JOIN twice USING (tlid, side, part))
+  ORDER BY street_id NULLS LAST, from_hn, tlid, side, part
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd);`
 }
 
