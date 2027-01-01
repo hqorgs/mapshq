@@ -10,6 +10,10 @@
  * other town. A letter does, `Patton` surrounds `Paxton`: such a name is a slip
  * only where no place near it is called that, beside the ZIP code's own town or
  * one that is a place, and when it has few houses or streets that the town has too.
+ *
+ * Two towns in one name, `Lakehills/Pipe Creek`, are the one the post has there,
+ * else the first that is a place. Behind a comma it takes the post's, `Ozona, Tx`:
+ * `Eagle Ridge Acres, Phase II` is no town's.
  */
 
 import type { GeoNamesPlace } from 'ts-maps/gazetteer'
@@ -152,6 +156,14 @@ export async function townSpellings(rows: readonly WrittenTown[], isPlace: (name
     }
 
     const ofPost = new Set(posts.map(whole))
+    for (const [town, where] of Map.groupBy(all.filter(row => /[/,]/.test(row.town)), row => row.town)) {
+      const parts = town.split(/[/,]/).map(part => part.trim()).filter(part => foldText(part))
+      const there = [...where].sort((a, b) => b.addresses - a.addresses || (a.code < b.code ? -1 : 1))
+      const post = there.flatMap(row => row.post && parts.some(part => whole(part) === whole(row.post!)) ? [row.post] : [])[0]
+      const one = post ?? (town.includes('/') ? parts.find(part => there.some(row => isPlace(part, row.lat, row.lng))) : undefined)
+      if (one && best(one) !== town)
+        next.set(town, best(one))
+    }
     for (const code of codes) {
       const post = code.find(row => row.post)?.post
       const owns = post

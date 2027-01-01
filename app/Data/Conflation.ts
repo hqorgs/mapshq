@@ -104,9 +104,10 @@ import { freshWriter } from './sink'
  * 30: an American town is also one where the post writes it in another way, or its addresses have no ZIP code, #484,
  * and the flats of a Portuguese villa are one house, #435;
  * 31: a Mexican street may go on under a spelling a letter off, #483,
- * and an Italian one with its village behind it is one without a postcode too, #482).
+ * and an Italian one with its village behind it is one without a postcode too, #482;
+ * 32: two American towns in one name (`Lakehills/Pipe Creek`) are the one the post has, #484).
  */
-export const CONFLATION_VERSION = 31
+export const CONFLATION_VERSION = 32
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
