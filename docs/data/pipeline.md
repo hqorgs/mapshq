@@ -402,8 +402,10 @@ buddy maps:tiger --release 2026-11-18.0 --join-only      # join again after the 
   high to low is turned round, together with its end points, so `from_hn` always belongs to the
   `start` point. The match key is `usStreetMatcher`: `canonicalText` under the US profile, so `N Main
   St` meets `North Main Street`, with one spelling for a number, so `5th Ave` meets New York City's
-  `5 Avenue` and `CR 210` meets `County Road 210`. Dropped and counted in the report: sides with no street name, sides whose
-  numbers are not plain integers (the hyphenated Queens style), and sides without a line.
+  `5 Avenue` and `CR 210` meets `County Road 210`. Dropped and counted in the report: sides with no street name, sides with a
+  number of ten digits, and sides without a line. A side whose numbers are not plain integers
+  (`94-432` in Hawaii, and Queens) is kept as an edge that numbers 0 to 0: it gives no range, but
+  its street is there (#493).
 - **Join** (`tiger/country=US/ranges.parquet`). Needs the build's clustered US addresses, whose
   street ids are final. Each edge side is kept once, whatever its names, and joined to the street
   with the same match key and ZIP code. Where several streets qualify, the nearest one to the edge's midpoint wins. A range that finds none
