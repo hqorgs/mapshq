@@ -12,6 +12,7 @@ import { overturePlacesPath } from '../Data/Pois'
 import { postTownsFile } from '../Data/PostTowns'
 import { settlementsOf } from '../Data/Settlements'
 import { POSTCODE_REGISTERS, type RegisterPostcodeFile, registerPostcodeFile } from '../Data/RegisterPostcodes'
+import { writesVillages } from '../Data/SmallWords'
 import { sourceTable } from '../Data/SourcePriority'
 import { stagedRangesFile, tigerDir } from '../Data/TigerRanges'
 import { fetchTigerLayer } from '../Data/TigerStaging'
@@ -62,7 +63,7 @@ export default new Job({
     await markStep(build, country, 'conflating', 'running')
     try {
       const postTowns = await postTownsFile({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })
-      const isPlace = writesTownsTwice(country) && geonamesSourceFor(country, approved)
+      const isPlace = (writesTownsTwice(country) || writesVillages(country)) && geonamesSourceFor(country, approved)
         ? placesNear((await countryPlaces(join(buildConfig().dir, 'sources', 'geonames'), country)).places.filter(isLivingPlace))
         : undefined
       const settlements = await settlementsOf({ country, cacheDir: join(buildConfig().dir, 'sources', 'geonames'), approved })

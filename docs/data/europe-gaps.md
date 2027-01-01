@@ -30,7 +30,7 @@ Read on 2026-12-27 and not used:
 - **Örebro** marks its file as not open; **Stockholm** and **Athens** state no licence.
 - **Romania, Hungary, Cyprus, Malta**: no city with positions was found.
 
-**Swedish hamlets and farms (#487)** are streets of their own from GeoNames (S30), about 14,300 of 43,550, so that
+**Swedish hamlets and farms (#487)** are streets of their own from GeoNames (S30), about 14,300 of 43,500, so that
 `Duvedsbyn 308, Duved` finds Duvedsbyn. GeoNames has no postal town, so a hamlet is taken only when the seven streets
 nearest to it share one, which was right for 93% of the 832 such hamlets that a business address names. Its points are
 often rounded to a minute, up to about a kilometre off (`app/Data/Hamlets.ts`).

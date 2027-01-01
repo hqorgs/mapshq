@@ -29,7 +29,7 @@ const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly stri
   fr: [['sent', 'sentier'], ['ctre', 'centre'], ['cr', 'cours'], ['zi', 'zone industrielle'], ['gal', 'general'], ['gen', 'general'], ['mal', 'marechal'], ['cdt', 'commandant'], ['cne', 'capitaine'], ['col', 'colonel'], ['lt', 'lieutenant'], ['dr', 'docteur'], ['prof', 'professeur'], ['pdt', 'president'], ['gd', 'grand'], ['gde', 'grande'], ['pt', 'petit'], ['pte', 'petite'], ['vx', 'vieux'], ['n d', 'notre dame'], ['nd', 'notre dame'], ['2', 'deux'], ['3', 'trois'], ['4', 'quatre'], ['5', 'cinq'], ['7', 'sept'], ['9', 'neuf'], ['12', 'douze']],
   it: [['s', 'san', 'santa', 'sant'], ['f lli', 'fratelli'], ['gen', 'generale'], ['dott', 'dottor'], ['prof', 'professor'], ['cap', 'capitano'], ['col', 'colonnello'], ['mons', 'monsignor'], ['card', 'cardinale'], ['cav', 'cavaliere'], ['ss', 'santissima', 'santissimo', 'santi'], ['dr', 'dottor'], ['ing', 'ingegnere'], ['avv', 'avvocato'], ['ten', 'tenente'], ['arch', 'architetto'], ['on', 'onorevole'], ['sen', 'senatore']],
   es: [['1', '1o', 'primero'], ['hda', 'hacienda'], ['nte', 'norte'], ['lib', 'libramiento'], ['ote', 'oriente'], ['pte', 'poniente'], ['diag', 'diagonal'], ['cam', 'camino'], ['tra', 'travesia'], ['s', 'san'], ['sta', 'santa'], ['sto', 'santo'], ['gral', 'general', 'gl'], ['dr', 'doctor'], ['cap', 'capitan'], ['cmte', 'comandante'], ['ntra', 'nuestra'], ['sra', 'senora'], ['prof', 'profesor'], ['pdte', 'presidente'], ['ing', 'ingeniero'], ['lic', 'licenciado'], ['hnos', 'hermanos'], ['fco', 'francisco'], ['alc', 'alcalde'], ['vg', 'virgen'], ['pol', 'poligono'], ['ind', 'industrial'], ['ma', 'maria'], ['feb', 'febrero'], ['glez', 'gonzalez'], ['hdez', 'hernandez'], ['mpio', 'municipio']],
-  pt: [['1', '1o', 'primeiro'], ['d', 'dom', 'dona'], ['poe', 'poeta'], ['s', 'sao', 'santo'], ['sta', 'santa'], ['sto', 'santo'], ['dr', 'doutor'], ['gen', 'general'], ['prof', 'professor'], ['eng', 'engenheiro'], ['alm', 'almirante'], ['mal', 'marechal'], ['pe', 'padre'], ['cel', 'coronel'], ['n s', 'nossa senhora']],
+  pt: [['1', '1o', 'primeiro'], ['d', 'dom', 'dona'], ['poe', 'poeta'], ['s', 'sao', 'santo'], ['sta', 'santa'], ['sto', 'santo'], ['dr', 'doutor'], ['gen', 'general'], ['prof', 'professor'], ['eng', 'engenheiro'], ['alm', 'almirante'], ['mal', 'marechal'], ['pe', 'padre'], ['cel', 'coronel'], ['n s', 'nossa senhora'], ['arq', 'arquiteto', 'arquitecto'], ['maj', 'major']],
   pl: [['prym', 'prymasa'], ['sw', 'swietego', 'swietej'], ['ks', 'ksiedza'], ['bp', 'biskupa'], ['gen', 'generala'], ['marsz', 'marszalka'], ['dr', 'doktora'], ['prof', 'profesora'], ['plk', 'pulkownika'], ['por', 'porucznika'], ['kpt', 'kapitana'], ['mjr', 'majora'], ['kard', 'kardynala'], ['pplk', 'podpulkownika'], ['rtm', 'rotmistrza'], ['bl', 'blogoslawionego', 'blogoslawionej'], ['wl', 'wladyslawa'], ['im', 'imienia'], ['ppor', 'podporucznika'], ['abp', 'arcybiskupa']],
   lt: [['sv', 'sventojo', 'sventosios'], ['kun', 'kunigo'], ['kard', 'kardinolo'], ['vysk', 'vyskupo'], ['gen', 'generolo'], ['prof', 'profesoriaus'], ['dr', 'daktaro']],
   lv: [['kr', 'krisjana'], ['sv', 'sveta']],
@@ -59,7 +59,8 @@ const SHORT_WORDS: Readonly<Partial<Record<Language, ReadonlyArray<readonly stri
  * Words that people shorten and registers write out, by language, folded: a
  * query is asked again with the word in full, and never the other way around.
  * Most stand last, but are no street types there: Broad Green has none (#476).
- * Not `est`, which is the east in Canada.
+ * Not `est`, which is the east in Canada. Portugal writes the end of a word
+ * after a dot, which folds to words of their own: `Q.ta`, `Eng.º` (#488).
  */
 const WRITTEN_OUT: Readonly<Partial<Record<Language, Readonly<Record<string, readonly string[]>>>>> = {
   de: { bhf: ['bahnhof'], hbf: ['hauptbahnhof'] },
@@ -69,7 +70,14 @@ const WRITTEN_OUT: Readonly<Partial<Record<Language, Readonly<Record<string, rea
     rw: ['row'], vw: ['view'], wk: ['walk'], wlk: ['walk'], yd: ['yard'],
   },
   fr: { gr: ['grande', 'grand'] },
+  pt: {
+    'b o': ['bairro'], 'dr a': ['doutora'], 'eng a': ['engenheira'], 'eng o': ['engenheiro'], 'arq o': ['arquiteto', 'arquitecto'], 'c te': ['comandante'], 'n a s a': ['nossa senhora'], 'n sra': ['nossa senhora'],
+    'prof a': ['professora'], 'q ta': ['quinta'], 'sr a': ['senhora'], 'st a': ['santa'], 'st o': ['santo'], 't te': ['tenente'], 'v a': ['vila'],
+  },
 }
+
+/** Most words of a short form in `WRITTEN_OUT`, by language. */
+const MOST_WRITTEN_OUT = new Map(Object.entries(WRITTEN_OUT).map(([language, forms]) => [language, Math.max(...Object.keys(forms).map(form => form.split(' ').length))]))
 
 /** Shortened endings of a glued name that other names end in as well (`Nyhavn`), with the ending in full. */
 const SHORT_NAME_ENDINGS: Readonly<Partial<Record<Language, Readonly<Record<string, string>>>>> = {
@@ -152,9 +160,17 @@ function shortenedIn(words: readonly string[], languages: readonly Language[]): 
             others.add(other)
         }
       }
-      if (length === 1) {
-        for (const full of WRITTEN_OUT[language]?.[words[at]!] ?? [])
-          others.add(full)
+      for (let taken = MOST_WRITTEN_OUT.get(language) ?? 0; taken >= length; taken--) {
+        const full = WRITTEN_OUT[language]![taken === 1 ? words[at]! : words.slice(at, at + taken).join(' ')]
+        if (!full || at + taken > words.length)
+          continue
+        if (taken > length) {
+          others.clear()
+          length = taken
+        }
+        for (const other of full)
+          others.add(other)
+        break
       }
       for (const day of otherDays(words, at, language))
         others.add(day)

@@ -53,14 +53,15 @@ import { type FilledPostcodes, filledRowsSql, findMissingPostcodes, type Postcod
 import { codeTownsSql, keyTownSql, namesCounties, postTownRowsSql, showsPostTown, townOfFilledCodeSql } from './PostTowns'
 import { findRegisterPostcodes, registerFilledRowsSql, type RegisterPostcodeFile } from './RegisterPostcodes'
 import { type Settlement, writeSettlementTowns } from './Settlements'
-import { joinSmallWords, spotSql } from './SmallWords'
+import { type IsPlace, joinSmallWords, spotSql } from './SmallWords'
 import { placementRankSql, sourceTableSql, supersededSources } from './SourcePriority'
 import { assertCountry, quoteSql, sha256File } from './Staging'
 import { canonicalStreetKey, StreetIdCollisionError, streetIdOfKey, type StreetIdRegistry } from './StreetKey'
 import type { House, MisspeltPair } from './Misspelt'
 import { housesSql, joinMisspelt, misspeltPairsSql } from './Misspelt'
 import { commonStreetsSql, respelledTownsSql, townSpellings, writesTownsTwice, writtenTownsSql, type WrittenTown } from './TownSpellings'
-import { joinStreetTypes } from './UsStreetNames'
+import { TIGER_SOURCE_SLUG } from './sources/tiger'
+import { joinStreetTypes, TYPE_ROW } from './UsStreetNames'
 import { joinWordBreaks } from './WordBreaks'
 import { canonicalStreet } from '../Search/CountryProfile'
 import { foldText } from '../Search/normalize'
@@ -97,9 +98,11 @@ import { freshWriter } from './sink'
  * 25: so is one with and without a first name, its kind or its year, #482;
  * 26: and one with a word in full and shortened, #482;
  * 27: and one that a register writes with a letter wrong for some of its houses, #483;
- * 28: an American town under two spellings is one, #484).
+ * 28: an American town under two spellings is one, #484;
+ * 29: and a street with a village of several words behind it, or one that few streets have, #489,
+ * and an American one that only the Census has with its type, #480).
  */
-export const CONFLATION_VERSION = 28
+export const CONFLATION_VERSION = 29
 
 /** Rows of one duplicate key within this distance of the anchor are one address. */
 export const DUPLICATE_RADIUS_M = 75
@@ -150,7 +153,8 @@ const keyLocality = (row: string): string => `coalesce(${keyTownSql(row)}, ${pos
  * tuple, `first` and `last` which others do: a list of them would be state
  * that DuckDB cannot spill. `other` is the street's other name there. For a
  * `country` whose registers write streets in two ways also where its addresses
- * stand (#418), and for the United States the outermost of them and how many houses there are (#480).
+ * stand (#418), and for the United States the outermost of them how many houses there are, and whether
+ * the Census names the street's type (#480).
  */
 export function keyTuplesSql(staged: string, out: string, main: string, superseded: readonly string[] = [], towns: TownFiles = {}, country = ''): string {
   const spot = spotSql(country, 's')
@@ -160,14 +164,14 @@ export function keyTuplesSql(staged: string, out: string, main: string, supersed
     SELECT coalesce(s.region, '') AS region, ${keyLocality('s')} AS locality, coalesce(s.street, '') AS street,
       bool_or(s.source_slug = ${quoteSql(main)}) AS main, min(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS first, max(s.source_slug) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS last,
       min(s.street_alt) FILTER (WHERE s.source_slug <> ${quoteSql(main)}) AS other,
-      count(*) AS addresses${spot ? `, list(DISTINCT ${spot}) FILTER (WHERE ${spot} IS NOT NULL) AS spots` : ''}${country === 'US' ? ', min(s.lat) AS south, max(s.lat) AS north, min(s.lon) AS west, max(s.lon) AS east, count(s.number) AS houses' : ''}
+      count(*) AS addresses${spot ? `, list(DISTINCT ${spot}) FILTER (WHERE ${spot} IS NOT NULL) AS spots` : ''}${country === 'US' ? `, min(s.lat) AS south, max(s.lat) AS north, min(s.lon) AS west, max(s.lon) AS east, count(s.number) AS houses, bool_or(s.source_slug = ${quoteSql(TIGER_SOURCE_SLUG)} AND starts_with(s.source_id, ${quoteSql(TYPE_ROW)})) AS census` : ''}
     FROM ${stagedRowsSql(staged, superseded, towns)} s GROUP BY ALL
   )
 ) TO ${quoteSql(out)} (FORMAT parquet, COMPRESSION zstd)`
 }
 
 /** The outermost degrees a street's rows stand at. */
-interface Box { south: number, north: number, west: number, east: number, houses: number }
+interface Box { south: number, north: number, west: number, east: number, houses: number, census: boolean }
 
 export interface Spelling { street: string, sources: readonly string[], other?: string | null }
 
@@ -384,7 +388,7 @@ export interface ConflateOptions {
   /** `postTownsFile` of a country that writes the post town (#314). */
   postTowns?: string
   /** Whether a place is called so near a point, for a country whose registers write towns in two ways (#484). */
-  isPlace?: (name: string, lat: number, lng: number) => boolean
+  isPlace?: IsPlace
   /** `settlementsOf` a country whose register names the settlement and not its municipality (#357). */
   settlements?: readonly Settlement[]
   /** `postcodeFiles` of a country whose register leaves postcodes out, or `registerPostcodeFile` of one that publishes them apart (#348). */
@@ -475,7 +479,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
       const named = joinSpellings(town, order, profile)
       const unbroken = joinWordBreaks(named.map((name, i) => ({ street: town[i]!.street, name, addresses: Number(town[i]!.addresses ?? 0), sources: town[i]!.sources })), order, profile)
       const spelled = named.map(name => unbroken.get(name) ?? name)
-      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), spots: town[i]!.spots ?? [] })), country)
+      const whole = joinSmallWords(spelled.map((name, i) => ({ name, addresses: Number(town[i]!.addresses ?? 0), spots: town[i]!.spots ?? [] })), country, options.isPlace)
       const typed = joinStreetTypes(town.flatMap(({ sources, box }, i) => box ? [{ name: spelled[i]!, sources, ...box }] : []))
       const streets = spelled.map(name => whole.get(name) ?? typed.get(name) ?? name)
       for (const [i, row] of town.entries()) {
@@ -506,7 +510,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
         writeTown()
         townKey = at
       }
-      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, addresses: row.addresses, spots: row.spots, ...(row.south === undefined ? {} : { box: { south: row.south, north: row.north!, west: row.west!, east: row.east!, houses: Number(row.houses) } }), sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
+      town.push({ k: row.k, region: row.region, locality: row.locality, street: row.street, other: row.other, addresses: row.addresses, spots: row.spots, ...(row.south === undefined ? {} : { box: { south: row.south, north: row.north!, west: row.west!, east: row.east!, houses: Number(row.houses), census: row.census! } }), sources: [...new Set([...row.main ? [order[0]!] : [], ...row.first ? [row.first] : [], ...row.last ? [row.last] : []])] })
     }
     writeTown()
     respelledStreets = respelled
@@ -590,7 +594,7 @@ export async function conflateCountry(options: ConflateOptions): Promise<{ repor
 }
 
 /** Writes the `(region, written, town)` file of towns to respell (#484). Returns how many there are. */
-async function writeTownSpellings(rows: string, isPlace: (name: string, lat: number, lng: number) => boolean, out: string): Promise<number> {
+async function writeTownSpellings(rows: string, isPlace: IsPlace, out: string): Promise<number> {
   const list = `${out}.ndjson`
   const asLines = async (values: readonly object[]): Promise<void> => { await Bun.write(list, values.map(value => `${JSON.stringify(value)}\n`).join('')) }
   try {

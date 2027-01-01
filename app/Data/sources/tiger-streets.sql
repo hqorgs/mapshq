@@ -4,7 +4,8 @@
 -- The file covers the United States only, so any other country stages nothing.
 --
 -- A row is one edge of a street, not an address: no number, no unit. The edge's Census id is the
--- record id, which is how its address ranges find the street again (app/Data/TigerRanges.ts).
+-- record id, which is how its address ranges find the street again (app/Data/TigerRanges.ts). Rows with the
+-- id `type-…` stand at a register's houses and tell the type of their street (#480).
 SELECT
   'tiger-us' AS source_key,
   tlid AS source_id,
@@ -12,7 +13,7 @@ SELECT
   state AS region,
   CAST(NULL AS VARCHAR) AS district,
   place AS locality,
-  CAST(NULL AS VARCHAR) AS postal_city,
+  postal_city,
   zip AS postcode,
   street,
   CAST(NULL AS VARCHAR) AS number,

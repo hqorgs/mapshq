@@ -13,6 +13,7 @@ import type { GeoNamesPlace } from 'ts-maps/gazetteer'
 import { editDistance } from '../Search/MemoryStreetIndex'
 import { foldText } from '../Search/normalize'
 import { haversineMeters } from '../Search/StreetIndex'
+import type { IsPlace } from './SmallWords'
 import { quoteSql } from './Staging'
 
 /** Countries whose registers write towns in two ways. */
@@ -92,10 +93,10 @@ function byWriting(addresses: (town: string) => number, posts: ReadonlySet<strin
     || addresses(b) - addresses(a) || Number(posts.has(foldText(b))) - Number(posts.has(foldText(a))) || (a < b ? -1 : 1)
 }
 
-/** Whether one of `places` near a point is called so. */
-export function placesNear(places: Iterable<Pick<GeoNamesPlace, 'name' | 'lat' | 'lng'>>): (name: string, lat: number, lng: number) => boolean {
+/** Whether one of `places` within `metres` of a point is called so. */
+export function placesNear(places: Iterable<Pick<GeoNamesPlace, 'name' | 'lat' | 'lng'>>): IsPlace {
   const byName = Map.groupBy(places, ({ name }) => foldText(name))
-  return (name, lat, lng) => (byName.get(foldText(name)) ?? []).some(place => haversineMeters({ lat, lng }, { lat: place.lat, lng: place.lng }) <= NEAR_M)
+  return (name, lat, lng, metres = NEAR_M) => (byName.get(foldText(name)) ?? []).some(place => haversineMeters({ lat, lng }, { lat: place.lat, lng: place.lng }) <= metres)
 }
 
 /** The rows of `writtenTownsSql`, `rows` a FROM clause with a `post_town` column. */

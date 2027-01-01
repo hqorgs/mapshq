@@ -994,6 +994,57 @@ describe('suggest pipeline (#53)', () => {
       }
     })
 
+    it('finds the street in a town whose name begins as the street does (#411)', async () => {
+      const around = ['Sollenau', 'Kottingbrunn', 'Bad Vöslau', 'Winzendorf', 'Puchberg'].flatMap((town, i) => [
+        doc(`2${i}`, 'street', 'AT', 'Wiener Neustädter Straße', town, ['wiener neustadt land'], [`26${10 + i}`]),
+        doc(`3${i}`, 'street', 'AT', 'Wr. Neustädter Straße', `${town} Ost`, ['wiener neustadt land'], [`27${10 + i}`]),
+      ])
+      const index = new MemoryStreetIndex()
+      await index.createRelease('named')
+      await index.import('named', [
+        ...around,
+        doc('1', 'street', 'AT', 'Wiener Straße', 'Wiener Neustadt', [], ['2700']),
+        { ...doc('2', 'place', 'AT', 'Wiener Neustadt', 'Wiener Neustadt', ['lower austria']), importance: 700_000 },
+        doc('41', 'street', 'IT', 'Via Roma', 'Roma', ['lazio']),
+        ...['Milano', 'Torino', 'Bari'].map((town, i) => doc(`5${i}`, 'street', 'IT', 'Via Roma', town, [])),
+        { ...doc('4', 'place', 'IT', 'Roma', 'Roma', ['lazio']), importance: 900_000 },
+        // Too small to be among the largest towns, and nothing here has its name.
+        doc('61', 'street', 'DE', 'Tiergartenstraße', 'Tiergarten', ['berlin'], ['10785']),
+        ...['Hannover', 'Krefeld', 'Dresden'].map((town, i) => doc(`7${i}`, 'street', 'DE', 'Tiergartenstraße', town, [])),
+        // Gedimino g. in Vilnius has `vilniaus` a letter wrong.
+        doc('81', 'street', 'LT', 'Vilniaus g.', 'Vilnius', []),
+        doc('82', 'street', 'LT', 'Vilniaus g.', 'Kaunas', []),
+        { ...doc('83', 'street', 'LT', 'Gedimino g.', 'Vilnius', []), importance: 800_000 },
+      ])
+      await index.activate('named')
+      const towns = await loadBigTowns(index)
+      // The engine has the many streets elsewhere first, and not the one in the town.
+      const search = index.search.bind(index)
+      index.search = async (asked, options) => (await search(asked, options)).map((hits, i) => asked[i]!.town ? hits : hits.filter(hit => !['1', '41', '61', '81'].includes(hit.document.id)))
+      const first = async (q: string, country: string) => (await suggest({ q, params: params({ countries: [country] }) }, { index, store: null, attribution, towns }, CONFIG)).body.results[0]?.id
+      for (const q of ['wiener straße wiener neustadt', 'wiener straße 127 wiener neustadt', 'wr. str. 127 wiener neustadt', 'Wr. Str. 127, 2700 Wiener Neustadt'])
+        expect([q, await first(q, 'AT')]).toEqual([q, 'mhq:street:1'])
+      for (const q of ['via roma roma', 'via roma rom'])
+        expect([q, await first(q, 'IT')]).toEqual([q, 'mhq:street:41'])
+      for (const q of ['tiergartenstraße tiergarten', '6 tiergartenstraße tierg'])
+        expect([q, await first(q, 'DE')]).toEqual([q, 'mhq:street:61'])
+      expect(await first('vilniaus g. vilnius', 'LT')).toBe('mhq:street:81')
+      expect(await first('wiener neustädter straße sollenau', 'AT')).toBe('mhq:street:20')
+    })
+
+    it('finds a Portuguese street written with its short words (#488)', async () => {
+      const documents = [
+        doc('1', 'street', 'PT', 'Praceta Arquiteto João Santos', 'Oliveira de Azeméis'), doc('2', 'street', 'PT', 'Praceta Henrique Galvão', 'Setúbal'), doc('3', 'street', 'PT', 'Praceta da Aldeia Velha', 'Castro Marim'),
+        doc('4', 'street', 'PT', 'Avenida Quinta Grande', 'Amadora'), doc('5', 'street', 'PT', 'Rua Quinta da Gala', 'Oliveira do Bairro'), doc('6', 'street', 'PT', 'Rua Major Leopoldo da Silva', 'Viseu'),
+        doc('7', 'street', 'PT', 'Rua João Santos', 'Oliveira de Azeméis'), doc('8', 'street', 'PT', 'Rua Grande', 'Amadora'), doc('9', 'street', 'PT', 'Rua da Aldeia Velha', 'Castro Marim'),
+      ]
+      const found: Array<[string, string | undefined]> = []
+      const typed = ['PCT Arquitecto João Santos 39, Oliveira de Azeméis', 'PCT Henrique Galvão 7, Setúbal', 'Pct. da Aldeia Velha 22, Castro Marim', 'Av. Q.ta Grande 22, Amadora', 'R. Q.ta da Gala 31, Oliveira do Bairro', 'R. Maj. Leopoldo da Silva 24, Viseu']
+      for (const q of typed)
+        found.push([q, await first(documents, q, 'PT')])
+      expect(found).toEqual(typed.map((q, i) => [q, `mhq:street:${i + 1}`]))
+    })
+
     it('keeps the street at the postcode typed before those of other readings, however the engine scores it', async () => {
       const cases = [['Rua 1 de Maio', 'Rua 1 de Maio', ['rua primeiro de maio'], 'Rua 1 de Maio, 7150-321'], ['Lugar das Travessas', 'Travessa do Lugar', [], 'Lugar das Travessas, 5050-343']] as const
       for (const [own, elsewhere, other, typed] of cases) {

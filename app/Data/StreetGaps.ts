@@ -35,6 +35,13 @@
  * When in doubt an edge is left out: a street missing from a list is better
  * than the same street in it twice.
  *
+ * **Types.** Santa Cruz County's register has `Brommer` and no word of a street,
+ * so nobody found a house by the name on its sign. Where the Census knows one
+ * street near a register's by that name, with one type, a row at the register's
+ * own houses says so, in the register's town, and conflation joins the two
+ * (`joinStreetTypes`, #480). Where the Census has the bare name as well, or two
+ * types of it, the register's name stays.
+ *
  * **Names.** Most edges of a numbered road carry its number and what people
  * call it (`State Hwy 73`, `Evergreen Pkwy`). The street gets the one that is
  * not a road number, and is also found by the other.
@@ -59,10 +66,10 @@ import { TIGER_SOURCE_SLUG } from './sources/tiger'
 import { supersededSources } from './SourcePriority'
 import { meanSql, quoteSql, sha256File, stageCountry, stageDir, stagedFile, stageReportFile } from './Staging'
 import { stagedRangesFile, tigerDir } from './TigerRanges'
-import { DIRECTIONS as COMPASS, looserNames, usStreetMatcher } from './UsStreetNames'
+import { DIRECTIONS as COMPASS, looserNames, TYPE_ROW, typeForms, usStreetMatcher } from './UsStreetNames'
 
 /** Bump when the gaps change for the same input. */
-export const STREET_GAPS_VERSION = 3
+export const STREET_GAPS_VERSION = 4
 
 /** The same name within about this distance is the same street. */
 export const NAME_CELL_KM = 1.5
@@ -81,7 +88,7 @@ export const TIGER_STREETS_MAPPING: SourceMapping = {
     throw new SourceMappingError('tiger-streets stages the file findStreetGaps writes; pass it as input')
   },
   s3: false,
-  inputColumns: { tlid: 'VARCHAR', street: 'VARCHAR', street_alt: 'VARCHAR', state: 'VARCHAR', place: 'VARCHAR', zip: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
+  inputColumns: { tlid: 'VARCHAR', street: 'VARCHAR', street_alt: 'VARCHAR', state: 'VARCHAR', place: 'VARCHAR', postal_city: 'VARCHAR', zip: 'VARCHAR', lat: 'DOUBLE', lon: 'DOUBLE' },
   sourceSlugs: country => country.toUpperCase() === 'US' ? [{ pattern: TIGER_SOURCE_SLUG, slug: TIGER_SOURCE_SLUG }] : [],
   // The Census also has the roads of a plan by its phase: `Proposed Timberlake A`.
   namelessStreets: { US: `${US_NAMELESS_STREET}|^PROPOSED ` },
@@ -109,7 +116,14 @@ export interface StreetNameKeys {
   gives: string[]
   /** The looser name an edge is found by among them. */
   asks: string
+  /** The name of a street that may have lost its type, null where nothing is missing. */
+  lacking: string | null
+  /** What a register calls it that leaves the type out. */
+  typeless: string[]
 }
+
+/** Utah's `South 100 East` is a whole name, which the Census writes `S 100 East St`. */
+const GRID_STREET = /^(?:[nsew]{1,2} )?\d+ [nsew]{1,2}$/
 
 /** Gives a US street name the keys it is compared by. */
 export function usStreetKeys(): (street: string) => StreetNameKeys {
@@ -128,7 +142,8 @@ export function usStreetKeys(): (street: string) => StreetNameKeys {
     const bare = words.length > 1 && isType(words.at(-1)) ? words.slice(0, -1).join(' ') : near
     // One road has several numbers' names (`Highway 60`, `US 60`): nearby, the number alone tells.
     const road = ROAD_NUMBER.exec(key)?.[1]
-    return { key, ...road ? { near: `road ${road}`, bare: `road ${road}`, numbered: true } : { near, bare, numbered: false }, ...looserNames(key) }
+    const { bare: lacking, typeless } = typeForms(key)
+    return { lacking: lacking === undefined || road || GRID_STREET.test(lacking) ? null : lacking, typeless, key, ...road ? { near: `road ${road}`, bare: `road ${road}`, numbered: true } : { near, bare, numbered: false }, ...looserNames(key) }
   }
 }
 
@@ -155,13 +170,14 @@ export function streetGapsSql(input: { addresses: string, ranges: string, names:
   const fineA = cell(NEAR_CELL_KM, 'a.lat', 'a.lon')
   const coarseE = cell(NAME_CELL_KM, 'lat', 'lon')
   const fineE = cell(NEAR_CELL_KM, 'lat', 'lon')
+  const town = `coalesce(a.locality, a.postal_city, nullif(left(trim(a.postcode), 5), ''))`
   // An edge looks into its own cell and the eight around it. The edges are streamed past the
   // addresses' cells, so nothing nine times their number is ever held.
   const nearby = (name: string, x: string, y: string, table: string, key: string): string =>
     `SELECT q.tlid FROM (SELECT tlid, name, x, unnest([y - 1, y, y + 1]) AS y FROM (SELECT tlid, ${name} AS name, unnest([${x} - 1, ${x}, ${x} + 1]) AS x, ${y} AS y FROM e)) q
     SEMI JOIN ${table} b ON b.${key} = q.name AND b.x = q.x AND b.y = q.y`
   return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
-CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN', gives: 'VARCHAR[]', asks: 'VARCHAR'});
+CREATE TEMP TABLE k AS SELECT * FROM read_json(${quoteSql(input.names)}, format = 'newline_delimited', columns = {street: 'VARCHAR', key: 'VARCHAR', near: 'VARCHAR', bare: 'VARCHAR', numbered: 'BOOLEAN', gives: 'VARCHAR[]', asks: 'VARCHAR', lacking: 'VARCHAR', typeless: 'VARCHAR[]'});
 -- Every name of every edge, at the edge's middle.
 CREATE TEMP TABLE e AS
   SELECT *, ${coarseE.x} AS cx, ${coarseE.y} AS cy, ${fineE.x} AS fx, ${fineE.y} AS fy
@@ -178,6 +194,49 @@ CREATE TEMP TABLE by_zip AS
 CREATE TEMP TABLE by_cell AS SELECT DISTINCT k.key, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_near AS SELECT DISTINCT k.near, ${fineA.x} AS x, ${fineA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
 CREATE TEMP TABLE by_looser AS SELECT DISTINCT unnest(k.gives) AS name, ${coarseA.x} AS x, ${coarseA.y} AS y FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL;
+-- The cells of a town's streets that may lack a type the Census has for that name.
+CREATE TEMP TABLE lone AS
+  SELECT DISTINCT k.lacking AS name, coalesce(a.region, '') AS state, ${town} AS town, ${coarseA.x} AS x, ${coarseA.y} AS y
+  FROM ${input.addresses} a JOIN k ON k.street = a.street SEMI JOIN (SELECT DISTINCT unnest(typeless) AS name FROM e JOIN k USING (street)) t ON t.name = k.lacking
+  WHERE a.number IS NOT NULL AND ${town} IS NOT NULL;
+-- What the Census calls a street of that name; without a key where it has the name as it is.
+CREATE TEMP TABLE census AS
+  SELECT DISTINCT name, type_key, street, x, y FROM (
+    SELECT k.lacking AS name, NULL::VARCHAR AS type_key, NULL::VARCHAR AS street, e.cx AS x, e.cy AS y FROM e JOIN k ON k.street = e.street WHERE k.lacking IS NOT NULL
+    UNION ALL SELECT unnest(k.typeless) AS name, k.key AS type_key, e.street, e.cx AS x, e.cy AS y FROM e JOIN k ON k.street = e.street
+  ) c SEMI JOIN lone l ON l.name = c.name;
+CREATE TEMP TABLE met AS
+  SELECT l.name, l.state, l.town, l.x, l.y, c.type_key, c.street
+  FROM (SELECT name, state, town, x, y, nx, unnest([y - 1, y, y + 1]) AS ny FROM (SELECT *, unnest([x - 1, x, x + 1]) AS nx FROM lone)) l
+  JOIN census c ON c.name = l.name AND c.x = l.nx AND c.y = l.ny;
+-- The types the registers give the name in the town themselves.
+CREATE TEMP TABLE written AS
+  SELECT name, state, town, min(key) AS lowest, max(key) AS highest FROM (
+    SELECT unnest(k.typeless) AS name, k.key, coalesce(a.region, '') AS state, ${town} AS town
+    FROM ${input.addresses} a JOIN k ON k.street = a.street WHERE a.number IS NOT NULL
+  ) GROUP BY name, state, town;
+-- One type, near at least half of the street, and no other.
+CREATE TEMP TABLE typed AS
+  SELECT o.name, o.state, o.town, o.type_key, o.street FROM (
+    SELECT name, state, town, min(type_key) AS type_key, max(type_key) AS other, min(street) AS street, bool_or(type_key IS NULL) AS plain, count(DISTINCT (x, y)) AS near
+    FROM met GROUP BY name, state, town
+  ) o JOIN (SELECT name, state, town, count(*) AS cells FROM lone GROUP BY name, state, town) s ON s.name = o.name AND s.state = o.state AND s.town = o.town
+  LEFT JOIN written w ON w.name = o.name AND w.state = o.state AND w.town = o.town
+  WHERE NOT o.plain AND o.type_key = o.other AND o.near * 2 >= s.cells AND (w.lowest IS NULL OR (w.lowest = o.type_key AND w.highest = o.type_key));
+CREATE TEMP TABLE by_type AS SELECT DISTINCT t.type_key, l.x, l.y FROM typed t JOIN lone l ON l.name = t.name AND l.state = t.state AND l.town = t.town;
+-- At the outermost houses of the register's street, so that it stands within.
+CREATE TEMP TABLE types AS
+  SELECT ${quoteSql(TYPE_ROW)} || row_number() OVER (ORDER BY state, place, postal_city, zip, street, spot.lat, spot.lon) AS tlid, street, state, place, postal_city, zip, spot.lat AS lat, spot.lon AS lon
+  FROM (
+    SELECT street, state, place, postal_city, zip, unnest(list_distinct([south, north, {'lat': west.lat, 'lon': west.lon}, {'lat': east.lat, 'lon': east.lon}])) AS spot
+    FROM (
+      SELECT t.street, a.region AS state, a.locality AS place, a.postal_city, a.postcode AS zip,
+        min({'lat': a.lat, 'lon': a.lon}) AS south, max({'lat': a.lat, 'lon': a.lon}) AS north, min({'lon': a.lon, 'lat': a.lat}) AS west, max({'lon': a.lon, 'lat': a.lat}) AS east
+      FROM ${input.addresses} a JOIN k ON k.street = a.street JOIN typed t ON t.name = k.lacking AND t.state = coalesce(a.region, '') AND t.town = ${town}
+      WHERE a.number IS NOT NULL
+      GROUP BY t.street, a.region, a.locality, a.postal_city, a.postcode
+    )
+  );
 -- Each rule is a join on equalities: with any other condition DuckDB compares every edge with every street.
 CREATE TEMP TABLE covered AS
   SELECT DISTINCT tlid FROM (
@@ -186,6 +245,7 @@ CREATE TEMP TABLE covered AS
     UNION ALL ${nearby('near', 'fx', 'fy', 'by_near', 'near')}
     UNION ALL ${nearby('bare', 'fx', 'fy', 'by_near', 'near')}
     UNION ALL ${nearby('asks', 'cx', 'cy', 'by_looser', 'name')}
+    UNION ALL ${nearby('key', 'cx', 'cy', 'by_type', 'type_key')}
   );
 CREATE TEMP TABLE gap AS
   SELECT tlid, any_value(state) AS state, min(zip) AS zip, ${meanSql('lat')} AS lat, ${meanSql('lon')} AS lon,
@@ -198,11 +258,13 @@ CREATE TEMP TABLE pl AS
 CREATE TEMP TABLE placed AS
   SELECT gap.tlid, min(pl.municipality) AS place FROM gap JOIN pl ON ST_Contains(pl.geom, ST_Point(gap.lon, gap.lat)) GROUP BY gap.tlid;
 COPY (
-  SELECT gap.tlid, names[1] AS street, names[2] AS street_alt, gap.state, placed.place, gap.zip, gap.lat, gap.lon
-  FROM gap LEFT JOIN placed USING (tlid)
-  ORDER BY gap.tlid
+  SELECT * FROM (
+    SELECT gap.tlid, names[1] AS street, names[2] AS street_alt, gap.state, placed.place, NULL::VARCHAR AS postal_city, gap.zip, gap.lat, gap.lon
+    FROM gap LEFT JOIN placed USING (tlid)
+    UNION ALL SELECT tlid, street, NULL AS street_alt, state, place, postal_city, zip, lat, lon FROM types
+  ) ORDER BY tlid
 ) TO ${quoteSql(input.out)} (FORMAT parquet, COMPRESSION zstd, KV_METADATA {${VERSION_KEY}: ${quoteSql(input.version)}});
-COPY (SELECT (SELECT count(DISTINCT tlid) FROM e) AS edges, (SELECT count(*) FROM covered) AS covered, (SELECT count(*) FROM gap) AS gaps, (SELECT count(*) FROM placed) AS placed) TO ${quoteSql(`${input.out}.counts.json`)} (FORMAT json);`
+COPY (SELECT (SELECT count(DISTINCT tlid) FROM e) AS edges, (SELECT count(*) FROM covered) AS covered, (SELECT count(*) FROM gap) AS gaps, (SELECT count(*) FROM placed) AS placed, (SELECT count(*) FROM typed) AS typed) TO ${quoteSql(`${input.out}.counts.json`)} (FORMAT json);`
 }
 
 export interface StreetGapsReport {
@@ -216,6 +278,8 @@ export interface StreetGapsReport {
   gaps: number
   /** Gap edges that lie in a municipality or census-designated place. */
   placed: number
+  /** Streets of a town whose register leaves their type out, which the Census has. */
+  typed: number
   seconds: number
 }
 
@@ -293,7 +357,7 @@ export async function findStreetGaps(options: FindStreetGapsOptions): Promise<St
     await placeWriter.end()
 
     await duckdbExec(streetGapsSql({ addresses, ranges, names, areas, places, out: tmp, version: options.vintage }))
-    const counts = await Bun.file(`${tmp}.counts.json`).json() as Record<'edges' | 'covered' | 'gaps' | 'placed', number>
+    const counts = await Bun.file(`${tmp}.counts.json`).json() as Record<'edges' | 'covered' | 'gaps' | 'placed' | 'typed', number>
     renameSync(tmp, out)
     const report: StreetGapsReport = {
       streetGapsVersion: STREET_GAPS_VERSION,
@@ -303,6 +367,7 @@ export async function findStreetGaps(options: FindStreetGapsOptions): Promise<St
       covered: Number(counts.covered),
       gaps: Number(counts.gaps),
       placed: Number(counts.placed),
+      typed: Number(counts.typed),
       seconds: Math.round((performance.now() - started) / 1000),
     }
     await Bun.write(streetGapsReportFile(buildDir), `${JSON.stringify(report, null, 2)}\n`)

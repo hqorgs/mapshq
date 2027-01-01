@@ -4,7 +4,7 @@
  * In much of Bavaria a street has no name, and a house is numbered under its
  * hamlet or farm: `Haidling 2, 85567 Grafing`. The state's landscape model has
  * the larger ones as streets (app/Data/sources/de-by-streets.ts); GeoNames
- * (licence row S30) lists some 16,700 smaller ones. The other fifteen Länder publish
+ * (licence row S30) lists some 16,600 smaller ones. The other fifteen Länder publish
  * their addresses, so there a hamlet has its houses already. In Sweden (#487)
  * the streets are those of business addresses, and `Björkeryd 6, Urshult` has none.
  *

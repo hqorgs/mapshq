@@ -7,9 +7,10 @@ import type { DocumentRow } from '../../app/Data/Clustering'
 import { clusterCountry, toDocument } from '../../app/Data/Clustering'
 import { conflateCountry, conflatedFile } from '../../app/Data/Conflation'
 import { duckdbExec, duckdbRows } from '../../app/Data/duckdb'
-import { fullestSpelling, joinSmallWords, withoutHouseName, withoutSmallWords } from '../../app/Data/SmallWords'
+import { fullestSpelling, joinSmallWords, withoutHouseName, withoutSmallWords, writesVillages } from '../../app/Data/SmallWords'
 import { sourceTable } from '../../app/Data/SourcePriority'
 import { STAGING_COLUMN_NAMES } from '../../app/Data/StagingSchema'
+import { placesNear } from '../../app/Data/TownSpellings'
 import { computeRedirects } from '../../app/Search/redirects'
 import type { StreetDocument } from '../../app/Search/StreetIndex'
 
@@ -185,6 +186,37 @@ describe('one street with and without its small words (#418)', () => {
     expect(report).toMatchObject({ rowsIn: 6, addresses: 2, streets: 2, duplicatesRemoved: 2 })
     const names = await Array.fromAsync(duckdbRows<{ names: string[] }>(`SELECT list_sort(list_distinct(list_concat(list(street), list(street_alt) FILTER (WHERE street_alt IS NOT NULL)))) AS names FROM read_parquet('${conflatedFile(dir, 'PT')}') WHERE NOT duplicate GROUP BY street_fold ORDER BY 1`))
     expect(names.map(row => row.names)).toEqual([['Rua José Régio', 'Rua José Régio Casa da Courela'], ['Rua Mina', 'Rua da Mina']])
+  })
+
+  it('leaves out a village that few streets have, where a place near them is called so (#489)', () => {
+    const places = placesNear([
+      { name: 'Cap Ferret', lat: 44.0, lng: -1.0 }, { name: 'Somió', lat: 44.0, lng: -1.0 }, { name: 'Torre a Mare', lat: 44.0, lng: -1.0 }, { name: 'Santa Maria', lat: 44.0, lng: -1.0 },
+      { name: 'Triandría', lat: 44.0, lng: -1.0 }, { name: 'Rouillas-Bas', lat: 44.0, lng: -1.0 }, { name: 'Est', lat: 44.0, lng: -1.0 }, { name: 'Pyla', lat: 45.0, lng: -1.0 },
+    ])
+    const at = ['33950|22001|-500']
+    const name = (written: string, addresses = 9, spots = at) => ({ name: written, addresses, spots })
+    const joined = (country: string, ...names: ReturnType<typeof name>[]): Record<string, string> => Object.fromEntries(joinSmallWords(names, country, places))
+    expect(joined('FR', name('rue des pluviers'), name('rue des pluviers cap ferret'))).toEqual({ 'rue des pluviers cap ferret': 'rue des pluviers' })
+    expect(joined('FR', name('rue du puits'), name('rue du puits rouillas bas'))).toEqual({ 'rue du puits rouillas bas': 'rue du puits' })
+    expect(joined('IT', name('via roma'), name('via roma torre a mare'))).toEqual({ 'via roma torre a mare': 'via roma' })
+    expect(joined('ES', name('camino acebos'), name('camino acebos somio'))).toEqual({ 'camino acebos somio': 'camino acebos' })
+    // Greece writes no kind, so a name may have one word.
+    expect(joined('GR', name('polytechneiou', 9, ['GR|22001|-500']), name('polytechneiou triandria', 9, ['GR|22001|-500']))).toEqual({ 'polytechneiou triandria': 'polytechneiou' })
+    // A side street, a place far off or with no such name, a word that is no name of a village, and a street elsewhere.
+    expect(joined('FR', name('rue du tertre'), name('rue du tertre est'))).toEqual({})
+    expect(joined('FR', name('avenue des alizes'), name('avenue des alizes pyla'))).toEqual({})
+    expect(joined('ES', name('calle major'), name('calle major de dalt'))).toEqual({})
+    expect(joined('ES', name('diseminados'), name('diseminados fuente del pino'), name('diseminados somio'))).toEqual({})
+    expect(joined('FR', name('rue des pluviers', 9, ['33950|23000|-500']), name('rue des pluviers cap ferret'))).toEqual({})
+    // The places of a country whose streets have no village behind them are not asked.
+    expect(joined('PT', name('rua da fonte'), name('rua da fonte triandria'))).toEqual({})
+    expect(writesVillages('GR') && writesVillages('FR') && !writesVillages('PT') && !writesVillages('US')).toBe(true)
+  })
+
+  it('shows a street without a village of several words (#489)', () => {
+    expect(fullestSpelling('Rue des Pluviers Cap Ferret', ['Rue des Pluviers', 'Rue des Pluviers Cap Ferret'], 'FR')).toBe('Rue des Pluviers')
+    expect(fullestSpelling('Πολυτεχνείου (Τριανδρία)', ['Πολυτεχνείου', 'Πολυτεχνείου (Τριανδρία)'], 'GR')).toBe('Πολυτεχνείου')
+    expect(fullestSpelling('Via Roma Torre a Mare', ['Via Roma Torre a Mare'], 'IT')).toBe('Via Roma Torre a Mare')
   })
 
   it('leaves the village behind a French commune\'s streets out, where many have it (#481)', () => {

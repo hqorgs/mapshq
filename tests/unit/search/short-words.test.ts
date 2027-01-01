@@ -27,6 +27,26 @@ describe('words people shorten inside a street\'s name (#333)', () => {
     expect(otherSpellings('calle 1o de mayo madrid', 'ES', false)).toEqual(['calle 1 de mayo madrid', 'calle primero de mayo madrid'])
   })
 
+  it('reads the short words of Portugal, also with the end of the word after a dot (#488)', () => {
+    const profile = profileFor('PT')!
+    const name = (street: string): string => canonicalStreet(street, profile).name
+    for (const [short, full] of [['Pct. da Aldeia Velha', 'Praceta da Aldeia Velha'], ['Lrg. do Carmo', 'Largo do Carmo'], ['Urb. Vila Sol', 'Urbanização Vila Sol'], ['Bº da Cruz', 'Bairro da Cruz'], ['Bc. do Jasmim', 'Beco do Jasmim']] as const)
+      expect(name(short)).toBe(name(full))
+    const missed: string[] = []
+    for (const [short, full] of [
+      ['Av. Q.ta Grande', 'Avenida Quinta Grande'], ['R. Q.ta da Gala', 'Rua Quinta da Gala'], ['B.º da Cruz', 'Bairro da Cruz'], ['Rua Eng.º Duarte', 'Rua Engenheiro Duarte'], ['Rua Prof.ª Ana', 'Rua Professora Ana'],
+      ['Rua N.ª S.ª da Paz', 'Rua Nossa Senhora da Paz'], ['Rua Arquitecto Santos', 'Rua Arquiteto Santos'], ['Rua Arquiteto Santos', 'Rua Arquitecto Santos'], ['Rua Maj. Santos', 'Rua Major Santos'], ['Rua Major Santos', 'Rua Maj. Santos'],
+      ['PCT Arquitecto João Santos', 'Praceta Arquiteto João Santos'],
+    ] as const) {
+      const [typed, register] = [name(short), name(full)]
+      if (!otherSpellings(`${typed} lisboa`, 'PT', false).includes(`${register} lisboa`) || spelledAsNamed(typed.split(' '), register, 'PT')?.join(' ') !== register)
+        missed.push(`${typed} -> ${register}`)
+    }
+    expect(missed).toEqual([])
+    // Never the other way round: a street of the register is not asked for as `q ta`.
+    expect(otherSpellings('ave quinta grande lisboa', 'PT', false)).toEqual([])
+  })
+
   it('finds the street of a register that shortens the word, and the other way round (#438)', () => {
     const missed: string[] = []
     for (const [country, short, full] of [

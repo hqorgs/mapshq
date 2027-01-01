@@ -525,6 +525,10 @@ const checks: Check[] = [
   [481, 'avenue des alizés la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
   [481, 'avenue des alizés pyla la teste-de-buch', 'fr', /^Avenue des Alizés, .*La Teste-de-Buch/],
   [481, 'rue de la clématite terves bressuire', 'fr', /^Rue de la Clématite, .*Bressuire/],
+  // A village of two words, or one that few streets have (#489).
+  [489, 'rue des pluviers lège-cap-ferret', 'fr', /^Rue des Pluviers, .*Lège-Cap-Ferret/],
+  [489, 'rue des pluviers cap ferret lège-cap-ferret', 'fr', /^Rue des Pluviers, .*Lège-Cap-Ferret/],
+  [489, 'πολυτεχνείου θεσσαλονίκη', 'gr', /^Πολυτεχνείου, .*Θεσσαλονίκη/],
   // Once, whichever name is asked for (#482).
   [482, 'αβέρωφ 1 κορυδαλλός', 'gr', /Αβέρωφ.*Κορυδαλλός/],
   [482, 'γ. αβέρωφ κορυδαλλός', 'gr', /Αβέρωφ.*Κορυδαλλός/],
@@ -675,6 +679,11 @@ const checks: Check[] = [
   [480, '2655 brommer st santa cruz', 'us', /^2655 Brommer (St|Street)\b.*(Santa Cruz|Live Oak)/],
   [480, '3110 gross rd capitola', 'us', /^3110 Gross (Rd|Road)\b/],
   [480, '1010 fair ave santa cruz', 'us', /^1010 Fair (Ave|Avenue)\b.*Santa Cruz/],
+  // Their registers have no `Cove`, `Way`, `Loop` or `Avenue`.
+  [480, '32 whistlers cv louisburg nc', 'us', /^32 Whistlers (Cv|Cove)\b.*Louisburg/],
+  [480, '30 curry meadow way durham nc', 'us', /^30 Curry Meadow Way\b.*Durham/],
+  [480, '53 legacy loop elizabeth co', 'us', /^53 Legacy (Loop|Lp)\b.*Elizabeth/],
+  [480, '12 16th ave belvidere il', 'us', /^12 16th (Ave|Avenue)\b.*Belvidere/],
 ]
 /** issue, lat, lng, types, what must match in the first answer. */
 const reverse: Array<[number, number, number, string, RegExp]> = [
@@ -738,7 +747,7 @@ for (const query of QUERIES) {
   const [scope, q] = [query.slice(0, Math.max(0, at)), query.slice(at + 1).trim()]
   const [, countries = '', proximity = '', types = ''] = /^([a-z,]*)(?:@([-\d.,]+))?(?:\/([a-z,]+))?$/.exec(scope) ?? []
   const explained = q.endsWith('?')
-  const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
+  const got = await ask('/v1/suggest', { q: q.replace(/\?$/, ''), countries, proximity, types, limit: explained ? '10' : '5', ...(explained ? { debug: '1' } : {}) }).catch(error => [String(error)])
   console.log([`${q} [${scope}] ${apiTime}`, ...got.map((text, i) => `    ${text}${explained && where[i] ? ` (${where[i]})` : ''}`), ...(explained ? [...engine, `host ${new Date().toISOString().slice(11, 19)} ${host}`].map(line => `    | ${line}`) : [])].join('\n'))
 }
 if (QUERIES.length) process.exit(0)
