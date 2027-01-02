@@ -8,12 +8,12 @@
   },
   "dependencies": {
     "@mapshq/sdk": "^0.1.0",
-    "svelte": "^5.63.0"
+    "svelte": "^5.63.1"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "svelte-check": "^4.8.2",
-    "typescript": "^6.0.0",
+    "typescript": "^6.0.3",
     "vite": "^8.4.6"
   }
 }

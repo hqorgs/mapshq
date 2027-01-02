@@ -64,11 +64,11 @@
     "probe:integrations": "./buddy integrations:probe"
   },
   "dependencies": {
-    "@stacksjs/actions": "^0.76.43",
-    "@stacksjs/env": "^0.76.43",
-    "@stacksjs/path": "^0.76.43",
-    "@stacksjs/stx": "0.2.1106",
-    "stacks": "^0.76.43"
+    "@stacksjs/actions": "^0.76.54",
+    "@stacksjs/env": "^0.76.54",
+    "@stacksjs/path": "^0.76.54",
+    "@stacksjs/stx": "0.2.1122",
+    "stacks": "^0.76.54"
   },
   "workspaces": [
     "storage/framework",
@@ -87,10 +87,10 @@
     "@actions/expressions": "0.3.61",
     "@expo-google-fonts/inter": "^0.4.2",
     "@stacksjs/bunpress": "^0.2.43",
-    "@stacksjs/components": "0.2.1106",
+    "@stacksjs/components": "0.2.1122",
     "better-dx": "^0.2.44",
-    "bun-plugin-stx": "0.2.1106",
-    "craft-native": "^0.0.619",
+    "bun-plugin-stx": "0.2.1122",
+    "craft-native": "^0.0.627",
     "ts-maps": "latest"
   },
   "overrides": {
